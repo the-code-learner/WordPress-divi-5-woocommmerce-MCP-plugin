@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="520" viewBox="0 0 1600 520">
+<defs><linearGradient id="shade" x1="0" y1="0" x2="1" y2=".8"><stop offset="0" stop-color="#25133f"/><stop offset="1" stop-color="#4d2777"/></linearGradient>
+<radialGradient id="vignette"><stop stop-color="#ba83f1" stop-opacity=".2"/><stop offset="1" stop-color="#ba83f1" stop-opacity="0"/></radialGradient>
+<clipPath id="r"><rect width="1600" height="520" rx="25"/></clipPath></defs>
+<g clip-path="url(#r)"><rect width="1600" height="520" fill="url(#shade)"/><ellipse cx="1350" cy="265" rx="520" ry="400" fill="url(#vignette)"/>
+<line x1="92" y1="112" x2="92" y2="357" stroke="#ba83f1" stroke-width="5" opacity="1"/>
+<rect x="1007" y="94" width="339" height="254" rx="16" fill="#38236a" stroke="#d2afff" stroke-width="2" opacity="0.85"/><rect x="1090" y="148" width="339" height="254" rx="16" fill="#4e298b" stroke="#d2afff" stroke-width="2" opacity="0.85"/><rect x="1173" y="202" width="339" height="254" rx="16" fill="#602db2" stroke="#d2afff" stroke-width="2" opacity="0.85"/><rect x="1217" y="235" width="105" height="73" rx="12" fill="#dcacfa" stroke="none" stroke-width="1" opacity="1"/><text x="1243" y="286" font-family="Arial, Helvetica, sans-serif" font-size="48" font-weight="800" letter-spacing="0" fill="#50227a" >D</text><rect x="1218" y="328" width="40" height="19" rx="4" fill="#ad8df4" stroke="none" stroke-width="1" opacity="1"/><rect x="1264" y="328" width="40" height="19" rx="4" fill="#ad8df4" stroke="none" stroke-width="1" opacity="1"/><rect x="1310" y="328" width="40" height="19" rx="4" fill="#ad8df4" stroke="none" stroke-width="1" opacity="1"/><rect x="1356" y="328" width="40" height="19" rx="4" fill="#ad8df4" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="91" y="421" width="120" height="7" rx="3" fill="#ba83f1" stroke="none" stroke-width="1" opacity="1"/>
+<text x="131" y="227" font-family="Arial, Helvetica, sans-serif" font-size="68" font-weight="700" letter-spacing="-1.6" fill="#f4e9ff" >Divi 5 MCP Bridge</text>
+<text x="136" y="303" font-family="Arial, Helvetica, sans-serif" font-size="29" font-weight="400" letter-spacing="1.2" fill="#c6d6e5" >Design meets structured control.</text>
+</g></svg>
