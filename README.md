@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./assets/repository-banner.svg" alt="WordPress-divi-5-woocommmerce-MCP-plugin — repository banner" width="100%" />
+</p>
+
 # MCP Bridge for Divi 5 and WooCommerce
 
 A WordPress plugin that exposes controlled WordPress and Divi 5 capabilities to MCP clients through the WordPress Abilities API and the official `wordpress/mcp-adapter` bridge.
