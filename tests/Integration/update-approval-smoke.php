@@ -1,0 +1,84 @@
+<?php
+/**
+ * Two-phase WordPress administrator approval, disposable integration tests.
+ * No update package is installed or downloaded by this test.
+ *
+ * @package Divi5WooCommerceMCP
+ */
+
+use CodeLearner\Divi5WooCommerceMCP\Security\SiteIdentity;
+use CodeLearner\Divi5WooCommerceMCP\Security\UpdateApproval;
+use CodeLearner\Divi5WooCommerceMCP\WordPress\UpdateApprovalAbilities;
+
+function mcp_approval_assert( bool $condition, string $message ): void {
+	if ( ! $condition ) {
+		throw new RuntimeException( $message );
+	}
+}
+
+$admin_id = get_current_user_id();
+mcp_approval_assert( $admin_id > 0 && current_user_can( 'update_plugins' ) && current_user_can( 'manage_options' ), 'Approval CI requires admin' );
+
+$site_id = SiteIdentity::id();
+mcp_approval_assert( is_string( $site_id ) && 64 === strlen( $site_id ), 'Missing site fingerprint' );
+
+$request_ability = wp_get_ability( 'divi5-woocommerce-mcp/request-self-update-approval' );
+$status_ability  = wp_get_ability( 'divi5-woocommerce-mcp/get-self-update-approval' );
+$guarded_ability = wp_get_ability( 'divi5-woocommerce-mcp/update-self-approved' );
+
+mcp_approval_assert( null !== $request_ability && null !== $status_ability && null !== $guarded_ability, 'Approval MCP Abilities must be registered' );
+
+$request = $request_ability->execute(
+	array(
+		'expected_site_id' => $site_id,
+		'expected_version' => '99.0.0',
+	)
+);
+
+mcp_approval_assert( is_array( $request ) && true === ( $request['success'] ?? false ), 'Cannot request admin approval' );
+$id = $request['approval_id'];
+mcp_approval_assert( UpdateApproval::valid_id( $id ), 'Approval ID malformed' );
+
+$pending = $status_ability->execute( array( 'approval_id' => $id ) );
+mcp_approval_assert( is_array( $pending ) && 'pending' === ( $pending['state'] ?? '' ), 'Request not pending' );
+
+$blocked = UpdateApprovalAbilities::update_approved(
+	array(
+		'expected_site_id' => $site_id,
+		'expected_version' => '99.0.0',
+		'approval_id'      => $id,
+	)
+);
+mcp_approval_assert( 'approval_required_or_invalid' === ( $blocked['error_code'] ?? '' ), 'Unapproved update not denied' );
+mcp_approval_assert( ! UpdateApproval::consume( $id, str_repeat( '0', 64 ), '99.0.0' ), 'Cross-site approval consumption succeeded' );
+
+$subscriber = get_user_by( 'login', 'mcp-approval-ci-subscriber' );
+if ( ! $subscriber ) {
+	$new_id = wp_create_user( 'mcp-approval-ci-subscriber', 'ephemeral-ci-only', 'mcp-approval-ci@example.invalid' );
+	mcp_approval_assert( ! is_wp_error( $new_id ), 'Could not create disposable subscriber' );
+	$subscriber = get_user_by( 'id', (int) $new_id );
+}
+mcp_approval_assert( $subscriber instanceof WP_User, 'Missing subscriber identity' );
+$subscriber->set_role( 'subscriber' );
+
+wp_set_current_user( (int) $subscriber->ID );
+mcp_approval_assert( ! UpdateApproval::approve_pending( $id ), 'Subscriber approved another user request' );
+mcp_approval_assert( ! UpdateApproval::consume( $id, $site_id, '99.0.0' ), 'Subscriber consumed another user request' );
+mcp_approval_assert( ! UpdateApprovalAbilities::can_update(), 'Subscriber retained administrative update privilege' );
+
+wp_set_current_user( $admin_id );
+mcp_approval_assert( UpdateApproval::approve_pending( $id ), 'Original WP admin could not approve request' );
+mcp_approval_assert( ! UpdateApproval::approve_pending( $id ), 'Approval was not a one-way transition' );
+
+$approved = $status_ability->execute( array( 'approval_id' => $id ) );
+mcp_approval_assert( is_array( $approved ) && 'approved' === ( $approved['state'] ?? '' ), 'Approved request not observable' );
+
+mcp_approval_assert( ! UpdateApproval::consume( $id, $site_id, '98.0.0' ), 'Wrong version was accepted' );
+mcp_approval_assert( UpdateApproval::consume( $id, $site_id, '99.0.0' ), 'Exact authorized approval not consumed' );
+mcp_approval_assert( ! UpdateApproval::consume( $id, $site_id, '99.0.0' ), 'Approval was reusable' );
+
+$missing = $status_ability->execute( array( 'approval_id' => $id ) );
+mcp_approval_assert( 'approval_not_found' === ( $missing['error_code'] ?? '' ), 'Consumed approval still readable' );
+mcp_approval_assert( ! UpdateApproval::consume( 'invalid', $site_id, '99.0.0' ), 'Malformed approval accepted' );
+
+echo 'PASS M0 one-use update approvals: MCP request, wrong site, subscriber denial, WordPress admin transition, version binding, atomic consume' . PHP_EOL;
