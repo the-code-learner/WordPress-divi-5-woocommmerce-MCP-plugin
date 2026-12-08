@@ -11,7 +11,8 @@ namespace CodeLearner\Divi5WooCommerceMCP\Audit;
 
 final class Logger {
 	/**
-	 * Bootstrap placeholder for the future persistent MCP audit log.
+	 * Persist a sanitized event locally and preserve the existing hook.
+	 * Persisting is best-effort if the table has not been installed yet.
 	 *
 	 * @param string               $action  Ability/action identifier.
 	 * @param array<string, mixed> $context Safe structured context.
@@ -20,12 +21,16 @@ final class Logger {
 		/**
 		 * Fires when the plugin records an MCP audit event.
 		 *
-		 * Persistent storage is intentionally not implemented in the bootstrap.
+		 * Only allowlisted primitive metadata is dispatched; no raw payloads.
 		 *
 		 * @param string               $action  Ability/action identifier.
 		 * @param array<string, mixed> $context Safe structured context.
 		 */
-		do_action( 'divi5_wc_mcp_audit_event', $action, $context );
+		$safe_context = Store::sanitize_context( $context );
+		Store::record( $action, $safe_context );
+		if ( function_exists( 'do_action' ) ) {
+			do_action( 'divi5_wc_mcp_audit_event', $action, $safe_context );
+		}
 	}
 
 	private function __construct() {
