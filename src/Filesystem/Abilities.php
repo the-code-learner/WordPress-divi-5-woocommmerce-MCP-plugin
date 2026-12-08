@@ -30,16 +30,16 @@ final class Abilities {
 	public static function register_abilities(): void {
 		self::register_ability(
 			'fs-capabilities',
-			'Describe permitted filesystem access',
-			'Read-only description of the protected local uploads file scope; other WordPress paths and write operations are not exposed.',
+			__( 'Describe permitted filesystem access', 'mcp-bridge-for-divi-woocommerce' ),
+			__( 'Read-only description of the protected local uploads file scope; other WordPress paths and write operations are not exposed.', 'mcp-bridge-for-divi-woocommerce' ),
 			array( self::class, 'capabilities' ),
 			array( self::class, 'can_inspect' ),
 			null
 		);
 		self::register_ability(
 			'fs-list',
-			'List safe uploaded files',
-			'Paginated listing under the local WordPress uploads root. Requires manage_options and an exact site ID.',
+			__( 'List safe uploaded files', 'mcp-bridge-for-divi-woocommerce' ),
+			__( 'Paginated listing under the local WordPress uploads root. Requires manage_options and an exact site ID.', 'mcp-bridge-for-divi-woocommerce' ),
 			array( self::class, 'list_files' ),
 			array( self::class, 'can_read_files' ),
 			self::input_schema(
@@ -53,16 +53,16 @@ final class Abilities {
 		);
 		self::register_ability(
 			'fs-stat',
-			'Inspect safe uploaded file metadata',
-			'Returns safe file metadata and a bounded SHA-256 for permitted uploads; never follows symlinks.',
+			__( 'Inspect safe uploaded file metadata', 'mcp-bridge-for-divi-woocommerce' ),
+			__( 'Returns safe file metadata and a bounded SHA-256 for permitted uploads; never follows symlinks.', 'mcp-bridge-for-divi-woocommerce' ),
 			array( self::class, 'stat_file' ),
 			array( self::class, 'can_read_files' ),
 			self::input_schema( array( 'path' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 512 ) ), array( 'path' ) )
 		);
 		self::register_ability(
 			'fs-read-text',
-			'Read a safe uploaded text-file chunk',
-			'Bounded UTF-8 read of approved uploads file types only. Requires exact site ID and manage_options.',
+			__( 'Read a safe uploaded text-file chunk', 'mcp-bridge-for-divi-woocommerce' ),
+			__( 'Bounded UTF-8 read of approved uploads file types only. Requires exact site ID and manage_options.', 'mcp-bridge-for-divi-woocommerce' ),
 			array( self::class, 'read_text' ),
 			array( self::class, 'can_read_files' ),
 			self::input_schema(
@@ -76,8 +76,8 @@ final class Abilities {
 		);
 		self::register_ability(
 			'fs-read-chunk',
-			'Read a safe uploaded binary chunk',
-			'Base64-encoded bounded binary read of approved media types under local WordPress uploads only.',
+			__( 'Read a safe uploaded binary chunk', 'mcp-bridge-for-divi-woocommerce' ),
+			__( 'Base64-encoded bounded binary read of approved media types under local WordPress uploads only.', 'mcp-bridge-for-divi-woocommerce' ),
 			array( self::class, 'read_chunk' ),
 			array( self::class, 'can_read_files' ),
 			self::input_schema(
@@ -103,8 +103,8 @@ final class Abilities {
 		?array $schema
 	): void {
 		$definition = array(
-			'label'               => __( $label, 'mcp-bridge-for-divi-woocommerce' ),
-			'description'         => __( $description, 'mcp-bridge-for-divi-woocommerce' ),
+			'label'               => $label,
+			'description'         => $description,
 			'category'            => self::CATEGORY,
 			'execute_callback'    => $execute,
 			'permission_callback' => $permission,
@@ -179,7 +179,7 @@ final class Abilities {
 			'write_allowed'       => false,
 			'restricted_to'       => 'local uploads directory inside WordPress root; no symlinks or sensitive paths',
 			'max_file_bytes'      => self::MAX_FILE_BYTES,
-			'max_text_chunk_bytes'=> self::MAX_TEXT_CHUNK,
+			'max_text_chunk_bytes' => self::MAX_TEXT_CHUNK,
 			'max_binary_chunk_bytes' => self::MAX_BINARY_CHUNK,
 		);
 	}
