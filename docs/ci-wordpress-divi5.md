@@ -18,6 +18,13 @@ they build this plugin, install disposable WordPress/MySQL, check core MCP
 Abilities on the container's stable WordPress, upgrade to WordPress 7.2 and
 rerun checks. All containers and volumes are destroyed on completion.
 
+For **trusted upstream `main` pushes** that touch plugin source, integration tests
+or the workflow, CI automatically downloads the pinned public Divi 5.20.1 release
+asset, verifies its SHA-256, installs and activates it, and performs the native
+Divi integration smoke on WordPress before/after the disposable 7.2 upgrade.
+This path explicitly ignores any private-source secrets. Fork PRs remain
+secret-free and Divi-free. Release tags cannot trigger this workflow.
+
 ## Optional native Divi smoke test: public release asset (default)
 
 This option is available only through Actions > WordPress and Divi 5 integration

@@ -1,7 +1,19 @@
 name: WordPress and Divi 5 integration (ephemeral)
 
-# Pull requests are secret-free; only manual runs on trusted main can download Divi.
+# Pull requests never receive secrets or install Divi. Trusted upstream main pushes
+# can exercise the pinned public release without repository secrets.
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/ci/wordpress-divi5-compose.yml'
+      - '.github/workflows/wordpress-divi5-integration.yml'
+      - 'tests/Integration/**'
+      - 'src/**'
+      - 'divi-5-woocommerce-mcp.php'
+      - 'composer.json'
+      - 'composer.lock'
   # Secret-free smoke checks for PRs; forks never receive Elegant Themes credentials.
   pull_request:
     paths:
@@ -29,12 +41,12 @@ concurrency:
 
 jobs:
   wordpress-divi5:
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'pull_request' || (github.repository == 'the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch'))
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       DIVI_THEME_DIR: /tmp/mcp-divi-ci/Divi
-      TEST_DIVI: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.with_divi && '1' || '0' }}
+      TEST_DIVI: ${{ github.repository == 'the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.with_divi)) && '1' || '0' }}
 
     steps:
       - name: Checkout trusted default branch
@@ -60,15 +72,15 @@ jobs:
         run: mkdir -p "${DIVI_THEME_DIR}"
 
       - name: Obtain SHA256-verified Divi 5.20.1 archive
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.with_divi
+        if: env.TEST_DIVI == '1'
         shell: bash
         env:
-          DIVI_ZIP_URL: ${{ secrets.DIVI_TEST_ZIP_URL }}
-          DIVI_ZIP_SHA256: ${{ secrets.DIVI_TEST_ZIP_SHA256 }}
-          DIVI_PRIVATE_RELEASE_REPO: ${{ secrets.DIVI_PRIVATE_RELEASE_REPO }}
-          DIVI_PRIVATE_RELEASE_TAG: ${{ secrets.DIVI_PRIVATE_RELEASE_TAG }}
-          DIVI_PRIVATE_RELEASE_ASSET: ${{ secrets.DIVI_PRIVATE_RELEASE_ASSET }}
-          DIVI_PRIVATE_REPO_READ_TOKEN: ${{ secrets.DIVI_PRIVATE_REPO_READ_TOKEN }}
+          DIVI_ZIP_URL: ${{ github.event_name == 'workflow_dispatch' && secrets.DIVI_TEST_ZIP_URL || '' }}
+          DIVI_ZIP_SHA256: ${{ github.event_name == 'workflow_dispatch' && secrets.DIVI_TEST_ZIP_SHA256 || '' }}
+          DIVI_PRIVATE_RELEASE_REPO: ${{ github.event_name == 'workflow_dispatch' && secrets.DIVI_PRIVATE_RELEASE_REPO || '' }}
+          DIVI_PRIVATE_RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && secrets.DIVI_PRIVATE_RELEASE_TAG || '' }}
+          DIVI_PRIVATE_RELEASE_ASSET: ${{ github.event_name == 'workflow_dispatch' && secrets.DIVI_PRIVATE_RELEASE_ASSET || '' }}
+          DIVI_PRIVATE_REPO_READ_TOKEN: ${{ github.event_name == 'workflow_dispatch' && secrets.DIVI_PRIVATE_REPO_READ_TOKEN || '' }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
