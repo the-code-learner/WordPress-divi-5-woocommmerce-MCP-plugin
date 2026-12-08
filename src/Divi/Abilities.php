@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 
+use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
+
 final class Abilities {
 	private const CATEGORY = 'divi5-woocommerce-mcp';
 
@@ -207,6 +209,10 @@ final class Abilities {
 	 * @return array<string, mixed>
 	 */
 	public static function get_layout( array $input ): array {
+		if ( ! self::can_edit_post( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+
 		return LayoutManager::inspect( (int) $input['post_id'] );
 	}
 
@@ -215,6 +221,10 @@ final class Abilities {
 	 * @return array<string, mixed>
 	 */
 	public static function save_layout( array $input ): array {
+		if ( ! self::can_edit_post( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+
 		$layout = isset( $input['layout'] ) && is_array( $input['layout'] ) ? $input['layout'] : array();
 
 		return LayoutManager::save_semantic_layout( (int) $input['post_id'], $layout );
@@ -225,6 +235,10 @@ final class Abilities {
 	 * @return array<string, mixed>
 	 */
 	public static function update_module( array $input ): array {
+		if ( ! self::can_patch_native_module( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+
 		$attributes = isset( $input['attributes'] ) && is_array( $input['attributes'] ) ? $input['attributes'] : array();
 
 		return LayoutManager::update_module_attributes(
@@ -238,6 +252,10 @@ final class Abilities {
 	 * @return array<string, mixed>
 	 */
 	public static function list_modules(): array {
+		if ( ! self::can_read_modules() ) {
+			return DelegatedPermissions::forbidden();
+		}
+
 		return ModuleRegistry::catalog();
 	}
 
@@ -246,6 +264,10 @@ final class Abilities {
 	 * @return array<string, mixed>
 	 */
 	public static function get_module_schema( array $input ): array {
+		if ( ! self::can_read_modules() ) {
+			return DelegatedPermissions::forbidden();
+		}
+
 		return ModuleRegistry::schema( (string) $input['module_name'] );
 	}
 
@@ -254,6 +276,10 @@ final class Abilities {
 	 * @return array<string, mixed>
 	 */
 	public static function insert_module( array $input ): array {
+		if ( ! self::can_edit_post( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+
 		$module = isset( $input['module'] ) && is_array( $input['module'] ) ? $input['module'] : array();
 
 		return LayoutManager::insert_semantic_module(
@@ -269,6 +295,10 @@ final class Abilities {
 	 * @return array<string, mixed>
 	 */
 	public static function delete_module( array $input ): array {
+		if ( ! self::can_edit_post( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+
 		return LayoutManager::delete_module( (int) $input['post_id'], (string) $input['path'] );
 	}
 
@@ -277,6 +307,10 @@ final class Abilities {
 	 * @return array<string, mixed>
 	 */
 	public static function move_module( array $input ): array {
+		if ( ! self::can_edit_post( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+
 		return LayoutManager::move_module(
 			(int) $input['post_id'],
 			(string) $input['path'],
@@ -290,6 +324,10 @@ final class Abilities {
 	 * @return array<string, mixed>
 	 */
 	public static function duplicate_module( array $input ): array {
+		if ( ! self::can_edit_post( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+
 		return LayoutManager::duplicate_module(
 			(int) $input['post_id'],
 			(string) $input['path'],
@@ -302,23 +340,21 @@ final class Abilities {
 	 * @param array<string, mixed> $input Ability input.
 	 */
 	public static function can_edit_post( array $input ): bool {
-		$post_id = isset( $input['post_id'] ) ? (int) $input['post_id'] : 0;
-
-		return $post_id > 0 && current_user_can( 'edit_post', $post_id );
+		return DelegatedPermissions::can_edit_post( $input );
 	}
 
 	/**
 	 * @param array<string, mixed> $input Ability input.
 	 */
 	public static function can_patch_native_module( array $input ): bool {
-		return self::can_edit_post( $input ) && current_user_can( 'unfiltered_html' );
+		return DelegatedPermissions::can_edit_unfiltered_post( $input );
 	}
 
 	/**
 	 * Check whether the current user may inspect installed Divi modules.
 	 */
 	public static function can_read_modules(): bool {
-		return current_user_can( 'edit_posts' );
+		return DelegatedPermissions::can( 'edit_posts' );
 	}
 
 	/**
