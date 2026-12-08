@@ -44,9 +44,23 @@ final class Abilities {
 			array( self::class, 'can_read_files' ),
 			self::input_schema(
 				array(
-					'path'   => array( 'type' => 'string', 'maxLength' => 512, 'default' => '' ),
-					'offset' => array( 'type' => 'integer', 'minimum' => 0, 'maximum' => 10000, 'default' => 0 ),
-					'limit'  => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 50 ),
+					'path'   => array(
+						'type'      => 'string',
+						'maxLength' => 512,
+						'default'   => '',
+					),
+					'offset' => array(
+						'type'    => 'integer',
+						'minimum' => 0,
+						'maximum' => 10000,
+						'default' => 0,
+					),
+					'limit'  => array(
+						'type'    => 'integer',
+						'minimum' => 1,
+						'maximum' => 100,
+						'default' => 50,
+					),
 				),
 				array()
 			)
@@ -57,7 +71,16 @@ final class Abilities {
 			__( 'Returns safe file metadata and a bounded SHA-256 for permitted uploads; never follows symlinks.', 'mcp-bridge-for-divi-woocommerce' ),
 			array( self::class, 'stat_file' ),
 			array( self::class, 'can_read_files' ),
-			self::input_schema( array( 'path' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 512 ) ), array( 'path' ) )
+			self::input_schema(
+				array(
+					'path' => array(
+						'type'      => 'string',
+						'minLength' => 1,
+						'maxLength' => 512,
+					),
+				),
+				array( 'path' )
+			)
 		);
 		self::register_ability(
 			'fs-read-text',
@@ -67,9 +90,22 @@ final class Abilities {
 			array( self::class, 'can_read_files' ),
 			self::input_schema(
 				array(
-					'path'   => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 512 ),
-					'offset' => array( 'type' => 'integer', 'minimum' => 0, 'default' => 0 ),
-					'length' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => self::MAX_TEXT_CHUNK, 'default' => 16384 ),
+					'path'   => array(
+						'type'      => 'string',
+						'minLength' => 1,
+						'maxLength' => 512,
+					),
+					'offset' => array(
+						'type'    => 'integer',
+						'minimum' => 0,
+						'default' => 0,
+					),
+					'length' => array(
+						'type'    => 'integer',
+						'minimum' => 1,
+						'maximum' => self::MAX_TEXT_CHUNK,
+						'default' => 16384,
+					),
 				),
 				array( 'path' )
 			)
@@ -82,9 +118,22 @@ final class Abilities {
 			array( self::class, 'can_read_files' ),
 			self::input_schema(
 				array(
-					'path'   => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 512 ),
-					'offset' => array( 'type' => 'integer', 'minimum' => 0, 'default' => 0 ),
-					'length' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => self::MAX_BINARY_CHUNK, 'default' => 65536 ),
+					'path'   => array(
+						'type'      => 'string',
+						'minLength' => 1,
+						'maxLength' => 512,
+					),
+					'offset' => array(
+						'type'    => 'integer',
+						'minimum' => 0,
+						'default' => 0,
+					),
+					'length' => array(
+						'type'    => 'integer',
+						'minimum' => 1,
+						'maximum' => self::MAX_BINARY_CHUNK,
+						'default' => 65536,
+					),
 				),
 				array( 'path' )
 			)
@@ -108,11 +157,17 @@ final class Abilities {
 			'category'            => self::CATEGORY,
 			'execute_callback'    => $execute,
 			'permission_callback' => $permission,
-			'output_schema'       => array( 'type' => 'object', 'additionalProperties' => true ),
+			'output_schema'       => array(
+				'type'                 => 'object',
+				'additionalProperties' => true,
+			),
 			'meta'                => array(
 				'public'       => true,
 				'show_in_rest' => false,
-				'mcp'          => array( 'public' => true, 'type' => 'tool' ),
+				'mcp'          => array(
+					'public' => true,
+					'type'   => 'tool',
+				),
 				'annotations'  => array(
 					'readonly'    => true,
 					'destructive' => false,
@@ -139,7 +194,12 @@ final class Abilities {
 			'additionalProperties' => false,
 			'required'             => array_merge( array( 'expected_site_id' ), $required ),
 			'properties'           => array_merge(
-				array( 'expected_site_id' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ) ),
+				array(
+					'expected_site_id' => array(
+						'type'    => 'string',
+						'pattern' => '^[a-f0-9]{64}$',
+					),
+				),
 				$additional
 			),
 		);
@@ -171,15 +231,15 @@ final class Abilities {
 		$root = SafePaths::uploads_root();
 
 		return array(
-			'success'             => true,
-			'site_id'             => SiteIdentity::id(),
-			'root'                => 'uploads',
-			'root_available'      => null !== $root,
-			'read_allowed'        => null !== $root && DelegatedPermissions::can( 'manage_options' ),
-			'write_allowed'       => false,
-			'restricted_to'       => 'local uploads directory inside WordPress root; no symlinks or sensitive paths',
-			'max_file_bytes'      => self::MAX_FILE_BYTES,
-			'max_text_chunk_bytes' => self::MAX_TEXT_CHUNK,
+			'success'                => true,
+			'site_id'                => SiteIdentity::id(),
+			'root'                   => 'uploads',
+			'root_available'         => null !== $root,
+			'read_allowed'           => null !== $root && DelegatedPermissions::can( 'manage_options' ),
+			'write_allowed'          => false,
+			'restricted_to'          => 'local uploads directory inside WordPress root; no symlinks or sensitive paths',
+			'max_file_bytes'         => self::MAX_FILE_BYTES,
+			'max_text_chunk_bytes'   => self::MAX_TEXT_CHUNK,
 			'max_binary_chunk_bytes' => self::MAX_BINARY_CHUNK,
 		);
 	}
@@ -242,9 +302,9 @@ final class Abilities {
 			}
 
 			$entries[] = array(
-				'path'      => $child,
-				'type'      => is_dir( $full ) ? 'directory' : 'file',
-				'size'      => is_file( $full ) ? (int) filesize( $full ) : null,
+				'path' => $child,
+				'type' => is_dir( $full ) ? 'directory' : 'file',
+				'size' => is_file( $full ) ? (int) filesize( $full ) : null,
 			);
 		}
 
@@ -278,6 +338,7 @@ final class Abilities {
 			return self::error( 'filetype_denied' );
 		}
 
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded binary transport and explicit failure handling require PHP file stream primitives.
 		$size = $is_directory ? null : @filesize( $full );
 		if ( false === $size ) {
 			return self::error( 'file_unreadable' );
@@ -287,6 +348,7 @@ final class Abilities {
 			return self::error( 'file_too_large' );
 		}
 
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded binary transport and explicit failure handling require PHP file stream primitives.
 		$sha = $is_directory ? null : @hash_file( 'sha256', $full );
 		if ( ! $is_directory && false === $sha ) {
 			return self::error( 'file_unreadable' );
@@ -341,6 +403,7 @@ final class Abilities {
 			return self::error( 'invalid_path' );
 		}
 
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded binary transport and explicit failure handling require PHP file stream primitives.
 		$size = @filesize( $full );
 		if ( false === $size || $size > self::MAX_FILE_BYTES ) {
 			return self::error( 'file_too_large_or_unreadable' );
@@ -350,24 +413,32 @@ final class Abilities {
 			return self::error( 'offset_out_of_range' );
 		}
 
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded binary transport and explicit failure handling require PHP file stream primitives.
 		$before = @hash_file( 'sha256', $full );
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Bounded binary transport and explicit failure handling require PHP file stream primitives.
 		$handle = @fopen( $full, 'rb' );
 		if ( false === $before || false === $handle ) {
 			return self::error( 'file_unreadable' );
 		}
 
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded binary transport and explicit failure handling require PHP file stream primitives.
 		$original = @stat( $full );
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded binary transport and explicit failure handling require PHP file stream primitives.
 		$opened   = @fstat( $handle );
 		if ( ! is_array( $original ) || ! is_array( $opened ) ||
 			$original['dev'] !== $opened['dev'] || $original['ino'] !== $opened['ino'] ||
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded binary transport and explicit failure handling require PHP file stream primitives.
 			0 !== @fseek( $handle, $offset, SEEK_SET ) ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Bounded binary transport and explicit failure handling require PHP file stream primitives.
 			fclose( $handle );
 			return self::error( 'file_changed' );
 		}
 
 		$data = stream_get_contents( $handle, min( $length, $size - $offset ) );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Bounded binary transport and explicit failure handling require PHP file stream primitives.
 		fclose( $handle );
 
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded binary transport and explicit failure handling require PHP file stream primitives.
 		$after = @hash_file( 'sha256', $full );
 		if ( false === $data || false === $after || ! hash_equals( $before, $after ) ||
 			null === SafePaths::resolve( $relative, 'file' ) ) {
@@ -378,7 +449,7 @@ final class Abilities {
 			return self::error( 'invalid_utf8_chunk' );
 		}
 
-		$next = $offset + strlen( $data );
+		$next   = $offset + strlen( $data );
 		$result = array(
 			'success'      => true,
 			'path'         => $relative,
@@ -395,6 +466,7 @@ final class Abilities {
 			$result['text']     = $data;
 		} else {
 			$result['encoding']    = 'base64';
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Bounded binary transport and explicit failure handling require PHP file stream primitives.
 			$result['data_base64'] = base64_encode( $data );
 		}
 
