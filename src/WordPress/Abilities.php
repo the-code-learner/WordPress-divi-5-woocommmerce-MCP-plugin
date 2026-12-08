@@ -12,6 +12,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\WordPress;
 use CodeLearner\Divi5WooCommerceMCP\Divi\Detector as DiviDetector;
 use CodeLearner\Divi5WooCommerceMCP\Divi\LayoutManager as DiviLayoutManager;
 use CodeLearner\Divi5WooCommerceMCP\Updates\SelfUpdater;
+use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
 use CodeLearner\Divi5WooCommerceMCP\Version;
 use CodeLearner\Divi5WooCommerceMCP\WooCommerce\Detector as WooCommerceDetector;
 
@@ -54,6 +55,31 @@ final class Abilities {
 						'divi_detected'         => array( 'type' => 'boolean' ),
 						'divi_native_authoring' => array( 'type' => 'boolean' ),
 						'woocommerce_detected'  => array( 'type' => 'boolean' ),
+					),
+				),
+				'meta'                => self::mcp_meta( true, false, true ),
+			)
+		);
+
+		wp_register_ability(
+			'divi5-woocommerce-mcp/get-access-profile',
+			array(
+				'label'               => __( 'Describe my WordPress MCP access', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Returns only the capabilities of the WordPress user who authorized this connection, evaluated now; it does not grant capabilities or reveal other users.', 'mcp-bridge-for-divi-woocommerce' ),
+				'category'            => self::CATEGORY,
+				'execute_callback'    => array( self::class, 'get_access_profile' ),
+				'permission_callback' => array( self::class, 'can_get_status' ),
+				'output_schema'       => array(
+					'type'                 => 'object',
+					'additionalProperties' => true,
+					'required'             => array( 'success', 'error_code', 'error_message' ),
+					'properties'           => array(
+						'success'       => array( 'type' => 'boolean' ),
+						'user_id'       => array( 'type' => 'integer' ),
+						'site_url'      => array( 'type' => 'string' ),
+						'capabilities'  => array( 'type' => 'object' ),
+						'error_code'    => array( 'type' => array( 'string', 'null' ) ),
+						'error_message' => array( 'type' => array( 'string', 'null' ) ),
 					),
 				),
 				'meta'                => self::mcp_meta( true, false, true ),
@@ -144,6 +170,10 @@ final class Abilities {
 	 * @return array<string, bool|string>
 	 */
 	public static function get_status(): array {
+		if ( ! self::can_get_status() ) {
+			return DelegatedPermissions::forbidden();
+		}
+
 		return array(
 			'plugin_version'        => Version::NUMBER,
 			'site_url'              => home_url( '/' ),
@@ -162,6 +192,10 @@ final class Abilities {
 	 * @return array<string, bool|string|null>
 	 */
 	public static function get_update_status(): array {
+		if ( ! self::can_get_status() ) {
+			return DelegatedPermissions::forbidden();
+		}
+
 		return SelfUpdater::get_status();
 	}
 
@@ -172,15 +206,35 @@ final class Abilities {
 	 * @return array<string, bool|string|null>
 	 */
 	public static function update_self( array $input ): array {
+		if ( ! self::can_update_self() ) {
+			return array(
+				'from_version'      => Version::NUMBER,
+				'target_version'    => null,
+				'success'           => false,
+				'installed_version' => Version::NUMBER,
+				'error_code'        => 'forbidden',
+				'error_message'     => 'Only a WordPress user allowed to update plugins may update the MCP bridge.',
+			);
+		}
+
 		return SelfUpdater::update_self( $input );
 	}
 
+	/**
+	 * Return the live capabilities of the OAuth-authorizing WordPress user.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function get_access_profile(): array {
+		return DelegatedPermissions::profile();
+	}
+
 	public static function can_get_status(): bool {
-		return current_user_can( 'read' );
+		return DelegatedPermissions::can( 'read' );
 	}
 
 	public static function can_update_self(): bool {
-		return current_user_can( 'update_plugins' );
+		return DelegatedPermissions::can( 'update_plugins' );
 	}
 
 	/**
