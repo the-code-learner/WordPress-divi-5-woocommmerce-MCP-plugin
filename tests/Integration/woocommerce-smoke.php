@@ -14,7 +14,7 @@ function mcp_woo_ci_assert( bool $condition, string $message ): void {
 }
 
 mcp_woo_ci_assert( class_exists( 'WooCommerce' ) && function_exists( 'wc_get_product' ), 'WooCommerce must be installed and active' );
-mcp_woo_ci_assert( current_user_can( 'edit_products' ), 'The CI admin must have product editor permission' );
+mcp_woo_ci_assert( current_user_can( 'manage_woocommerce' ), 'The CI admin must have WooCommerce manager permission' );
 mcp_woo_ci_assert( '1' === getenv( 'TEST_WOOCOMMERCE' ), 'WooCommerce CI must be explicitly enabled' );
 
 $integration_status = \CodeLearner\Divi5WooCommerceMCP\WordPress\Abilities::get_status();
@@ -89,7 +89,7 @@ if ( ! $subscriber ) {
 }
 $subscriber->set_role( 'subscriber' );
 wp_set_current_user( (int) $subscriber->ID );
-mcp_woo_ci_assert( false === WooProductAbilities::can_read_products(), 'Subscriber must not receive product editor capabilities' );
+mcp_woo_ci_assert( false === WooProductAbilities::can_read_products(), 'Subscriber must not receive WooCommerce manager capabilities' );
 $blocked_list = WooProductAbilities::list_products();
 $blocked_get  = WooProductAbilities::get_product( array( 'product_id' => $id ) );
 mcp_woo_ci_assert( false === $blocked_list['success'] && 'forbidden' === $blocked_list['error_code'], 'Direct catalog callback leaked privileged product data' );
