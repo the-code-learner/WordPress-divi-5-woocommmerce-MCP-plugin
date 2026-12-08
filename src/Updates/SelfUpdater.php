@@ -261,7 +261,7 @@ final class SelfUpdater {
 		$messages = array(
 			'no_update_available'     => 'No newer stable release is available.',
 			'invalid_release_version' => 'The detected release version is not an accepted stable/beta version.',
-			'prerelease_not_allowed' => 'Beta updates are disabled by the selected release channel.',
+			'prerelease_not_allowed'   => 'Beta updates are disabled by the selected release channel.',
 			'invalid_plugin_target'   => 'The detected update does not target this plugin.',
 			'invalid_update_source'   => 'The detected update package is not the allowed release asset.',
 		);
