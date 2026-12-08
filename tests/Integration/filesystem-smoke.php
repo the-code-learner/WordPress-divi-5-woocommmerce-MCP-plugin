@@ -6,6 +6,7 @@
  * @package Divi5WooCommerceMCP
  */
 
+use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
 use CodeLearner\Divi5WooCommerceMCP\Filesystem\Abilities as FileAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Security\SiteIdentity;
 
@@ -22,11 +23,16 @@ $site = SiteIdentity::describe();
 $id   = $site['site_id'];
 mcp_fs_assert( is_string( $id ) && 64 === strlen( $id ), 'Site ID is unavailable' );
 
+update_option( Settings::OPTION_FILESYSTEM_READS, false );
+$disabled = FileAbilities::can_read_files( array( 'expected_site_id' => $id ) );
+mcp_fs_assert( ! $disabled, 'Filesystem must be disabled until administrator enables it' );
+update_option( Settings::OPTION_FILESYSTEM_READS, true );
+
 $registered = wp_get_ability( 'divi5-woocommerce-mcp/fs-capabilities' );
 mcp_fs_assert( null !== $registered, 'Filesystem capabilities Ability is missing' );
 $cap = $registered->execute();
 mcp_fs_assert( is_array( $cap ) && true === ( $cap['root_available'] ?? false ), 'Local uploads root not available inside WordPress installation' );
-mcp_fs_assert( true === ( $cap['read_allowed'] ?? false ) && false === ( $cap['write_allowed'] ?? true ), 'Filesystem scope must remain admin read-only' );
+mcp_fs_assert( true === ( $cap['feature_enabled'] ?? false ) && true === ( $cap['read_allowed'] ?? false ) && false === ( $cap['write_allowed'] ?? true ), 'Filesystem scope must remain admin read-only and opt-in' );
 
 $uploads = wp_get_upload_dir();
 $sample  = "MCP disposable file read acceptance\nsecond line\n";
