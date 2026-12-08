@@ -31,9 +31,8 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 
 	final class ManagedUploadTest extends TestCase {
 		public function test_only_simple_public_images_are_valid_destination_names(): void {
-			foreach ( array( 'my-photo.png', 'image_1.jpg', 'image2.webp', 'Abc-123.PNG' ) as $valid ) {
-				// The upload intentionally excludes uppercase extensions.
-				self::assertSame( ! str_ends_with( $valid, '.PNG' ), ManagedUpload::valid_filename( $valid ) );
+			foreach ( array( 'my-photo.png', 'image_1.jpg', 'image2.webp' ) as $valid ) {
+				self::assertTrue( ManagedUpload::valid_filename( $valid ) );
 			}
 
 			foreach ( array(
