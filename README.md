@@ -58,9 +58,11 @@ WordPress Settings > MCP Bridge screen**, using the logged-in WP session and
 nonce. An approved request is single-use, expires after 10 minutes and is
 bound to the user, site and expected plugin version. The additional Abilities
 are `request-self-update-approval`, `get-self-update-approval` and
-`update-self-approved`. The original v1.3.0 `update-self` Ability still
-permits legacy updates without this gate; this is **not a universal
-mandatory-confirmation feature yet**. See
+`update-self-approved`. In this separately stacked M0 hardening branch, **both** `update-self`
+and `update-self-approved` require the same exact one-time approval. This
+changes the v1.3.0 legacy input contract: clients must now supply the exact
+site ID, target version and approval ID. No insecure compatibility bypass
+is retained. See [M0 mandatory update approval](docs/m0-mandatory-update-approval.md). See
 [M0 human approval](docs/m0-human-approval.md).
 
 ## MCP endpoint and OAuth
