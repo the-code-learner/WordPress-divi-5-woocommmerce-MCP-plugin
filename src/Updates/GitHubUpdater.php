@@ -125,7 +125,7 @@ final class GitHubUpdater {
 		}
 
 		$is_beta = false !== strpos( $version, '-beta.' );
-		if ( $is_beta !== ! empty( $release->prerelease ) ) {
+		if ( ( $is_beta && empty( $release->prerelease ) ) || ( ! $is_beta && ! empty( $release->prerelease ) ) ) {
 			return false;
 		}
 
@@ -153,6 +153,7 @@ final class GitHubUpdater {
 	 * Never accept a similarly named ZIP on an attacker-controlled host.
 	 */
 	public static function is_release_asset_url( string $url, string $version = '' ): bool {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- Pure URL validator also used in WordPress-free unit tests.
 		$parsed = parse_url( $url );
 		if ( ! is_array( $parsed ) || 'https' !== ( $parsed['scheme'] ?? null )
 			|| 'github.com' !== ( $parsed['host'] ?? null )
