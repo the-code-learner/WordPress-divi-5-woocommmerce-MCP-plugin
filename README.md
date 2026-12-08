@@ -63,6 +63,17 @@ permits legacy updates without this gate; this is **not a universal
 mandatory-confirmation feature yet**. See
 [M0 human approval](docs/m0-human-approval.md).
 
+## M0 development: persistent, privacy-minimized local audit
+
+The existing MCP audit hook now records strictly allowlisted event metadata
+in a per-site WordPress database table, with a 30-day WP-Cron retention policy,
+administrator-only history in Settings > MCP Bridge, and a read-only
+`audit-list` MCP Ability guarded by the current WordPress user's permissions
+and an exact `expected_site_id`. OAuth credentials, raw operation contents
+and arbitrary error strings are excluded. This does **not** make the audit
+tamper-proof, guarantee that WP-Cron runs on time, or cover all mutations
+yet. See [M0 local audit](docs/m0-local-audit.md).
+
 ## MCP endpoint and OAuth
 
 The OAuth MCP endpoint is:
