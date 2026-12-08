@@ -144,21 +144,21 @@ final class UploadAbilities {
 	private static function chunk_schema(): array {
 		return self::schema(
 			array(
-				'upload_id'     => array(
+				'upload_id'    => array(
 					'type'    => 'string',
 					'pattern' => '^[a-f0-9]{32}$',
 				),
-				'offset'        => array(
+				'offset'       => array(
 					'type'    => 'integer',
 					'minimum' => 0,
 					'maximum' => ManagedUpload::MAX_FILE_BYTES,
 				),
-				'data_base64'   => array(
+				'data_base64'  => array(
 					'type'      => 'string',
 					'minLength' => 4,
 					'maxLength' => 87384,
 				),
-				'chunk_sha256'  => array(
+				'chunk_sha256' => array(
 					'type'    => 'string',
 					'pattern' => '^[a-f0-9]{64}$',
 				),
