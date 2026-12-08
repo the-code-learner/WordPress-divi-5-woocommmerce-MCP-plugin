@@ -33,7 +33,7 @@ final class UpdateApproval {
 	 * @return array<string, mixed>
 	 */
 	public static function request( string $expected_site_id, string $version ): array {
-		if ( ! DelegatedPermissions::can( 'update_plugins' ) || ! SiteIdentity::matches( $expected_site_id ) ) {
+		if ( ! self::can_approve() || ! SiteIdentity::matches( $expected_site_id ) ) {
 			return self::failure( 'forbidden_or_site_mismatch' );
 		}
 
@@ -108,7 +108,7 @@ final class UpdateApproval {
 	 * @return array<string, mixed>
 	 */
 	public static function status( string $request_id ): array {
-		if ( ! DelegatedPermissions::can( 'update_plugins' ) || ! self::valid_id( $request_id ) ) {
+		if ( ! self::can_approve() || ! self::valid_id( $request_id ) ) {
 			return self::failure( 'forbidden_or_invalid_approval' );
 		}
 
@@ -243,7 +243,7 @@ final class UpdateApproval {
 	 * exact expected option value makes consumption an atomic DB operation.
 	 */
 	public static function consume( string $request_id, string $expected_site_id, string $version ): bool {
-		if ( ! DelegatedPermissions::can( 'update_plugins' ) ||
+		if ( ! self::can_approve() ||
 			! SiteIdentity::matches( $expected_site_id ) || ! self::valid_id( $request_id ) ) {
 			return false;
 		}
