@@ -237,7 +237,7 @@ final class Abilities {
 			'site_id'                => SiteIdentity::id(),
 			'root'                   => 'uploads',
 			'root_available'         => null !== $root,
-			'feature_enabled'       => Settings::is_filesystem_reads_enabled(),
+			'feature_enabled'        => Settings::is_filesystem_reads_enabled(),
 			'read_allowed'           => null !== $root && Settings::is_filesystem_reads_enabled() && DelegatedPermissions::can( 'manage_options' ),
 			'write_allowed'          => false,
 			'restricted_to'          => 'local uploads directory inside WordPress root; no symlinks or sensitive paths',
