@@ -22,6 +22,8 @@ final class Settings {
 
 	public const OPTION_ERROR_REPORTING = 'mcp_bridge_error_reporting_enabled';
 
+	public const OPTION_FILESYSTEM_READS = 'mcp_bridge_filesystem_reads_enabled';
+
 	private const PAGE_SLUG = 'mcp-bridge-settings';
 
 	private const OPTION_GROUP = 'mcp_bridge_settings';
@@ -63,6 +65,11 @@ final class Settings {
 			self::OPTION_ERROR_REPORTING,
 			array( self::class, 'sanitize_error_reporting_enabled' )
 		);
+		self::register_boolean_setting(
+			self::OPTION_FILESYSTEM_READS,
+			array( self::class, 'sanitize_filesystem_reads_enabled' ),
+			false
+		);
 
 		add_settings_section(
 			'mcp_bridge_updates',
@@ -85,6 +92,21 @@ final class Settings {
 			array( self::class, 'render_release_channel_field' ),
 			self::PAGE_SLUG,
 			'mcp_bridge_updates'
+		);
+
+		add_settings_section(
+			'mcp_bridge_filesystem',
+			__( 'MCP filesystem', 'mcp-bridge-for-divi-woocommerce' ),
+			array( self::class, 'render_filesystem_section' ),
+			self::PAGE_SLUG
+		);
+
+		add_settings_field(
+			self::OPTION_FILESYSTEM_READS,
+			__( 'Protected filesystem reads', 'mcp-bridge-for-divi-woocommerce' ),
+			array( self::class, 'render_filesystem_reads_field' ),
+			self::PAGE_SLUG,
+			'mcp_bridge_filesystem'
 		);
 
 		add_settings_section(
@@ -151,6 +173,19 @@ final class Settings {
 		return ! empty( $value );
 	}
 
+	/**
+	 * Filesystem access is disabled until the administrator explicitly opts in.
+	 *
+	 * @param mixed $value Submitted option value.
+	 */
+	public static function sanitize_filesystem_reads_enabled( $value ): bool {
+		return ! empty( $value );
+	}
+
+	public static function is_filesystem_reads_enabled(): bool {
+		return (bool) get_option( self::OPTION_FILESYSTEM_READS, false );
+	}
+
 	public static function is_github_updates_enabled(): bool {
 		return (bool) get_option( self::OPTION_GITHUB_UPDATES, true );
 	}
@@ -170,6 +205,24 @@ final class Settings {
 			'mcp-bridge-for-divi-woocommerce'
 		);
 		echo '</p>';
+	}
+
+	public static function render_filesystem_section(): void {
+		echo '<p>';
+		esc_html_e(
+			'File inspection via MCP is off by default. When enabled, the reader is limited to safe local uploads and still requires WordPress administrator capability and an exact site ID.',
+			'mcp-bridge-for-divi-woocommerce'
+		);
+		echo '</p>';
+	}
+
+	public static function render_filesystem_reads_field(): void {
+		self::render_checkbox(
+			self::OPTION_FILESYSTEM_READS,
+			self::is_filesystem_reads_enabled(),
+			__( 'Enable read-only MCP inspection of permitted local uploads.', 'mcp-bridge-for-divi-woocommerce' ),
+			__( 'Disabled by default. Does not allow upload, file changes or reading WordPress Core, plugins or secrets.', 'mcp-bridge-for-divi-woocommerce' )
+		);
 	}
 
 	public static function render_privacy_section(): void {
@@ -243,13 +296,13 @@ final class Settings {
 	/**
 	 * @param callable $sanitize_callback Sanitization callback.
 	 */
-	private static function register_boolean_setting( string $option, callable $sanitize_callback ): void {
+	private static function register_boolean_setting( string $option, callable $sanitize_callback, bool $default = true ): void {
 		register_setting(
 			self::OPTION_GROUP,
 			$option,
 			array(
 				'type'              => 'boolean',
-				'default'           => true,
+				'default'           => $default,
 				'sanitize_callback' => $sanitize_callback,
 			)
 		);
