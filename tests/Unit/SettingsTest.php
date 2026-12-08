@@ -24,6 +24,13 @@ final class SettingsTest extends TestCase {
 		self::assertFalse( Settings::sanitize_github_updates_enabled( null ) );
 	}
 
+	public function test_filesystem_access_requires_explicit_opt_in(): void {
+		self::assertSame( 'mcp_bridge_filesystem_reads_enabled', Settings::OPTION_FILESYSTEM_READS );
+		self::assertFalse( Settings::sanitize_filesystem_reads_enabled( '0' ) );
+		self::assertFalse( Settings::sanitize_filesystem_reads_enabled( null ) );
+		self::assertTrue( Settings::sanitize_filesystem_reads_enabled( '1' ) );
+	}
+
 	public function test_release_channel_is_stable_by_default_and_opt_in_for_latest_beta(): void {
 		self::assertSame( 'stable', Settings::sanitize_release_channel( '' ) );
 		self::assertSame( 'stable', Settings::sanitize_release_channel( 'beta' ) );
