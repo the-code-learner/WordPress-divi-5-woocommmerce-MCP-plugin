@@ -11,6 +11,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Updates;
 
 use CodeLearner\Divi5WooCommerceMCP\Audit\Logger;
 use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
+use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
 use CodeLearner\Divi5WooCommerceMCP\Version;
 
 final class SelfUpdater {
@@ -72,6 +73,10 @@ final class SelfUpdater {
 	 */
 	public static function update_self( array $input ): array {
 		$from_version = Version::NUMBER;
+
+		if ( ! DelegatedPermissions::can( 'update_plugins' ) ) {
+			return self::failure( $from_version, null, 'forbidden', 'The current WordPress user cannot update plugins.' );
+		}
 		$expected     = isset( $input['expected_version'] ) && is_string( $input['expected_version'] )
 			? trim( $input['expected_version'] )
 			: '';
