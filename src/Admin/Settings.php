@@ -24,6 +24,8 @@ final class Settings {
 
 	public const OPTION_FILESYSTEM_READS = 'mcp_bridge_filesystem_reads_enabled';
 
+	public const OPTION_FILESYSTEM_UPLOADS = 'mcp_bridge_filesystem_uploads_enabled';
+
 	private const PAGE_SLUG = 'mcp-bridge-settings';
 
 	private const OPTION_GROUP = 'mcp_bridge_settings';
@@ -70,6 +72,11 @@ final class Settings {
 			array( self::class, 'sanitize_filesystem_reads_enabled' ),
 			false
 		);
+		self::register_boolean_setting(
+			self::OPTION_FILESYSTEM_UPLOADS,
+			array( self::class, 'sanitize_filesystem_uploads_enabled' ),
+			false
+		);
 
 		add_settings_section(
 			'mcp_bridge_updates',
@@ -105,6 +112,13 @@ final class Settings {
 			self::OPTION_FILESYSTEM_READS,
 			__( 'Protected filesystem reads', 'mcp-bridge-for-divi-woocommerce' ),
 			array( self::class, 'render_filesystem_reads_field' ),
+			self::PAGE_SLUG,
+			'mcp_bridge_filesystem'
+		);
+		add_settings_field(
+			self::OPTION_FILESYSTEM_UPLOADS,
+			__( 'Managed media uploads (experimental)', 'mcp-bridge-for-divi-woocommerce' ),
+			array( self::class, 'render_filesystem_uploads_field' ),
 			self::PAGE_SLUG,
 			'mcp_bridge_filesystem'
 		);
@@ -186,6 +200,19 @@ final class Settings {
 		return (bool) get_option( self::OPTION_FILESYSTEM_READS, false );
 	}
 
+	/**
+	 * Explicit opt-in; enabling reads does not enable writes.
+	 *
+	 * @param mixed $value Submitted option value.
+	 */
+	public static function sanitize_filesystem_uploads_enabled( $value ): bool {
+		return ! empty( $value );
+	}
+
+	public static function is_filesystem_uploads_enabled(): bool {
+		return (bool) get_option( self::OPTION_FILESYSTEM_UPLOADS, false );
+	}
+
 	public static function is_github_updates_enabled(): bool {
 		return (bool) get_option( self::OPTION_GITHUB_UPDATES, true );
 	}
@@ -222,6 +249,15 @@ final class Settings {
 			self::is_filesystem_reads_enabled(),
 			__( 'Enable read-only MCP inspection of permitted local uploads.', 'mcp-bridge-for-divi-woocommerce' ),
 			__( 'Disabled by default. Does not allow upload, file changes or reading WordPress Core, plugins or secrets.', 'mcp-bridge-for-divi-woocommerce' )
+		);
+	}
+
+	public static function render_filesystem_uploads_field(): void {
+		self::render_checkbox(
+			self::OPTION_FILESYSTEM_UPLOADS,
+			self::is_filesystem_uploads_enabled(),
+			__( 'Enable experimental MCP uploads of new public PNG/JPEG/WebP files to a dedicated directory.', 'mcp-bridge-for-divi-woocommerce' ),
+			__( 'OFF by default and independent from read-only inspection. Administrator + upload_files and exact site fingerprint required. No file overwrite or code upload. Experimental: enable only on a test site.', 'mcp-bridge-for-divi-woocommerce' )
 		);
 	}
 

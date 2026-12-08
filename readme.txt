@@ -20,6 +20,8 @@ On the development branch after v1.3.0, delegated access permissions are re-eval
 
 The development-only M1 filesystem reader exposes fs-capabilities, fs-list, fs-stat, fs-read-text and fs-read-chunk for protected local uploads under the WordPress root. File reads are disabled by default; enabling them in Settings > MCP Bridge still requires administrator manage_options and an exact site ID; they are bounded, read-only and disallow secrets, code, symlinks and unapproved file types. There is no remote upload, file write, universal filesystem access or deployment in this branch. See docs/m1-protected-filesystem-reader.md.
 
+M1 experimental development: an OFF-by-default administrator setting enables four new site-bound managed image upload MCP tools (start, chunk, commit, abort), with role checks, exact site identity, strict Base64 SHA-256 chunks and no-overwrite publication to a public uploads subdirectory. Files are not registered automatically as WordPress Media Library attachments. This feature must only ship in a tested beta release; the stable v1.3.0 is unchanged. See docs/m1-managed-media-upload.md.
+
 Version 1.3.0 introduces admin-selectable GitHub release channels: stable-only (default) or latest release including beta builds. Both the WordPress updater and MCP update Abilities honor the selected channel, reject unrelated release assets, and require an exact expected version for upgrades. The get-status MCP Ability now reports the connected WordPress site URL, hostname, WordPress installation URL and MCP OAuth endpoint. WooCommerce product catalog read Abilities (list/get) are permission-gated with manage_woocommerce; real Divi 5 and WooCommerce CI runs verify native layouts and product reads before and after the disposable WordPress 7.2 upgrade.
 
 Version 1.2.0 adds a read-only `divi-screenshot` ability for real frontend pixels at arbitrary viewport widths. The plugin does not reconstruct screenshots from server-side HTML, DOM parsing, GD, Imagick, or PDF layout and does not bundle Playwright, Puppeteer, Node.js, Chromium, JavaScript browser automation, or a screenshot SaaS. A successful capture requires a hosting-specific renderer implementing `ScreenshotEngineInterface`; otherwise the ability returns `render_engine_unavailable`.
@@ -47,6 +49,8 @@ The plugin exposes bridge abilities through the WordPress MCP Adapter gateway, i
 * `divi5-woocommerce-mcp/fs-capabilities` - discover whether local uploads are available for safe, read-only file inspection.
 * `divi5-woocommerce-mcp/fs-list` / `fs-stat` - list and inspect permitted files in the local uploads directory.
 * `divi5-woocommerce-mcp/fs-read-text` / `fs-read-chunk` - bounded UTF-8 and Base64 reads for permitted uploads.
+* `divi5-woocommerce-mcp/fs-upload-start` / `fs-upload-chunk` - opt-in bounded image upload session and SHA-256-verified Base64 chunk transport.
+* `divi5-woocommerce-mcp/fs-upload-commit` / `fs-upload-abort` - atomic no-overwrite image finalization or uncommitted staging cancellation.
 * `divi5-woocommerce-mcp/site-describe` - discover the current WordPress site fingerprint and configured hosts without claiming unverified domain aliases.
 * `divi5-woocommerce-mcp/get-status` - connected site URL/host and MCP endpoint, plugin version, Divi, native authoring, and WooCommerce status.
 * `divi5-woocommerce-mcp/get-access-profile` - read-only inventory of the currently authorized WordPress user's actual capabilities, refreshed on each call.
