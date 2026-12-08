@@ -46,7 +46,7 @@ $catalog = RuntimeModuleRegistry::catalog();
 mcp_ci_assert(!empty($catalog['success']), 'Runtime catalog discovery failed');
 $names = array_column((array) ($catalog['modules'] ?? array()), 'name');
 $registered_divi = array_filter(
-    array_keys(\\WP_Block_Type_Registry::get_instance()->get_all_registered()),
+    array_keys(\WP_Block_Type_Registry::get_instance()->get_all_registered()),
     static function (string $name): bool { return 0 === strpos($name, 'divi/'); }
 );
 $metadata_only = array_filter((array) ($catalog['modules'] ?? array()), static function (array $module): bool {
