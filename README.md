@@ -50,6 +50,15 @@ and rejects mismatches before update work; new dangerous operations will
 require it. This work has **not** been released or installed on a live site.
 See [M0 site identity](docs/m0-site-identity.md).
 
+## M3 development: safe WordPress post/page draft workflows
+
+Four site-bound MCP Abilities enable listing, reading, creating and
+replacing **unpublished drafts only**, with live WordPress user capabilities,
+per-post permissions, bounded content and a last-read ETag preflight for
+stale edits. They do **not** publish, delete, trash, update custom post
+types or edit WooCommerce orders. The ETag guard is not a transactional
+lock. See [M3 WordPress drafts](docs/m3-wordpress-drafts.md).
+
 ## MCP endpoint and OAuth
 
 The OAuth MCP endpoint is:
