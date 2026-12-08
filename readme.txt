@@ -20,6 +20,8 @@ On the development branch after v1.3.0, delegated access permissions are re-eval
 
 M3 development includes wp-list-drafts, wp-read-draft, wp-create-draft and wp-update-draft for unpublished posts/pages only, always constrained by live WordPress user capabilities and an exact site ID. Draft replacement includes last-read ETag conflict checks but not a DB transaction. It does not publish/delete drafts, alter custom post types or modify WooCommerce orders. Not yet released or deployed. See docs/m3-wordpress-drafts.md.
 
+M3 native revision development adds wp-list-draft-revisions, wp-read-draft-revision, wp-preview-draft-restore and wp-restore-draft-revision. They only inspect or restore existing non-autosave WordPress revisions for an editable, unpublished post/page on the exact WordPress site. Restore changes only the draft title/body, with two ETag preflight guards; never publishes or deletes a post. The ETags do not provide an atomic concurrency lock. See docs/m3-draft-revisions.md.
+
 Version 1.3.0 introduces admin-selectable GitHub release channels: stable-only (default) or latest release including beta builds. Both the WordPress updater and MCP update Abilities honor the selected channel, reject unrelated release assets, and require an exact expected version for upgrades. The get-status MCP Ability now reports the connected WordPress site URL, hostname, WordPress installation URL and MCP OAuth endpoint. WooCommerce product catalog read Abilities (list/get) are permission-gated with manage_woocommerce; real Divi 5 and WooCommerce CI runs verify native layouts and product reads before and after the disposable WordPress 7.2 upgrade.
 
 Version 1.2.0 adds a read-only `divi-screenshot` ability for real frontend pixels at arbitrary viewport widths. The plugin does not reconstruct screenshots from server-side HTML, DOM parsing, GD, Imagick, or PDF layout and does not bundle Playwright, Puppeteer, Node.js, Chromium, JavaScript browser automation, or a screenshot SaaS. A successful capture requires a hosting-specific renderer implementing `ScreenshotEngineInterface`; otherwise the ability returns `render_engine_unavailable`.
@@ -46,6 +48,8 @@ The plugin exposes bridge abilities through the WordPress MCP Adapter gateway, i
 
 * `divi5-woocommerce-mcp/wp-list-drafts` / `wp-read-draft` - discover and read editable unpublished drafts.
 * `divi5-woocommerce-mcp/wp-create-draft` / `wp-update-draft` - create or replace post/page drafts with live permissions and a stale-edit guard.
+* `divi5-woocommerce-mcp/wp-list-draft-revisions` / `wp-read-draft-revision` - discover and read bounded native revision history.
+* `divi5-woocommerce-mcp/wp-preview-draft-restore` / `wp-restore-draft-revision` - preview and restore draft contents using current/revision ETags and live permission checks.
 * `divi5-woocommerce-mcp/site-describe` - discover the current WordPress site fingerprint and configured hosts without claiming unverified domain aliases.
 * `divi5-woocommerce-mcp/get-status` - connected site URL/host and MCP endpoint, plugin version, Divi, native authoring, and WooCommerce status.
 * `divi5-woocommerce-mcp/get-access-profile` - read-only inventory of the currently authorized WordPress user's actual capabilities, refreshed on each call.
