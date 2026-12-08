@@ -193,11 +193,11 @@ jobs:
         run: |
           set -Eeuo pipefail
           # Fresh named Docker volumes can be root-owned; the non-root WP-CLI
-          # process needs a writable uploads directory to create fixtures.
+          # process (a different Unix UID from Apache) needs to create fixtures.\n          # World-writable only on this disposable Docker volume, never on a site.
           # This runs exclusively on the disposable CI WordPress volume.
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps \
             -u 0 --entrypoint sh cli -c \
-            'mkdir -p /var/www/html/wp-content/uploads && chown -R 33:33 /var/www/html/wp-content/uploads && chmod 0755 /var/www/html/wp-content/uploads'
+            'mkdir -p /var/www/html/wp-content/uploads && chmod 0777 /var/www/html/wp-content/uploads'
 
       - name: Check WooCommerce product Abilities and authorization
         run: |
