@@ -61,6 +61,18 @@ transport uses bounded Base64 chunks with checksums. There is no filesystem
 write, upload, signed URL or arbitrary root access yet. See the
 [M1 reader contract](docs/m1-protected-filesystem-reader.md).
 
+## M1 experimental: managed public image upload (beta-only)
+
+Four opt-in site-bound MCP Abilities enable 15-minute Base64 chunk sessions for
+**new PNG/JPEG/WebP files up to 4 MiB** in a dedicated local uploads folder.
+Every call checks the current administrator's WordPress permissions, an exact
+site fingerprint and a separate **OFF-by-default** media upload setting.
+Exact chunk offsets and SHA-256 integrity are enforced; completed files
+are created without overwriting existing names. This is public media
+storage, not arbitrary filesystem access or a WordPress Media Library
+attachment. **No stable release of this unfinished feature is permitted.**
+See [M1 managed uploads](docs/m1-managed-media-upload.md).
+
 ## MCP endpoint and OAuth
 
 The OAuth MCP endpoint is:
