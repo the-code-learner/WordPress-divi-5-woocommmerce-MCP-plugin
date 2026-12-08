@@ -38,8 +38,31 @@ L'inventario dovrà essere ri-generabile automaticamente: codice, capacità dich
 - **ID-02** site fingerprint stabile derivato da identificatore sito persistente, NON solo dal dominio o dal titolo; restituito come site_id.
 - **ID-03** discovery degli alias soltanto quando verificati via WordPress/hosting; distinguere configured_url, request_host e canonical_url, mai dichiarare due URL identici per semplice somiglianza.
 - **ID-04** expected_site_id e target_resource_id richiesti per operazioni ad alto rischio, con rifiuto se la destinazione differisce dall'ultima verifica.
-- **ID-05** OAuth 2.1 / PKCE e client identity, verifica capability WordPress per ogni Ability e per ogni oggetto, scope per client, revoca, scadenze.
-- **ID-06** roles di accesso MCP configurabili: observer, editor, shop-manager, site-operator, system-maintainer. Nessuna escalation implicita tra ruoli.
+- **ID-05** OAuth 2.1/PKCE deve associare la sessione/token MCP all'ID dell'utente WordPress che autorizza la connessione, al client e al sito. Le operazioni girano nel contesto dell'utente delegante, mai in un account amministratore condiviso.
+- **ID-06** I permessi MCP **ereditano sempre le capabilities effettive dell'utente WordPress autorizzante**. Scope del client, policy del sito, policy delle directory e limiti del server possono solo restringere, non ampliare l'accesso. Profili MCP come observer o site-operator sono preset restrittivi, NON nuovi ruoli che concedono privilegi WordPress.
+
+### 2.1 Autorizzazione delegata per utente WordPress (P0 vincolante)
+
+Regola formale: **Permesso effettivo = utente WordPress autenticato ∩ capability sulla risorsa ∩ scope del client MCP ∩ policy del sito/directory ∩ limiti runtime/hosting**.
+
+- L'OAuth risolve l'utente WordPress che ha concesso accesso. Non utilizzare un service account amministratore o l'utente ID 1 come fallback. Ogni sessione mantiene client_id, user_id, site_id, grant e relativa revoca.
+- Autorizzare usando capabilities WordPress (anche per oggetto specifico), non solo il nome del ruolo: current_user_can('edit_post', post_id), manage_woocommerce, upload_files, install_plugins, update_plugins, update_core. Per multisite applicare capabilities del sito/rete corretti.
+- Ricontrollare **ad ogni richiesta**, anche nelle callback PHP e non solo nel permission_callback. Revoca token, eliminazione utente o cambio ruolo devono bloccare le operazioni successive anche se il client è già connesso.
+- Consentire all'amministratore di collegare un client in modalità read-only; non è possibile che un editor conceda al client privilegi di installazione plugin che l'editor non possiede.
+- Verificare anche la proprietà dell'oggetto (post di altri autori, pagine, file in directory riservate, dati WooCommerce) oltre alla capability generale.
+- Una capability amministrativa non sostituisce la conferma esplicita per azioni distruttive o ad alto rischio (Core update, uninstall, cambi account/ruoli, file eseguibili, rimborsi).
+- Esporre una Ability user-capabilities o permissions-describe con user_id e display name minimizzati, site_id, capability matrix e motivazioni delle restrizioni. Non pubblicare dati privati di altri utenti.
+- Consentire connessioni distinte sullo stesso sito con token e scope indipendenti; mantenere audit per client, utente WordPress, sito, risorsa e azione senza memorizzare segreti.
+
+| Ruolo WP (indicativo) | Operazioni MCP possibili con le effettive capabilities | Operazioni non consentite senza ulteriori permessi |
+| --- | --- | --- |
+| Subscriber | Lettura dello stato e delle risorse consentite | Installazioni, file privilegiati, scritture Divi, ordini |
+| Author / Editor | Contenuti e layout Divi modificabili dall'utente, media con upload_files | Core/theme/plugin updates, accesso a segreti |
+| Shop Manager | Prodotti/stock/ordini secondo capabilities WooCommerce | Core updates, installazioni plugin senza capability aggiuntiva |
+| Administrator | Contenuti, sito e operations per cui possiede capabilities WP | Scritture PHP o lettura segreti indiscriminate: richiedono workflow/policy separati |
+
+**Acceptance P0:** testare subscriber, editor, shop manager, admin, custom role e multisite; due connessioni distinte; revoca, retrocessione utente dopo consenso, chiamata diretta alle callback, cross-site, risorsa altrui, admin con client read-only; ogni operazione non autorizzata deve essere negata dal server.
+
 - **ID-07** audit trail con actor, client, site_id, action, risorsa, versione prima/dopo, checksum, esito e correlation ID senza salvare segreti; retention configurabile.
 - **ID-08** confirmation token monouso, breve durata e legato a richiesta/diff/versione/utente per cancellazioni, import di codice, aggiornamenti Core e cambio configurazione rete.
 - **ID-09** rate limit, quota per risorsa e sessione, locking, rollback/backup e modalità manutenzione; errori privi di credenziali/stack trace.
@@ -153,7 +176,7 @@ Proposta: mantenere il namespace storico divi5-woocommerce-mcp per compatibilit�
 - resource ID stabile, expected_site_id, optional dry_run, idempotency_key, expected_revision/hash;
 - stato machine-readable (success, code, message, retryable, operation_id, rollback_available) e zero credenziali;
 - capability WordPress verificata **sia** in permission_callback **sia** nel percorso esecutivo;
-- policy per client/utente/site e richiesta di conferma dove necessario;
+- identità OAuth dell'utente WordPress delegante, capabilities per risorsa rivalutate ad ogni chiamata, scope client e policy sito/directory come restrizioni addizionali, conferma dove necessario;
 - progress e cancellazione per task lunghi, log e recovery;
 - limiti di richiesta/risposta e paginazione per evitare saturazione dei modelli.
 
