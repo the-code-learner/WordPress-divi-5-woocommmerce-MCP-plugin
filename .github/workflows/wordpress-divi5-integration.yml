@@ -1,7 +1,7 @@
 name: WordPress and Divi 5 integration (ephemeral)
 
-# Pull requests never receive secrets or install Divi. Trusted upstream main pushes
-# can exercise the pinned public release without repository secrets.
+# Pull requests run real Divi smoke without secrets using the SHA256-pinned public release.
+# Trusted upstream main pushes use the same public fixture, never private secrets.
 on:
   push:
     branches:
@@ -14,7 +14,7 @@ on:
       - 'divi-5-woocommerce-mcp.php'
       - 'composer.json'
       - 'composer.lock'
-  # Secret-free smoke checks for PRs; forks never receive Elegant Themes credentials.
+  # Secret-free real-Divi smoke checks for PRs; forks never receive Elegant Themes credentials.
   pull_request:
     paths:
       - '.github/ci/wordpress-divi5-compose.yml'
@@ -46,7 +46,7 @@ jobs:
     timeout-minutes: 25
     env:
       DIVI_THEME_DIR: /tmp/mcp-divi-ci/Divi
-      TEST_DIVI: ${{ github.repository == 'the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.with_divi)) && '1' || '0' }}
+      TEST_DIVI: ${{ github.event_name == 'pull_request' || (github.repository == 'the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.with_divi))) && '1' || '0' }}
 
     steps:
       - name: Checkout trusted default branch
