@@ -34,7 +34,9 @@ foreach (array(
 }
 echo 'PASS WordPress 6.9+ and MCP Abilities API registration' . PHP_EOL;
 
-if ('1' !== getenv('TEST_DIVI')) {
+$test_divi = getenv('TEST_DIVI');
+mcp_ci_assert(in_array($test_divi, array('0', '1'), true), 'Invalid TEST_DIVI mode; expected literal 0 or 1, got ' . var_export($test_divi, true));
+if ('0' === $test_divi) {
     echo 'SKIP Native Divi tests: with_divi was false' . PHP_EOL;
     return;
 }
