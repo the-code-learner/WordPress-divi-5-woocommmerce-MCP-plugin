@@ -47,6 +47,10 @@ that both direct callbacks and the WordPress Ability reject a subscriber.
 After upgrading WordPress to 7.2 the suite runs again against the same
 fixtures.
 
+The disposable WordPress and WP-CLI containers mount `.github/ci/php-memory.ini`
+with a PHP memory limit of 512 MiB to accommodate Divi and WooCommerce in the
+same process; this configuration is never included in the distributable plugin.
+
 Both Abilities require WooCommerce's `manage_woocommerce` capability, are strictly
 read-only and intentionally exclude orders, customers, checkout and payment
 data. They return a stable, bounded set of product properties rather than raw
