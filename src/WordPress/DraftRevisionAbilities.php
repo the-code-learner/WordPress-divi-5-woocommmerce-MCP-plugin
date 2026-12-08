@@ -456,8 +456,8 @@ final class DraftRevisionAbilities {
 				'type'    => 'string',
 				'pattern' => '^[a-f0-9]{64}$',
 			);
-			$required[]                            = 'expected_etag';
-			$required[]                            = 'expected_revision_etag';
+			$required[]                           = 'expected_etag';
+			$required[]                           = 'expected_revision_etag';
 		}
 
 		return array(
