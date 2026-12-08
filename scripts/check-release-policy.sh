@@ -33,7 +33,7 @@ fi
 if ! beta_tags="$(
   gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
     --paginate \
-    --jq '.[] | select(.prerelease == true and .draft == false) | .tag_name'
+    --jq '.[] | select(.prerelease == true and .draft == false and (any(.assets[]?; .name == "mcp-bridge-for-divi-woocommerce.zip"))) | .tag_name'
 )"; then
   echo '::error::Could not independently verify prior GitHub beta releases.' >&2
   exit 1
