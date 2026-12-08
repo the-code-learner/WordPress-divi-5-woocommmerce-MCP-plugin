@@ -185,7 +185,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           compose=(docker compose -f .github/ci/wordpress-divi5-compose.yml)
-          "${compose[@]}" run --rm --no-deps cli plugin install woocommerce --version=11.3.1 --activate
+          "${compose[@]}" run --rm --no-deps -u 0 cli --allow-root plugin install woocommerce --version=11.3.1 --activate
           "${compose[@]}" run --rm --no-deps cli plugin is-active woocommerce
 
       - name: Check WooCommerce product Abilities and authorization
