@@ -38,15 +38,19 @@ final class Abilities {
 			'divi5-woocommerce-mcp/get-status',
 			array(
 				'label'               => __( 'Get integration status', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Returns plugin, Divi 5, native Divi authoring, and WooCommerce detection status without modifying the site.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Returns the connected WordPress site URL, host, MCP endpoint, plugin version, Divi 5 and WooCommerce status without modifying the site.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'get_status' ),
 				'permission_callback' => array( self::class, 'can_get_status' ),
 				'output_schema'       => array(
 					'type'       => 'object',
-					'required'   => array( 'plugin_version', 'divi_detected', 'divi_native_authoring', 'woocommerce_detected' ),
+					'required'   => array( 'plugin_version', 'site_url', 'site_host', 'wordpress_url', 'mcp_endpoint', 'divi_detected', 'divi_native_authoring', 'woocommerce_detected' ),
 					'properties' => array(
 						'plugin_version'        => array( 'type' => 'string' ),
+						'site_url'              => array( 'type' => 'string' ),
+						'site_host'             => array( 'type' => 'string' ),
+						'wordpress_url'         => array( 'type' => 'string' ),
+						'mcp_endpoint'          => array( 'type' => 'string' ),
 						'divi_detected'         => array( 'type' => 'boolean' ),
 						'divi_native_authoring' => array( 'type' => 'boolean' ),
 						'woocommerce_detected'  => array( 'type' => 'boolean' ),
@@ -60,7 +64,7 @@ final class Abilities {
 			'divi5-woocommerce-mcp/get-update-status',
 			array(
 				'label'               => __( 'Get plugin update status', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Forces a fresh check of the stable GitHub release channel and reports update status for this plugin only.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Checks the configured stable-only or latest-including-beta GitHub release channel for this plugin only.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'get_update_status' ),
 				'permission_callback' => array( self::class, 'can_get_status' ),
@@ -93,7 +97,7 @@ final class Abilities {
 			'divi5-woocommerce-mcp/update-self',
 			array(
 				'label'               => __( 'Update this plugin', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Updates only this plugin to the exact stable GitHub release version supplied as expected_version.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Updates only this plugin to the selected channel stable or beta GitHub release specified exactly by expected_version.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'update_self' ),
 				'permission_callback' => array( self::class, 'can_update_self' ),
@@ -104,7 +108,104 @@ final class Abilities {
 					'properties'           => array(
 						'expected_version' => array(
 							'type'      => 'string',
-							'pattern'   => '^\\d+\\.\\d+\\.\\d+$',
+							'pattern'   => '^\\d+\\.\\d+\\.\\d+(?:-beta\\.[1-9]\\d*)?
+							'minLength' => 5,
+							'maxLength' => 32,
+						),
+					),
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'required'   => array(
+						'from_version',
+						'target_version',
+						'success',
+						'installed_version',
+						'error_code',
+						'error_message',
+					),
+					'properties' => array(
+						'from_version'      => array( 'type' => 'string' ),
+						'target_version'    => array( 'type' => array( 'string', 'null' ) ),
+						'success'           => array( 'type' => 'boolean' ),
+						'installed_version' => array( 'type' => 'string' ),
+						'error_code'        => array( 'type' => array( 'string', 'null' ) ),
+						'error_message'     => array( 'type' => array( 'string', 'null' ) ),
+					),
+				),
+				'meta'                => self::mcp_meta( false, true, false ),
+			)
+		);
+	}
+
+	/**
+	 * Return current integration status.
+	 *
+	 * @return array<string, bool|string>
+	 */
+	public static function get_status(): array {
+		return array(
+			'plugin_version'        => Version::NUMBER,
+			'site_url'              => home_url( '/' ),
+			'site_host'             => (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ),
+			'wordpress_url'         => site_url( '/' ),
+			'mcp_endpoint'          => rest_url( 'mcp/mcp-oauth-server' ),
+			'divi_detected'         => DiviDetector::is_available(),
+			'divi_native_authoring' => DiviLayoutManager::is_native_authoring_available(),
+			'woocommerce_detected'  => WooCommerceDetector::is_available(),
+		);
+	}
+
+	/**
+	 * Return a freshly checked update status for this plugin.
+	 *
+	 * @return array<string, bool|string|null>
+	 */
+	public static function get_update_status(): array {
+		return SelfUpdater::get_status();
+	}
+
+	/**
+	 * Update only this plugin to the requested available version.
+	 *
+	 * @param array<string, mixed> $input Ability input.
+	 * @return array<string, bool|string|null>
+	 */
+	public static function update_self( array $input ): array {
+		return SelfUpdater::update_self( $input );
+	}
+
+	public static function can_get_status(): bool {
+		return current_user_can( 'read' );
+	}
+
+	public static function can_update_self(): bool {
+		return current_user_can( 'update_plugins' );
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	private static function mcp_meta( bool $is_readonly, bool $destructive, bool $idempotent ): array {
+		return array(
+			'public'       => true,
+			'show_in_rest' => false,
+			'mcp'          => array(
+				'public' => true,
+				'type'   => 'tool',
+			),
+			'annotations'  => array(
+				'readonly'    => $is_readonly,
+				'destructive' => $destructive,
+				'idempotent'  => $idempotent,
+			),
+		);
+	}
+
+	private function __construct() {
+	}
+}
+,
 							'minLength' => 5,
 							'maxLength' => 32,
 						),
