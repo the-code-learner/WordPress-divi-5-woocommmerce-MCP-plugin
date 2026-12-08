@@ -47,9 +47,10 @@ operation.
 **The original \`update-self\` Ability is still callable by users who hold
 \`update_plugins\`, without this new approval flow.** This is intentional
 legacy v1.3.0 compatibility, NOT full enforcement of mandatory confirmation
-for all update calls. M0 should not be declared finished until the legacy
-path is migrated/retired or explicitly restricted by an administrator policy
-with regression tests.
+for all update calls. The separately stacked [mandatory-approval hardening](m0-mandatory-update-approval.md)
+PR migrates that legacy path to a central approval precondition. Only
+this combined stack closes the bypass, and it introduces a breaking input
+contract for v1.3.0 clients; this base PR still has the old behavior.
 
 The approval is bound to the consenting WordPress user and site. Binding
 to a specific **OAuth client_id** requires the upstream client/grant
