@@ -15,9 +15,14 @@ All new tools are in the existing `divi5-woocommerce-mcp/` namespace:
 | `fs-read-text` | UTF-8 chunks up to 64 KiB, byte offsets and checksums | Same |
 | `fs-read-chunk` | Base64 media chunks up to 256 KiB, offsets and checksums | Same |
 
+The filesystem feature flag is **disabled by default**. An administrator
+must enable **Settings > MCP Bridge > Protected filesystem reads** before
+any file read can succeed. Disabling it takes effect on the next request,
+including direct execute callbacks.
+
 Use `site-describe` to obtain the target `site_id`. Every filesystem read
-requires `expected_site_id` in JSON Schema and checks the same site ID
-and `manage_options` in the execute callback. Passing a valid ID is **not**
+requires `expected_site_id` in JSON Schema and checks the same site ID,
+`manage_options` and the live opt-in flag in the execute callback. Passing a valid ID is **not**
 sufficient: WordPress user permissions are independently checked each time.
 
 ### Conservative file policy
