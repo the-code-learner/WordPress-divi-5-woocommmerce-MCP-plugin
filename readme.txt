@@ -14,6 +14,8 @@ Secure MCP access for WordPress with runtime-driven Divi 5 authoring, OAuth, rep
 
 MCP Bridge for Divi 5 and WooCommerce builds on the WordPress Abilities API and the official WordPress MCP Adapter.
 
+On the development branch, `site-describe` returns a persistent site fingerprint, configured WordPress/MCP URLs and an explicit unverified-alias status. get-status and get-access-profile include site_id; update-self optionally accepts expected_site_id and denies a mismatched destination. These changes are not in the v1.3.0 packaged release. See docs/m0-site-identity.md.
+
 On the development branch after v1.3.0, delegated access permissions are re-evaluated for the authenticated WordPress user on each MCP Ability call and on direct callbacks. The read-only `get-access-profile` Ability reports that current user's WordPress capabilities without granting privileges. Per-client fine-grained OAuth scopes and approval workflows are future work (see `docs/delegated-wordpress-authorization.md`).
 
 Version 1.3.0 introduces admin-selectable GitHub release channels: stable-only (default) or latest release including beta builds. Both the WordPress updater and MCP update Abilities honor the selected channel, reject unrelated release assets, and require an exact expected version for upgrades. The get-status MCP Ability now reports the connected WordPress site URL, hostname, WordPress installation URL and MCP OAuth endpoint. WooCommerce product catalog read Abilities (list/get) are permission-gated with manage_woocommerce; real Divi 5 and WooCommerce CI runs verify native layouts and product reads before and after the disposable WordPress 7.2 upgrade.
@@ -40,6 +42,7 @@ Divi 5 and WooCommerce remain separate products and are detected at runtime; the
 
 The plugin exposes bridge abilities through the WordPress MCP Adapter gateway, including:
 
+* `divi5-woocommerce-mcp/site-describe` - discover the current WordPress site fingerprint and configured hosts without claiming unverified domain aliases.
 * `divi5-woocommerce-mcp/get-status` - connected site URL/host and MCP endpoint, plugin version, Divi, native authoring, and WooCommerce status.
 * `divi5-woocommerce-mcp/get-access-profile` - read-only inventory of the currently authorized WordPress user's actual capabilities, refreshed on each call.
 * `divi5-woocommerce-mcp/woocommerce-list-products` - bounded, read-only WooCommerce product catalog query (requires `manage_woocommerce`).
