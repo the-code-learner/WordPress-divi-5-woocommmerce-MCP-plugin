@@ -96,6 +96,17 @@ $approved = $status_ability->execute( array( 'approval_id' => $id ) );
 mcp_approval_assert( is_array( $approved ) && 'approved' === ( $approved['state'] ?? '' ), 'Approved request not observable' );
 
 mcp_approval_assert( ! UpdateApproval::consume( $id, $site_id, '98.0.0' ), 'Wrong version was accepted' );
+
+// Dynamic permission loss must revoke even an already approved update.
+// Exercise WordPress's live capability filter and restore it immediately.
+$revoke_manage_options = static function ( $allcaps ) {
+	$allcaps['manage_options'] = false;
+	return $allcaps;
+};
+add_filter( 'user_has_cap', $revoke_manage_options, PHP_INT_MAX, 1 );
+$revoked_consume = UpdateApproval::consume( $id, $site_id, '99.0.0' );
+remove_filter( 'user_has_cap', $revoke_manage_options, PHP_INT_MAX );
+mcp_approval_assert( ! $revoked_consume, 'A previously approved update ignored revoked administrator permissions' );
 mcp_approval_assert( UpdateApproval::consume( $id, $site_id, '99.0.0' ), 'Exact authorized approval not consumed' );
 mcp_approval_assert( ! UpdateApproval::consume( $id, $site_id, '99.0.0' ), 'Approval was reusable' );
 
