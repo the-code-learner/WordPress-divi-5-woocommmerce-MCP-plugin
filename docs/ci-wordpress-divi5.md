@@ -22,23 +22,38 @@ This option is available only through Actions > WordPress and Divi 5 integration
 (ephemeral) > Run workflow on `main` with `with_divi=true`. No Divi secret is
 available to pull requests, forks, pushes or release jobs.
 
-1. Store a legitimately obtained Divi ZIP OUTSIDE the public repository in
-   an access-controlled object store. Obtain a secret/private HTTPS download
-   link (preferably revocable or short-lived). Do not use GitHub artifacts,
-   releases, repo commits or caches as a proprietary theme host.
-2. Under Settings > Secrets and variables > Actions, configure
-   `DIVI_TEST_ZIP_URL` (private HTTPS link) and `DIVI_TEST_ZIP_SHA256` (the
-   exact ZIP's 64-character SHA-256 from a trusted local hash utility).
-3. Review applicable Elegant Themes terms for disposable test installations.
+1. Preferred: create a SEPARATE PRIVATE GitHub repository under your own
+   account, e.g. `your-account/private-divi-test-assets`. Create an ordinary
+   release tagged `divi-5.20.1` and upload the legitimately obtained ZIP
+   there as a release asset named `Divi-5.20.1.zip`. Do NOT commit the ZIP
+   to Git history, and do NOT upload it to releases of THIS PUBLIC repository.
+   A private release asset is not an Actions artifact and is not public.
+2. Create a fine-grained GitHub PAT scoped ONLY to that private assets
+   repository, with Repository permissions > Contents > Read-only.
+   Give it a reasonably short lifetime and rotate as required. The public
+   repository's GITHUB_TOKEN cannot read the private assets repository.
+3. In THIS PUBLIC repository, Settings > Secrets and variables > Actions,
+   configure these repository secrets (do not put the values in logs):
+   - `DIVI_PRIVATE_RELEASE_REPO`: `your-account/private-divi-test-assets`
+   - `DIVI_PRIVATE_RELEASE_TAG`: `divi-5.20.1`
+   - `DIVI_PRIVATE_RELEASE_ASSET`: `Divi-5.20.1.zip`
+   - `DIVI_PRIVATE_REPO_READ_TOKEN`: fine-grained read-only PAT
+   - `DIVI_TEST_ZIP_SHA256`: SHA-256 of exactly the uploaded ZIP
+4. Fallback: use an access-controlled HTTPS object store with a revocable
+   signed download link as `DIVI_TEST_ZIP_URL`, plus `DIVI_TEST_ZIP_SHA256`.
+   Do not expose public links or use public repository release assets.
+   If any private-release secret is present, the private-release method
+   takes priority and fails closed if incomplete (no fallback to URL).
+5. Review applicable Elegant Themes terms for disposable test installations.
    The workflow neither signs in to Elegant Themes nor activates a license.
    Subscription-only features are UNKNOWN, not passed, unless tested.
-4. Run the workflow manually on `main` with `with_divi=true`. The download
+6. Run the workflow manually on `main` with `with_divi=true`. The download
    is HTTPS-only, checksum-checked, root-path-checked and never uploaded.
-5. Verify the runtime module catalog and a draft-only native Divi layout with
+7. Verify the runtime module catalog and a draft-only native Divi layout with
    Section/Row/Column/Text/Image/Button and no Code module; rerun after
    updating the disposable WordPress install to version 7.2.
 
-Missing/expired private download secrets cause a fail-closed result.
+Missing/expired private download credentials cause a fail-closed result.
 `with_divi=false` remains independently usable.
 
 ## Limitations
