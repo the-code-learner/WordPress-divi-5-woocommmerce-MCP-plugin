@@ -3,7 +3,7 @@
  * WP-CLI integration smoke test for disposable GitHub Actions WordPress only.
  * Never run on an existing, shared, or published site.
  */
-declare(strict_types=1);
+// WP-CLI eval-file executes this script inside eval(); strict_types cannot be declared here.
 
 use CodeLearner\Divi5WooCommerceMCP\Divi\DocumentModel;
 use CodeLearner\Divi5WooCommerceMCP\Divi\LayoutManager;
