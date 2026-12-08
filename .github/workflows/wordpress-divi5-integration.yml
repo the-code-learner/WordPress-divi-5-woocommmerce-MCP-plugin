@@ -114,6 +114,14 @@ jobs:
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
             --user=ci-admin eval-file /ci/wordpress-divi5-smoke.php
 
+      - name: Upgrade disposable WordPress to 7.2 for compatibility testing
+        if: github.event_name == 'pull_request'
+        run: |
+          docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps -u 0 cli \
+            --allow-root core update --version=7.2
+          docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
+            --user=ci-admin eval-file /ci/wordpress-divi5-smoke.php
+
       - name: WordPress runtime summary
         if: success()
         run: |
