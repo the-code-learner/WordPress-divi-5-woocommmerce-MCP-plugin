@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 
+use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
+
 final class RuntimeBridgeAbilities {
 	private const CATEGORY = 'divi5-woocommerce-mcp';
 
@@ -170,6 +172,10 @@ final class RuntimeBridgeAbilities {
 	 * @return array<string, mixed>
 	 */
 	public static function list_registries(): array {
+		if ( ! self::can_read_runtime() ) {
+			return DelegatedPermissions::forbidden();
+		}
+
 		return RuntimeRegistryDiscovery::list_registries();
 	}
 
@@ -178,6 +184,10 @@ final class RuntimeBridgeAbilities {
 	 * @return array<string, mixed>
 	 */
 	public static function describe_registry( array $input ): array {
+		if ( ! self::can_read_runtime() ) {
+			return DelegatedPermissions::forbidden();
+		}
+
 		return RuntimeRegistryDiscovery::describe_registry( (string) $input['registry'] );
 	}
 
@@ -186,6 +196,10 @@ final class RuntimeBridgeAbilities {
 	 * @return array<string, mixed>
 	 */
 	public static function native_validate( array $input ): array {
+		if ( ! self::can_read_document( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+
 		return RuntimeNativeWriter::validate( (int) $input['post_id'], (string) $input['document_token'], (array) $input['operations'] );
 	}
 
@@ -194,6 +208,10 @@ final class RuntimeBridgeAbilities {
 	 * @return array<string, mixed>
 	 */
 	public static function native_mutate( array $input ): array {
+		if ( ! self::can_mutate_native_document( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+
 		return RuntimeNativeWriter::mutate( (int) $input['post_id'], (string) $input['document_token'], (array) $input['operations'] );
 	}
 
@@ -202,6 +220,10 @@ final class RuntimeBridgeAbilities {
 	 * @return array<string, mixed>
 	 */
 	public static function screenshot( array $input ): array {
+		if ( ! self::can_read_document( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+
 		return ScreenshotRenderer::render(
 			(int) $input['post_id'],
 			(int) $input['width'],
@@ -217,6 +239,10 @@ final class RuntimeBridgeAbilities {
 	 * @return array<string, mixed>
 	 */
 	public static function render( array $input ): array {
+		if ( ! self::can_read_document( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+
 		return RuntimeRenderer::render(
 			(int) $input['post_id'],
 			! isset( $input['include_html'] ) || true === $input['include_html'],
@@ -225,22 +251,21 @@ final class RuntimeBridgeAbilities {
 	}
 
 	public static function can_read_runtime(): bool {
-		return current_user_can( 'edit_posts' );
+		return DelegatedPermissions::can( 'edit_posts' );
 	}
 
 	/**
 	 * @param array<string, mixed> $input Input.
 	 */
 	public static function can_read_document( array $input ): bool {
-		$post_id = isset( $input['post_id'] ) ? (int) $input['post_id'] : 0;
-		return $post_id > 0 && current_user_can( 'edit_post', $post_id );
+		return DelegatedPermissions::can_edit_post( $input );
 	}
 
 	/**
 	 * @param array<string, mixed> $input Input.
 	 */
 	public static function can_mutate_native_document( array $input ): bool {
-		return self::can_read_document( $input ) && current_user_can( 'unfiltered_html' );
+		return DelegatedPermissions::can_edit_unfiltered_post( $input );
 	}
 
 	/**
