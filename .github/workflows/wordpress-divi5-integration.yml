@@ -7,7 +7,7 @@ on:
     branches:
       - main
     paths:
-      - '.github/ci/wordpress-divi5-compose.yml'
+      - '.github/ci/**'
       - '.github/workflows/wordpress-divi5-integration.yml'
       - 'tests/Integration/**'
       - 'src/**'
@@ -17,7 +17,7 @@ on:
   # Secret-free real-Divi smoke checks for PRs; forks never receive Elegant Themes credentials.
   pull_request:
     paths:
-      - '.github/ci/wordpress-divi5-compose.yml'
+      - '.github/ci/**'
       - '.github/workflows/wordpress-divi5-integration.yml'
       - 'tests/Integration/**'
       - 'src/**'
