@@ -131,7 +131,12 @@ final class ManagedUpload {
 
 		self::schedule_cleanup();
 
-		Logger::record( 'divi5-woocommerce-mcp/fs-upload-start', array( 'state' => 'pending' ) );
+		Logger::record(
+			'divi5-woocommerce-mcp/fs-upload-start',
+			array(
+				'state' => 'pending',
+			)
+		);
 		return array(
 			'success'         => true,
 			'upload_id'       => $id,
@@ -295,7 +300,13 @@ final class ManagedUpload {
 		delete_transient( self::TRANSIENT_PREFIX . $id );
 		self::close_stage( $handle );
 
-		Logger::record( 'divi5-woocommerce-mcp/fs-upload-commit', array( 'success' => true, 'state' => 'completed' ) );
+		Logger::record(
+			'divi5-woocommerce-mcp/fs-upload-commit',
+			array(
+				'success' => true,
+				'state'   => 'completed',
+			)
+		);
 		return array(
 			'success'      => true,
 			'path'         => self::UPLOAD_FOLDER . '/' . $record['filename'],
@@ -334,7 +345,7 @@ final class ManagedUpload {
 		if ( false === $handle ) {
 			return self::failure( 'upload_stage_unavailable_or_busy' );
 		}
-		$removed = wp_delete_file( $stage );
+		wp_delete_file( $stage );
 		delete_transient( self::TRANSIENT_PREFIX . $id );
 		self::close_stage( $handle );
 
@@ -484,7 +495,17 @@ final class ManagedUpload {
 	 * @return array<string, mixed>
 	 */
 	private static function failure( string $code ): array {
-		Logger::record( 'divi5-woocommerce-mcp/fs-upload', array( 'success' => false, 'error_code' => $code ) );
+		// Do not attempt to dispatch audit hooks in a standalone PHPUnit
+		// process or when no WordPress user is authenticated.
+		if ( function_exists( 'do_action' ) && DelegatedPermissions::can( 'read' ) ) {
+			Logger::record(
+				'divi5-woocommerce-mcp/fs-upload',
+				array(
+					'success'    => false,
+					'error_code' => $code,
+				)
+			);
+		}
 		return array(
 			'success'       => false,
 			'error_code'    => $code,
