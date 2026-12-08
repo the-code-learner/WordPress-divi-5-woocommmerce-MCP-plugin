@@ -32,6 +32,14 @@ foreach (array(
 ) as $ability) {
     mcp_ci_assert(null !== wp_get_ability($ability), 'Missing WordPress ability: ' . $ability);
 }
+$status = \CodeLearner\Divi5WooCommerceMCP\WordPress\Abilities::get_status();
+mcp_ci_assert($status['site_url'] === home_url('/'), 'MCP status is not bound to the current WordPress homepage');
+mcp_ci_assert($status['site_host'] === (string) wp_parse_url(home_url('/'), PHP_URL_HOST), 'MCP connected domain mismatch');
+mcp_ci_assert($status['wordpress_url'] === site_url('/'), 'MCP WordPress URL mismatch');
+mcp_ci_assert($status['mcp_endpoint'] === rest_url('mcp/mcp-oauth-server'), 'MCP OAuth endpoint mismatch');
+mcp_ci_assert('stable' === \CodeLearner\Divi5WooCommerceMCP\Admin\Settings::get_release_channel(), 'Default update channel must be stable');
+echo 'PASS MCP connected site/domain identity and default stable update channel' . PHP_EOL;
+
 echo 'PASS WordPress 6.9+ and MCP Abilities API registration' . PHP_EOL;
 
 $test_divi = getenv('TEST_DIVI');
