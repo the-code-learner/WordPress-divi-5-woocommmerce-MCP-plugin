@@ -48,6 +48,11 @@ if ( file_exists( $divi5_wc_mcp_autoloader ) ) {
 	return;
 }
 
+register_activation_hook(
+	__FILE__,
+	array( \CodeLearner\Divi5WooCommerceMCP\Audit\Store::class, 'install' )
+);
+
 add_action(
 	'plugins_loaded',
 	static function (): void {

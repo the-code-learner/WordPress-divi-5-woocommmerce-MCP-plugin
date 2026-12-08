@@ -237,6 +237,7 @@ final class Settings {
 				?>
 			</form>
 			<?php \CodeLearner\Divi5WooCommerceMCP\Security\UpdateApproval::render_admin_pending(); ?>
+			<?php \CodeLearner\Divi5WooCommerceMCP\Audit\AdminView::render(); ?>
 		</div>
 		<?php
 	}

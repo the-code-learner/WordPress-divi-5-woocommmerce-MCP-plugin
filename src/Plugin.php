@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace CodeLearner\Divi5WooCommerceMCP;
 
 use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
+use CodeLearner\Divi5WooCommerceMCP\Audit\Abilities as AuditAbilities;
+use CodeLearner\Divi5WooCommerceMCP\Audit\Store as AuditStore;
 use CodeLearner\Divi5WooCommerceMCP\Divi\Abilities as DiviAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Divi\CleanBreakAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Divi\NativeModuleAbilities;
@@ -39,6 +41,8 @@ final class Plugin {
 		}
 
 		Settings::hooks();
+		AuditStore::hooks();
+		AuditAbilities::hooks();
 		GitHubUpdater::boot();
 		Telemetry::boot();
 		ScreenshotRenderer::hooks();
