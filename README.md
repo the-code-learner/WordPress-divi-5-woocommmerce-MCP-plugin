@@ -50,6 +50,17 @@ and rejects mismatches before update work; new dangerous operations will
 require it. This work has **not** been released or installed on a live site.
 See [M0 site identity](docs/m0-site-identity.md).
 
+## Development branch: protected filesystem reads (M1)
+
+The M1 work-in-progress introduces read-only `fs-capabilities`,
+`fs-list`, `fs-stat`, `fs-read-text`, and `fs-read-chunk`.
+Every file read is limited to safe local uploads within the WordPress root,
+requires `manage_options` **and** an exact `expected_site_id`, and rejects
+sensitive paths, symlinks, code and other unapproved types. The binary
+transport uses bounded Base64 chunks with checksums. There is no filesystem
+write, upload, signed URL or arbitrary root access yet. See the
+[M1 reader contract](docs/m1-protected-filesystem-reader.md).
+
 ## MCP endpoint and OAuth
 
 The OAuth MCP endpoint is:
