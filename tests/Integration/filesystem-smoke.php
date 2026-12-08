@@ -80,11 +80,15 @@ $traversal = FileAbilities::read_text(
 );
 mcp_fs_assert( false === ( $traversal['success'] ?? true ), 'Traversal read was permitted' );
 
-$subscriber = wp_create_user( 'mcp-fs-ci-subscriber', 'ephemeral-ci-only', 'mcp-fs-ci@example.invalid' );
-mcp_fs_assert( ! is_wp_error( $subscriber ), 'Could not create disposable subscriber' );
-$user = get_user_by( 'id', (int) $subscriber );
+$user = get_user_by( 'login', 'mcp-fs-ci-subscriber' );
+if ( ! $user ) {
+	$subscriber = wp_create_user( 'mcp-fs-ci-subscriber', 'ephemeral-ci-only', 'mcp-fs-ci@example.invalid' );
+	mcp_fs_assert( ! is_wp_error( $subscriber ), 'Could not create disposable subscriber' );
+	$user = get_user_by( 'id', (int) $subscriber );
+}
+mcp_fs_assert( $user instanceof \WP_User, 'Disposable subscriber identity unavailable' );
 $user->set_role( 'subscriber' );
-wp_set_current_user( (int) $subscriber );
+wp_set_current_user( (int) $user->ID );
 mcp_fs_assert( ! FileAbilities::can_read_files( $in ), 'Subscriber must not list uploaded files' );
 $denied = FileAbilities::read_text( $in );
 mcp_fs_assert( 'forbidden_or_site_mismatch' === ( $denied['error_code'] ?? '' ), 'Direct read bypassed subscriber privilege check' );
