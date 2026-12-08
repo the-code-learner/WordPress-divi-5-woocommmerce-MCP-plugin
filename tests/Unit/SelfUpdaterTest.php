@@ -67,7 +67,7 @@ final class SelfUpdaterTest extends TestCase {
 		);
 
 		self::assertSame(
-			'invalid_release_version',
+			'prerelease_not_allowed',
 			SelfUpdater::validate_candidate(
 				$prerelease,
 				'0.1.2',
@@ -82,6 +82,22 @@ final class SelfUpdaterTest extends TestCase {
 				'mcp-bridge-for-divi-woocommerce/divi-5-woocommerce-mcp.php'
 			)
 		);
+	}
+
+
+	public function test_explicit_latest_channel_can_accept_beta_without_bypassing_version_guard(): void {
+		$beta = (object) array(
+			'version'      => '1.4.0-beta.1',
+			'filename'     => 'mcp-bridge-for-divi-woocommerce/divi-5-woocommerce-mcp.php',
+			'download_url' => 'https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/download/v1.4.0-beta.1/mcp-bridge-for-divi-woocommerce.zip',
+		);
+		$basename = 'mcp-bridge-for-divi-woocommerce/divi-5-woocommerce-mcp.php';
+		self::assertSame( 'prerelease_not_allowed', SelfUpdater::validate_candidate( $beta, '1.3.0', $basename, 'stable' ) );
+		self::assertSame( '', SelfUpdater::validate_candidate( $beta, '1.3.0', $basename, 'latest' ) );
+		self::assertTrue( SelfUpdater::expected_version_matches( '1.4.0-beta.1', '1.4.0-beta.1' ) );
+		self::assertFalse( SelfUpdater::expected_version_matches( '1.4.0-beta.2', '1.4.0-beta.1' ) );
+		$beta->download_url = 'https://attacker.example/releases/download/v1.4.0-beta.1/mcp-bridge-for-divi-woocommerce.zip';
+		self::assertSame( 'invalid_update_source', SelfUpdater::validate_candidate( $beta, '1.3.0', $basename, 'latest' ) );
 	}
 
 	public function test_candidate_rejects_arbitrary_package_name(): void {

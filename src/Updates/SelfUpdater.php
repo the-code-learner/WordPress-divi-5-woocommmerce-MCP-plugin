@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace CodeLearner\Divi5WooCommerceMCP\Updates;
 
 use CodeLearner\Divi5WooCommerceMCP\Audit\Logger;
+use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
 use CodeLearner\Divi5WooCommerceMCP\Version;
 
 final class SelfUpdater {
@@ -19,8 +20,6 @@ final class SelfUpdater {
 
 	private const SOURCE = 'github-release';
 
-	private const RELEASE_CHANNEL = 'stable';
-
 	/**
 	 * Force an update check and return status for this plugin only.
 	 *
@@ -28,6 +27,7 @@ final class SelfUpdater {
 	 */
 	public static function get_status(): array {
 		$enabled           = GitHubUpdater::is_enabled();
+		$channel           = Settings::get_release_channel();
 		$current_version   = Version::NUMBER;
 		$available_version = null;
 		$plugin_basename   = plugin_basename( DIVI5_WC_MCP_FILE );
@@ -35,7 +35,7 @@ final class SelfUpdater {
 		if ( $enabled ) {
 			$update = GitHubUpdater::force_check();
 
-			if ( '' === self::validate_candidate( $update, $current_version, $plugin_basename ) ) {
+			if ( '' === self::validate_candidate( $update, $current_version, $plugin_basename, $channel ) ) {
 				$available_version = (string) $update->version;
 			}
 		}
@@ -45,7 +45,7 @@ final class SelfUpdater {
 			'available_version'      => $available_version,
 			'update_available'       => null !== $available_version,
 			'source'                 => self::SOURCE,
-			'release_channel'        => self::RELEASE_CHANNEL,
+			'release_channel'        => $channel,
 			'checked_at'             => gmdate( 'c' ),
 			'github_updates_enabled' => $enabled,
 		);
@@ -80,9 +80,10 @@ final class SelfUpdater {
 			return self::failure( $from_version, null, 'github_updates_disabled', 'GitHub updates are disabled.' );
 		}
 
+		$channel         = Settings::get_release_channel();
 		$plugin_basename = plugin_basename( DIVI5_WC_MCP_FILE );
 		$update          = GitHubUpdater::force_check();
-		$candidate_error = self::validate_candidate( $update, $from_version, $plugin_basename );
+		$candidate_error = self::validate_candidate( $update, $from_version, $plugin_basename, $channel );
 
 		if ( '' !== $candidate_error ) {
 			return self::failure( $from_version, null, $candidate_error, self::candidate_error_message( $candidate_error ) );
@@ -210,13 +211,17 @@ final class SelfUpdater {
 	 * @param string $current_version Current plugin version.
 	 * @param string $plugin_basename Current plugin basename.
 	 */
-	public static function validate_candidate( $update, string $current_version, string $plugin_basename ): string {
+	public static function validate_candidate( $update, string $current_version, string $plugin_basename, string $release_channel = Settings::RELEASE_CHANNEL_STABLE ): string {
 		if ( ! is_object( $update ) || ! isset( $update->version ) || ! is_string( $update->version ) ) {
 			return 'no_update_available';
 		}
 
-		if ( 1 !== preg_match( '/^\d+\.\d+\.\d+$/', $update->version ) ) {
+		if ( ! GitHubUpdater::is_supported_version( $update->version ) ) {
 			return 'invalid_release_version';
+		}
+
+		if ( Settings::RELEASE_CHANNEL_LATEST !== $release_channel && false !== strpos( $update->version, '-beta.' ) ) {
+			return 'prerelease_not_allowed';
 		}
 
 		if ( ! version_compare( $update->version, $current_version, '>' ) ) {
@@ -227,7 +232,7 @@ final class SelfUpdater {
 			return 'invalid_plugin_target';
 		}
 
-		if ( ! isset( $update->download_url ) || ! is_string( $update->download_url ) || ! GitHubUpdater::is_release_asset_url( $update->download_url ) ) {
+		if ( ! isset( $update->download_url ) || ! is_string( $update->download_url ) || ! GitHubUpdater::is_release_asset_url( $update->download_url, $update->version ) ) {
 			return 'invalid_update_source';
 		}
 
@@ -235,7 +240,7 @@ final class SelfUpdater {
 	}
 
 	public static function expected_version_matches( string $expected_version, string $available_version ): bool {
-		if ( '' === $expected_version || 1 !== preg_match( '/^\d+\.\d+\.\d+$/', $expected_version ) ) {
+		if ( '' === $expected_version || ! GitHubUpdater::is_supported_version( $expected_version ) ) {
 			return false;
 		}
 
@@ -255,7 +260,8 @@ final class SelfUpdater {
 	private static function candidate_error_message( string $error_code ): string {
 		$messages = array(
 			'no_update_available'     => 'No newer stable release is available.',
-			'invalid_release_version' => 'The detected release version is not an accepted stable version.',
+			'invalid_release_version' => 'The detected release version is not an accepted stable/beta version.',
+			'prerelease_not_allowed'  => 'Beta updates are disabled by the selected release channel.',
 			'invalid_plugin_target'   => 'The detected update does not target this plugin.',
 			'invalid_update_source'   => 'The detected update package is not the allowed release asset.',
 		);

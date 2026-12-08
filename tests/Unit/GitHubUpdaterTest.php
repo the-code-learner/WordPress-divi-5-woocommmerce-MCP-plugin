@@ -50,6 +50,41 @@ final class GitHubUpdaterTest extends TestCase {
 		self::assertSame( array(), $filtered );
 	}
 
+
+	public function test_release_filter_requires_our_tag_asset_and_matching_prerelease_flag(): void {
+		$base = 'https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/download/';
+		$asset = static function ( string $version ) use ( $base ): object {
+			return (object) array(
+				'name'                 => 'mcp-bridge-for-divi-woocommerce.zip',
+				'browser_download_url' => $base . 'v' . $version . '/mcp-bridge-for-divi-woocommerce.zip',
+			);
+		};
+		$release = (object) array( 'tag_name' => 'v1.3.0', 'prerelease' => false, 'draft' => false, 'assets' => array( $asset( '1.3.0' ) ) );
+		self::assertTrue( GitHubUpdater::is_eligible_release( '1.3.0', $release ) );
+		$beta = (object) array( 'tag_name' => 'v1.4.0-beta.1', 'prerelease' => true, 'draft' => false, 'assets' => array( $asset( '1.4.0-beta.1' ) ) );
+		self::assertTrue( GitHubUpdater::is_eligible_release( '1.4.0-beta.1', $beta ) );
+
+		$beta->prerelease = false;
+		self::assertFalse( GitHubUpdater::is_eligible_release( '1.4.0-beta.1', $beta ) );
+		$beta->prerelease = true;
+		$beta->assets = array();
+		self::assertFalse( GitHubUpdater::is_eligible_release( '1.4.0-beta.1', $beta ) );
+
+		$release->tag_name = 'ci-divi-5.20.1';
+		self::assertFalse( GitHubUpdater::is_eligible_release( '1.3.0', $release ) );
+		$release->tag_name = 'v1.3.0';
+		$release->assets = array( (object) array( 'name' => 'mcp-bridge-for-divi-woocommerce.zip', 'browser_download_url' => 'https://evil.example/plugin.zip' ) );
+		self::assertFalse( GitHubUpdater::is_eligible_release( '1.3.0', $release ) );
+	}
+
+	public function test_versions_are_strict_stable_or_numbered_beta(): void {
+		self::assertTrue( GitHubUpdater::is_supported_version( '1.3.0' ) );
+		self::assertTrue( GitHubUpdater::is_supported_version( '1.4.0-beta.2' ) );
+		foreach ( array( 'v1.3.0', '1.4.0-rc.1', '1.4.0-beta.0', '1.4.0-beta', '1.4.0-preview.2', 'ci-divi-5.20.1' ) as $bad ) {
+			self::assertFalse( GitHubUpdater::is_supported_version( $bad ) );
+		}
+	}
+
 	public function test_only_exact_distribution_asset_name_is_accepted(): void {
 		self::assertTrue(
 			GitHubUpdater::is_release_asset_url(

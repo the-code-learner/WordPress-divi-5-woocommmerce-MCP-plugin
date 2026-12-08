@@ -24,6 +24,14 @@ final class SettingsTest extends TestCase {
 		self::assertFalse( Settings::sanitize_github_updates_enabled( null ) );
 	}
 
+	public function test_release_channel_is_stable_by_default_and_opt_in_for_latest_beta(): void {
+		self::assertSame( 'stable', Settings::sanitize_release_channel( '' ) );
+		self::assertSame( 'stable', Settings::sanitize_release_channel( 'beta' ) );
+		self::assertSame( 'stable', Settings::sanitize_release_channel( array( 'latest' ) ) );
+		self::assertSame( 'stable', Settings::sanitize_release_channel( false ) );
+		self::assertSame( 'latest', Settings::sanitize_release_channel( 'latest' ) );
+	}
+
 	public function test_telemetry_settings_default_sanitizers_support_opt_out(): void {
 		self::assertTrue( Settings::sanitize_usage_telemetry_enabled( '1' ) );
 		self::assertFalse( Settings::sanitize_usage_telemetry_enabled( '0' ) );

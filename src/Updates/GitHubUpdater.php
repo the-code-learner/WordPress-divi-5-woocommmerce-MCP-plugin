@@ -11,6 +11,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Updates;
 
 use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
 use YahnisElsts\PluginUpdateChecker\v5\PucFactory;
+use YahnisElsts\PluginUpdateChecker\v5p7\Vcs\Api;
 
 final class GitHubUpdater {
 	private const REPOSITORY_URL = 'https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/';
@@ -22,6 +23,8 @@ final class GitHubUpdater {
 	private const LATEST_RELEASE_STRATEGY = 'latest_release';
 
 	private const REQUIRE_RELEASE_ASSETS = 2;
+
+	private const RELEASES_TO_SCAN = 30;
 
 	/**
 	 * Keep the checker alive for the full request.
@@ -52,6 +55,17 @@ final class GitHubUpdater {
 		);
 
 		$api = $checker->getVcsApi();
+
+		if ( is_object( $api ) && method_exists( $api, 'setReleaseFilter' ) ) {
+			$release_filter_type = Settings::RELEASE_CHANNEL_LATEST === Settings::get_release_channel()
+				? Api::RELEASE_FILTER_ALL
+				: Api::RELEASE_FILTER_SKIP_PRERELEASE;
+			$api->setReleaseFilter(
+				array( self::class, 'is_eligible_release' ),
+				$release_filter_type,
+				self::RELEASES_TO_SCAN
+			);
+		}
 
 		if ( is_object( $api ) && method_exists( $api, 'enableReleaseAssets' ) ) {
 			$api->enableReleaseAssets(
@@ -94,20 +108,70 @@ final class GitHubUpdater {
 	}
 
 	/**
-	 * Verify that an update package URL points to the one allowed release asset.
+	 * Use only our versioned GitHub Releases and correctly named ZIP assets.
+	 * Ignoring other releases also excludes the public Divi CI fixture.
+	 *
+	 * @param string $version Release version without the v prefix.
+	 * @param object $release GitHub release API object.
 	 */
-	public static function is_release_asset_url( string $url ): bool {
-		$path = preg_replace( '/[?#].*$/', '', $url );
-
-		if ( ! is_string( $path ) || '' === $path ) {
+	public static function is_eligible_release( string $version, $release ): bool {
+		if ( ! self::is_supported_version( $version ) || ! is_object( $release ) ) {
 			return false;
 		}
 
-		return 1 === preg_match( self::RELEASE_ASSET_PATTERN, basename( $path ) );
+		$expected_tag = 'v' . $version;
+		if ( ! isset( $release->tag_name ) || $release->tag_name !== $expected_tag || ! empty( $release->draft ) ) {
+			return false;
+		}
+
+		$is_beta = false !== strpos( $version, '-beta.' );
+		if ( ( $is_beta && empty( $release->prerelease ) ) || ( ! $is_beta && ! empty( $release->prerelease ) ) ) {
+			return false;
+		}
+
+		if ( ! isset( $release->assets ) || ! is_array( $release->assets ) ) {
+			return false;
+		}
+
+		foreach ( $release->assets as $asset ) {
+			if ( is_object( $asset ) && isset( $asset->name, $asset->browser_download_url )
+				&& 'mcp-bridge-for-divi-woocommerce.zip' === $asset->name
+				&& self::is_release_asset_url( (string) $asset->browser_download_url, $version ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	public static function is_supported_version( string $version ): bool {
+		return 1 === preg_match( '/^\d+\.\d+\.\d+(?:-beta\.[1-9]\d*)?$/D', $version );
 	}
 
 	/**
-	 * Restrict PUC to stable GitHub Releases only.
+	 * Accept only the official release asset URL, including its exact tag.
+	 * Never accept a similarly named ZIP on an attacker-controlled host.
+	 */
+	public static function is_release_asset_url( string $url, string $version = '' ): bool {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- Pure URL validator also used in WordPress-free unit tests.
+		$parsed = parse_url( $url );
+		if ( ! is_array( $parsed ) || 'https' !== ( $parsed['scheme'] ?? null )
+			|| 'github.com' !== ( $parsed['host'] ?? null )
+			|| isset( $parsed['user'] ) || isset( $parsed['pass'] ) || isset( $parsed['port'] )
+			|| isset( $parsed['query'] ) || isset( $parsed['fragment'] ) ) {
+			return false;
+		}
+
+		$path = $parsed['path'] ?? '';
+		if ( ! is_string( $path ) || 1 !== preg_match( '~^/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/download/v(\d+\.\d+\.\d+(?:-beta\.[1-9]\d*)?)/mcp-bridge-for-divi-woocommerce\.zip$~D', $path, $matches ) ) {
+			return false;
+		}
+
+		return '' === $version || $version === $matches[1];
+	}
+
+	/**
+	 * Restrict PUC to GitHub Releases only; the selected release filter controls beta eligibility.
 	 *
 	 * PUC's GitHub latest-release strategy skips releases marked as prerelease.
 	 * Removing the tag and branch strategies prevents fallback to non-release
