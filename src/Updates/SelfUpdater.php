@@ -73,13 +73,13 @@ final class SelfUpdater {
 	 */
 	public static function update_self( array $input ): array {
 		$from_version = Version::NUMBER;
+		$expected     = isset( $input['expected_version'] ) && is_string( $input['expected_version'] )
+			? trim( $input['expected_version'] )
+			: '';
 
 		if ( ! DelegatedPermissions::can( 'update_plugins' ) ) {
 			return self::failure( $from_version, null, 'forbidden', 'The current WordPress user cannot update plugins.' );
 		}
-		$expected     = isset( $input['expected_version'] ) && is_string( $input['expected_version'] )
-			? trim( $input['expected_version'] )
-			: '';
 
 		if ( ! GitHubUpdater::is_enabled() ) {
 			return self::failure( $from_version, null, 'github_updates_disabled', 'GitHub updates are disabled.' );
