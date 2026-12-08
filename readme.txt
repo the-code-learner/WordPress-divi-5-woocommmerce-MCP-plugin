@@ -20,6 +20,8 @@ On the development branch after v1.3.0, delegated access permissions are re-eval
 
 Development-only M0 approval workflow: an MCP client may request a 10-minute update approval, but only the same logged-in WordPress administrator can approve it in Settings > MCP Bridge. A new update-self-approved Ability consumes the approved user/site/version-bound request once before updating. This does not yet restrict the legacy update-self Ability, and there is no production deployment. See docs/m0-human-approval.md.
 
+M0 development includes local, sanitized MCP security-event persistence, a 30-day opportunistic WordPress cron retention task, a WordPress administrator audit panel and site-bound read-only audit-list MCP tool. It records only allowlisted status/version/error-code metadata, not OAuth tokens, request payloads or customer data. Audit coverage is still partial and the data is not tamper-proof; this is not yet a production release. See docs/m0-local-audit.md.
+
 Version 1.3.0 introduces admin-selectable GitHub release channels: stable-only (default) or latest release including beta builds. Both the WordPress updater and MCP update Abilities honor the selected channel, reject unrelated release assets, and require an exact expected version for upgrades. The get-status MCP Ability now reports the connected WordPress site URL, hostname, WordPress installation URL and MCP OAuth endpoint. WooCommerce product catalog read Abilities (list/get) are permission-gated with manage_woocommerce; real Divi 5 and WooCommerce CI runs verify native layouts and product reads before and after the disposable WordPress 7.2 upgrade.
 
 Version 1.2.0 adds a read-only `divi-screenshot` ability for real frontend pixels at arbitrary viewport widths. The plugin does not reconstruct screenshots from server-side HTML, DOM parsing, GD, Imagick, or PDF layout and does not bundle Playwright, Puppeteer, Node.js, Chromium, JavaScript browser automation, or a screenshot SaaS. A successful capture requires a hosting-specific renderer implementing `ScreenshotEngineInterface`; otherwise the ability returns `render_engine_unavailable`.
@@ -47,6 +49,7 @@ The plugin exposes bridge abilities through the WordPress MCP Adapter gateway, i
 * `divi5-woocommerce-mcp/request-self-update-approval` - request human approval via a pending WordPress admin action; no approval occurs over MCP.
 * `divi5-woocommerce-mcp/get-self-update-approval` - inspect only the current authenticated user's approval state.
 * `divi5-woocommerce-mcp/update-self-approved` - consume one matching approved request before running the verified self-updater.
+* `divi5-woocommerce-mcp/audit-list` - read recent sanitized local MCP audit metadata with live administrator capability and matching site fingerprint.
 * `divi5-woocommerce-mcp/site-describe` - discover the current WordPress site fingerprint and configured hosts without claiming unverified domain aliases.
 * `divi5-woocommerce-mcp/get-status` - connected site URL/host and MCP endpoint, plugin version, Divi, native authoring, and WooCommerce status.
 * `divi5-woocommerce-mcp/get-access-profile` - read-only inventory of the currently authorized WordPress user's actual capabilities, refreshed on each call.
