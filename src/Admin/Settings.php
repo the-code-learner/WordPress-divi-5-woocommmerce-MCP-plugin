@@ -296,13 +296,13 @@ final class Settings {
 	/**
 	 * @param callable $sanitize_callback Sanitization callback.
 	 */
-	private static function register_boolean_setting( string $option, callable $sanitize_callback, bool $default = true ): void {
+	private static function register_boolean_setting( string $option, callable $sanitize_callback, bool $default_value = true ): void {
 		register_setting(
 			self::OPTION_GROUP,
 			$option,
 			array(
 				'type'              => 'boolean',
-				'default'           => $default,
+				'default'           => $default_value,
 				'sanitize_callback' => $sanitize_callback,
 			)
 		);
