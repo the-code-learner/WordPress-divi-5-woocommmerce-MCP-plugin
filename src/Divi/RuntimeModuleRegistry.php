@@ -189,7 +189,7 @@ final class RuntimeModuleRegistry {
 				continue;
 			}
 
-			$type                      = new \\stdClass();
+			$type                      = new \stdClass();
 			$type->title               = isset( $module['title'] ) && is_string( $module['title'] ) ? $module['title'] : $name;
 			$type->category            = isset( $module['category'] ) && is_string( $module['category'] ) ? $module['category'] : '';
 			$type->attributes          = isset( $module['attributes'] ) && is_array( $module['attributes'] ) ? $module['attributes'] : array();
