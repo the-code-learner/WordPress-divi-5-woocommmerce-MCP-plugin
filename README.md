@@ -50,6 +50,15 @@ and rejects mismatches before update work; new dangerous operations will
 require it. This work has **not** been released or installed on a live site.
 See [M0 site identity](docs/m0-site-identity.md).
 
+## M2 development: read-only WordPress package inventory
+
+`wp-core-describe`, `wp-list-plugins` and `wp-list-themes` discover
+Core, installed packages, activation state and **cached (not refreshed)**
+update hints with bounded pagination. Each call requires current WordPress
+`manage_options` and an exact site fingerprint. No install, remove,
+activate, update or arbitrary package download is implemented. See
+[M2 WordPress package inventory](docs/m2-wordpress-package-inventory.md).
+
 ## MCP endpoint and OAuth
 
 The OAuth MCP endpoint is:
