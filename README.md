@@ -59,6 +59,17 @@ stale edits. They do **not** publish, delete, trash, update custom post
 types or edit WooCommerce orders. The ETag guard is not a transactional
 lock. See [M3 WordPress drafts](docs/m3-wordpress-drafts.md).
 
+## M3 development: native WordPress draft revision recovery
+
+`wp-list-draft-revisions`, `wp-read-draft-revision`,
+`wp-preview-draft-restore` and `wp-restore-draft-revision` extend the
+draft-only workflow. An authorized WordPress user can inspect an existing
+native revision and restore only the title/body of a still-unpublished
+post or page, with exact site identity, parentage and two ETag preflight
+checks. Autosaves, published posts and other post types are excluded.
+The ETag check is not a transactional lock. See
+[M3 native draft revisions](docs/m3-draft-revisions.md).
+
 ## MCP endpoint and OAuth
 
 The OAuth MCP endpoint is:
