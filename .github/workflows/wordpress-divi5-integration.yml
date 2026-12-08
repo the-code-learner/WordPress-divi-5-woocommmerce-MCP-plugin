@@ -188,12 +188,26 @@ jobs:
           "${compose[@]}" run --rm --no-deps -u 0 cli --allow-root plugin install woocommerce --version=11.3.1 --activate
           "${compose[@]}" run --rm --no-deps cli plugin is-active woocommerce
 
+      - name: Prepare disposable uploads permissions for real MCP file tests
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          # Fresh named Docker volumes can be root-owned; the non-root WP-CLI
+          # process (a different Unix UID from Apache) needs to create fixtures.
+          # Writable recursively only on this disposable Docker volume, never a site.
+          # This runs exclusively on the disposable CI WordPress volume.
+          docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps \
+            -u 0 --entrypoint sh cli -c \
+            'mkdir -p /var/www/html/wp-content/uploads && chmod -R a+rwX /var/www/html/wp-content/uploads'
+
       - name: Check WooCommerce product Abilities and authorization
         run: |
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
             --user=ci-admin eval-file /ci/woocommerce-smoke.php
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
             --user=ci-admin eval-file /ci/delegated-permissions-smoke.php
+          docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
+            --user=ci-admin eval-file /ci/filesystem-smoke.php
 
       - name: Upgrade disposable WordPress to 7.2 for compatibility testing
         run: |
@@ -205,6 +219,8 @@ jobs:
             --user=ci-admin eval-file /ci/woocommerce-smoke.php
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
             --user=ci-admin eval-file /ci/delegated-permissions-smoke.php
+          docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
+            --user=ci-admin eval-file /ci/filesystem-smoke.php
 
       - name: WordPress runtime summary
         if: success()
