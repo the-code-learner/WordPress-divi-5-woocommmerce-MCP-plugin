@@ -290,17 +290,11 @@ final class DraftAbilities {
 		}
 
 		Logger::record(
-
 			'divi5-woocommerce-mcp/wp-create-draft',
-
 			array(
-
 				'success' => true,
-
 				'state'   => 'completed',
-
 			)
-
 		);
 		return self::draft_result( $post );
 	}
@@ -364,17 +358,11 @@ final class DraftAbilities {
 		}
 
 		Logger::record(
-
 			'divi5-woocommerce-mcp/wp-update-draft',
-
 			array(
-
 				'success' => true,
-
 				'state'   => 'completed',
-
 			)
-
 		);
 		return self::draft_result( $result );
 	}
@@ -541,7 +529,7 @@ final class DraftAbilities {
 				'type' => 'string',
 				'enum' => array( 'post', 'page' ),
 			);
-			$required                 = array( 'post_type', 'title', 'content' );
+			$required                = array( 'post_type', 'title', 'content' );
 		}
 
 		return self::input_schema( $properties, $required );
