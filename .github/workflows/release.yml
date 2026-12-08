@@ -1,4 +1,4 @@
-name: Release and WordPress.org deploy
+name: Legacy tag beta publisher (stable promotion is CI-gated)
 
 on:
   push:
@@ -10,7 +10,10 @@ permissions:
 
 jobs:
   release:
-    name: Build GitHub release
+    # Manual tag pushes can only publish a prerelease. Stable must go via
+    # publish-verified-release.yml after CI+Divi and beta acceptance.
+    if: contains(github.ref_name, '-beta.')
+    name: Build GitHub beta prerelease
     runs-on: ubuntu-latest
 
     steps:
@@ -34,6 +37,10 @@ jobs:
         shell: bash
         run: |
           export TAG_VERSION="${GITHUB_REF_NAME#v}"
+          if [[ ! "${TAG_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[1-9][0-9]*$ ]]; then
+            echo '::error::Manual tag publication only supports numeric beta prereleases.'
+            exit 1
+          fi
           composer run validate-version
 
       - name: Build distributable ZIP
@@ -44,15 +51,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo 'Matching GitHub beta already published; no duplicate release.'
+            exit 0
+          fi
           gh release create "${GITHUB_REF_NAME}" \
             build/mcp-bridge-for-divi-woocommerce.zip \
             --title "${GITHUB_REF_NAME}" \
-            --generate-notes
+            --generate-notes \
+            --prerelease \
+            --latest=false
 
   wordpress-org:
     name: Deploy to WordPress.org
     needs: release
-    if: ${{ vars.WORDPRESS_ORG_DEPLOY_ENABLED == 'true' }}
+    # Never deploy beta tags to WordPress.org. This legacy job also stays
+    # skipped for stable tags because the GitHub tag publisher is beta-only;
+    # a future independently reviewed stable deployment workflow is needed.
+    if: ${{ vars.WORDPRESS_ORG_DEPLOY_ENABLED == 'true' && !contains(github.ref_name, '-beta.') }}
     runs-on: ubuntu-latest
     environment: wordpress-production
 
