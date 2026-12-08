@@ -39,6 +39,17 @@ composer install
 
 A source checkout is not the distributable package. Production builds are created by `scripts/build-zip.sh` after installing the locked production dependencies.
 
+## Development branch: M0 site identity
+
+After the delegated-permissions work in PR #51, the M0 development branch
+adds read-only `site-describe` with a persistent, per-site fingerprint,
+configured WordPress/MCP endpoints and explicit unverified-alias status.
+`get-status` and `get-access-profile` expose the same `site_id`. The
+existing `update-self` Ability accepts an optional `expected_site_id`
+and rejects mismatches before update work; new dangerous operations will
+require it. This work has **not** been released or installed on a live site.
+See [M0 site identity](docs/m0-site-identity.md).
+
 ## MCP endpoint and OAuth
 
 The OAuth MCP endpoint is:

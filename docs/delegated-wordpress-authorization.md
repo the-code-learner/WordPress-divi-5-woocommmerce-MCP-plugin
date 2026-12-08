@@ -44,6 +44,14 @@ does not reveal other users, email addresses, OAuth tokens or credentials.
   WordPress Abilities API rejection and underlying updater rejection;
   re-run on WordPress 7.2. No live sites are changed.
 
+## Additional M0 development: site identity
+
+The separate [M0 site identity](m0-site-identity.md) implementation introduces
+a stable, clone-aware `site_id`, a read-only `site-describe` Ability, and
+an optional expected-site precondition on the legacy self-updater. Alias
+attestation, per-client OAuth scopes, persistent audit, one-use approval
+tokens and other M0 safety gates remain future work.
+
 ## Boundaries still to implement
 
 This milestone does **not** implement per-client selective OAuth scopes
