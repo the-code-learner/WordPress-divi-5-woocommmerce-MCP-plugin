@@ -372,8 +372,8 @@ final class DraftAbilities {
 	 */
 	private static function can_edit_target( array $input ): bool {
 		$id = $input['post_id'] ?? null;
-		if ( ! is_int( $id ) || $id < 1 || ! self::valid_site( $input ) ||
-			! DelegatedPermissions::can( 'edit_post', $id ) ) {
+		if ( ! is_int( $id ) || $id < 1 || ! DelegatedPermissions::can( 'edit_post', $id ) ||
+			! self::valid_site( $input ) ) {
 			return false;
 		}
 
