@@ -41,7 +41,7 @@ fi
 
 # Compare exact X.Y.Z-beta.N prerelease names, not prefixes such as
 # X.Y.Z-beta.other or unrelated minor/patch versions.
-escaped_version="${version//./\\.}"
+escaped_version="${version//./\\\\.}"
 if ! printf '%s\n' "${beta_tags}" | grep -Eq "^v${escaped_version}-beta\.[1-9][0-9]*$"; then
   echo "::error::Stable ${version} blocked: no previously published v${version}-beta.N prerelease is verified." >&2
   exit 1
