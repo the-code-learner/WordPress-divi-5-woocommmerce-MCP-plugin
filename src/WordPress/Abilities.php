@@ -175,7 +175,7 @@ final class Abilities {
 							'type'    => 'string',
 							'pattern' => '^[a-f0-9]{64}$',
 						),
-						'approval_id' => array(
+						'approval_id'      => array(
 							'type'    => 'string',
 							'pattern' => '^[a-f0-9]{32}$',
 						),
