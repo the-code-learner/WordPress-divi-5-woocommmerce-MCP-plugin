@@ -47,7 +47,7 @@ that both direct callbacks and the WordPress Ability reject a subscriber.
 After upgrading WordPress to 7.2 the suite runs again against the same
 fixtures.
 
-Both Abilities require WooCommerce's `edit_products` capability, are strictly
+Both Abilities require WooCommerce's `manage_woocommerce` capability, are strictly
 read-only and intentionally exclude orders, customers, checkout and payment
 data. They return a stable, bounded set of product properties rather than raw
 WooCommerce object metadata. WooCommerce is not bundled with the plugin.
