@@ -67,6 +67,9 @@ jobs:
       - name: Version consistency
         run: composer run validate-version
 
+      - name: Beta-first release policy regression
+        run: bash tests/release-policy-smoke.sh
+
       - name: PHP syntax
         run: composer run lint:syntax
 
