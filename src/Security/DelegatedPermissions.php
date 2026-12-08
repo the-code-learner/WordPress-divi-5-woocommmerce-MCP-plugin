@@ -96,6 +96,7 @@ final class DelegatedPermissions {
 			'success'       => true,
 			'user_id'       => get_current_user_id(),
 			'site_url'      => home_url( '/' ),
+			'site_id'       => SiteIdentity::id(),
 			'capabilities'  => $capabilities,
 			'error_code'    => null,
 			'error_message' => null,
