@@ -98,8 +98,8 @@ final class UpdateApprovalAbilities {
 	}
 
 	/**
-	 * Protected variant of the legacy self-updater. The legacy endpoint is
-	 * retained for v1.3.0 clients; it does NOT gain a human approval gate.
+	 * Convenience MCP endpoint. The central SelfUpdater enforces and
+	 * consumes the one-time approval for both modern and legacy Ability IDs.
 	 *
 	 * @param array<string, mixed> $input Approved update details.
 	 * @return array<string, mixed>
@@ -113,15 +113,17 @@ final class UpdateApprovalAbilities {
 		$version = $input['expected_version'] ?? null;
 		$id      = $input['approval_id'] ?? null;
 		if ( ! is_string( $site_id ) || ! SiteIdentity::matches( $site_id ) ||
-			! is_string( $version ) || ! is_string( $id ) ||
-			! UpdateApproval::consume( $id, $site_id, $version ) ) {
+			! is_string( $version ) || ! is_string( $id ) ) {
 			return self::failure( 'approval_required_or_invalid' );
 		}
 
+		// SelfUpdater performs the atomic one-time consume; doing that here
+		// would allow a future caller to bypass the core security boundary.
 		return SelfUpdater::update_self(
 			array(
-				'expected_version' => $version,
 				'expected_site_id' => $site_id,
+				'expected_version' => $version,
+				'approval_id'      => $id,
 			)
 		);
 	}
