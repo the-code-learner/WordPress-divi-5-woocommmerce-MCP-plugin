@@ -65,14 +65,39 @@ jobs:
         env:
           DIVI_ZIP_URL: ${{ secrets.DIVI_TEST_ZIP_URL }}
           DIVI_ZIP_SHA256: ${{ secrets.DIVI_TEST_ZIP_SHA256 }}
+          DIVI_PRIVATE_RELEASE_REPO: ${{ secrets.DIVI_PRIVATE_RELEASE_REPO }}
+          DIVI_PRIVATE_RELEASE_TAG: ${{ secrets.DIVI_PRIVATE_RELEASE_TAG }}
+          DIVI_PRIVATE_RELEASE_ASSET: ${{ secrets.DIVI_PRIVATE_RELEASE_ASSET }}
+          DIVI_PRIVATE_REPO_READ_TOKEN: ${{ secrets.DIVI_PRIVATE_REPO_READ_TOKEN }}
         run: |
           set -Eeuo pipefail
-          if [[ -z "${DIVI_ZIP_URL}" || "${DIVI_ZIP_URL}" != https://* || ! "${DIVI_ZIP_SHA256}" =~ ^[[:xdigit:]]{64}$ ]]; then
-            echo '::error::Configure DIVI_TEST_ZIP_URL and DIVI_TEST_ZIP_SHA256 as repository secrets before selecting with_divi.'
+          if [[ ! "${DIVI_ZIP_SHA256}" =~ ^[[:xdigit:]]{64}$ ]]; then
+            echo '::error::Set the DIVI_TEST_ZIP_SHA256 repository secret to the exact 64-character archive checksum.'
             exit 1
           fi
           archive="/tmp/mcp-divi-ci/Divi.zip"
-          curl --fail --location --proto "=https" --proto-redir "=https" --silent --show-error --retry 2 --max-time 180 --max-filesize 104857600 --output "${archive}" "${DIVI_ZIP_URL}"
+          if [[ -n "${DIVI_PRIVATE_RELEASE_REPO}" || -n "${DIVI_PRIVATE_RELEASE_TAG}" || -n "${DIVI_PRIVATE_RELEASE_ASSET}" || -n "${DIVI_PRIVATE_REPO_READ_TOKEN}" ]]; then
+            if [[ -z "${DIVI_PRIVATE_REPO_READ_TOKEN}" || ! "${DIVI_PRIVATE_RELEASE_REPO}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ || ! "${DIVI_PRIVATE_RELEASE_TAG}" =~ ^[A-Za-z0-9_.-]+$ || ! "${DIVI_PRIVATE_RELEASE_ASSET}" =~ ^[A-Za-z0-9_.-]+[.]zip$ ]]; then
+              echo '::error::Configure all DIVI_PRIVATE_RELEASE_* and DIVI_PRIVATE_REPO_READ_TOKEN secrets for a private GitHub release.'
+              exit 1
+            fi
+            # Authenticate against the separate PRIVATE assets repository only.
+            # Never use the public repository GITHUB_TOKEN: it cannot read private assets.
+            # No credentials are embedded in URLs, committed, cached, or uploaded.
+            command -v gh >/dev/null
+            GH_TOKEN="${DIVI_PRIVATE_REPO_READ_TOKEN}" GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 \
+              gh release download "${DIVI_PRIVATE_RELEASE_TAG}" \
+                --repo "${DIVI_PRIVATE_RELEASE_REPO}" \
+                --pattern "${DIVI_PRIVATE_RELEASE_ASSET}" \
+                --output "${archive}"
+          elif [[ "${DIVI_ZIP_URL}" == https://* ]]; then
+            curl --fail --location --proto "=https" --proto-redir "=https" --silent --show-error --retry 2 --max-time 180 --max-filesize 104857600 --output "${archive}" "${DIVI_ZIP_URL}"
+          else
+            echo '::error::Set up the private GitHub release secrets or DIVI_TEST_ZIP_URL before using with_divi.'
+            exit 1
+          fi
+          test -f "${archive}"
+          test "$(stat -c '%s' "${archive}")" -le 104857600
           printf '%s  %s\n' "${DIVI_ZIP_SHA256}" "${archive}" | sha256sum --check --status
           unzip -tq "${archive}" >/dev/null
           while IFS= read -r entry; do
