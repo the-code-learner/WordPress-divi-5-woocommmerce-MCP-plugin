@@ -38,7 +38,7 @@ mcp_delegated_assert( $original_user_id > 0 && current_user_can( 'update_plugins
 $profile_ability = wp_get_ability( 'divi5-woocommerce-mcp/get-access-profile' );
 mcp_delegated_assert( null !== $profile_ability, 'New delegated access profile Ability was not registered' );
 $admin = $profile_ability->execute( array() );
-mcp_delegated_assert( is_array( $admin ) && true === ( $admin['success'] ?? false ), 'Admin access profile unavailable' );
+mcp_delegated_assert( is_array( $admin ) && true === ( $admin['success'] ?? false ), 'Admin access profile unavailable: ' . wp_json_encode( $admin ) );
 mcp_delegated_assert( $original_user_id === $admin['user_id'] && $admin['capabilities']['update_plugins'], 'Admin profile is not bound to logged-in user' );
 mcp_delegated_assert( $admin['site_url'] === home_url( '/' ), 'Profile is bound to the wrong WordPress site' );
 
