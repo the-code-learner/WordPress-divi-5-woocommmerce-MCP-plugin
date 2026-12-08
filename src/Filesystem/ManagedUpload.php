@@ -116,12 +116,12 @@ final class ManagedUpload {
 		fclose( $handle );
 
 		$record = array(
-			'site_id'       => $input['expected_site_id'],
-			'user_id'       => get_current_user_id(),
-			'filename'      => $filename,
-			'total_bytes'   => $total,
-			'expected_sha'  => $sha,
-			'expires'       => time() + self::TTL_SECONDS,
+			'site_id'      => $input['expected_site_id'],
+			'user_id'      => get_current_user_id(),
+			'filename'     => $filename,
+			'total_bytes'  => $total,
+			'expected_sha' => $sha,
+			'expires'      => time() + self::TTL_SECONDS,
 		);
 
 		if ( ! set_transient( self::TRANSIENT_PREFIX . $id, $record, self::TTL_SECONDS ) ) {
@@ -138,13 +138,13 @@ final class ManagedUpload {
 			)
 		);
 		return array(
-			'success'         => true,
-			'upload_id'       => $id,
-			'expected_site_id'=> $input['expected_site_id'],
-			'total_bytes'     => $total,
-			'next_offset'     => 0,
-			'max_chunk_bytes' => self::MAX_CHUNK_BYTES,
-			'expires_at'      => gmdate( 'c', $record['expires'] ),
+			'success'          => true,
+			'upload_id'        => $id,
+			'expected_site_id' => $input['expected_site_id'],
+			'total_bytes'      => $total,
+			'next_offset'      => 0,
+			'max_chunk_bytes'  => self::MAX_CHUNK_BYTES,
+			'expires_at'       => gmdate( 'c', $record['expires'] ),
 		);
 	}
 
@@ -185,7 +185,7 @@ final class ManagedUpload {
 			return self::failure( 'upload_session_unavailable' );
 		}
 
-		$stage = $dirs['staging'] . '/' . $id . '.part';
+		$stage  = $dirs['staging'] . '/' . $id . '.part';
 		$handle = self::lock_stage( $stage );
 		if ( false === $handle ) {
 			return self::failure( 'upload_stage_unavailable_or_busy' );
@@ -205,8 +205,10 @@ final class ManagedUpload {
 			return self::failure( 'upload_seek_failed' );
 		}
 
-		$written = 0;
-		while ( $written < strlen( $data ) ) {
+		$written     = 0;
+		$data_length = strlen( $data );
+		while ( $written < $data_length ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Locked binary streaming needs native file-handle writes.
 			$part = fwrite( $handle, substr( $data, $written ) );
 			if ( false === $part || 0 === $part ) {
 				ftruncate( $handle, $size );
@@ -270,7 +272,7 @@ final class ManagedUpload {
 			return self::failure( 'upload_file_checksum_mismatch' );
 		}
 
-		$image = getimagesize( $stage );
+		$image     = getimagesize( $stage );
 		$extension = strtolower( (string) pathinfo( $record['filename'], PATHINFO_EXTENSION ) );
 		if ( ! is_array( $image ) || ! isset( $image['mime'], $image[0], $image[1] ) ||
 			! isset( self::MIME_TYPES[ $extension ] ) ||
@@ -404,7 +406,7 @@ final class ManagedUpload {
 		$stored = get_transient( self::TRANSIENT_PREFIX . $id );
 		if ( ! is_array( $stored ) || ! isset( $stored['site_id'], $stored['user_id'], $stored['filename'], $stored['total_bytes'], $stored['expected_sha'], $stored['expires'] ) ||
 			! is_string( $stored['site_id'] ) || ! hash_equals( $stored['site_id'], $site_id ) ||
-			$stored['user_id'] !== get_current_user_id() || ! self::valid_filename( $stored['filename'] ) ||
+			get_current_user_id() !== $stored['user_id'] || ! self::valid_filename( $stored['filename'] ) ||
 			! is_int( $stored['total_bytes'] ) || $stored['total_bytes'] < 1 || $stored['total_bytes'] > self::MAX_FILE_BYTES ||
 			! self::valid_sha( $stored['expected_sha'] ) || ! is_int( $stored['expires'] ) || time() >= $stored['expires'] ) {
 			return null;
