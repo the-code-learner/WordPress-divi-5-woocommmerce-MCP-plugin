@@ -19,6 +19,7 @@ use CodeLearner\Divi5WooCommerceMCP\MCP\Server;
 use CodeLearner\Divi5WooCommerceMCP\Telemetry\Telemetry;
 use CodeLearner\Divi5WooCommerceMCP\Updates\GitHubUpdater;
 use CodeLearner\Divi5WooCommerceMCP\WordPress\Abilities;
+use CodeLearner\Divi5WooCommerceMCP\WooCommerce\Abilities as WooCommerceAbilities;
 
 final class Plugin {
 	private static bool $booted = false;
@@ -40,6 +41,7 @@ final class Plugin {
 		Telemetry::boot();
 		ScreenshotRenderer::hooks();
 		Abilities::hooks();
+		WooCommerceAbilities::hooks();
 		DiviAbilities::hooks();
 		NativeModuleAbilities::hooks();
 		CleanBreakAbilities::hooks();
