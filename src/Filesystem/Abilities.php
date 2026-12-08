@@ -427,7 +427,7 @@ final class Abilities {
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded binary transport and explicit failure handling require PHP file stream primitives.
 		$original = @stat( $full );
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded binary transport and explicit failure handling require PHP file stream primitives.
-		$opened   = @fstat( $handle );
+		$opened = @fstat( $handle );
 		if ( ! is_array( $original ) || ! is_array( $opened ) ||
 			$original['dev'] !== $opened['dev'] || $original['ino'] !== $opened['ino'] ||
 			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded binary transport and explicit failure handling require PHP file stream primitives.
@@ -468,7 +468,7 @@ final class Abilities {
 			$result['encoding'] = 'utf-8';
 			$result['text']     = $data;
 		} else {
-			$result['encoding']    = 'base64';
+			$result['encoding'] = 'base64';
 			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Bounded binary transport and explicit failure handling require PHP file stream primitives.
 			$result['data_base64'] = base64_encode( $data );
 		}
