@@ -236,6 +236,7 @@ final class Settings {
 				submit_button();
 				?>
 			</form>
+			<?php \CodeLearner\Divi5WooCommerceMCP\Security\UpdateApproval::render_admin_pending(); ?>
 		</div>
 		<?php
 	}
