@@ -39,6 +39,18 @@ composer install
 
 A source checkout is not the distributable package. Production builds are created by `scripts/build-zip.sh` after installing the locked production dependencies.
 
+## Release policy: beta first, no untested stable
+
+New features are released first as versioned GitHub `-beta.N`
+**prereleases**. The preexisting v1.3.0 already lets administrators
+select `stable` or `latest` (including beta), so no new stable bootstrap
+release is needed. A future stable version can be published by the
+verified main-branch CI publisher only after a **matching GitHub beta**
+exists and the repository maintainer explicitly authorizes that exact
+stable version following staging acceptance. Manual tag pushes can
+publish only prereleases, never stable. Details:
+[beta-first release policy](docs/beta-first-release-policy.md).
+
 ## MCP endpoint and OAuth
 
 The OAuth MCP endpoint is:
