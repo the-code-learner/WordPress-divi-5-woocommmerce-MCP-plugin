@@ -156,13 +156,13 @@ final class Abilities {
 			'divi5-woocommerce-mcp/update-self',
 			array(
 				'label'               => __( 'Update this plugin', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Updates only this plugin to the selected channel stable or beta GitHub release specified exactly by expected_version.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Updates this plugin only after a one-time WordPress administrator approval bound to the exact site and release version. All MCP update entry points require the same approval.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'update_self' ),
 				'permission_callback' => array( self::class, 'can_update_self' ),
 				'input_schema'        => array(
 					'type'                 => 'object',
-					'required'             => array( 'expected_version' ),
+					'required'             => array( 'expected_site_id', 'expected_version', 'approval_id' ),
 					'additionalProperties' => false,
 					'properties'           => array(
 						'expected_version' => array(
@@ -171,10 +171,13 @@ final class Abilities {
 							'minLength' => 5,
 							'maxLength' => 32,
 						),
-						// Additive precondition for legacy callers; mandatory for new high-risk APIs.
 						'expected_site_id' => array(
 							'type'    => 'string',
 							'pattern' => '^[a-f0-9]{64}$',
+						),
+						'approval_id' => array(
+							'type'    => 'string',
+							'pattern' => '^[a-f0-9]{32}$',
 						),
 					),
 				),
