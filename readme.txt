@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,6 +13,8 @@ Secure MCP access for WordPress with runtime-driven Divi 5 authoring, OAuth, rep
 == Description ==
 
 MCP Bridge for Divi 5 and WooCommerce builds on the WordPress Abilities API and the official WordPress MCP Adapter.
+
+Version 1.3.0 introduces admin-selectable GitHub release channels: stable-only (default) or latest release including beta builds. Both the WordPress updater and MCP update Abilities honor the selected channel, reject unrelated release assets, and require an exact expected version for upgrades. The get-status MCP Ability now reports the connected WordPress site URL, hostname, WordPress installation URL and MCP OAuth endpoint. WooCommerce product catalog read Abilities (list/get) are permission-gated with manage_woocommerce; real Divi 5 and WooCommerce CI runs verify native layouts and product reads before and after the disposable WordPress 7.2 upgrade.
 
 Version 1.2.0 adds a read-only `divi-screenshot` ability for real frontend pixels at arbitrary viewport widths. The plugin does not reconstruct screenshots from server-side HTML, DOM parsing, GD, Imagick, or PDF layout and does not bundle Playwright, Puppeteer, Node.js, Chromium, JavaScript browser automation, or a screenshot SaaS. A successful capture requires a hosting-specific renderer implementing `ScreenshotEngineInterface`; otherwise the ability returns `render_engine_unavailable`.
 
@@ -30,17 +32,17 @@ Normal Divi write abilities remain restricted to draft, pending, or auto-draft c
 
 The OAuth MCP endpoint is `/wp-json/mcp/mcp-oauth-server`. It uses Authorization Code with PKCE S256, bearer access tokens, rotating refresh tokens, revocation, issuer/resource binding, and protected-resource discovery. OAuth is enabled only when the canonical WordPress Site Address uses HTTPS.
 
-Divi 5 and WooCommerce remain separate products and are detected at runtime; they are not bundled. On the development branch, WooCommerce product inspection is available as two permission-gated, read-only Abilities. Neither Ability exposes orders, customer records or WooCommerce write actions.
+Divi 5 and WooCommerce remain separate products and are detected at runtime; they are not bundled. WooCommerce product inspection is available as two permission-gated, read-only Abilities. Neither Ability exposes orders, customer records or WooCommerce write actions.
 
 == MCP Abilities ==
 
 The plugin exposes bridge abilities through the WordPress MCP Adapter gateway, including:
 
-* `divi5-woocommerce-mcp/get-status` - plugin, Divi, native authoring, and WooCommerce status.
+* `divi5-woocommerce-mcp/get-status` - connected site URL/host and MCP endpoint, plugin version, Divi, native authoring, and WooCommerce status.
 * `divi5-woocommerce-mcp/woocommerce-list-products` - bounded, read-only WooCommerce product catalog query (requires `manage_woocommerce`).
 * `divi5-woocommerce-mcp/woocommerce-get-product` - read one WooCommerce product's SKU, price, currency and inventory by ID (requires `manage_woocommerce`).
-* `divi5-woocommerce-mcp/get-update-status` - fresh stable GitHub release check.
-* `divi5-woocommerce-mcp/update-self` - permission-gated update of only this plugin to an exact discovered stable version.
+* `divi5-woocommerce-mcp/get-update-status` - fresh GitHub release check using selected stable or latest-including-beta channel.
+* `divi5-woocommerce-mcp/update-self` - permission-gated update of only this plugin to an exact discovered version allowed by the selected channel.
 * `divi5-woocommerce-mcp/divi-runtime-describe` - describe the clean-break API, active runtime, providers, fingerprints, and capability states.
 * `divi5-woocommerce-mcp/divi-runtime-list-registries` - list runtime-derived registries and support/unknown evidence.
 * `divi5-woocommerce-mcp/divi-runtime-describe-registry` - inspect one discovered runtime registry.
