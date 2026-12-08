@@ -37,11 +37,11 @@ final class Abilities {
 							'type'    => 'string',
 							'pattern' => '^[a-f0-9]{64}$',
 						),
-						'before_id' => array(
+						'before_id'        => array(
 							'type'    => 'integer',
 							'minimum' => 1,
 						),
-						'limit' => array(
+						'limit'            => array(
 							'type'    => 'integer',
 							'minimum' => 1,
 							'maximum' => 100,
