@@ -129,7 +129,7 @@ final class UpdateApprovalAbilities {
 	}
 
 	public static function can_update(): bool {
-		return DelegatedPermissions::can( 'update_plugins' );
+		return UpdateApproval::can_approve();
 	}
 
 	/**
