@@ -68,14 +68,15 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			self::assertContains( 'site_id', $GLOBALS['divi5_test_registered_abilities']['divi5-woocommerce-mcp/get-status']['output_schema']['required'] );
 		}
 
-		public function test_update_self_accepts_optional_exact_site_fingerprint(): void {
+		public function test_update_self_requires_site_and_one_time_approval(): void {
 			$GLOBALS['divi5_test_registered_abilities'] = array();
 			Abilities::register_abilities();
 			$schema = $GLOBALS['divi5_test_registered_abilities']['divi5-woocommerce-mcp/update-self']['input_schema'];
 
-			self::assertSame( array( 'expected_version' ), $schema['required'] );
+			self::assertSame( array( 'expected_site_id', 'expected_version', 'approval_id' ), $schema['required'] );
 			self::assertFalse( $schema['additionalProperties'] );
 			self::assertSame( '^[a-f0-9]{64}$', $schema['properties']['expected_site_id']['pattern'] );
+			self::assertSame( '^[a-f0-9]{32}$', $schema['properties']['approval_id']['pattern'] );
 		}
 
 		public function test_self_updater_retains_explicit_update_plugins_guard(): void {
