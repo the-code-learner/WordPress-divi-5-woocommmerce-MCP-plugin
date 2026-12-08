@@ -168,15 +168,15 @@ final class DraftAbilities {
 		$type    = $input['post_type'];
 		$can_all = DelegatedPermissions::can( 'page' === $type ? 'edit_others_pages' : 'edit_others_posts' );
 		$args    = array(
-			'post_type'              => $type,
-			'post_status'            => 'draft',
-			'posts_per_page'         => $limit + 1,
-			'offset'                 => $offset,
-			'fields'                 => 'ids',
-			'orderby'                => 'modified',
-			'order'                  => 'DESC',
-			'no_found_rows'          => true,
-			'ignore_sticky_posts'    => true,
+			'post_type'           => $type,
+			'post_status'         => 'draft',
+			'posts_per_page'      => $limit + 1,
+			'offset'              => $offset,
+			'fields'              => 'ids',
+			'orderby'             => 'modified',
+			'order'               => 'DESC',
+			'no_found_rows'       => true,
+			'ignore_sticky_posts' => true,
 		);
 
 		if ( ! $can_all ) {
@@ -267,17 +267,41 @@ final class DraftAbilities {
 		);
 
 		if ( is_wp_error( $new_id ) || ! is_int( $new_id ) || $new_id < 1 ) {
-			Logger::record( 'divi5-woocommerce-mcp/wp-create-draft', array( 'success' => false, 'error_code' => 'create_failed' ) );
+			Logger::record(
+				'divi5-woocommerce-mcp/wp-create-draft',
+				array(
+					'success'    => false,
+					'error_code' => 'create_failed',
+				)
+			);
 			return self::failure( 'draft_create_failed' );
 		}
 
 		$post = get_post( $new_id );
 		if ( ! ( $post instanceof \WP_Post ) || ! self::is_draft( $post ) ) {
-			Logger::record( 'divi5-woocommerce-mcp/wp-create-draft', array( 'success' => false, 'error_code' => 'unexpected_post_state' ) );
+			Logger::record(
+				'divi5-woocommerce-mcp/wp-create-draft',
+				array(
+					'success'    => false,
+					'error_code' => 'unexpected_post_state',
+				)
+			);
 			return self::failure( 'unexpected_post_state' );
 		}
 
-		Logger::record( 'divi5-woocommerce-mcp/wp-create-draft', array( 'success' => true, 'state' => 'completed' ) );
+		Logger::record(
+
+			'divi5-woocommerce-mcp/wp-create-draft',
+
+			array(
+
+				'success' => true,
+
+				'state'   => 'completed',
+
+			)
+
+		);
 		return self::draft_result( $post );
 	}
 
@@ -324,7 +348,13 @@ final class DraftAbilities {
 		);
 
 		if ( is_wp_error( $updated ) || (int) $updated !== $id ) {
-			Logger::record( 'divi5-woocommerce-mcp/wp-update-draft', array( 'success' => false, 'error_code' => 'update_failed' ) );
+			Logger::record(
+				'divi5-woocommerce-mcp/wp-update-draft',
+				array(
+					'success'    => false,
+					'error_code' => 'update_failed',
+				)
+			);
 			return self::failure( 'draft_update_failed' );
 		}
 
@@ -333,7 +363,19 @@ final class DraftAbilities {
 			return self::failure( 'unexpected_post_state' );
 		}
 
-		Logger::record( 'divi5-woocommerce-mcp/wp-update-draft', array( 'success' => true, 'state' => 'completed' ) );
+		Logger::record(
+
+			'divi5-woocommerce-mcp/wp-update-draft',
+
+			array(
+
+				'success' => true,
+
+				'state'   => 'completed',
+
+			)
+
+		);
 		return self::draft_result( $result );
 	}
 
@@ -436,13 +478,13 @@ final class DraftAbilities {
 					'type' => 'string',
 					'enum' => array( 'post', 'page' ),
 				),
-				'offset' => array(
+				'offset'    => array(
 					'type'    => 'integer',
 					'minimum' => 0,
 					'maximum' => self::MAX_OFFSET,
 					'default' => 0,
 				),
-				'limit' => array(
+				'limit'     => array(
 					'type'    => 'integer',
 					'minimum' => 1,
 					'maximum' => self::MAX_PAGE_SIZE,
@@ -459,7 +501,10 @@ final class DraftAbilities {
 	private static function draft_id_schema(): array {
 		return self::input_schema(
 			array(
-				'post_id' => array( 'type' => 'integer', 'minimum' => 1 ),
+				'post_id' => array(
+					'type'    => 'integer',
+					'minimum' => 1,
+				),
 			),
 			array( 'post_id' )
 		);
@@ -470,7 +515,7 @@ final class DraftAbilities {
 	 */
 	private static function draft_content_schema( bool $is_update ): array {
 		$properties = array(
-			'title' => array(
+			'title'   => array(
 				'type'      => 'string',
 				'minLength' => 1,
 				'maxLength' => self::MAX_TITLE_BYTES,
@@ -482,7 +527,7 @@ final class DraftAbilities {
 		);
 
 		if ( $is_update ) {
-			$properties['post_id'] = array(
+			$properties['post_id']       = array(
 				'type'    => 'integer',
 				'minimum' => 1,
 			);
@@ -490,13 +535,13 @@ final class DraftAbilities {
 				'type'    => 'string',
 				'pattern' => '^[a-f0-9]{64}$',
 			);
-			$required = array( 'post_id', 'expected_etag', 'title', 'content' );
+			$required                    = array( 'post_id', 'expected_etag', 'title', 'content' );
 		} else {
 			$properties['post_type'] = array(
 				'type' => 'string',
 				'enum' => array( 'post', 'page' ),
 			);
-			$required = array( 'post_type', 'title', 'content' );
+			$required                 = array( 'post_type', 'title', 'content' );
 		}
 
 		return self::input_schema( $properties, $required );
