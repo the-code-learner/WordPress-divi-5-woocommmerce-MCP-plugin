@@ -16,7 +16,9 @@ workflow uploads NO artifacts, retains NO theme ZIPs and uses NO Actions cache.
 Secret-free integration tests run for relevant pull requests, including forks,
 with read-only GITHUB_TOKEN: they download the checksum-pinned PUBLIC Divi 5.20.1
 release asset, install disposable WordPress/MySQL/Divi, check core MCP Abilities
-and native Divi modules/layouts, upgrade to WordPress 7.2 and rerun checks.
+and native Divi modules/layouts, then install pinned WooCommerce 11.3.1,
+create disposable products and verify read-only product Abilities, upgrade to
+WordPress 7.2 and rerun all checks.
 Pull requests receive no GitHub repository secrets, credentials or Elegant
 Themes account tokens. All containers and volumes are destroyed on completion.
 
@@ -26,6 +28,29 @@ asset, verifies its SHA-256, installs and activates it, and performs the native
 Divi integration smoke on WordPress before/after the disposable 7.2 upgrade.
 This path explicitly ignores any private-source secrets. Fork PRs remain
 secret-free but test against the public Divi asset. Release tags cannot trigger this workflow.
+
+## WooCommerce catalog integration (read-only)
+
+The ephemeral test installs **WooCommerce 11.3.1** from the official WordPress
+plugin directory after the native Divi smoke. CI fixtures are created only in
+the disposable database:
+
+- One published simple product with price `19.95`, SKU and tracked stock.
+- One draft product to prove published queries do not leak drafts.
+- One subscriber user with no product editor permissions.
+
+The MCP Abilities `woocommerce-list-products` (maximum 20 products per page,
+published by default) and `woocommerce-get-product` (ID lookup) are invoked
+through WordPress's native Abilities API, not merely their underlying PHP
+methods. Tests verify CRUD values, price strings, stock, missing products, and
+that both direct callbacks and the WordPress Ability reject a subscriber.
+After upgrading WordPress to 7.2 the suite runs again against the same
+fixtures.
+
+Both Abilities require WooCommerce's `edit_products` capability, are strictly
+read-only and intentionally exclude orders, customers, checkout and payment
+data. They return a stable, bounded set of product properties rather than raw
+WooCommerce object metadata. WooCommerce is not bundled with the plugin.
 
 ## Optional native Divi smoke test: public release asset (default)
 
@@ -75,7 +100,7 @@ subscriber-only features remain unverified unless separately tested.
 
 ## Limitations
 
-This is a smoke suite, NOT full Visual Builder, WooCommerce, screenshot,
-preset, state, responsive editing or all-modules acceptance. Browser E2E
+This is a smoke suite, NOT full Visual Builder, WooCommerce orders/checkout,
+screenshot, preset, state, responsive editing or all-modules acceptance. Browser E2E
 round-trip checks (select, modify, save, reopen) remain future work.
 Production WordPress sites are never accessed or mutated by this workflow.
