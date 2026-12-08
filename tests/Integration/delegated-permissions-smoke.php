@@ -82,6 +82,9 @@ mcp_delegated_assert( 'forbidden' === ( $blocked_underlying['error_code'] ?? '' 
 // must use the live WordPress user role, not a cached consent-time snapshot.
 $editor_user = get_user_by( 'id', $editor_id );
 $editor_user->set_role( 'subscriber' );
+// OAuth requests are separate PHP requests; reset the WP_User cache to emulate
+// a new bearer request after the user's role has changed.
+wp_set_current_user( 0 );
 wp_set_current_user( $editor_id );
 $downgraded = $profile_ability->execute();
 mcp_delegated_assert( is_array( $downgraded ) && ! $downgraded['capabilities']['edit_posts'], 'Role downgrade did not immediately restrict MCP' );
