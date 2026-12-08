@@ -2,6 +2,16 @@ name: WordPress and Divi 5 integration (ephemeral)
 
 # Manual only. No PR/fork, push or release event can access Divi download secrets.
 on:
+  # Secret-free smoke checks for PRs; forks never receive Elegant Themes credentials.
+  pull_request:
+    paths:
+      - '.github/ci/wordpress-divi5-compose.yml'
+      - '.github/workflows/wordpress-divi5-integration.yml'
+      - 'tests/Integration/**'
+      - 'src/**'
+      - 'divi-5-woocommerce-mcp.php'
+      - 'composer.json'
+      - 'composer.lock'
   workflow_dispatch:
     inputs:
       with_divi:
@@ -19,12 +29,12 @@ concurrency:
 
 jobs:
   wordpress-divi5:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       DIVI_THEME_DIR: /tmp/mcp-divi-ci/Divi
-      TEST_DIVI: ${{ inputs.with_divi && '1' || '0' }}
+      TEST_DIVI: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.with_divi && '1' || '0' }}
 
     steps:
       - name: Checkout trusted default branch
@@ -50,7 +60,7 @@ jobs:
         run: mkdir -p "${DIVI_THEME_DIR}"
 
       - name: Obtain verified Divi archive privately
-        if: inputs.with_divi
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.with_divi
         shell: bash
         env:
           DIVI_ZIP_URL: ${{ secrets.DIVI_TEST_ZIP_URL }}
