@@ -1,0 +1,147 @@
+name: WordPress and Divi 5 integration (ephemeral)
+
+# Manual only. No PR/fork, push or release event can access Divi download secrets.
+on:
+  # Secret-free smoke checks for PRs; forks never receive Elegant Themes credentials.
+  pull_request:
+    paths:
+      - '.github/ci/wordpress-divi5-compose.yml'
+      - '.github/workflows/wordpress-divi5-integration.yml'
+      - 'tests/Integration/**'
+      - 'src/**'
+      - 'divi-5-woocommerce-mcp.php'
+      - 'composer.json'
+      - 'composer.lock'
+  workflow_dispatch:
+    inputs:
+      with_divi:
+        description: 'Install the private Divi ZIP and run native-authoring smoke tests'
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wordpress-divi5-ci
+  cancel-in-progress: false
+
+jobs:
+  wordpress-divi5:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DIVI_THEME_DIR: /tmp/mcp-divi-ci/Divi
+      TEST_DIVI: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.with_divi && '1' || '0' }}
+
+    steps:
+      - name: Checkout trusted default branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP and Composer
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer:v2
+          coverage: none
+
+      - name: Build current plugin with locked dependencies
+        run: |
+          composer validate --strict
+          composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader
+          ./scripts/build-zip.sh
+          test -f build/mcp-bridge-for-divi-woocommerce/divi-5-woocommerce-mcp.php
+
+      - name: Prepare ephemeral WordPress mounts
+        run: mkdir -p "${DIVI_THEME_DIR}"
+
+      - name: Obtain verified Divi archive privately
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.with_divi
+        shell: bash
+        env:
+          DIVI_ZIP_URL: ${{ secrets.DIVI_TEST_ZIP_URL }}
+          DIVI_ZIP_SHA256: ${{ secrets.DIVI_TEST_ZIP_SHA256 }}
+        run: |
+          set -Eeuo pipefail
+          if [[ -z "${DIVI_ZIP_URL}" || "${DIVI_ZIP_URL}" != https://* || ! "${DIVI_ZIP_SHA256}" =~ ^[[:xdigit:]]{64}$ ]]; then
+            echo '::error::Configure DIVI_TEST_ZIP_URL and DIVI_TEST_ZIP_SHA256 as repository secrets before selecting with_divi.'
+            exit 1
+          fi
+          archive="/tmp/mcp-divi-ci/Divi.zip"
+          curl --fail --location --proto "=https" --proto-redir "=https" --silent --show-error --retry 2 --max-time 180 --max-filesize 104857600 --output "${archive}" "${DIVI_ZIP_URL}"
+          printf '%s  %s\n' "${DIVI_ZIP_SHA256}" "${archive}" | sha256sum --check --status
+          unzip -tq "${archive}" >/dev/null
+          while IFS= read -r entry; do
+            case "${entry}" in
+              Divi/*) ;;
+              *) echo "::error::Private archive has an unexpected root"; exit 1 ;;
+            esac
+            case "${entry}" in
+              */../*|../*|/*) echo "::error::Private archive has unsafe paths"; exit 1 ;;
+            esac
+          done < <(unzip -Z -1 "${archive}")
+          unzip -q "${archive}" -d "/tmp/mcp-divi-ci"
+          test -f "${DIVI_THEME_DIR}/style.css"
+          grep -Eq '^Version:[[:space:]]*5[.]' "${DIVI_THEME_DIR}/style.css"
+          rm -f "${archive}"
+
+      - name: Start isolated database and WordPress
+        run: |
+          docker compose -f .github/ci/wordpress-divi5-compose.yml up -d --wait --wait-timeout 240 db wordpress
+          for i in $(seq 1 60); do
+            if curl --fail --silent --max-time 3 http://127.0.0.1:8080/wp-admin/install.php >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo '::error::WordPress never became reachable.'
+          exit 1
+
+      - name: Install WordPress and activate plugin
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          compose=(docker compose -f .github/ci/wordpress-divi5-compose.yml)
+          "${compose[@]}" run --rm --no-deps cli core install \
+            --url='http://127.0.0.1:8080' \
+            --title='MCP isolated CI' \
+            --admin_user=ci-admin \
+            --admin_password='ephemeral-ci-only' \
+            --admin_email=ci@example.invalid \
+            --skip-email
+          "${compose[@]}" run --rm --no-deps cli plugin activate mcp-bridge-for-divi-woocommerce
+          if [[ "${TEST_DIVI}" == '1' ]]; then
+            "${compose[@]}" run --rm --no-deps cli theme activate Divi
+          fi
+
+      - name: Check MCP registration and editable Divi block roundtrip
+        run: |
+          docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
+            --user=ci-admin eval-file /ci/wordpress-divi5-smoke.php
+
+      - name: Upgrade disposable WordPress to 7.2 for compatibility testing
+        run: |
+          docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps -u 0 cli \
+            --allow-root core update --version=7.2
+          docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
+            --user=ci-admin eval-file /ci/wordpress-divi5-smoke.php
+
+      - name: WordPress runtime summary
+        if: success()
+        run: |
+          compose=(docker compose -f .github/ci/wordpress-divi5-compose.yml)
+          "${compose[@]}" run --rm --no-deps cli core version
+          "${compose[@]}" run --rm --no-deps cli plugin list --fields=name,status,version --format=table
+          if [[ "${TEST_DIVI}" == '1' ]]; then
+            "${compose[@]}" run --rm --no-deps cli theme list --fields=name,status,version --format=table
+          fi
+
+      - name: Destroy ephemeral infrastructure
+        if: always()
+        run: |
+          docker compose -f .github/ci/wordpress-divi5-compose.yml down -v --remove-orphans || true
+          rm -rf "/tmp/mcp-divi-ci"

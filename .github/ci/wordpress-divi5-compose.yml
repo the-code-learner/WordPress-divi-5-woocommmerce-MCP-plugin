@@ -1,0 +1,49 @@
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ci-root-only
+      MYSQL_DATABASE: wordpress
+      MYSQL_USER: wordpress
+      MYSQL_PASSWORD: ci-wordpress-only
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping --host=localhost --user=root --password="$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 5s
+      retries: 30
+      timeout: 3s
+    volumes:
+      - db-data:/var/lib/mysql
+
+  wordpress:
+    image: wordpress:php8.2-apache
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: &wp-env
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: ci-wordpress-only
+    ports:
+      - '127.0.0.1:8080:80'
+    volumes:
+      - wp-data:/var/www/html
+      - ${GITHUB_WORKSPACE}/build/mcp-bridge-for-divi-woocommerce:/var/www/html/wp-content/plugins/mcp-bridge-for-divi-woocommerce:ro
+      - ${DIVI_THEME_DIR}:/var/www/html/wp-content/themes/Divi:ro
+
+  cli:
+    image: wordpress:cli-php8.2
+    profiles: ['cli']
+    entrypoint: ['wp']
+    environment:
+      <<: *wp-env
+      TEST_DIVI: ${TEST_DIVI:-0}
+    volumes:
+      - wp-data:/var/www/html
+      - ${GITHUB_WORKSPACE}/build/mcp-bridge-for-divi-woocommerce:/var/www/html/wp-content/plugins/mcp-bridge-for-divi-woocommerce:ro
+      - ${DIVI_THEME_DIR}:/var/www/html/wp-content/themes/Divi:ro
+      - ${GITHUB_WORKSPACE}/tests/Integration/wordpress-divi5-smoke.php:/ci/wordpress-divi5-smoke.php:ro
+
+volumes:
+  db-data:
+  wp-data:
