@@ -28,6 +28,7 @@ services:
       - '127.0.0.1:8080:80'
     volumes:
       - wp-data:/var/www/html
+      - ${GITHUB_WORKSPACE}/.github/ci/php-memory.ini:/usr/local/etc/php/conf.d/zz-mcp-integration-memory.ini:ro
       - ${GITHUB_WORKSPACE}/build/mcp-bridge-for-divi-woocommerce:/var/www/html/wp-content/plugins/mcp-bridge-for-divi-woocommerce:ro
       - ${DIVI_THEME_DIR}:/var/www/html/wp-content/themes/Divi:ro
 
@@ -38,11 +39,14 @@ services:
     environment:
       <<: *wp-env
       TEST_DIVI: ${TEST_DIVI:-0}
+      TEST_WOOCOMMERCE: ${TEST_WOOCOMMERCE:-0}
     volumes:
       - wp-data:/var/www/html
+      - ${GITHUB_WORKSPACE}/.github/ci/php-memory.ini:/usr/local/etc/php/conf.d/zz-mcp-integration-memory.ini:ro
       - ${GITHUB_WORKSPACE}/build/mcp-bridge-for-divi-woocommerce:/var/www/html/wp-content/plugins/mcp-bridge-for-divi-woocommerce:ro
       - ${DIVI_THEME_DIR}:/var/www/html/wp-content/themes/Divi:ro
       - ${GITHUB_WORKSPACE}/tests/Integration/wordpress-divi5-smoke.php:/ci/wordpress-divi5-smoke.php:ro
+      - ${GITHUB_WORKSPACE}/tests/Integration/woocommerce-smoke.php:/ci/woocommerce-smoke.php:ro
 
 volumes:
   db-data:
