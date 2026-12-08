@@ -43,6 +43,8 @@ export MOCK_BETA_TAGS='v1.5.0-beta.1'
 must_fail '1.4.0'
 export MOCK_BETA_TAGS='v1.4.0-beta.0'
 must_fail '1.4.0'
+export MOCK_BETA_TAGS='v1A4B0-beta.1'
+must_fail '1.4.0'
 export MOCK_BETA_TAGS='v1.4.0-beta.1'
 bash "$policy" '1.4.0' >/dev/null
 
