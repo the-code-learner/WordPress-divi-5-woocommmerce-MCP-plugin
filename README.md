@@ -50,6 +50,19 @@ and rejects mismatches before update work; new dangerous operations will
 require it. This work has **not** been released or installed on a live site.
 See [M0 site identity](docs/m0-site-identity.md).
 
+## M0 in development: WordPress administrator approval workflow
+
+A new opt-in self-update path requires the connected WordPress user to
+request approval over MCP and then **approve that exact request on the
+WordPress Settings > MCP Bridge screen**, using the logged-in WP session and
+nonce. An approved request is single-use, expires after 10 minutes and is
+bound to the user, site and expected plugin version. The additional Abilities
+are `request-self-update-approval`, `get-self-update-approval` and
+`update-self-approved`. The original v1.3.0 `update-self` Ability still
+permits legacy updates without this gate; this is **not a universal
+mandatory-confirmation feature yet**. See
+[M0 human approval](docs/m0-human-approval.md).
+
 ## MCP endpoint and OAuth
 
 The OAuth MCP endpoint is:
