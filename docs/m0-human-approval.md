@@ -58,7 +58,9 @@ can observe the same approved operation ID, but cannot approve it through
 MCP. Role downgrades prevent subsequent consumption even after approval.
 
 The existing \`Audit\Logger\` hook receives sanitized state transitions.
-Persistent, retention-managed audit storage is NOT part of this block.
+The separately stacked [M0 local audit](m0-local-audit.md) branch adds
+sanitized local persistence and retention for events emitted through this
+hook. This approval PR alone does not include that persistent store.
 
 Approval is not proof that the GitHub release exists or is safe:
 \`SelfUpdater::update_self\` still checks the exact release, official
