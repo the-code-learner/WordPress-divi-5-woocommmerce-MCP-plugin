@@ -37,8 +37,8 @@ Divi 5 and WooCommerce remain separate products and are detected at runtime; the
 The plugin exposes bridge abilities through the WordPress MCP Adapter gateway, including:
 
 * `divi5-woocommerce-mcp/get-status` - plugin, Divi, native authoring, and WooCommerce status.
-* `divi5-woocommerce-mcp/woocommerce-list-products` - bounded, read-only WooCommerce product catalog query (requires `edit_products`).
-* `divi5-woocommerce-mcp/woocommerce-get-product` - read one WooCommerce product's SKU, price, currency and inventory by ID (requires `edit_products`).
+* `divi5-woocommerce-mcp/woocommerce-list-products` - bounded, read-only WooCommerce product catalog query (requires `manage_woocommerce`).
+* `divi5-woocommerce-mcp/woocommerce-get-product` - read one WooCommerce product's SKU, price, currency and inventory by ID (requires `manage_woocommerce`).
 * `divi5-woocommerce-mcp/get-update-status` - fresh stable GitHub release check.
 * `divi5-woocommerce-mcp/update-self` - permission-gated update of only this plugin to an exact discovered stable version.
 * `divi5-woocommerce-mcp/divi-runtime-describe` - describe the clean-break API, active runtime, providers, fingerprints, and capability states.
