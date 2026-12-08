@@ -13,6 +13,7 @@ use CodeLearner\Divi5WooCommerceMCP\Audit\Logger;
 use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
 use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
 use CodeLearner\Divi5WooCommerceMCP\Security\SiteIdentity;
+use CodeLearner\Divi5WooCommerceMCP\Security\UpdateApproval;
 use CodeLearner\Divi5WooCommerceMCP\Version;
 
 final class SelfUpdater {
@@ -67,7 +68,8 @@ final class SelfUpdater {
 	}
 
 	/**
-	 * Update this plugin to the exact expected stable GitHub release.
+	 * Update this plugin only after a one-time WordPress administrator approval
+	 * bound to the exact authenticated user, site and expected release.
 	 *
 	 * @param array<string, mixed> $input Ability input.
 	 * @return array<string, bool|string|null>
@@ -78,22 +80,32 @@ final class SelfUpdater {
 			? trim( $input['expected_version'] )
 			: '';
 
-		// Evaluate both user authorization and site identity immediately before
-		// any update-network or filesystem side effects. Older callers may omit
-		// expected_site_id; new dangerous APIs will require the precondition.
-		if ( '' === SiteIdentity::id() ) {
-			return self::failure( $from_version, null, 'site_identity_unavailable', 'WordPress site identity could not be established.' );
-		}
-		if ( array_key_exists( 'expected_site_id', $input ) && ! SiteIdentity::matches( $input['expected_site_id'] ) ) {
-			return self::failure( $from_version, null, 'site_identity_mismatch', 'The expected WordPress site does not match the current installation.' );
-		}
-
+		// The legacy MCP endpoint MUST NOT bypass the human confirmation
+		// added in M0. Check the actual WordPress user first, then require
+		// exact site/version/approval inputs for EVERY update entry point.
 		if ( ! DelegatedPermissions::can( 'update_plugins' ) ) {
 			return self::failure( $from_version, null, 'forbidden', 'The current WordPress user cannot update plugins.' );
 		}
 
+		$site_id     = $input['expected_site_id'] ?? null;
+		$approval_id = $input['approval_id'] ?? null;
+		if ( ! is_string( $site_id ) || ! SiteIdentity::matches( $site_id ) ) {
+			return self::failure( $from_version, null, 'site_identity_mismatch', 'An exact, matching WordPress site ID is required for updates.' );
+		}
+
+		if ( ! GitHubUpdater::is_supported_version( $expected ) ) {
+			return self::failure( $from_version, null, 'invalid_expected_version', 'The requested release version is not supported.' );
+		}
+
 		if ( ! GitHubUpdater::is_enabled() ) {
 			return self::failure( $from_version, null, 'github_updates_disabled', 'GitHub updates are disabled.' );
+		}
+
+		// Atomically claim this single-use WordPress-admin approval BEFORE
+		// any release lookup, download or filesystem mutation. A failed
+		// attempt still consumes approval, so a client cannot retry silently.
+		if ( ! is_string( $approval_id ) || ! UpdateApproval::consume( $approval_id, $site_id, $expected ) ) {
+			return self::failure( $from_version, null, 'approval_required_or_invalid', 'A matching one-time WordPress administrator approval is required.' );
 		}
 
 		$channel         = Settings::get_release_channel();
