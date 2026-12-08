@@ -34,7 +34,7 @@ final class DelegatedPermissions {
 	 * @param array<string, mixed> $input Ability arguments.
 	 */
 	public static function can_edit_post( array $input ): bool {
-		$id = isset( $input['post_id'] ) && is_numeric( $input['post_id'] ) ? (int) $input['post_id'] : 0;
+		$id = isset( $input['post_id'] ) && is_int( $input['post_id'] ) ? $input['post_id'] : 0;
 		return $id > 0 && self::can( 'edit_post', $id );
 	}
 
