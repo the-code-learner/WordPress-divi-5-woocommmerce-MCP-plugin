@@ -38,6 +38,14 @@ mcp_ci_assert($status['site_host'] === (string) wp_parse_url(home_url('/'), PHP_
 mcp_ci_assert($status['wordpress_url'] === site_url('/'), 'MCP WordPress URL mismatch');
 mcp_ci_assert($status['mcp_endpoint'] === rest_url('mcp/mcp-oauth-server'), 'MCP OAuth endpoint mismatch');
 mcp_ci_assert('stable' === \CodeLearner\Divi5WooCommerceMCP\Admin\Settings::get_release_channel(), 'Default update channel must be stable');
+add_filter('mcp_bridge_github_updates_enabled', '__return_false');
+update_option(\CodeLearner\Divi5WooCommerceMCP\Admin\Settings::OPTION_RELEASE_CHANNEL, 'latest');
+mcp_ci_assert('latest' === \CodeLearner\Divi5WooCommerceMCP\Admin\Settings::get_release_channel(), 'Latest-beta channel was not saved');
+$update_status = \CodeLearner\Divi5WooCommerceMCP\WordPress\Abilities::get_update_status();
+mcp_ci_assert('latest' === $update_status['release_channel'] && false === $update_status['github_updates_enabled'], 'MCP status ignored selected beta channel');
+update_option(\CodeLearner\Divi5WooCommerceMCP\Admin\Settings::OPTION_RELEASE_CHANNEL, 'stable');
+mcp_ci_assert('stable' === \CodeLearner\Divi5WooCommerceMCP\Admin\Settings::get_release_channel(), 'Stable channel did not restore');
+remove_filter('mcp_bridge_github_updates_enabled', '__return_false');
 echo 'PASS MCP connected site/domain identity and default stable update channel' . PHP_EOL;
 
 echo 'PASS WordPress 6.9+ and MCP Abilities API registration' . PHP_EOL;
