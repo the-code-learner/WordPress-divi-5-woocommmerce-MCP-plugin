@@ -217,8 +217,8 @@ final class Abilities {
 	 * @param array<string, mixed> $input Input including exact target site ID.
 	 */
 	public static function can_read_files( array $input = array() ): bool {
-		return Settings::is_filesystem_reads_enabled() &&
-			DelegatedPermissions::can( 'manage_options' ) &&
+		return DelegatedPermissions::can( 'manage_options' ) &&
+			Settings::is_filesystem_reads_enabled() &&
 			SiteIdentity::matches( $input['expected_site_id'] ?? null );
 	}
 
