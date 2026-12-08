@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace CodeLearner\Divi5WooCommerceMCP\Filesystem;
 
+use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
 use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
 use CodeLearner\Divi5WooCommerceMCP\Security\SiteIdentity;
 
@@ -216,7 +217,8 @@ final class Abilities {
 	 * @param array<string, mixed> $input Input including exact target site ID.
 	 */
 	public static function can_read_files( array $input = array() ): bool {
-		return DelegatedPermissions::can( 'manage_options' ) &&
+		return Settings::is_filesystem_reads_enabled() &&
+			DelegatedPermissions::can( 'manage_options' ) &&
 			SiteIdentity::matches( $input['expected_site_id'] ?? null );
 	}
 
@@ -235,7 +237,8 @@ final class Abilities {
 			'site_id'                => SiteIdentity::id(),
 			'root'                   => 'uploads',
 			'root_available'         => null !== $root,
-			'read_allowed'           => null !== $root && DelegatedPermissions::can( 'manage_options' ),
+			'feature_enabled'       => Settings::is_filesystem_reads_enabled(),
+			'read_allowed'           => null !== $root && Settings::is_filesystem_reads_enabled() && DelegatedPermissions::can( 'manage_options' ),
 			'write_allowed'          => false,
 			'restricted_to'          => 'local uploads directory inside WordPress root; no symlinks or sensitive paths',
 			'max_file_bytes'         => self::MAX_FILE_BYTES,
