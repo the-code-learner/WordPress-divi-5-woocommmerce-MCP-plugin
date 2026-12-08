@@ -151,12 +151,12 @@ final class PackageInventoryAbilities {
 				: null;
 
 			$items[] = array(
-				'plugin_file'       => $filename,
-				'name'              => isset( $meta['Name'] ) && is_string( $meta['Name'] ) ? $meta['Name'] : '',
-				'version'           => isset( $meta['Version'] ) && is_string( $meta['Version'] ) ? $meta['Version'] : '',
-				'active'            => function_exists( 'is_plugin_active' ) && is_plugin_active( $filename ),
-				'network_active'    => function_exists( 'is_plugin_active_for_network' ) && is_plugin_active_for_network( $filename ),
-				'cached_update_to'  => $available,
+				'plugin_file'      => $filename,
+				'name'             => isset( $meta['Name'] ) && is_string( $meta['Name'] ) ? $meta['Name'] : '',
+				'version'          => isset( $meta['Version'] ) && is_string( $meta['Version'] ) ? $meta['Version'] : '',
+				'active'           => function_exists( 'is_plugin_active' ) && is_plugin_active( $filename ),
+				'network_active'   => function_exists( 'is_plugin_active_for_network' ) && is_plugin_active_for_network( $filename ),
+				'cached_update_to' => $available,
 			);
 		}
 
