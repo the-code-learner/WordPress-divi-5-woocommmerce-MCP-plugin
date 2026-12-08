@@ -97,18 +97,6 @@ final class DelegatedPermissions {
 			'user_id'       => get_current_user_id(),
 			'site_url'      => home_url( '/' ),
 			'capabilities'  => $capabilities,
-			'features'      => array(
-				'site_status'             => $capabilities['read'],
-				'divi_module_catalog'     => $capabilities['edit_posts'],
-				'divi_content_edit'       => $capabilities['edit_posts'],
-				'divi_unfiltered_content' => $capabilities['unfiltered_html'],
-				'woocommerce_catalog'     => $capabilities['manage_woocommerce'],
-				'media_upload'            => $capabilities['upload_files'],
-				'plugin_installations'    => $capabilities['install_plugins'],
-				'plugin_updates'          => $capabilities['update_plugins'],
-				'theme_updates'           => $capabilities['update_themes'],
-				'wordpress_core_updates'  => $capabilities['update_core'],
-			),
 			'error_code'    => null,
 			'error_message' => null,
 		);
