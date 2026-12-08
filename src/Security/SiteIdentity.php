@@ -90,16 +90,16 @@ final class SiteIdentity {
 		$home_url      = home_url( '/' );
 
 		return array(
-			'site_id'              => self::id(),
-			'site_url'             => $home_url,
-			'wordpress_url'        => $wordpress_url,
-			'site_host'            => (string) wp_parse_url( $home_url, PHP_URL_HOST ),
-			'wordpress_host'       => (string) wp_parse_url( $wordpress_url, PHP_URL_HOST ),
-			'mcp_endpoint'         => rest_url( 'mcp/mcp-oauth-server' ),
-			'blog_id'              => (int) get_current_blog_id(),
-			'is_multisite'         => is_multisite(),
-			'identity_status'      => 'configured_only',
-			'aliases_verified'     => false,
+			'site_id'          => self::id(),
+			'site_url'         => $home_url,
+			'wordpress_url'    => $wordpress_url,
+			'site_host'        => (string) wp_parse_url( $home_url, PHP_URL_HOST ),
+			'wordpress_host'   => (string) wp_parse_url( $wordpress_url, PHP_URL_HOST ),
+			'mcp_endpoint'     => rest_url( 'mcp/mcp-oauth-server' ),
+			'blog_id'          => (int) get_current_blog_id(),
+			'is_multisite'     => is_multisite(),
+			'identity_status'  => 'configured_only',
+			'aliases_verified' => false,
 		);
 	}
 
