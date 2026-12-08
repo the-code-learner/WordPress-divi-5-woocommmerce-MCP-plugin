@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 
+use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
+
 final class CleanBreakAbilities {
 	private const CATEGORY = 'divi5-woocommerce-mcp';
 
@@ -115,6 +117,10 @@ final class CleanBreakAbilities {
 	 * @return array<string, mixed>
 	 */
 	public static function runtime_describe(): array {
+		if ( ! self::can_read_runtime() ) {
+			return DelegatedPermissions::forbidden();
+		}
+
 		return RuntimeDescriptor::describe();
 	}
 
@@ -123,6 +129,10 @@ final class CleanBreakAbilities {
 	 * @return array<string, mixed>
 	 */
 	public static function module_describe( array $input ): array {
+		if ( ! self::can_read_runtime() ) {
+			return DelegatedPermissions::forbidden();
+		}
+
 		return RuntimeModuleRegistry::describe( (string) $input['module_name'] );
 	}
 
@@ -131,6 +141,10 @@ final class CleanBreakAbilities {
 	 * @return array<string, mixed>
 	 */
 	public static function document_get( array $input ): array {
+		if ( ! self::can_read_document( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+
 		return DocumentModel::get(
 			(int) $input['post_id'],
 			isset( $input['include_native'] ) && true === $input['include_native']
@@ -142,6 +156,10 @@ final class CleanBreakAbilities {
 	 * @return array<string, mixed>
 	 */
 	public static function document_validate( array $input ): array {
+		if ( ! self::can_read_document( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+
 		return DocumentMutationEngine::validate(
 			(int) $input['post_id'],
 			(string) $input['document_token'],
@@ -154,6 +172,10 @@ final class CleanBreakAbilities {
 	 * @return array<string, mixed>
 	 */
 	public static function document_mutate( array $input ): array {
+		if ( ! self::can_read_document( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+
 		return DocumentMutationEngine::mutate(
 			(int) $input['post_id'],
 			(string) $input['document_token'],
@@ -162,16 +184,14 @@ final class CleanBreakAbilities {
 	}
 
 	public static function can_read_runtime(): bool {
-		return current_user_can( 'edit_posts' );
+		return DelegatedPermissions::can( 'edit_posts' );
 	}
 
 	/**
 	 * @param array<string, mixed> $input Ability input.
 	 */
 	public static function can_read_document( array $input ): bool {
-		$post_id = isset( $input['post_id'] ) ? (int) $input['post_id'] : 0;
-
-		return $post_id > 0 && current_user_can( 'edit_post', $post_id );
+		return DelegatedPermissions::can_edit_post( $input );
 	}
 
 	/**
