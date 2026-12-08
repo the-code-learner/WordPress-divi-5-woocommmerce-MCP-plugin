@@ -45,7 +45,7 @@ $read = wp_get_ability( 'divi5-woocommerce-mcp/fs-read-text' )->execute( $in );
 mcp_fs_assert( is_array( $read ) && true === ( $read['success'] ?? false ) && $read['text'] === $sample, 'MCP fs-read-text body mismatch' );
 
 $list = wp_get_ability( 'divi5-woocommerce-mcp/fs-list' )->execute(
-	array( 'expected_site_id' => $id, 'path' => dirname( $rel ), 'limit' => 50 )
+	array( 'expected_site_id' => $id, 'path' => '.' === dirname( $rel ) ? '' : dirname( $rel ), 'limit' => 50 )
 );
 mcp_fs_assert( is_array( $list ) && true === ( $list['success'] ?? false ), 'MCP fs-list failed' );
 $listed = array_column( $list['entries'], 'path' );
