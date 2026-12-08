@@ -55,12 +55,12 @@ final class UpdateApproval {
 		$expires   = time() + self::TTL_SECONDS;
 		$option    = self::option_key( $expected_site_id, $user_id );
 		$requested = array(
-			'request_id'        => $request_id,
-			'site_id'           => $expected_site_id,
-			'user_id'           => $user_id,
-			'expected_version'  => $version,
-			'state'             => 'pending',
-			'expires'           => $expires,
+			'request_id'       => $request_id,
+			'site_id'          => $expected_site_id,
+			'user_id'          => $user_id,
+			'expected_version' => $version,
+			'state'            => 'pending',
+			'expires'          => $expires,
 		);
 
 		$encoded = wp_json_encode( $requested );
@@ -91,14 +91,14 @@ final class UpdateApproval {
 		);
 
 		return array(
-			'success'             => true,
-			'approval_id'         => $request_id,
-			'expected_site_id'    => $expected_site_id,
-			'expected_version'    => $version,
-			'state'               => 'pending',
-			'expires_at'          => gmdate( 'c', $expires ),
-			'approval_admin_url'  => admin_url( 'options-general.php?page=mcp-bridge-settings' ),
-			'error_code'          => null,
+			'success'            => true,
+			'approval_id'        => $request_id,
+			'expected_site_id'   => $expected_site_id,
+			'expected_version'   => $version,
+			'state'              => 'pending',
+			'expires_at'         => gmdate( 'c', $expires ),
+			'approval_admin_url' => admin_url( 'options-general.php?page=mcp-bridge-settings' ),
+			'error_code'         => null,
 		);
 	}
 
