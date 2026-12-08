@@ -46,7 +46,7 @@ jobs:
     timeout-minutes: 25
     env:
       DIVI_THEME_DIR: /tmp/mcp-divi-ci/Divi
-      TEST_DIVI: ${{ github.event_name == 'pull_request' || (github.repository == 'the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.with_divi))) && '1' || '0' }}
+      TEST_DIVI: ${{ (github.event_name == 'pull_request' || (github.repository == 'the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.with_divi)))) && '1' || '0' }}
 
     steps:
       - name: Checkout trusted default branch
