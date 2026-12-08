@@ -34,7 +34,9 @@ foreach (array(
 }
 echo 'PASS WordPress 6.9+ and MCP Abilities API registration' . PHP_EOL;
 
-if ('1' !== getenv('TEST_DIVI')) {
+$test_divi = getenv('TEST_DIVI');
+mcp_ci_assert(in_array($test_divi, array('0', '1'), true), 'Invalid TEST_DIVI mode; expected literal 0 or 1, got ' . var_export($test_divi, true));
+if ('0' === $test_divi) {
     echo 'SKIP Native Divi tests: with_divi was false' . PHP_EOL;
     return;
 }
@@ -45,7 +47,17 @@ mcp_ci_assert(LayoutManager::is_native_authoring_available(), 'Divi native autho
 $catalog = RuntimeModuleRegistry::catalog();
 mcp_ci_assert(!empty($catalog['success']), 'Runtime catalog discovery failed');
 $names = array_column((array) ($catalog['modules'] ?? array()), 'name');
-mcp_ci_assert(count($names) >= 30, 'Suspiciously small Divi module catalog');
+$registered_divi = array_filter(
+    array_keys(\WP_Block_Type_Registry::get_instance()->get_all_registered()),
+    static function (string $name): bool { return 0 === strpos($name, 'divi/'); }
+);
+$metadata_only = array_filter((array) ($catalog['modules'] ?? array()), static function (array $module): bool {
+    return 'divi_core_metadata' === ($module['provenance']['source'] ?? '');
+});
+echo 'INFO Divi module inventory: registered=' . count($registered_divi)
+    . ', core-metadata-only=' . count($metadata_only)
+    . ', total=' . count($names) . PHP_EOL;
+mcp_ci_assert(count($names) >= 30, 'Suspiciously small Divi module catalog; inspect registered and core-metadata-only counts');
 foreach (array('divi/section', 'divi/row', 'divi/column', 'divi/text', 'divi/button', 'divi/image') as $name) {
     mcp_ci_assert(in_array($name, $names, true), 'Expected Divi native module missing: ' . $name);
 }
