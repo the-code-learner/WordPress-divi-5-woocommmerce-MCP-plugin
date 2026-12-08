@@ -23,7 +23,7 @@ final class Abilities {
 			'divi5-woocommerce-mcp/woocommerce-list-products',
 			array(
 				'label'               => __( 'List WooCommerce products', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Read a bounded page of product catalog records using WooCommerce CRUD. Requires permission to edit products and never returns orders or customers.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Read a bounded page of product catalog records using WooCommerce CRUD. Requires WooCommerce manager permission and never returns orders or customers.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'list_products' ),
 				'permission_callback' => array( self::class, 'can_read_products' ),
@@ -81,12 +81,12 @@ final class Abilities {
 	}
 
 	/**
-	 * Requires WordPress' product editor capability, not generic site read.
+	 * Requires WooCommerce manager permission, not generic site read.
 	 */
 	public static function can_read_products(): bool {
-		// WooCommerce registers edit_products for shop managers and administrators.
+		// WooCommerce grants manage_woocommerce to shop managers and administrators.
 		// phpcs:ignore WordPress.WP.Capabilities.Unknown -- WooCommerce-owned capability.
-		return function_exists( 'current_user_can' ) && current_user_can( 'edit_products' );
+		return function_exists( 'current_user_can' ) && current_user_can( 'manage_woocommerce' );
 	}
 
 	/**
@@ -95,7 +95,7 @@ final class Abilities {
 	 */
 	public static function list_products( array $input = array() ): array {
 		if ( ! self::can_read_products() ) {
-			return self::failure( 'forbidden', 'Product editor permission is required.' );
+			return self::failure( 'forbidden', 'WooCommerce manager permission is required.' );
 		}
 		if ( ! Detector::is_available() || ! function_exists( 'wc_get_products' ) ) {
 			return self::failure( 'woocommerce_unavailable', 'WooCommerce is not active.' );
