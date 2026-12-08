@@ -84,6 +84,8 @@ final class Abilities {
 	 * Requires WordPress' product editor capability, not generic site read.
 	 */
 	public static function can_read_products(): bool {
+		// WooCommerce registers edit_products for shop managers and administrators.
+		// phpcs:ignore WordPress.WP.Capabilities.Unknown -- WooCommerce-owned capability.
 		return function_exists( 'current_user_can' ) && current_user_can( 'edit_products' );
 	}
 
