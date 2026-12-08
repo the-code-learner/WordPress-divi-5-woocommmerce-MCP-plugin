@@ -1,6 +1,6 @@
 name: WordPress and Divi 5 integration (ephemeral)
 
-# Manual only. No PR/fork, push or release event can access Divi download secrets.
+# Pull requests are secret-free; only manual runs on trusted main can download Divi.
 on:
   # Secret-free smoke checks for PRs; forks never receive Elegant Themes credentials.
   pull_request:
@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       with_divi:
-        description: 'Install the private Divi ZIP and run native-authoring smoke tests'
+        description: 'Install pinned Divi 5.20.1 ZIP and run native-authoring smoke tests'
         type: boolean
         required: true
         default: false
@@ -59,7 +59,7 @@ jobs:
       - name: Prepare ephemeral WordPress mounts
         run: mkdir -p "${DIVI_THEME_DIR}"
 
-      - name: Obtain verified Divi archive privately
+      - name: Obtain SHA256-verified Divi 5.20.1 archive
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.with_divi
         shell: bash
         env:
@@ -69,11 +69,18 @@ jobs:
           DIVI_PRIVATE_RELEASE_TAG: ${{ secrets.DIVI_PRIVATE_RELEASE_TAG }}
           DIVI_PRIVATE_RELEASE_ASSET: ${{ secrets.DIVI_PRIVATE_RELEASE_ASSET }}
           DIVI_PRIVATE_REPO_READ_TOKEN: ${{ secrets.DIVI_PRIVATE_REPO_READ_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
-          if [[ ! "${DIVI_ZIP_SHA256}" =~ ^[[:xdigit:]]{64}$ ]]; then
-            echo '::error::Set the DIVI_TEST_ZIP_SHA256 repository secret to the exact 64-character archive checksum.'
-            exit 1
+          # Public release fallback is intentionally pinned to the original uploaded ZIP.
+          # Private/HTTPS sources continue to require their own exact checksum secret.
+          if [[ -n "${DIVI_PRIVATE_RELEASE_REPO}" || -n "${DIVI_PRIVATE_RELEASE_TAG}" || -n "${DIVI_PRIVATE_RELEASE_ASSET}" || -n "${DIVI_PRIVATE_REPO_READ_TOKEN}" || -n "${DIVI_ZIP_URL}" ]]; then
+            if [[ ! "${DIVI_ZIP_SHA256}" =~ ^[[:xdigit:]]{64}$ ]]; then
+              echo '::error::Custom Divi sources require DIVI_TEST_ZIP_SHA256.'
+              exit 1
+            fi
+          else
+            DIVI_ZIP_SHA256='7d4e26e4476181876220a72bed2d9cd341475f99b7132b1f806e23cc522e3a64'
           fi
           archive="/tmp/mcp-divi-ci/Divi.zip"
           if [[ -n "${DIVI_PRIVATE_RELEASE_REPO}" || -n "${DIVI_PRIVATE_RELEASE_TAG}" || -n "${DIVI_PRIVATE_RELEASE_ASSET}" || -n "${DIVI_PRIVATE_REPO_READ_TOKEN}" ]]; then
@@ -90,11 +97,22 @@ jobs:
                 --repo "${DIVI_PRIVATE_RELEASE_REPO}" \
                 --pattern "${DIVI_PRIVATE_RELEASE_ASSET}" \
                 --output "${archive}"
-          elif [[ "${DIVI_ZIP_URL}" == https://* ]]; then
+          elif [[ -n "${DIVI_ZIP_URL}" ]]; then
+            if [[ "${DIVI_ZIP_URL}" != https://* ]]; then
+              echo '::error::DIVI_TEST_ZIP_URL must be an HTTPS URL.'
+              exit 1
+            fi
             curl --fail --location --proto "=https" --proto-redir "=https" --silent --show-error --retry 2 --max-time 180 --max-filesize 104857600 --output "${archive}" "${DIVI_ZIP_URL}"
           else
-            echo '::error::Set up the private GitHub release secrets or DIVI_TEST_ZIP_URL before using with_divi.'
-            exit 1
+            # Public release on THIS repo. The special tag does not trigger
+            # the plugin release workflow, which requires a vX.Y.Z tag.
+            gh release download 'ci-divi-5.20.1' \
+              --repo "${GITHUB_REPOSITORY}" \
+              --pattern 'Divi-5.20.1.zip' \
+              --output "${archive}" || {
+                echo '::error::Upload Divi-5.20.1.zip to the public ci-divi-5.20.1 GitHub release first.'
+                exit 1
+              }
           fi
           test -f "${archive}"
           test "$(stat -c '%s' "${archive}")" -le 104857600
