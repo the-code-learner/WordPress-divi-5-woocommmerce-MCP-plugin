@@ -1,6 +1,8 @@
 name: Publish tested GitHub plugin release
 
 # Only a verified upstream main commit can publish a versioned plugin package.
+# New stable versions additionally need a previously published matching beta
+# and a repository-admin-controlled STABLE_RELEASE_APPROVED_VERSION marker.
 on:
   workflow_run:
     workflows: [CI]
@@ -37,6 +39,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
+          STABLE_RELEASE_APPROVED_VERSION: ${{ vars.STABLE_RELEASE_APPROVED_VERSION }}
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -65,6 +68,10 @@ jobs:
             echo '::error::Matching real Divi 5 / WooCommerce main integration must pass.'
             exit 1
           fi
+          # Release policy rejects unaccepted stable promotion and confirms
+          # the matching prerelease was published on GitHub previously.
+          bash ./scripts/check-release-policy.sh "${version}"
+
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
           echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
           echo 'publish=true' >> "${GITHUB_OUTPUT}"
