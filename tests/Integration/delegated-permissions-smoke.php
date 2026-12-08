@@ -37,7 +37,7 @@ $original_user_id = get_current_user_id();
 mcp_delegated_assert( $original_user_id > 0 && current_user_can( 'update_plugins' ), 'CI must begin under plugin administrator' );
 $profile_ability = wp_get_ability( 'divi5-woocommerce-mcp/get-access-profile' );
 mcp_delegated_assert( null !== $profile_ability, 'New delegated access profile Ability was not registered' );
-$admin = $profile_ability->execute( array() );
+$admin = $profile_ability->execute();
 mcp_delegated_assert( is_array( $admin ) && true === ( $admin['success'] ?? false ), 'Admin access profile unavailable: ' . wp_json_encode( $admin ) );
 mcp_delegated_assert( $original_user_id === $admin['user_id'] && $admin['capabilities']['update_plugins'], 'Admin profile is not bound to logged-in user' );
 mcp_delegated_assert( $admin['site_url'] === home_url( '/' ), 'Profile is bound to the wrong WordPress site' );
@@ -67,7 +67,7 @@ $editor_draft = wp_insert_post(
 mcp_delegated_assert( is_int( $editor_draft ) && $editor_draft > 0, 'Unable to create editor draft' );
 wp_set_current_user( $editor_id );
 
-$editor = $profile_ability->execute( array() );
+$editor = $profile_ability->execute();
 mcp_delegated_assert( is_array( $editor ) && true === ( $editor['success'] ?? false ), 'Editor profile failed' );
 mcp_delegated_assert( $editor_id === $editor['user_id'], 'Editor user identity was not propagated to MCP' );
 mcp_delegated_assert( $editor['capabilities']['edit_posts'] && ! $editor['capabilities']['update_plugins'], 'Editor privilege separation failed' );
@@ -83,7 +83,7 @@ mcp_delegated_assert( 'forbidden' === ( $blocked_underlying['error_code'] ?? '' 
 $editor_user = get_user_by( 'id', $editor_id );
 $editor_user->set_role( 'subscriber' );
 wp_set_current_user( $editor_id );
-$downgraded = $profile_ability->execute( array() );
+$downgraded = $profile_ability->execute();
 mcp_delegated_assert( is_array( $downgraded ) && ! $downgraded['capabilities']['edit_posts'], 'Role downgrade did not immediately restrict MCP' );
 mcp_delegated_assert( ! DelegatedPermissions::can_edit_post( array( 'post_id' => $editor_draft ) ), 'Subscriber retained draft edit privilege' );
 
@@ -112,7 +112,7 @@ mcp_delegated_assert( is_wp_error( $denied_ability ) || ( is_array( $denied_abil
 // WooCommerce product catalog but cannot update plugins or WordPress Core.
 $shop_manager_id = mcp_delegated_user( 'mcp-delegated-ci-shop-manager', 'shop_manager' );
 wp_set_current_user( $shop_manager_id );
-$shop = $profile_ability->execute( array() );
+$shop = $profile_ability->execute();
 mcp_delegated_assert( is_array( $shop ) && $shop_manager_id === $shop['user_id'], 'Shop manager identity mismatch' );
 mcp_delegated_assert( $shop['capabilities']['manage_woocommerce'] && ! $shop['capabilities']['update_plugins'], 'Shop manager privilege separation failed' );
 mcp_delegated_assert( WooAbilities::can_read_products(), 'Shop manager cannot read authorized product catalog' );
