@@ -14,6 +14,8 @@ Secure MCP access for WordPress with runtime-driven Divi 5 authoring, OAuth, rep
 
 MCP Bridge for Divi 5 and WooCommerce builds on the WordPress Abilities API and the official WordPress MCP Adapter.
 
+On the development branch after v1.3.0, delegated access permissions are re-evaluated for the authenticated WordPress user on each MCP Ability call and on direct callbacks. The read-only `get-access-profile` Ability reports that current user's WordPress capabilities without granting privileges. Per-client fine-grained OAuth scopes and approval workflows are future work (see `docs/delegated-wordpress-authorization.md`).
+
 Version 1.3.0 introduces admin-selectable GitHub release channels: stable-only (default) or latest release including beta builds. Both the WordPress updater and MCP update Abilities honor the selected channel, reject unrelated release assets, and require an exact expected version for upgrades. The get-status MCP Ability now reports the connected WordPress site URL, hostname, WordPress installation URL and MCP OAuth endpoint. WooCommerce product catalog read Abilities (list/get) are permission-gated with manage_woocommerce; real Divi 5 and WooCommerce CI runs verify native layouts and product reads before and after the disposable WordPress 7.2 upgrade.
 
 Version 1.2.0 adds a read-only `divi-screenshot` ability for real frontend pixels at arbitrary viewport widths. The plugin does not reconstruct screenshots from server-side HTML, DOM parsing, GD, Imagick, or PDF layout and does not bundle Playwright, Puppeteer, Node.js, Chromium, JavaScript browser automation, or a screenshot SaaS. A successful capture requires a hosting-specific renderer implementing `ScreenshotEngineInterface`; otherwise the ability returns `render_engine_unavailable`.
@@ -39,6 +41,7 @@ Divi 5 and WooCommerce remain separate products and are detected at runtime; the
 The plugin exposes bridge abilities through the WordPress MCP Adapter gateway, including:
 
 * `divi5-woocommerce-mcp/get-status` - connected site URL/host and MCP endpoint, plugin version, Divi, native authoring, and WooCommerce status.
+* `divi5-woocommerce-mcp/get-access-profile` - read-only inventory of the currently authorized WordPress user's actual capabilities, refreshed on each call.
 * `divi5-woocommerce-mcp/woocommerce-list-products` - bounded, read-only WooCommerce product catalog query (requires `manage_woocommerce`).
 * `divi5-woocommerce-mcp/woocommerce-get-product` - read one WooCommerce product's SKU, price, currency and inventory by ID (requires `manage_woocommerce`).
 * `divi5-woocommerce-mcp/get-update-status` - fresh GitHub release check using selected stable or latest-including-beta channel.

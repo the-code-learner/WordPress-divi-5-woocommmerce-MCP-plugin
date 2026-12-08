@@ -76,13 +76,13 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			self::assertSame( 0, $schema['properties']['index']['minimum'] );
 		}
 
-		public function test_module_catalog_uses_native_parameterless_ability_contract(): void {
+		public function test_module_catalog_requires_a_wordpress_user_even_when_called_directly(): void {
 			$definition = $this->abilities['divi5-woocommerce-mcp/divi-list-modules'];
 			$result     = Abilities::list_modules();
 
 			self::assertArrayNotHasKey( 'input_schema', $definition );
-			self::assertTrue( $result['success'] );
-			self::assertSame( 0, $result['module_count'] );
+			self::assertFalse( $result['success'] );
+			self::assertSame( 'forbidden', $result['error_code'] );
 		}
 	}
 }

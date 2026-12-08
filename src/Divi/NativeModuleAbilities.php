@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 
+use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
+
 final class NativeModuleAbilities {
 	private const CATEGORY = 'divi5-woocommerce-mcp';
 
@@ -37,6 +39,10 @@ final class NativeModuleAbilities {
 	 * @return array<string, mixed>
 	 */
 	public static function insert_native_module( array $input ): array {
+		if ( ! self::can_insert_native_module( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+
 		$module = isset( $input['module'] ) && is_array( $input['module'] ) ? $input['module'] : array();
 
 		return NativeModuleManager::insert(
@@ -51,11 +57,7 @@ final class NativeModuleAbilities {
 	 * @param array<string, mixed> $input Ability input.
 	 */
 	public static function can_insert_native_module( array $input ): bool {
-		$post_id = isset( $input['post_id'] ) ? (int) $input['post_id'] : 0;
-
-		return $post_id > 0
-			&& current_user_can( 'edit_post', $post_id )
-			&& current_user_can( 'unfiltered_html' );
+		return DelegatedPermissions::can_edit_unfiltered_post( $input );
 	}
 
 	/**
