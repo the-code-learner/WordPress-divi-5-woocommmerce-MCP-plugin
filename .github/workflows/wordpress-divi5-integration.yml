@@ -47,6 +47,7 @@ jobs:
     env:
       DIVI_THEME_DIR: /tmp/mcp-divi-ci/Divi
       TEST_DIVI: ${{ (github.event_name == 'pull_request' || (github.repository == 'the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.with_divi)))) && '1' || '0' }}
+      TEST_WOOCOMMERCE: '1'
 
     steps:
       - name: Checkout trusted default branch
@@ -177,7 +178,21 @@ jobs:
         run: |
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
             --user=ci-admin eval-file /ci/wordpress-divi5-smoke.php
+          docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
+            --user=ci-admin eval-file /ci/woocommerce-smoke.php
 
+      - name: Install pinned WooCommerce into disposable WordPress
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          compose=(docker compose -f .github/ci/wordpress-divi5-compose.yml)
+          "${compose[@]}" run --rm --no-deps cli plugin install woocommerce --version=11.3.1 --activate
+          "${compose[@]}" run --rm --no-deps cli plugin is-active woocommerce
+
+      - name: Check WooCommerce product Abilities and authorization
+        run: |
+          docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
+            --user=ci-admin eval-file /ci/woocommerce-smoke.php
       - name: Upgrade disposable WordPress to 7.2 for compatibility testing
         run: |
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps -u 0 cli \
