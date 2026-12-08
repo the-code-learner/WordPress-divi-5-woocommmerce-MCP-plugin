@@ -41,7 +41,7 @@ final class RuntimeModuleRegistry {
 	 * @return array<string, mixed>
 	 */
 	public static function catalog(): array {
-		return self::catalog_from_types( self::registered_types() );
+		return self::catalog_from_types( self::available_types() );
 	}
 
 	/**
@@ -83,7 +83,7 @@ final class RuntimeModuleRegistry {
 	 * @return array<string, mixed>
 	 */
 	public static function describe( string $module_name ): array {
-		return self::describe_from_types( $module_name, self::registered_types() );
+		return self::describe_from_types( $module_name, self::available_types() );
 	}
 
 	/**
@@ -143,6 +143,68 @@ final class RuntimeModuleRegistry {
 	/**
 	 * @return array<string, object>
 	 */
+	/**
+	 * Divi 5 does not register every core block during all PHP requests (notably
+	 * WP-CLI and Gutenberg). Its own core metadata inventory is authoritative
+	 * for module discovery, but is NOT proof that a block is registered.
+	 *
+	 * Keep real WP registrations authoritative, including third-party modules,
+	 * and label metadata-only entries distinctly in the returned provenance.
+	 *
+	 * @return array<string, object>
+	 */
+	private static function available_types(): array {
+		$registered = self::registered_types();
+		$class      = self::MODULE_REGISTRATION_CLASS;
+
+		if ( ! class_exists( $class ) || ! method_exists( $class, 'get_all_core_modules_metadata' ) ) {
+			return $registered;
+		}
+
+		try {
+			$metadata = $class::get_all_core_modules_metadata();
+		} catch ( Throwable $throwable ) {
+			return $registered;
+		}
+
+		return is_array( $metadata ) ? self::merge_core_metadata_types( $registered, $metadata ) : $registered;
+	}
+
+	/**
+	 * Merge Divi's actual core metadata schemas without registering fake WP
+	 * blocks. Real registered types always take precedence.
+	 *
+	 * @param array<string, object> $registered Existing WordPress block types.
+	 * @param array<string, mixed>  $metadata   Divi's core module metadata.
+	 * @return array<string, object>
+	 */
+	public static function merge_core_metadata_types( array $registered, array $metadata ): array {
+		foreach ( $metadata as $module ) {
+			if ( ! is_array( $module ) || ! isset( $module['name'] ) || ! is_string( $module['name'] ) ) {
+				continue;
+			}
+
+			$name = $module['name'];
+			if ( 0 !== strpos( $name, 'divi/' ) || isset( $registered[ $name ] ) || in_array( $name, array( 'divi/placeholder', 'divi/shortcode-module' ), true ) ) {
+				continue;
+			}
+
+			$type                      = new \\stdClass();
+			$type->title               = isset( $module['title'] ) && is_string( $module['title'] ) ? $module['title'] : $name;
+			$type->category            = isset( $module['category'] ) && is_string( $module['category'] ) ? $module['category'] : '';
+			$type->attributes          = isset( $module['attributes'] ) && is_array( $module['attributes'] ) ? $module['attributes'] : array();
+			$type->supports            = isset( $module['supports'] ) && is_array( $module['supports'] ) ? $module['supports'] : array();
+			$type->parent              = isset( $module['parent'] ) && is_array( $module['parent'] ) ? $module['parent'] : array();
+			$type->ancestor            = isset( $module['ancestor'] ) && is_array( $module['ancestor'] ) ? $module['ancestor'] : array();
+			$type->allowed_blocks      = isset( $module['childrenName'] ) && is_array( $module['childrenName'] ) ? $module['childrenName'] : array();
+			$type->_divi_metadata_only = true;
+
+			$registered[ $name ] = $type;
+		}
+
+		return $registered;
+	}
+
 	private static function registered_types(): array {
 		if ( ! class_exists( '\\WP_Block_Type_Registry' ) ) {
 			return array();
@@ -176,13 +238,14 @@ final class RuntimeModuleRegistry {
 			'category'                  => isset( $type->category ) && is_string( $type->category ) ? $type->category : '',
 			'provider'                  => $provider,
 			'provenance'                => array(
-				'source'             => 'wp_block_type_registry',
+				'source'             => ! empty( $type->_divi_metadata_only ) ? 'divi_core_metadata' : 'wp_block_type_registry',
 				'block_namespace'    => $provider['id'],
 				'registration_class' => get_class( $type ),
+				'registration_state' => ! empty( $type->_divi_metadata_only ) ? 'metadata-only' : 'registered',
 			),
 			'compatibility_mode'        => self::compatibility_mode( $name, $type ),
 			'introspection'             => array(
-				'level'            => array() !== $attributes ? 'runtime-schema' : 'registration-only',
+				'level'            => ! empty( $type->_divi_metadata_only ) ? 'core-metadata-schema' : ( array() !== $attributes ? 'runtime-schema' : 'registration-only' ),
 				'parameter_graph'  => array() !== $parameter_graph ? 'available' : 'unavailable',
 				'raw_runtime_data' => $include_raw ? 'included' : 'available-on-describe',
 			),
