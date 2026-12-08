@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace CodeLearner\Divi5WooCommerceMCP\WooCommerce;
 
+use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
+
 use Throwable;
 
 final class Abilities {
@@ -86,7 +88,7 @@ final class Abilities {
 	public static function can_read_products(): bool {
 		// WooCommerce grants manage_woocommerce to shop managers and administrators.
 		// phpcs:ignore WordPress.WP.Capabilities.Unknown -- WooCommerce-owned capability.
-		return function_exists( 'current_user_can' ) && current_user_can( 'manage_woocommerce' );
+		return DelegatedPermissions::can( 'manage_woocommerce' );
 	}
 
 	/**
