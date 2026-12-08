@@ -13,17 +13,19 @@ to 25 minutes per job. On PUBLIC repositories standard hosted runner compute
 minutes are free and unlimited; larger runners and storage are not. This
 workflow uploads NO artifacts, retains NO theme ZIPs and uses NO Actions cache.
 
-Secret-free smoke tests run for relevant pull requests with read-only GITHUB_TOKEN:
-they build this plugin, install disposable WordPress/MySQL, check core MCP
-Abilities on the container's stable WordPress, upgrade to WordPress 7.2 and
-rerun checks. All containers and volumes are destroyed on completion.
+Secret-free integration tests run for relevant pull requests, including forks,
+with read-only GITHUB_TOKEN: they download the checksum-pinned PUBLIC Divi 5.20.1
+release asset, install disposable WordPress/MySQL/Divi, check core MCP Abilities
+and native Divi modules/layouts, upgrade to WordPress 7.2 and rerun checks.
+Pull requests receive no GitHub repository secrets, credentials or Elegant
+Themes account tokens. All containers and volumes are destroyed on completion.
 
 For **trusted upstream `main` pushes** that touch plugin source, integration tests
 or the workflow, CI automatically downloads the pinned public Divi 5.20.1 release
 asset, verifies its SHA-256, installs and activates it, and performs the native
 Divi integration smoke on WordPress before/after the disposable 7.2 upgrade.
 This path explicitly ignores any private-source secrets. Fork PRs remain
-secret-free and Divi-free. Release tags cannot trigger this workflow.
+secret-free but test against the public Divi asset. Release tags cannot trigger this workflow.
 
 ## Optional native Divi smoke test: public release asset (default)
 
