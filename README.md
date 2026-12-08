@@ -55,7 +55,7 @@ See [M0 site identity](docs/m0-site-identity.md).
 The M1 work-in-progress introduces read-only `fs-capabilities`,
 `fs-list`, `fs-stat`, `fs-read-text`, and `fs-read-chunk`.
 Every file read is limited to safe local uploads within the WordPress root,
-requires `manage_options` **and** an exact `expected_site_id`, and rejects
+requires an **explicit administrator opt-in**, `manage_options` **and** an exact `expected_site_id`, and rejects
 sensitive paths, symlinks, code and other unapproved types. The binary
 transport uses bounded Base64 chunks with checksums. There is no filesystem
 write, upload, signed URL or arbitrary root access yet. See the
