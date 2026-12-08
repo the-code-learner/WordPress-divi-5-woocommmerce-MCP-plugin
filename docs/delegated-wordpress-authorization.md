@@ -52,6 +52,14 @@ an optional expected-site precondition on the legacy self-updater. Alias
 attestation, per-client OAuth scopes, persistent audit, one-use approval
 tokens and other M0 safety gates remain future work.
 
+## Additional M0 development: human update approvals
+
+The [M0 approval workflow](m0-human-approval.md) adds an admin-screen,
+session-nonce-gated, expiring and one-time approval to a **new protected
+self-update Ability**. The pre-existing update-self endpoint remains available
+for backwards compatibility, so universal approval enforcement and persistent
+auditing are still pending.
+
 ## Boundaries still to implement
 
 This milestone does **not** implement per-client selective OAuth scopes
