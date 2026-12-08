@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace CodeLearner\Divi5WooCommerceMCP\Audit;
 
 use CodeLearner\Divi5WooCommerceMCP\Security\SiteIdentity;
+use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
 
 final class Store {
 	public const SCHEMA_VERSION = '1';
@@ -191,7 +192,7 @@ final class Store {
 	 * @return array<string, mixed>
 	 */
 	public static function page( string $expected_site_id, int $before_id = PHP_INT_MAX, int $limit = 25 ): array {
-		if ( ! SiteIdentity::matches( $expected_site_id ) || $before_id < 1 ||
+		if ( ! DelegatedPermissions::can( 'manage_options' ) || ! SiteIdentity::matches( $expected_site_id ) || $before_id < 1 ||
 			$limit < 1 || $limit > self::MAX_READ_LIMIT ) {
 			return self::failure( 'invalid_site_or_pagination' );
 		}
