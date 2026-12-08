@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Offline release-policy acceptance; fake GH CLI represents signed GitHub
-# release metadata, never a remote network or a real repository mutation.
+# Offline release-policy acceptance: emulate gh api's --jq filtering against
+# GitHub release objects, including prerelease flags and official ZIP assets.
 set -Eeuo pipefail
 
 tmp="$(mktemp -d)"
@@ -8,10 +8,23 @@ trap 'rm -rf "$tmp"' EXIT
 
 cat > "$tmp/gh" <<'MOCK'
 #!/usr/bin/env bash
-if [[ "$1" != "api" ]]; then
+if [[ "${1:-}" != "api" ]]; then
   exit 2
 fi
-printf '%s\n' "${MOCK_BETA_TAGS:-}"
+shift
+query=''
+while (( $# )); do
+  if [[ "$1" == "--jq" ]]; then
+    query="$2"
+    shift 2
+  else
+    shift
+  fi
+done
+if [[ -z "$query" ]]; then
+  exit 2
+fi
+printf '%s\n' "${MOCK_RELEASES_JSON:-[]}" | jq -r "$query"
 MOCK
 chmod +x "$tmp/gh"
 
@@ -27,7 +40,7 @@ must_fail() {
 }
 
 unset STABLE_RELEASE_APPROVED_VERSION || true
-export MOCK_BETA_TAGS='v1.4.0-beta.1'
+export MOCK_RELEASES_JSON='[{"tag_name":"v1.4.0-beta.1","prerelease":true,"draft":false,"assets":[{"name":"mcp-bridge-for-divi-woocommerce.zip"}]}]'
 bash "$policy" '1.4.0-beta.1' >/dev/null
 must_fail '1.4.0'
 must_fail '1.4.0-beta.latest'
@@ -37,15 +50,25 @@ export STABLE_RELEASE_APPROVED_VERSION='1.5.0'
 must_fail '1.4.0'
 
 export STABLE_RELEASE_APPROVED_VERSION='1.4.0'
-export MOCK_BETA_TAGS='v1.4.0-beta.other'
+export MOCK_RELEASES_JSON='[{"tag_name":"v1.4.0-beta.other","prerelease":true,"draft":false,"assets":[{"name":"mcp-bridge-for-divi-woocommerce.zip"}]}]'
 must_fail '1.4.0'
-export MOCK_BETA_TAGS='v1.5.0-beta.1'
+export MOCK_RELEASES_JSON='[{"tag_name":"v1.5.0-beta.1","prerelease":true,"draft":false,"assets":[{"name":"mcp-bridge-for-divi-woocommerce.zip"}]}]'
 must_fail '1.4.0'
-export MOCK_BETA_TAGS='v1.4.0-beta.0'
+export MOCK_RELEASES_JSON='[{"tag_name":"v1.4.0-beta.0","prerelease":true,"draft":false,"assets":[{"name":"mcp-bridge-for-divi-woocommerce.zip"}]}]'
 must_fail '1.4.0'
-export MOCK_BETA_TAGS='v1A4B0-beta.1'
+export MOCK_RELEASES_JSON='[{"tag_name":"v1A4B0-beta.1","prerelease":true,"draft":false,"assets":[{"name":"mcp-bridge-for-divi-woocommerce.zip"}]}]'
 must_fail '1.4.0'
-export MOCK_BETA_TAGS='v1.4.0-beta.1'
+
+export MOCK_RELEASES_JSON='[{"tag_name":"v1.4.0-beta.1","prerelease":false,"draft":false,"assets":[{"name":"mcp-bridge-for-divi-woocommerce.zip"}]}]'
+must_fail '1.4.0'
+export MOCK_RELEASES_JSON='[{"tag_name":"v1.4.0-beta.1","prerelease":true,"draft":true,"assets":[{"name":"mcp-bridge-for-divi-woocommerce.zip"}]}]'
+must_fail '1.4.0'
+export MOCK_RELEASES_JSON='[{"tag_name":"v1.4.0-beta.1","prerelease":true,"draft":false,"assets":[]}]'
+must_fail '1.4.0'
+export MOCK_RELEASES_JSON='[{"tag_name":"v1.4.0-beta.1","prerelease":true,"draft":false,"assets":[{"name":"unofficial-ci-fixture.zip"}]}]'
+must_fail '1.4.0'
+
+export MOCK_RELEASES_JSON='[{"tag_name":"v1.4.0-beta.1","prerelease":true,"draft":false,"assets":[{"name":"mcp-bridge-for-divi-woocommerce.zip"}]}]'
 bash "$policy" '1.4.0' >/dev/null
 
-echo 'PASS release-policy: beta only, deny unaccepted stable, deny unrelated or malformed beta, accept specifically approved tested-version promotion'
+echo 'PASS release-policy: beta only, no unaccepted stable, exact version, published prerelease and official ZIP prerequisite'
