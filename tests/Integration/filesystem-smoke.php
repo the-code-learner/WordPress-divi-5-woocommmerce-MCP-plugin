@@ -30,14 +30,14 @@ update_option( Settings::OPTION_FILESYSTEM_READS, true );
 
 $registered = wp_get_ability( 'divi5-woocommerce-mcp/fs-capabilities' );
 mcp_fs_assert( null !== $registered, 'Filesystem capabilities Ability is missing' );
-$cap = $registered->execute();
-mcp_fs_assert( is_array( $cap ) && true === ( $cap['root_available'] ?? false ), 'Local uploads root not available inside WordPress installation' );
-mcp_fs_assert( true === ( $cap['feature_enabled'] ?? false ) && true === ( $cap['read_allowed'] ?? false ) && false === ( $cap['write_allowed'] ?? true ), 'Filesystem scope must remain admin read-only and opt-in' );
-
 $uploads = wp_get_upload_dir();
 $sample  = "MCP disposable file read acceptance\nsecond line\n";
 $written = wp_upload_bits( 'mcp-ci-safe-text.txt', null, $sample );
 mcp_fs_assert( is_array( $written ) && empty( $written['error'] ) && isset( $written['file'] ), 'Failed to create disposable uploads text file' );
+
+$cap = $registered->execute();
+mcp_fs_assert( is_array( $cap ) && true === ( $cap['root_available'] ?? false ), 'Local uploads root not available after disposable fixture upload' );
+mcp_fs_assert( true === ( $cap['feature_enabled'] ?? false ) && true === ( $cap['read_allowed'] ?? false ) && false === ( $cap['write_allowed'] ?? true ), 'Filesystem scope must remain admin read-only and opt-in' );
 
 $rel = substr( (string) $written['file'], strlen( (string) $uploads['basedir'] ) + 1 );
 $in  = array( 'expected_site_id' => $id, 'path' => $rel );
