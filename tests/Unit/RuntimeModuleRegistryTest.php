@@ -14,6 +14,49 @@ use PHPUnit\Framework\TestCase;
 use stdClass;
 
 final class RuntimeModuleRegistryTest extends TestCase {
+	public function test_core_metadata_fallback_recovers_unregistered_modules_without_misreporting_registration(): void {
+		$registered = array(
+			'divi/text'       => $this->block_type( 'Real Text', 'module', $this->divi_attributes() ),
+			'custom/feature'  => $this->block_type( 'Third Party', 'module', $this->divi_attributes() ),
+		);
+		$metadata = array(
+			'text'    => array( 'name' => 'divi/text', 'title' => 'Metadata Text' ),
+			'button'  => array(
+				'name'       => 'divi/button',
+				'title'      => 'Button',
+				'category'   => 'module',
+				'attributes' => array( 'module' => array( 'type' => 'object' ) ),
+			),
+			'section' => array(
+				'name'         => 'divi/section',
+				'title'        => 'Section',
+				'category'     => 'structure',
+				'attributes'   => array( 'module' => array( 'type' => 'object' ) ),
+				'childrenName' => array( 'divi/row' ),
+			),
+			'invalid' => array( 'name' => 'core/paragraph' ),
+		);
+
+		$types   = RuntimeModuleRegistry::merge_core_metadata_types( $registered, $metadata );
+		$catalog = RuntimeModuleRegistry::catalog_from_types( $types );
+		$names   = array_column( $catalog['modules'], 'name' );
+
+		self::assertSame( 4, $catalog['module_count'] );
+		self::assertContains( 'divi/button', $names );
+		self::assertContains( 'divi/section', $names );
+		self::assertNotContains( 'core/paragraph', $names );
+		self::assertSame( 'Real Text', $types['divi/text']->title );
+
+		$button = RuntimeModuleRegistry::describe_from_types( 'divi/button', $types );
+		self::assertTrue( $button['success'] );
+		self::assertSame( 'divi_core_metadata', $button['provenance']['source'] );
+		self::assertSame( 'metadata-only', $button['provenance']['registration_state'] );
+		self::assertSame( 'core-metadata-schema', $button['introspection']['level'] );
+		self::assertSame( 'native', $button['compatibility_mode'] );
+		self::assertSame( 'wp_block_type_registry', RuntimeModuleRegistry::describe_from_types( 'divi/text', $types )['provenance']['source'] );
+		self::assertSame( array( 'divi/row' ), RuntimeModuleRegistry::describe_from_types( 'divi/section', $types )['allowed_children'] );
+	}
+
 	public function test_discovers_third_party_runtime_modules_without_vendor_catalogs(): void {
 		$registered = array(
 			'divi/text'                 => $this->block_type( 'Text', 'module', $this->divi_attributes() ),
