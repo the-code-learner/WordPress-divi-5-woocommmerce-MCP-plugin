@@ -153,7 +153,7 @@ final class GitHubUpdater {
 	 * Never accept a similarly named ZIP on an attacker-controlled host.
 	 */
 	public static function is_release_asset_url( string $url, string $version = '' ): bool {
-		$parsed = wp_parse_url( $url );
+		$parsed = parse_url( $url );
 		if ( ! is_array( $parsed ) || 'https' !== ( $parsed['scheme'] ?? null )
 			|| 'github.com' !== ( $parsed['host'] ?? null )
 			|| isset( $parsed['user'] ) || isset( $parsed['pass'] ) || isset( $parsed['port'] )
