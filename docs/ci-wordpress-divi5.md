@@ -1,8 +1,10 @@
 # Ephemeral WordPress + Divi 5 integration testing
 
-This repository is PUBLIC. Never commit, attach, publish, log, or upload the
-proprietary Divi theme ZIP, an Elegant Themes cookie, password, API key, or activation
-token. The workflow never publishes website content or deploys to an existing server.
+This repository is PUBLIC. The owner has opted to distribute the verified
+Divi 5.20.1 ZIP as a PUBLIC GitHub RELEASE ASSET. Release assets are available
+to everyone; inspect applicable licenses and bundled third-party notices before
+publishing. Never commit the ZIP to Git history, upload credentials/cookies/API
+keys or publish site content. The workflow never deploys to a live WordPress site.
 
 ## What runs and what costs
 
@@ -16,44 +18,50 @@ they build this plugin, install disposable WordPress/MySQL, check core MCP
 Abilities on the container's stable WordPress, upgrade to WordPress 7.2 and
 rerun checks. All containers and volumes are destroyed on completion.
 
-## Optional private Divi smoke test
+## Optional native Divi smoke test: public release asset (default)
 
 This option is available only through Actions > WordPress and Divi 5 integration
 (ephemeral) > Run workflow on `main` with `with_divi=true`. No Divi secret is
 available to pull requests, forks, pushes or release jobs.
 
-1. Preferred: create a SEPARATE PRIVATE GitHub repository under your own
-   account, e.g. `your-account/private-divi-test-assets`. Create an ordinary
-   release tagged `divi-5.20.1` and upload the legitimately obtained ZIP
-   there as a release asset named `Divi-5.20.1.zip`. Do NOT commit the ZIP
-   to Git history, and do NOT upload it to releases of THIS PUBLIC repository.
-   A private release asset is not an Actions artifact and is not public.
-2. Create a fine-grained GitHub PAT scoped ONLY to that private assets
-   repository, with Repository permissions > Contents > Read-only.
-   Give it a reasonably short lifetime and rotate as required. The public
-   repository's GITHUB_TOKEN cannot read the private assets repository.
-3. In THIS PUBLIC repository, Settings > Secrets and variables > Actions,
-   configure these repository secrets (do not put the values in logs):
-   - `DIVI_PRIVATE_RELEASE_REPO`: `your-account/private-divi-test-assets`
-   - `DIVI_PRIVATE_RELEASE_TAG`: `divi-5.20.1`
-   - `DIVI_PRIVATE_RELEASE_ASSET`: `Divi-5.20.1.zip`
-   - `DIVI_PRIVATE_REPO_READ_TOKEN`: fine-grained read-only PAT
-   - `DIVI_TEST_ZIP_SHA256`: SHA-256 of exactly the uploaded ZIP
-4. Fallback: use an access-controlled HTTPS object store with a revocable
-   signed download link as `DIVI_TEST_ZIP_URL`, plus `DIVI_TEST_ZIP_SHA256`.
-   Do not expose public links or use public repository release assets.
-   If any private-release secret is present, the private-release method
-   takes priority and fails closed if incomplete (no fallback to URL).
-5. Review applicable Elegant Themes terms for disposable test installations.
-   The workflow neither signs in to Elegant Themes nor activates a license.
-   Subscription-only features are UNKNOWN, not passed, unless tested.
-6. Run the workflow manually on `main` with `with_divi=true`. The download
-   is HTTPS-only, checksum-checked, root-path-checked and never uploaded.
-7. Verify the runtime module catalog and a draft-only native Divi layout with
-   Section/Row/Column/Text/Image/Button and no Code module; rerun after
-   updating the disposable WordPress install to version 7.2.
+1. Download the verified Divi ZIP from the author-provided ChatGPT upload,
+   or use the existing legitimately obtained `Divi (2).zip` (version 5.20.1).
+   Preserve the original ZIP bytes and rename it `Divi-5.20.1.zip`.
+2. In THIS PUBLIC GitHub repository open **Releases > Draft a new release**.
+   Create the NEW tag `ci-divi-5.20.1` targeting `main`.
+   This asset-only tag intentionally does NOT match the plugin release
+   workflow's `v*.*.*` trigger; no WordPress.org deployment is launched.
+   Title it `Divi 5.20.1 — public CI fixture` and attach the ZIP to that
+   release using the GitHub web UI (binary uploads are not supported by
+   the connected ChatGPT GitHub file-writing API). Publish the release.
+   Anyone can download this asset because THIS repository is public.
+3. The file MUST have exactly this SHA-256 digest:
+   `7d4e26e4476181876220a72bed2d9cd341475f99b7132b1f806e23cc522e3a64`.
+   CI pins this digest; a different ZIP causes an immediate error.
+4. Go to Actions > WordPress and Divi 5 integration (ephemeral) >
+   Run workflow on `main` and select `with_divi=true`.
+   The manual trusted-main job downloads the public asset with its read-only
+   `GITHUB_TOKEN` and checks the SHA-256, ZIP root/path and Divi version
+   before creating the disposable WordPress/Divi test installation.
+   No repository secrets or premium Elegant Themes login are needed.
+5. The smoke checks native Divi module registration and a draft-only
+   Section/Row/Column/Text/Image/Button layout with no Code module,
+   before/after updating disposable WordPress to 7.2.
 
-Missing/expired private download credentials cause a fail-closed result.
+### Alternative private sources
+
+If future license or distribution reviews favor a private ZIP, the workflow
+still supports a SEPARATE PRIVATE GitHub release:
+`DIVI_PRIVATE_RELEASE_REPO`, `DIVI_PRIVATE_RELEASE_TAG`,
+`DIVI_PRIVATE_RELEASE_ASSET`, `DIVI_PRIVATE_REPO_READ_TOKEN` (fine-grained
+Contents:read for that private repo) and `DIVI_TEST_ZIP_SHA256`.
+An authorized HTTPS signed URL can instead use `DIVI_TEST_ZIP_URL` and
+`DIVI_TEST_ZIP_SHA256`. The private-release source takes precedence when
+any private-release secret is present and fails closed if incomplete.
+Neither alternative exposes secrets to pull requests or uploads artifacts.
+
+The native Divi test is an integration smoke, NOT account activation:
+subscriber-only features remain unverified unless separately tested.
 `with_divi=false` remains independently usable.
 
 ## Limitations
