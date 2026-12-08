@@ -25,7 +25,7 @@ final class DraftRevisionAbilities {
 
 	private const MAX_LIST_LIMIT = 50;
 
-	private const MAX_OFFSET = 10000;
+	private const MAX_OFFSET = 1000;
 
 	public static function hooks(): void {
 		add_action( 'wp_abilities_api_init', array( self::class, 'register_abilities' ) );
