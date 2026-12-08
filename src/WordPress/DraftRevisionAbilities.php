@@ -246,17 +246,17 @@ final class DraftRevisionAbilities {
 		}
 
 		return array(
-			'success'                   => true,
-			'site_id'                   => SiteIdentity::id(),
-			'post_id'                   => $input['post_id'],
-			'revision_id'               => $input['revision_id'],
-			'current_etag'              => $draft['etag'],
-			'expected_revision_etag'    => self::revision_etag( $revision ),
-			'title_would_change'        => $draft['title'] !== $revision->post_title,
-			'content_would_change'      => $draft['content'] !== $revision->post_content,
-			'revision_content_bytes'    => strlen( (string) $revision->post_content ),
-			'current_content_bytes'     => strlen( (string) $draft['content'] ),
-			'will_remain_unpublished'   => true,
+			'success'                 => true,
+			'site_id'                 => SiteIdentity::id(),
+			'post_id'                 => $input['post_id'],
+			'revision_id'             => $input['revision_id'],
+			'current_etag'            => $draft['etag'],
+			'expected_revision_etag'  => self::revision_etag( $revision ),
+			'title_would_change'      => $draft['title'] !== $revision->post_title,
+			'content_would_change'    => $draft['content'] !== $revision->post_content,
+			'revision_content_bytes'  => strlen( (string) $revision->post_content ),
+			'current_content_bytes'   => strlen( (string) $draft['content'] ),
+			'will_remain_unpublished' => true,
 		);
 	}
 
@@ -284,7 +284,13 @@ final class DraftRevisionAbilities {
 		$draft = DraftAbilities::read_draft( $input );
 		if ( true !== ( $draft['success'] ?? false ) ||
 			! hash_equals( (string) ( $draft['etag'] ?? '' ), $current_etag ) ) {
-			Logger::record( 'divi5-woocommerce-mcp/wp-restore-draft-revision', array( 'success' => false, 'error_code' => 'revision_conflict' ) );
+			Logger::record(
+				'divi5-woocommerce-mcp/wp-restore-draft-revision',
+				array(
+					'success'    => false,
+					'error_code' => 'revision_conflict',
+				)
+			);
 			return self::failure( 'draft_changed_or_permission_revoked' );
 		}
 
@@ -313,7 +319,13 @@ final class DraftRevisionAbilities {
 		);
 
 		if ( is_wp_error( $updated ) || (int) $updated !== $input['post_id'] ) {
-			Logger::record( 'divi5-woocommerce-mcp/wp-restore-draft-revision', array( 'success' => false, 'error_code' => 'revision_restore_failed' ) );
+			Logger::record(
+				'divi5-woocommerce-mcp/wp-restore-draft-revision',
+				array(
+					'success'    => false,
+					'error_code' => 'revision_restore_failed',
+				)
+			);
 			return self::failure( 'revision_restore_failed' );
 		}
 
@@ -322,7 +334,13 @@ final class DraftRevisionAbilities {
 			return self::failure( 'unexpected_post_state' );
 		}
 
-		Logger::record( 'divi5-woocommerce-mcp/wp-restore-draft-revision', array( 'success' => true, 'state' => 'completed' ) );
+		Logger::record(
+			'divi5-woocommerce-mcp/wp-restore-draft-revision',
+			array(
+				'success' => true,
+				'state'   => 'completed',
+			)
+		);
 		$result['restored_revision_id'] = $input['revision_id'];
 		return $result;
 	}
@@ -393,14 +411,14 @@ final class DraftRevisionAbilities {
 	private static function list_schema(): array {
 		$schema = self::revision_schema( false );
 		unset( $schema['properties']['revision_id'] );
-		$schema['required']              = array( 'expected_site_id', 'post_id' );
-		$schema['properties']['offset']  = array(
+		$schema['required']             = array( 'expected_site_id', 'post_id' );
+		$schema['properties']['offset'] = array(
 			'type'    => 'integer',
 			'minimum' => 0,
 			'maximum' => self::MAX_OFFSET,
 			'default' => 0,
 		);
-		$schema['properties']['limit']   = array(
+		$schema['properties']['limit']  = array(
 			'type'    => 'integer',
 			'minimum' => 1,
 			'maximum' => self::MAX_LIST_LIMIT,
@@ -418,11 +436,11 @@ final class DraftRevisionAbilities {
 				'type'    => 'string',
 				'pattern' => '^[a-f0-9]{64}$',
 			),
-			'post_id' => array(
+			'post_id'          => array(
 				'type'    => 'integer',
 				'minimum' => 1,
 			),
-			'revision_id' => array(
+			'revision_id'      => array(
 				'type'    => 'integer',
 				'minimum' => 1,
 			),
@@ -430,7 +448,7 @@ final class DraftRevisionAbilities {
 
 		$required = array( 'expected_site_id', 'post_id', 'revision_id' );
 		if ( $is_restore ) {
-			$properties['expected_etag'] = array(
+			$properties['expected_etag']          = array(
 				'type'    => 'string',
 				'pattern' => '^[a-f0-9]{64}$',
 			);
@@ -438,8 +456,8 @@ final class DraftRevisionAbilities {
 				'type'    => 'string',
 				'pattern' => '^[a-f0-9]{64}$',
 			);
-			$required[] = 'expected_etag';
-			$required[] = 'expected_revision_etag';
+			$required[]                            = 'expected_etag';
+			$required[]                            = 'expected_revision_etag';
 		}
 
 		return array(
