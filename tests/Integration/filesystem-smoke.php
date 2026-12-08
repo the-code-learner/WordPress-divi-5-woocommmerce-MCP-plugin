@@ -33,7 +33,7 @@ mcp_fs_assert( null !== $registered, 'Filesystem capabilities Ability is missing
 $uploads = wp_get_upload_dir();
 $sample  = "MCP disposable file read acceptance\nsecond line\n";
 $written = wp_upload_bits( 'mcp-ci-safe-text.txt', null, $sample );
-mcp_fs_assert( is_array( $written ) && empty( $written['error'] ) && isset( $written['file'] ), 'Failed to create disposable uploads text file' );
+mcp_fs_assert( is_array( $written ) && empty( $written['error'] ) && isset( $written['file'] ), 'Failed to create disposable uploads text file: ' . (string) ( $written['error'] ?? 'unknown error' ) );
 
 $cap = $registered->execute();
 mcp_fs_assert( is_array( $cap ) && true === ( $cap['root_available'] ?? false ), 'Local uploads root not available after disposable fixture upload' );
