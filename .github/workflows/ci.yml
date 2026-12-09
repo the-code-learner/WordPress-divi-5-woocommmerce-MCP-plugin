@@ -109,6 +109,17 @@ jobs:
           test -e build/mcp-bridge-for-divi-woocommerce/assets/preview-studio.css
           test -e build/mcp-bridge-for-divi-woocommerce/src/Admin/PreviewStudio.php
 
+      - name: Audit the sole on-host process launcher
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if grep -REn 'proc_open[[:space:]]*\(' src --include='*.php' | grep -v '^src/Divi/LocalBrowserEngine.php:'; then
+            echo '::error::Unapproved process launch outside the on-host screenshot engine'
+            exit 1
+          fi
+          grep -q 'proc_open( $argv,' src/Divi/LocalBrowserEngine.php
+          ! grep -Eq -- '--no-sandbox|shell_exec|passthru\(' src/Divi/LocalBrowserEngine.php
+
       - name: WordPress Plugin Check
         uses: wordpress/plugin-check-action@v1
         with:
@@ -116,6 +127,10 @@ jobs:
           # Temporary while GitHub Releases are the distribution channel.
           # Re-enable the updater check before building the WordPress.org package.
           exclude-checks: plugin_updater
+          # GitHub-only beta: the sole allowlisted proc_open (local bundled
+          # Chromium) is audited above. WordPress.org forbids this function;
+          # do not submit this build to WordPress.org without a redesign.
+          ignore-codes: Generic.PHP.ForbiddenFunctions.Found
           categories: |
             general
             plugin_repo
