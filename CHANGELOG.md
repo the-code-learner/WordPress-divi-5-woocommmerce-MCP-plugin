@@ -14,6 +14,18 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.90] - 2026-12-09
+
+### Fixed
+
+- Bypass GitHub's non-semantic release-list order: iterate all eligible releases and choose the highest supported semantic version using PHP `version_compare()`, instead of trusting the first beta returned by the API (which listed beta.10 below beta.2).
+- Preserve the existing built-in WordPress/MCP self-updater and stable/latest channel selection. Reject draft releases, mismatched beta flags, unexpected tags, missing official ZIP assets, and cross-repository URLs; never fall back to source archives or branch zips.
+- Ship this transitional numbered beta above beta.9 in the old updater's lexical release ordering, so installed beta.9 sites can upgrade without manual ZIP uploads. Includes private GNU loader diagnostics developed in beta.10; no sandbox disabling or external browser dependencies.
+
+### Tests
+
+- Add release-selection coverage for beta.10 after beta.9, beta.90 ahead of lower betas, stable-only channel enforcement, and rejection of forged download URLs. Hostinger real screenshot acceptance remains pending.
+
 ## [1.4.0-beta.10] - 2026-12-09
 
 ### Added
