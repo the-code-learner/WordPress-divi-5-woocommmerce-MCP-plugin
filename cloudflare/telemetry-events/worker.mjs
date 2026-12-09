@@ -201,7 +201,7 @@ export async function ingest(request, env) {
       return response(429, "rate_limited");
     }
 
-    await env.DB.prepare(
+    const written = await env.DB.prepare(
       "INSERT OR IGNORE INTO telemetry_events " +
       "(event_id, install_hash, event_type, plugin_version, " +
       "wp_version, php_version, divi_detected, woocommerce_detected, " +
@@ -214,6 +214,22 @@ export async function ingest(request, env) {
       data.woocommerceDetected, data.component, data.fromVersion,
       data.toVersion, data.operation, data.failureCategory, data.eventCount
     ).run();
+    if (!written || written.success !== true) return response(503, "storage_unavailable");
+
+    // Workers Free accounts have a maximum of five Cron triggers. Prune
+    // expired rows opportunistically on every new accepted event rather
+    // than requiring a sixth trigger or modifying existing Workers.
+    // Dormant databases may retain old rows until the next accepted event.
+    try {
+      await env.DB.prepare(
+        "DELETE FROM telemetry_events WHERE received_at < datetime('now', '-90 days')"
+      ).run();
+      await env.DB.prepare(
+        "DELETE FROM telemetry_event_rate_limits WHERE day_bucket < ?1"
+      ).bind(day - 7).run();
+    } catch {
+      // Retention maintenance is independent of an already accepted event.
+    }
     return response(200);
   } catch {
     return response(503, "storage_unavailable");
