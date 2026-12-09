@@ -14,6 +14,17 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.9] - 2026-12-09
+
+### Added
+
+- Administrator-only `divi-browser-diagnostics` ability probes the installed Chromium binary with a fixed local `--version` command, then checks real 390×360 PNG rendering of an inert internal data document using the production sandbox unchanged.
+- Report distinct startup and raster failure stages with safe error codes, never exposing the generated image, remote requests, user page URLs, local paths, stderr, or browser process arguments. Does not substitute an HTML renderer for real browser pixels.
+
+### Tests
+
+- Assert that the diagnostic entry point accepts no user-supplied arguments and never returns private browser stdout/stderr or executable paths. Live Hostinger screenshot/Awwwards acceptance remains a blocker for stable promotion.
+
 ## [1.4.0-beta.8] - 2026-12-09
 
 ### Fixed
