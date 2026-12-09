@@ -14,6 +14,22 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.4] - 2026-12-09
+
+### Fixed
+
+- Automatically restore trusted bundled Chromium executable permissions when MCP requests a screenshot, not only after an administrator opens WordPress Settings. Prevent first-request `render_engine_unavailable` after WordPress strips executable bits during a normal plugin update.
+- Reject symlink substitutions for the bundled screenshot executable. Preserve the on-host-only renderer and keep the browser process sandbox enabled.
+
+### Added
+
+- The read-only `get-status` MCP Ability now returns local browser diagnostics: platform, architecture, process-execution availability, binary present/executable, and a concise failure reason, without filesystem paths or secrets.
+- Hostinger QA can distinguish missing binaries, executable-permission problems, and PHP process restrictions without requiring SSH or an external rendering service.
+
+### Tests
+
+- Added local-engine diagnostics regression coverage and checked that a missing bundle is reported without falsely claiming screenshot support.
+
 ## [1.4.0-beta.3] - 2026-12-09
 
 ### Added

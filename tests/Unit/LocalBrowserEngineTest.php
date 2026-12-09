@@ -103,10 +103,13 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 		public function test_diagnostics_do_not_reveal_local_paths_or_credentials(): void {
 			$diagnostics = LocalBrowserEngine::diagnostics();
 			self::assertTrue( $diagnostics['local_only'] );
+			self::assertIsString( $diagnostics['reason'] );
+			self::assertContains( $diagnostics['reason'], array( 'php_process_disabled', 'bundled_binary_missing', 'executable_permission_denied', 'ready_for_render_test' ) );
 			self::assertArrayHasKey( 'process_allowed', $diagnostics );
 			self::assertArrayHasKey( 'binary_bundled', $diagnostics );
 			self::assertArrayHasKey( 'binary_runnable', $diagnostics );
 			self::assertArrayNotHasKey( 'browser_path', $diagnostics );
+			self::assertArrayNotHasKey( 'api_token', $diagnostics );
 			self::assertFalse( $diagnostics['supports_full_page'] );
 		}
 	}

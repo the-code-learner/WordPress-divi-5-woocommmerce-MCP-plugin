@@ -37,6 +37,9 @@ mcp_ci_assert($status['site_url'] === home_url('/'), 'MCP status is not bound to
 mcp_ci_assert($status['site_host'] === (string) wp_parse_url(home_url('/'), PHP_URL_HOST), 'MCP connected domain mismatch');
 mcp_ci_assert($status['wordpress_url'] === site_url('/'), 'MCP WordPress URL mismatch');
 mcp_ci_assert($status['mcp_endpoint'] === rest_url('mcp/mcp-oauth-server'), 'MCP OAuth endpoint mismatch');
+mcp_ci_assert(is_array($status['local_browser'] ?? null), 'MCP get-status must expose local on-host browser diagnostics');
+mcp_ci_assert(true === $status['local_browser']['local_only'], 'MCP browser must not use a remote rendering service');
+mcp_ci_assert(is_string($status['local_browser']['reason'] ?? null), 'Browser diagnostic failure reason is missing');
 mcp_ci_assert('stable' === \CodeLearner\Divi5WooCommerceMCP\Admin\Settings::get_release_channel(), 'Default update channel must be stable');
 add_filter('mcp_bridge_github_updates_enabled', '__return_false');
 update_option(\CodeLearner\Divi5WooCommerceMCP\Admin\Settings::OPTION_RELEASE_CHANNEL, 'latest');

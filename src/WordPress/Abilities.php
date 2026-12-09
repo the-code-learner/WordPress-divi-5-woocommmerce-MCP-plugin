@@ -12,6 +12,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\WordPress;
 use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
 use CodeLearner\Divi5WooCommerceMCP\Divi\Detector as DiviDetector;
 use CodeLearner\Divi5WooCommerceMCP\Divi\LayoutManager as DiviLayoutManager;
+use CodeLearner\Divi5WooCommerceMCP\Divi\LocalBrowserEngine;
 use CodeLearner\Divi5WooCommerceMCP\Updates\SelfUpdater;
 use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
 use CodeLearner\Divi5WooCommerceMCP\Version;
@@ -59,6 +60,10 @@ final class Abilities {
 						'divi_detected'           => array( 'type' => 'boolean' ),
 						'divi_native_authoring'   => array( 'type' => 'boolean' ),
 						'woocommerce_detected'    => array( 'type' => 'boolean' ),
+						'local_browser'           => array(
+							'type'                 => 'object',
+							'additionalProperties' => true,
+						),
 					),
 				),
 				'meta'                => self::mcp_meta( true, false, true ),
@@ -169,9 +174,9 @@ final class Abilities {
 	}
 
 	/**
-	 * Return current integration status.
+	 * Return current integration status, including safe on-host browser diagnostics.
 	 *
-	 * @return array<string, bool|string>
+	 * @return array<string, mixed>
 	 */
 	public static function get_status(): array {
 		if ( ! self::can_get_status() ) {
@@ -190,6 +195,7 @@ final class Abilities {
 			'divi_detected'           => DiviDetector::is_available(),
 			'divi_native_authoring'   => DiviLayoutManager::is_native_authoring_available(),
 			'woocommerce_detected'    => WooCommerceDetector::is_available(),
+			'local_browser'           => LocalBrowserEngine::diagnostics(),
 		);
 	}
 

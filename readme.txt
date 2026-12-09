@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.3
+Stable tag: 1.4.0-beta.4
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -17,6 +17,8 @@ MCP Bridge for Divi 5 and WooCommerce builds on the WordPress Abilities API and 
 On the development branch after v1.3.0, delegated access permissions are re-evaluated for the authenticated WordPress user on each MCP Ability call and on direct callbacks. The read-only `get-access-profile` Ability reports that current user's WordPress capabilities without granting privileges. Per-client fine-grained OAuth scopes and approval workflows are future work (see `docs/delegated-wordpress-authorization.md`).
 
 Version 1.4.0-beta.2 adds bounded, pseudonymous telemetry events for plugin, WordPress, Divi and WooCommerce version changes, plugin lifecycle/crashes and coarse grouped MCP successes/failures. The existing weekly heartbeat now tracks HTTP acknowledgment and bounded retries. Settings > MCP Bridge shows last confirmed heartbeat, pending events, delivery status and an admin-only test. Usage telemetry opt-out purges queued usage events. No customer/user/site content or credentials are intentionally sent by the new event path. Requires a separate Cloudflare Worker before releasing the beta; see docs/telemetry-events-beta.md.
+
+Version 1.4.0-beta.4 automatically restores the local Chromium executable bit during the first MCP screenshot request after WordPress updates and adds explicit local-browser diagnostics to get-status, without exposing file paths or leaving the WordPress server. This is a corrective beta following a render_engine_unavailable result on Hostinger after beta.3 installation via update-self. The browser remains entirely on-host; if PHP disables local process creation the plugin cannot bypass that restriction.
 
 Version 1.4.0-beta.3 bundles a real local Chromium headless shell inside the official WordPress plugin release ZIP and uses PHP to render screenshots on the SAME hosting server. There are no external browser services, credentials or user-screen-capture fallbacks. If the hosting account forbids process execution or the browser sandbox, capture remains honestly unavailable. Current local implementation supports fixed viewport PNG. Release QA randomly recreates Awwwards designs using only native Divi 5 modules. See docs/local-browser-and-release-qa.md.
 
@@ -125,6 +127,11 @@ No. Version 1.2.0 materially expands conservative draft-first runtime authoring 
 The MCP `divi-screenshot` ability returns real viewport PNG image content using the on-host Chromium binary bundled with beta.3, provided the hosting server permits its execution. This section is not a WordPress.org marketing screenshot gallery.
 
 == Changelog ==
+
+= 1.4.0-beta.4 =
+* Automatically repair Chromium executable permissions when an MCP screenshot is requested; no manual WordPress Settings visit or shell access is needed.
+* Add local_browser diagnostics to get-status showing OS architecture, PHP process availability, binary presence/executability and a concise reason code, without leaking any internal paths or credentials.
+* Reject symlink executables and keep the browser strictly inside the plugin installation on the WordPress server. Never fall back to external browser services or end-user browser screenshots.
 
 = 1.4.0-beta.3 =
 * Bundle real Chromium headless-shell inside the official GitHub plugin release ZIP and capture viewport PNG on the SAME WordPress server, not from an external service or the end user's browser.
