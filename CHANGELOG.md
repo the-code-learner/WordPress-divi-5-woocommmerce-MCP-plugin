@@ -24,7 +24,7 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 ### Tests
 
-- GitHub CI binds PT_INTERP in a throwaway staging copy of the bundled browser, then verifies a real 390×720 PNG on Ubuntu 22.04 and in network-disabled Ubuntu 20.04 (system GLIBC 2.31, no host browser dependencies). The release ZIP retains the reserved placeholder for automatic WordPress binding after installation. CI-only root execution may require --no-sandbox, which the WordPress screenshot engine NEVER uses.
+- GitHub CI binds PT_INTERP in a throwaway staging copy of the bundled browser, then verifies a real 390×720 PNG on Ubuntu 22.04 and in network-disabled Ubuntu 20.04 (system GLIBC 2.31, no host browser dependencies). The release ZIP retains the reserved interpreter field for automatic WordPress binding after installation. CI-only root execution may require --no-sandbox, which the WordPress screenshot engine NEVER uses.
 - Actual Hostinger acceptance remains pending until this official beta is installed using its existing update-self Ability and returns real desktop/mobile PNGs for Divi draft 231. If the kernel forbids user namespaces/sandbox, the plugin must fail honestly without external browser fallbacks.
 
 ## [1.4.0-beta.6] - 2026-12-09
