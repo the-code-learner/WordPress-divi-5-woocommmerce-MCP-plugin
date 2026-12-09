@@ -44,6 +44,13 @@ mcp_ci_assert(($site_describe['site_id'] ?? null) === $identity, 'Read-only site
 mcp_ci_assert(false === ($site_describe['aliases_verified'] ?? true), 'Unverified domain aliases must not be trusted');
 mcp_ci_assert(\CodeLearner\Divi5WooCommerceMCP\Security\SiteIdentity::fingerprint(str_repeat('a',32), 'https://clone.example/', 1) !== \CodeLearner\Divi5WooCommerceMCP\Security\SiteIdentity::fingerprint(str_repeat('a',32), 'https://clone.example/', 2), 'Multisite blog IDs must isolate identity');
 echo 'PASS M0 site fingerprint, site-describe, and conservative alias rules' . PHP_EOL;
+$wrong_target = \CodeLearner\Divi5WooCommerceMCP\Updates\SelfUpdater::update_self(array(
+    'expected_version' => '999.999.999',
+    'expected_site_id' => str_repeat('f', 64),
+));
+mcp_ci_assert(false === $wrong_target['success'] && 'site_identity_mismatch' === $wrong_target['error_code'], 'Wrong site must fail BEFORE GitHub update/network side effects');
+echo 'PASS Wrong-target update-self rejected before update lookup' . PHP_EOL;
+
 
 mcp_ci_assert($status['site_id'] === $identity && $status['site_url'] === home_url('/'), 'MCP status is not bound to the current WordPress homepage');
 mcp_ci_assert($status['site_host'] === (string) wp_parse_url(home_url('/'), PHP_URL_HOST), 'MCP connected domain mismatch');
