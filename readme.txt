@@ -51,6 +51,7 @@ The plugin exposes bridge abilities through the WordPress MCP Adapter gateway, i
 * `divi5-woocommerce-mcp/divi-document-native-mutate` - persist the same native operations after complete validation.
 * `divi5-woocommerce-mcp/divi-render` - server-side render and inspect HTML metadata, classes, IDs, inline CSS, warnings, and basic selectors.
 * `divi5-woocommerce-mcp/divi-screenshot` - obtain real PNG frontend pixels from the bundled on-host Chromium engine (fixed viewport, no external browser).
+* `divi5-woocommerce-mcp/divi-wireframe-preview` - return a separate server-generated PNG diagram of native block hierarchy using PHP/zlib only; it is NOT a real CSS/JS frontend screenshot.
 
 The older v0.4 layout/module abilities remain available as compatibility shims. New integrations should prefer the clean-break runtime/document API.
 
@@ -71,6 +72,10 @@ The GitHub source checkout requires Composer and is not itself the production pa
 = What is the primary Divi API in version 1.2.0? =
 
 Use the clean-break runtime/document abilities plus the generic runtime bridge: runtime/registry discovery, module describe, document get, semantic/native validate and mutate, and `divi-render`. `divi-runtime-describe` negotiates capability status from the active runtime. The older path-oriented abilities remain compatibility shims.
+
+= What happens if the bundled on-host Chromium cannot start? =
+
+Use the separate `divi-wireframe-preview` Ability or PHP schematic mode in Tools > MCP Preview Studio. It produces a native module-tree diagram directly on the WordPress server without any browser, remote rendering, GD, Imagick or PDF conversion. The PNG is visibly marked NOT a screenshot: it cannot confirm layout, typography, colors, media, CSS or responsive behavior, and does not pass visual release QA. If PHP zlib is disabled, it returns php_zlib_unavailable.
 
 = Does divi-screenshot always work? =
 
