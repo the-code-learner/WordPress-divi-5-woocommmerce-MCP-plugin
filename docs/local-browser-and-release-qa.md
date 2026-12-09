@@ -6,8 +6,6 @@ The administrator-only MCP ability `divi5-woocommerce-mcp/divi-browser-diagnosti
 
 The live 1.4.0-beta.8 screenshot of draft 231 failed with `local_browser_sigtrap` despite the binary/loader readiness signals; this is NOT proof of a particular sandbox cause. Running this diagnostic on beta.9 distinguishes an ELF/startup failure from raster startup. If its inert raster probe passes while draft capture fails, investigate authenticated preview/network behavior separately. If the inert probe fails, do not claim visual acceptance or automatically remove Chromium sandbox protections.
 
-
-
 ## Private GNU loader and GLIBC since 1.4.0-beta.7
 
 On hosts with older system GLIBC, copying more libraries is insufficient:
