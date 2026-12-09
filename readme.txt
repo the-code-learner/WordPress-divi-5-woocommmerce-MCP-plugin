@@ -24,7 +24,7 @@ Version 1.4.0-beta.1 adds WordPress dashboard installed build identification, in
 
 Version 1.3.0 introduces admin-selectable GitHub release channels: stable-only (default) or latest release including beta builds. Both the WordPress updater and MCP update Abilities honor the selected channel, reject unrelated release assets, and require an exact expected version for upgrades. The get-status MCP Ability now reports the connected WordPress site URL, hostname, WordPress installation URL and MCP OAuth endpoint. WooCommerce product catalog read Abilities (list/get) are permission-gated with manage_woocommerce; real Divi 5 and WooCommerce CI runs verify native layouts and product reads before and after the disposable WordPress 7.2 upgrade.
 
-Version 1.2.0 adds a read-only `divi-screenshot` ability for real frontend pixels at arbitrary viewport widths. The plugin does not reconstruct screenshots from server-side HTML, DOM parsing, GD, Imagick, or PDF layout and does not bundle Playwright, Puppeteer, Node.js, Chromium, JavaScript browser automation, or a screenshot SaaS. A successful capture requires a hosting-specific renderer implementing `ScreenshotEngineInterface`; otherwise the ability returns `render_engine_unavailable`.
+Version 1.2.0 adds a read-only `divi-screenshot` ability for real frontend pixels at arbitrary viewport widths. The plugin does not reconstruct screenshots from server-side HTML, DOM parsing, GD, Imagick, or PDF layout and does not bundle Playwright, Puppeteer, Node.js, Chromium, JavaScript browser automation, or a screenshot SaaS. A successful capture requires a compatible backend renderer implementing `ScreenshotEngineInterface`; otherwise the ability returns `render_engine_unavailable`. Starting with 1.4.0-beta.3, a Cloudflare Browser Rendering implementation is bundled but disabled until the administrator configures server-side credentials. In that case the requested preview URL and rendered page content are processed by Cloudflare; treat this as disclosure of draft content to the selected external processor.
 
 Screenshot targets are generated from a WordPress `post_id`; callers cannot supply arbitrary URLs. Targets must remain on the current site's host/port. Non-published previews use short-lived HMAC authorization bound to the post, user, exact target, and expiry. Returned PNG/JPEG bytes, dimensions, format, width, total pixels, byte size, and renderer limits are validated before MCP transport.
 
@@ -86,11 +86,11 @@ Use the clean-break runtime/document abilities plus the generic runtime bridge: 
 
 = Does divi-screenshot always work? =
 
-No. It succeeds only when the hosting environment registers a compatible real-pixel renderer through `divi5_woocommerce_mcp_screenshot_engine`. Without one, the truthful result is `render_engine_unavailable`; the plugin does not fall back to an approximate HTML/GD/Imagick screenshot.
+No. It needs a compatible real-pixel browser backend. A hosting plugin can provide one through `divi5_woocommerce_mcp_screenshot_engine`, or an administrator can opt in to Cloudflare Browser Rendering by configuring wp-config.php. Without one, the ability returns `render_engine_unavailable`; it never simulates browser pixels through GD/Imagick.
 
 = Does the plugin bundle a browser or send pages to a screenshot SaaS? =
 
-No. It bundles no Playwright, Puppeteer, Node.js, Chromium, browser daemon, or screenshot SaaS. A renderer is a separate hosting/integration concern and receives only a same-site URL generated and validated by the plugin.
+No local browser or browser daemon is bundled. If the optional Cloudflare backend is enabled with wp-config.php credentials, Cloudflare Browser Rendering receives the WordPress-generated same-site preview URL and processes the page, including private draft content authorized by the short-lived preview link. Otherwise only explicitly installed custom hosting renderers can receive the URL. No screenshot is submitted without a configured backend.
 
 = Can divi-screenshot capture draft/private content? =
 
