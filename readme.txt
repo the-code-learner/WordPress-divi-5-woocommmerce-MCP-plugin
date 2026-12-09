@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.2
+Stable tag: 1.4.0-beta.3
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -18,7 +18,7 @@ On the development branch after v1.3.0, delegated access permissions are re-eval
 
 Version 1.4.0-beta.2 adds bounded, pseudonymous telemetry events for plugin, WordPress, Divi and WooCommerce version changes, plugin lifecycle/crashes and coarse grouped MCP successes/failures. The existing weekly heartbeat now tracks HTTP acknowledgment and bounded retries. Settings > MCP Bridge shows last confirmed heartbeat, pending events, delivery status and an admin-only test. Usage telemetry opt-out purges queued usage events. No customer/user/site content or credentials are intentionally sent by the new event path. Requires a separate Cloudflare Worker before releasing the beta; see docs/telemetry-events-beta.md.
 
-Version 1.4.0-beta.2 adds an optional Cloudflare Browser Rendering engine for real frontend screenshots when configured in wp-config.php; absent credentials continue to yield a clear unavailable error. Release checks now require matching substantive entries in CHANGELOG.md and readme.txt. See docs/screenshot-cloudflare-and-release-qa.md.
+Version 1.4.0-beta.3 adds an optional Cloudflare Browser Rendering engine for real frontend screenshots when configured in wp-config.php; absent credentials continue to yield a clear unavailable error. Release checks now require matching substantive entries in CHANGELOG.md and readme.txt. See docs/screenshot-cloudflare-and-release-qa.md.
 
 Version 1.4.0-beta.1 adds WordPress dashboard installed build identification, including the exact beta number and independent selected update channel, plus Tools > MCP permissions for each WordPress user. Users may inherit all native WordPress rights or restrict MCP Bridge to a selectable subset; current WordPress permissions remain an absolute upper bound and user roles are unchanged. The MCP get-status Ability exposes installed_release_type, installed_beta_number and selected_update_channel. This build is a prerelease, NOT a stable. See docs/beta-dashboard-and-permission-ceiling.md.
 
@@ -126,10 +126,14 @@ The MCP `divi-screenshot` ability returns real image content to compatible MCP c
 
 == Changelog ==
 
-= 1.4.0-beta.2 =
+= 1.4.0-beta.3 =
 * Add optional Cloudflare Browser Rendering for real-pixel Divi preview screenshots, configured via server-side WordPress constants; without credentials the ability still fails safely.
 * Validate version-specific changelog entries in both readme.txt and CHANGELOG.md for every beta and stable release; fail CI/release publishing when missing.
 * Document required Hostinger draft Divi, draft product, cart/checkout and screenshot acceptance checks before release.
+
+= 1.4.0-beta.2 =
+* Add acknowledged weekly heartbeat with bounded retries, safe lifecycle/version-change telemetry and coarse MCP outcome counters.
+* Add diagnostic delivery status and manual test in Settings > MCP Bridge, opt-out queue purge and Cloudflare D1 collector support.
 
 = 1.4.0-beta.1 =
 * Identify the actual installed beta number or stable version in the WordPress dashboard, independently of the selected update channel.
