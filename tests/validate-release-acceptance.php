@@ -79,6 +79,76 @@ if ( 'not_supported' === $theme && empty( $report['theme_builder_limitation'] ) 
 	exit( 1 );
 }
 
+
+/**
+ * A release must have a reproducible random Awwwards brief, a native module
+ * tree audit, and a reviewed attempt to match the real design. Generic smoke
+ * copy and code-based visual reproductions are not acceptance evidence.
+ */
+$pool_path = dirname( __DIR__ ) . '/docs/awwwards-qa-reference-pool.json';
+$pool      = json_decode( (string) file_get_contents( $pool_path ), true );
+$sources   = isset( $pool['sources'] ) && is_array( $pool['sources'] ) ? $pool['sources'] : array();
+$challenge = $report['awwwards_native_recreation'] ?? null;
+
+if ( ! is_array( $challenge ) || count( $sources ) < 3 ) {
+	fwrite( STDERR, "Awwwards native-only recreation evidence or reference pool is missing.\n" );
+	exit( 1 );
+}
+
+$nonce = $challenge['selection_nonce'] ?? '';
+if ( ! is_string( $nonce ) || 1 !== preg_match( '/^[a-f0-9]{32}$/D', $nonce ) ||
+	( $challenge['selection_method'] ?? null ) !== 'random_bytes_sha256_index' ) {
+	fwrite( STDERR, "Awwwards reference must come from the cryptographic random selector.\n" );
+	exit( 1 );
+}
+$expected_index = hexdec( substr( hash( 'sha256', $nonce ), 0, 8 ) ) % count( $sources );
+if ( ( $challenge['selection_index'] ?? null ) !== $expected_index
+	|| ( $challenge['pool_version'] ?? null ) !== ( $pool['pool_version'] ?? null )
+	|| ( $challenge['awwwards_url'] ?? null ) !== ( $sources[ $expected_index ]['awwwards_url'] ?? null )
+	|| ( $challenge['reference_name'] ?? null ) !== ( $sources[ $expected_index ]['name'] ?? null ) ) {
+	fwrite( STDERR, "Awwwards reference does not match the saved random selection and verified pool.\n" );
+	exit( 1 );
+}
+
+$allowed_modules = array(
+	'divi/placeholder', 'divi/section', 'divi/row', 'divi/column', 'divi/column-inner',
+	'divi/text', 'divi/heading', 'divi/button', 'divi/image', 'divi/divider',
+	'divi/gallery', 'divi/blurb', 'divi/cta', 'divi/icon', 'divi/video',
+	'divi/slider', 'divi/slide', 'divi/tabs', 'divi/tab', 'divi/accordion', 'divi/accordion-item',
+);
+$used_modules = $challenge['native_modules'] ?? null;
+if ( ! is_array( $used_modules ) || count( $used_modules ) < 4 ||
+	! in_array( 'divi/section', $used_modules, true ) ||
+	! in_array( 'divi/row', $used_modules, true ) ||
+	! in_array( 'divi/column', $used_modules, true ) ) {
+	fwrite( STDERR, "Awwwards recreation needs a real, inventoried native Divi 5 layout.\n" );
+	exit( 1 );
+}
+foreach ( $used_modules as $module ) {
+	if ( ! is_string( $module ) || ! in_array( $module, $allowed_modules, true ) ) {
+		fwrite( STDERR, "Awwwards recreation includes a forbidden, unknown or non-native module.\n" );
+		exit( 1 );
+	}
+}
+
+foreach ( array( 'code_module_used', 'custom_html_used', 'custom_css_used', 'custom_js_used', 'layout_shortcodes_used', 'text_module_markup_used' ) as $flag ) {
+	if ( ! array_key_exists( $flag, $challenge ) || false !== $challenge[ $flag ] ) {
+		fwrite( STDERR, "Awwwards native-only constraint not verified: {$flag}.\n" );
+		exit( 1 );
+	}
+}
+
+if ( ( $challenge['draft_status_verified'] ?? null ) !== true
+	|| ( $challenge['reference_visual_inspected'] ?? null ) !== true
+	|| ( $challenge['desktop_visual_compared'] ?? null ) !== true
+	|| ( $challenge['mobile_visual_compared'] ?? null ) !== true
+	|| ! is_string( $challenge['design_comparison_notes'] ?? null )
+	|| strlen( trim( $challenge['design_comparison_notes'] ) ) < 50
+	|| ! is_array( $challenge['unreplicated_features'] ?? null ) ) {
+	fwrite( STDERR, "Awwwards visual comparison, draft verification or honest limitation report is missing.\n" );
+	exit( 1 );
+}
+
 $artifacts = $report['artifacts'] ?? array();
 foreach ( array( 'divi_draft_id', 'product_draft_id', 'cart_draft_id', 'checkout_draft_id' ) as $id ) {
 	if ( ! isset( $artifacts[ $id ] ) || ! is_int( $artifacts[ $id ] ) || $artifacts[ $id ] < 1 ) {
