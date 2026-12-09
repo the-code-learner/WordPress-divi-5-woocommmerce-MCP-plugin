@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Bundle resolved, non-glibc Chromium runtime libraries in the official ZIP.
+"""Bundle a Chromium-local GNU dynamic loader and matching runtime libraries.
 
 Run on the Ubuntu 22.04 release builder after verifying the *pinned* Chrome
 for Testing SHA256 archive. This is a build-time action only. At WordPress
-runtime, no library downloads, package manager or external renderer runs.
+runtime, no downloads, package manager, external renderer or host changes run.
 
-We intentionally exclude glibc and the ELF loader. Mixing glibc versions via
-LD_LIBRARY_PATH is unsafe and cannot bypass the hosting kernel's sandbox rules.
+Chromium is launched explicitly through the matching, bundled GNU ld-linux
+interpreter with --library-path pointing exclusively at this plugin's
+libraries. The PHP/WordPress process still uses the host loader and glibc.
+The Chromium sandbox is NEVER disabled at WordPress runtime.
 """
 import hashlib
 import json
@@ -17,13 +19,13 @@ import shutil
 import subprocess
 import sys
 
-CORE_LIBS = {
-    "libc.so.6", "libm.so.6", "libdl.so.2", "libpthread.so.0",
-    "librt.so.1", "libresolv.so.2", "libanl.so.1", "libutil.so.1",
-    "ld-linux-x86-64.so.2", "linux-vdso.so.1",
+CORE_LIBS = {"linux-vdso.so.1"}
+# NSS/glibc load some of these modules via dlopen rather than ELF DT_NEEDED.
+OPTIONAL_NSS = {
+    "libfreebl3.so", "libsoftokn3.so", "libnssckbi.so",
+    "libmvec.so.1", "libnss_files.so.2", "libnss_dns.so.2",
+    "libnss_compat.so.2", "libresolv.so.2",
 }
-# NSS loads some of these modules via dlopen rather than ELF DT_NEEDED.
-OPTIONAL_NSS = {"libfreebl3.so", "libsoftokn3.so", "libnssckbi.so"}
 SONAME = re.compile(r"^lib[A-Za-z0-9_.+~-]{1,95}\.so(?:\.[0-9]{1,4}){0,4}$")
 LD_DD = re.compile(r"^\s*(\S+)\s+=>\s+(/\S+)\s+\(")
 SYSTEM_PREFIXES = ("/usr/lib/", "/lib/", "/lib64/")
@@ -112,18 +114,33 @@ def main():
             if special and special.group(1) in OPTIONAL_NSS:
                 libraries.setdefault(special.group(1), verified_system_file(special.group(2)))
 
-    if len(libraries) < 12:
+    # The binary's ELF .interp normally points at the HOST loader even if
+    # LD_LIBRARY_PATH supplies a private libc. Therefore ship and explicitly
+    # execute the MATCHING loader from the same Ubuntu release as libc.
+    loader_name = "ld-linux-x86-64.so.2"
+    loader_path = pathlib.Path("/lib64") / loader_name
+    if not loader_path.is_file():
+        fail("Release builder is missing the matching x86_64 glibc loader")
+    libraries[loader_name] = verified_system_file(loader_path)
+    for expected in ("libc.so.6", "libm.so.6", loader_name):
+        if expected not in libraries:
+            fail("Missing necessary matched glibc component: " + expected)
+    if len(libraries) < 15:
         fail("Dependency closure is suspiciously small: " + str(len(libraries)))
     manifest = {
-        "format": "mcp-wordpress-chromium-system-library-bundle-v1",
+        "format": "mcp-wordpress-chromium-isolated-elf-runtime-v2",
         "source_os": subprocess.check_output(["lsb_release", "-rs"], text=True).strip(),
+        "glibc_package_version": subprocess.check_output(
+            ["dpkg-query", "-W", "-f=${Version}", "libc6"], text=True
+        ).strip(),
+        "loader": loader_name,
         "libraries": {},
-        "excluded_glibc_and_loader": sorted(CORE_LIBS),
+        "excluded": sorted(CORE_LIBS),
     }
     for soname, source in sorted(libraries.items()):
         destination = output / soname
         shutil.copyfile(source, destination)
-        os.chmod(destination, 0o644)
+        os.chmod(destination, 0o755 if soname == loader_name else 0o644)
         license_file = package_copyright(source, copyright_dir)
         manifest["libraries"][soname] = {
             "sha256": sha256(destination),
@@ -139,7 +156,7 @@ def main():
     )
     print(
         "Bundled", len(libraries), "Linux shared libraries from",
-        manifest["source_os"], "excluding glibc and loader."
+        manifest["source_os"], "with a private matching glibc and ELF loader."
     )
     print("Runtime library manifest:", output / "manifest.json")
 
