@@ -38,7 +38,7 @@ final class EventQueue {
 		'plugin_updated'      => true,
 		'plugin_activated'    => true,
 		'plugin_deactivated'  => true,
-		'component_changed'  => true,
+		'component_changed'   => true,
 		'operation_failed'    => true,
 		'operation_succeeded' => true,
 		'plugin_crash'        => true,
@@ -52,13 +52,13 @@ final class EventQueue {
 	);
 
 	private const OPERATIONS = array(
-		'divi'         => true,
-		'woocommerce'  => true,
-		'wordpress'    => true,
-		'filesystem'   => true,
-		'plugin_update'=> true,
-		'read'         => true,
-		'other'        => true,
+		'divi'          => true,
+		'woocommerce'   => true,
+		'wordpress'     => true,
+		'filesystem'    => true,
+		'plugin_update' => true,
+		'read'          => true,
+		'other'         => true,
 	);
 
 	private const FAILURE_CATEGORIES = array(
@@ -207,12 +207,12 @@ final class EventQueue {
 		}
 
 		set_transient( self::LOCK, '1', 60 );
-		$queue      = self::read_queue();
-		$remaining  = array();
-		$accepted   = 0;
-		$processed  = 0;
-		$now        = time();
-		$client     = new Client();
+		$queue     = self::read_queue();
+		$remaining = array();
+		$accepted  = 0;
+		$processed = 0;
+		$now       = time();
+		$client    = new Client();
 
 		foreach ( $queue as $event ) {
 			if ( $event['created'] < $now - self::MAX_EVENT_AGE ||
@@ -308,13 +308,14 @@ final class EventQueue {
 			$status = array();
 		}
 
+		$next_scheduled = wp_next_scheduled( self::HOOK );
 		return array(
 			'enabled'             => Settings::is_usage_telemetry_enabled(),
 			'pending'             => count( self::read_queue() ),
 			'last_accepted_at'    => $status['last_accepted_at'] ?? null,
 			'last_accepted_type'  => $status['last_accepted_type'] ?? null,
 			'last_failure_kind'   => $status['last_failure_kind'] ?? null,
-			'next_event_delivery' => wp_next_scheduled( self::HOOK ) ?: null,
+			'next_event_delivery' => false !== $next_scheduled ? $next_scheduled : null,
 		);
 	}
 
@@ -338,10 +339,11 @@ final class EventQueue {
 
 		$safe = array();
 		foreach ( array_slice( $raw, 0, self::MAX_QUEUE ) as $event ) {
-			if ( ! is_array( $event ) || ! isset(
-				$event['id'], $event['group_key'], $event['data'],
-				$event['count'], $event['attempts'], $event['created'], $event['next_try']
-			) || ! is_string( $event['id'] ) ||
+			if ( ! is_array( $event ) || ! isset( $event['id'] ) ||
+				! isset( $event['group_key'] ) || ! isset( $event['data'] ) ||
+				! isset( $event['count'] ) || ! isset( $event['attempts'] ) ||
+				! isset( $event['created'] ) || ! isset( $event['next_try'] ) ||
+				! is_string( $event['id'] ) ||
 				1 !== preg_match( '/^[a-f0-9]{32}$/D', $event['id'] ) ||
 				! is_string( $event['group_key'] ) ||
 				1 !== preg_match( '/^[a-f0-9]{64}$/D', $event['group_key'] ) ||
