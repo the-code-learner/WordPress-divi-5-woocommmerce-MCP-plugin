@@ -72,7 +72,7 @@ final class DelegatedPermissions {
 			return self::forbidden();
 		}
 
-		$capabilities          = array();
+		$capabilities           = array();
 		$wordpress_capabilities = array();
 		foreach ( array(
 			'read',
@@ -95,14 +95,14 @@ final class DelegatedPermissions {
 		}
 
 		return array(
-			'success'       => true,
-			'user_id'       => get_current_user_id(),
-			'site_url'      => home_url( '/' ),
-			'capabilities'             => $capabilities,
+			'success'                => true,
+			'user_id'                => get_current_user_id(),
+			'site_url'               => home_url( '/' ),
+			'capabilities'           => $capabilities,
 			'wordpress_capabilities' => $wordpress_capabilities,
 			'permission_mode'        => PermissionPolicy::current()['mode'],
-			'error_code'    => null,
-			'error_message' => null,
+			'error_code'             => null,
+			'error_message'          => null,
 		);
 	}
 
