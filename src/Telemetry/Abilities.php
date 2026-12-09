@@ -49,7 +49,7 @@ final class Abilities {
 		string $label,
 		string $description,
 		callable $callback,
-		bool $readonly
+		bool $is_readonly
 	): void {
 		wp_register_ability(
 			'divi5-woocommerce-mcp/' . $name,
@@ -87,9 +87,9 @@ final class Abilities {
 						'type'   => 'tool',
 					),
 					'annotations'  => array(
-						'readonly'    => $readonly,
+						'readonly'    => $is_readonly,
 						'destructive' => false,
-						'idempotent'  => $readonly,
+						'idempotent'  => $is_readonly,
 					),
 				),
 			)
@@ -140,9 +140,8 @@ final class Abilities {
 		return array(
 			'success'         => $accepted,
 			'plugin_version'  => Version::NUMBER,
-			'http_acknowledged'=> $accepted,
+			'http_acknowledged' => $accepted,
 			'usage_enabled'   => Telemetry::diagnostics()['events']['enabled'],
-			'performed_write' => $accepted,
 		);
 	}
 
