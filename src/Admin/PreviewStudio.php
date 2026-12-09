@@ -208,13 +208,13 @@ final class PreviewStudio {
 				</div>
 				<div class="mcp-preview-capture">
 					<h2><?php esc_html_e( 'Real browser screenshot for MCP', 'mcp-bridge-for-divi-woocommerce' ); ?></h2>
-					<p><?php esc_html_e( 'Without a remote renderer you can still manually capture the separate preview tab to PNG using your browser’s screen-sharing permission. Select the preview tab in the browser chooser. The image stays local in your browser and is not uploaded.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
+					<p><?php esc_html_e( 'You can capture the separate preview tab to PNG using your browser’s screen-sharing permission, without any external rendering service. Select the preview tab in the browser chooser. The image stays local in your browser and is not uploaded.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 					<button type="button" class="button" id="mcp-preview-local-capture"><?php esc_html_e( 'Capture selected browser tab to PNG', 'mcp-bridge-for-divi-woocommerce' ); ?></button>
 					<?php if ( $screenshot_available ) : ?>
 						<p><?php esc_html_e( 'Use the configured real-pixel renderer to capture the current viewport for visual QA.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 						<button type="button" class="button button-primary" id="mcp-preview-capture"><?php esc_html_e( 'Capture screenshot', 'mcp-bridge-for-divi-woocommerce' ); ?></button>
 					<?php else : ?>
-						<p><?php esc_html_e( 'Interactive browser preview works now. Automatic screenshot capture requires a configured Cloudflare Browser Rendering backend or a host-provided browser engine.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
+						<p><?php esc_html_e( 'Interactive preview and manual PNG capture run entirely through WordPress and your browser. Unattended MCP screenshots require a Chromium-compatible executable running on this same WordPress server; no external provider is contacted.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 						<a href="<?php echo esc_url( admin_url( 'options-general.php?page=mcp-bridge-settings' ) ); ?>"><?php esc_html_e( 'Renderer configuration status', 'mcp-bridge-for-divi-woocommerce' ); ?></a>
 					<?php endif; ?>
 					<p id="mcp-preview-result" role="status" aria-live="polite"></p>
