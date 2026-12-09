@@ -1,5 +1,26 @@
 # Local WordPress browser rendering and release acceptance
 
+## Portable on-host dependencies since 1.4.0-beta.6
+
+The officially published GitHub ZIP includes both the pinned Chrome for Testing
+headless-shell executable and a dependency closure of Linux shared libraries.
+The release workflow copies verified build-host libraries from Ubuntu 22.04
+into the browser's private `runtime-libs/` directory, with SHA-256 manifest
+and available copyright notices. The PHP renderer passes `LD_LIBRARY_PATH`
+to **only the local Chromium child process**. There is no runtime download,
+package installation, SSH setup, external renderer, or browser sharing.
+
+The package intentionally **does not** replace the host's glibc or dynamic
+loader; attempting to do so inside a PHP process is unsafe. The Chromium
+sandbox remains enabled. Therefore older glibc, user namespace restrictions,
+or kernel resource policies can still prevent Chromium starting on some
+hosting platforms. The plugin reports explicit failures rather than faking
+screenshots or silently disabling security protections. If a library is
+unavailable, the MCP error message may show **only the ELF SONAME** (e.g.
+`libnss3.so`), not private stderr, signed draft URLs, or host filesystem paths.
+A package is only considered working once real PNG pixels are validated on
+the target WordPress host, not merely when the executable exists.
+
 ## What the plugin contains
 
 The **official GitHub release ZIP** bundles **Chrome for Testing headless-shell**, a real HTML/CSS/JavaScript browser engine built by Google. PHP uses an argument-array `proc_open` call to start that browser on the **SAME host where WordPress is installed**. Neither Cloudflare Browser Rendering nor another screenshot SaaS, external browser server, API key, browser-sharing permission or user browser process is involved in automated captures.
