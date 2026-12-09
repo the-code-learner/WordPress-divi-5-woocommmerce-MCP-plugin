@@ -129,9 +129,10 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 == Changelog ==
 
 = 1.4.0-beta.7 =
-* Bundle an isolated matching GNU glibc/ld-linux loader alongside Chromium. PHP uses it ONLY when launching the child browser, never inside the WordPress/PHP process, eliminating host GLIBC mismatches where the hosting kernel supports the browser.
-* Distribute private loader, libc, NSS/NSPR/GLib dependencies with SHA-256 manifest and copyright notices; auto-repair trusted executable bits after normal WordPress plugin updates.
-* CI tests real PNG output with the private loader even in minimal Ubuntu 20.04 (older system glibc and no browser libraries). No browser SaaS or external rendering is used, and the Chromium sandbox stays enabled at WordPress runtime.
+* Bundle a genuine local Chromium headless shell, matched Ubuntu 22.04 private GNU ELF loader, GLIBC, NSS and GLib files inside the normal WordPress ZIP. No external browser, screen sharing, hosting configuration or screenshot SaaS is involved.
+* Reserve Chromium's executable interpreter during the trusted GitHub build, then bind ONLY that fixed interpreter section to the installed plugin's private loader. This preserves Chromium /proc/self/exe, ICU data and subprocess launches unlike directly invoking ld-linux.
+* Safely bind the bundled crash handler if present, with strict ELF64/x86-64 checks and no arbitrary executable paths. Existing WordPress PHP continues running under the host's unchanged libraries.
+* Require real mobile/desktop PNG screenshots from the native Divi 5 Awwwards draft on Hostinger after installing the official beta with update-self. No beta or stable success claims without real rendered pixels; never disable Chromium sandbox on WordPress.
 
 = 1.4.0-beta.6 =
 * Bundle Chrome for Testing headless-shell with its Linux NSS, GLib, NSPR and other non-glibc dependencies directly inside the verified official GitHub plugin ZIP; these run ON the WordPress server without Cloudflare Browser Rendering or another screenshot service.
