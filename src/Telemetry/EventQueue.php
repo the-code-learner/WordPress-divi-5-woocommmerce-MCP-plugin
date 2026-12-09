@@ -258,11 +258,44 @@ final class EventQueue {
 	}
 
 	/**
+	 * Synchronous, nonce-protected diagnostic test. Only this explicitly
+	 * requested admin action waits for HTTP acknowledgement, never MCP
+	 * operations. Unlike queued delivery, success refers to this exact test.
+	 */
+	public static function send_manual_test(): bool {
+		if ( ! Settings::is_usage_telemetry_enabled() ) {
+			return false;
+		}
+
+		try {
+			$id = bin2hex( random_bytes( 16 ) );
+		} catch ( \Throwable $exception ) {
+			self::update_status( 'randomness_unavailable' );
+			return false;
+		}
+
+		$accepted = ( new Client() )->send_event(
+			array_merge(
+				Payload::heartbeat(),
+				array(
+					'event_id'   => $id,
+					'event_type' => 'telemetry_test',
+					'count'      => 1,
+				)
+			)
+		);
+
+		self::update_status( $accepted ? '' : 'delivery_unconfirmed', $accepted ? 'telemetry_test' : '' );
+		return $accepted;
+	}
+
+	/**
 	 * Purge unsent data immediately when a user turns telemetry off.
 	 */
 	public static function clear(): void {
 		wp_clear_scheduled_hook( self::HOOK );
 		delete_option( self::OPTION_QUEUE );
+		delete_option( self::OPTION_STATUS );
 		delete_transient( self::LOCK );
 	}
 
