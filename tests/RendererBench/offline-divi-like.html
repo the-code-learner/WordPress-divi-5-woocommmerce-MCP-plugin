@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offline Divi-like renderer probe</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{font-family:Arial,Helvetica,sans-serif;background:#191919;color:white}
+header{height:52px;background:#fff;color:#222;display:flex;align-items:center;padding:0 max(5%,24px);justify-content:space-between}
+header strong{font-family:Georgia,serif;font-size:23px}
+nav{display:flex;gap:18px;font-size:11px}
+section{padding:110px 0 125px}
+section .inner{width:88%;max-width:1260px;margin:0 auto}
+.red{background:#d30000}.black{background:#000}
+.eyebrow{font:bold 12px Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;line-height:1.6}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;line-height:.96;letter-spacing:-.03em;margin:28px 0 20px}
+h1{font-size:clamp(50px,7vw,118px)}
+h2{font-size:clamp(42px,6.1vw,86px)}
+p{font-size:18px;line-height:1.55;max-width:620px}
+.cta{display:inline-block;background:#000;padding:12px 18px;border-radius:20px;font:bold 10px Arial;letter-spacing:1.4px;color:#fff;text-decoration:none}
+.cover{min-height:92vh;padding-top:50px}
+.cover .split{display:grid;grid-template-columns:1fr 1fr;gap:30px}
+.cover .split .subtitle{font-size:13px;text-align:right}
+.cover .hero{margin-top:145px}
+footer{padding:80px max(5%,24px);color:#bbb;background:#202020}
+@media(max-width:980px){.cover .split{grid-template-columns:1fr}.cover .split .subtitle{text-align:left}.cover .hero{margin-top:90px}}
+@media(max-width:767px){nav{display:none}.cover{padding:36px 0 72px}section{padding:70px 0 82px}h1{font-size:54px}h2{font-size:44px}.eyebrow{font-size:10px}p{font-size:16px}}
+</style></head>
+<body>
+<header><strong>D</strong><nav><span>About</span><span>Work</span><span>Contact</span></nav></header>
+<section class="red cover"><div class="inner"><div class="split"><div><strong style="font:700 46px Georgia,serif">Kiss.</strong></div><div class="subtitle">WATCH FILM &nbsp; WHAT WE DO &nbsp; OUR STUDIO &nbsp; SELECTED WORK</div></div><p><a class="cta" href="#">GET IN TOUCH</a></p><div class="hero"><div class="eyebrow">Brand consultancy · design · experience</div><h1>BRANDS THAT KISS.</h1><p>For the brands that dare to make an impression.</p></div></div></section>
+<section class="black"><div class="inner"><div class="eyebrow" style="color:#d30000">01 &nbsp; WHAT WE DO</div><h2>WE MAKE BRANDS IMPOSSIBLE TO IGNORE.</h2><p>Brand strategy. Distinctive identity. Experiences that connect with people.</p></div></section>
+<section class="red"><div class="inner"><div class="eyebrow">02 &nbsp; SELECTED WORK</div><h2>SELECTED WORK</h2><p>Bold ideas. Clear purpose. Unforgettable presence.</p><a class="cta" href="#">EXPLORE WORK</a></div></section>
+<section class="black"><div class="inner"><div class="eyebrow" style="color:#d30000">GET IN TOUCH</div><h2>LET'S MAKE SOMETHING MATTER.</h2><p>Constrained offline HTML/CSS renderer test fixture.</p></div></section>
+<footer>Footer · synthetic content, no network resources</footer>
+</body></html>
