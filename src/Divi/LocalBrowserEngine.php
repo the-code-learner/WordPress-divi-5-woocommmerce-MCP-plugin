@@ -40,7 +40,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 		// fixed, trusted bundled executable on first use, without admin setup.
 		self::prepare_bundled_binary();
 		$engine = new self();
-		return $engine->is_available() ? $engine : null;
+		return ( '' !== $engine->binary && ! is_link( $engine->binary ) && $engine->is_available() ) ? $engine : null;
 	}
 
 	public function id(): string {
@@ -111,13 +111,14 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 	 * @return array<string, mixed>
 	 */
 	public static function diagnostics(): array {
-		$binary = self::bundled_binary_path();
+		$binary          = self::bundled_binary_path();
 		$process_allowed = function_exists( 'proc_open' ) && function_exists( 'proc_get_status' ) && function_exists( 'proc_terminate' );
 		$binary_bundled  = '' !== $binary && is_file( $binary ) && ! is_link( $binary );
 		$binary_runnable = $binary_bundled && is_executable( $binary );
 		$reason          = ! $process_allowed ? 'php_process_disabled' : ( ! $binary_bundled ? 'bundled_binary_missing' : ( ! $binary_runnable ? 'executable_permission_denied' : 'ready_for_render_test' ) );
 		return array(
-			'reason'         => true,
+			'local_only'         => true,
+			'reason'             => $reason,
 			'platform'           => PHP_OS_FAMILY,
 			'architecture'       => php_uname( 'm' ),
 			'process_allowed'    => $process_allowed,
