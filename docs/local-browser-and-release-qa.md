@@ -1,5 +1,11 @@
 # Local WordPress browser rendering and release acceptance
 
+## 1.4.0-beta.9 — private two-stage diagnostic
+
+The administrator-only MCP ability `divi5-woocommerce-mcp/divi-browser-diagnostics` runs two real commands **on the WordPress host** with the exact bundled private ELF runtime: first `chrome-headless-shell --version`, then an inert hard-coded data-document screenshot at 390×360. The latter uses the production sandbox, never `--no-sandbox`. The output is a safe `version_probe` and `raster_probe` status/error enum and validated dimensions. The tool has **no parameters**, never accepts external URLs or executable paths, never returns raw stderr or captured pixels, and requires the WordPress `manage_options` capability under the user's MCP ceiling.
+
+The live 1.4.0-beta.8 screenshot of draft 231 failed with `local_browser_sigtrap` despite the binary/loader readiness signals; this is NOT proof of a particular sandbox cause. Running this diagnostic on beta.9 distinguishes an ELF/startup failure from raster startup. If its inert raster probe passes while draft capture fails, investigate authenticated preview/network behavior separately. If the inert probe fails, do not claim visual acceptance or automatically remove Chromium sandbox protections.
+
 ## Private GNU loader and GLIBC since 1.4.0-beta.7
 
 On hosts with older system GLIBC, copying more libraries is insufficient:

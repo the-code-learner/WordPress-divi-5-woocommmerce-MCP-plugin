@@ -502,6 +502,81 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 		}
 	}
 
+	/**
+	 * @param array<int,string>    $argv Local fixed executable and flags.
+	 * @param array<string,string> $env  Child-only fixed environment.
+	 * @return array{success:bool,error_code:?string}
+	 */
+	public static function run_probe_process( array $argv, string $dir, array $env, int $timeout, string $label ): array {
+		$stderr      = $dir . '/' . $label . '.stderr';
+		$stdout      = $dir . '/' . $label . '.stdout';
+		$descriptors = array(
+			0 => array( 'file', '/dev/null', 'r' ),
+			1 => array( 'file', $stdout, 'w' ),
+			2 => array( 'file', $stderr, 'w' ),
+		);
+		$process     = false;
+		try {
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- Runs only the fixed bundled executable with array argv; never a shell or requested URL.
+			$process = @proc_open( $argv, $descriptors, $pipes, $dir, $env, array( 'bypass_shell' => true ) );
+			if ( ! is_resource( $process ) ) {
+				return array(
+					'success'    => false,
+					'error_code' => 'local_process_blocked',
+				);
+			}
+			$start     = microtime( true );
+			$exit_code = null;
+			$signal    = null;
+			$timed_out = false;
+			while ( true ) {
+				$status = proc_get_status( $process );
+				if ( ! $status['running'] ) {
+					$exit_code = isset( $status['exitcode'] ) ? (int) $status['exitcode'] : null;
+					$signal    = ! empty( $status['signaled'] ) && isset( $status['termsig'] ) ? (int) $status['termsig'] : null;
+					break;
+				}
+				if ( microtime( true ) - $start > $timeout ) {
+					$timed_out = true;
+					proc_terminate( $process );
+					break;
+				}
+				usleep( 100000 );
+			}
+			proc_close( $process );
+			$process = false;
+			if ( $timed_out ) {
+				return array(
+					'success'    => false,
+					'error_code' => 'local_probe_timeout',
+				);
+			}
+			if ( 0 === $exit_code ) {
+				return array(
+					'success'    => true,
+					'error_code' => null,
+				);
+			}
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Private bounded stderr is only classified in memory, never disclosed or stored.
+			$private_stderr = is_file( $stderr ) ? @file_get_contents( $stderr, false, null, 0, 8192 ) : '';
+			$failure        = self::classify_startup_failure( is_string( $private_stderr ) ? $private_stderr : '', $exit_code, $signal );
+			return array(
+				'success'    => false,
+				'error_code' => $failure['code'],
+			);
+		} catch ( \Throwable $throwable ) {
+			return array(
+				'success'    => false,
+				'error_code' => 'local_probe_failed',
+			);
+		} finally {
+			if ( is_resource( $process ) ) {
+				proc_terminate( $process );
+				proc_close( $process );
+			}
+		}
+	}
+
 	private static function is_same_site_url( string $url ): bool {
 		if ( ! function_exists( 'wp_parse_url' ) || ! function_exists( 'home_url' ) ) {
 			return false;
