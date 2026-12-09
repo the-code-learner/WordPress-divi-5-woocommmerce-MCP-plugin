@@ -148,6 +148,21 @@ jobs:
         run: |
           build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell --version
 
+      - name: Verify that bundled Chromium actually renders real PNG pixels in CI
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          tempdir="$(mktemp -d)"
+          trap 'rm -rf "$tempdir"' EXIT
+          browser=build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell
+          # CI-only: the disposable GitHub runner may not expose Linux sandbox.
+          # The installed WordPress plugin NEVER uses --no-sandbox.
+          timeout 30 "$browser" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage \
+            --window-size=390,720 --force-device-scale-factor=1 \
+            --screenshot="$tempdir/sample.png" --virtual-time-budget=1500 \
+            'data:text/html,<html><body style="background:rgb(200,20,20)"><h1>Local Chromium smoke</h1></body></html>'
+          python3 -c 'import pathlib,struct,sys; p=pathlib.Path(sys.argv[1]).read_bytes(); assert p[:8]==b"\\x89PNG\\r\\n\\x1a\\n"; w,h=struct.unpack(">II",p[16:24]); assert (w,h)==(390,720), (w,h); print("Verified actual Chromium PNG",w,h,len(p),"bytes")' "$tempdir/sample.png"
+
       - name: Upload distributable
         uses: actions/upload-artifact@v4
         with:
