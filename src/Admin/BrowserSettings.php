@@ -140,7 +140,7 @@ final class BrowserSettings {
 	public static function render(): void {
 		$configured = self::is_configured();
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only status from a nonce-protected admin-post redirect.
-		$status     = isset( $_GET['mcp_browser_status'] ) && is_string( $_GET['mcp_browser_status'] ) ? sanitize_key( wp_unslash( $_GET['mcp_browser_status'] ) ) : '';
+		$status   = isset( $_GET['mcp_browser_status'] ) && is_string( $_GET['mcp_browser_status'] ) ? sanitize_key( wp_unslash( $_GET['mcp_browser_status'] ) ) : '';
 		$messages = array(
 			'saved'                        => __( 'Credentials encrypted and saved. Run the connection test.', 'mcp-bridge-for-divi-woocommerce' ),
 			'connected'                    => __( 'Connection tested: Cloudflare returned a valid browser screenshot.', 'mcp-bridge-for-divi-woocommerce' ),
