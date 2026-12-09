@@ -24,11 +24,30 @@ final class PreviewStudio {
 		add_action( 'admin_menu', array( self::class, 'register_page' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue_assets' ) );
 		add_action( 'wp_ajax_' . self::AJAX_NAME, array( self::class, 'capture' ) );
+		add_filter( 'page_row_actions', array( self::class, 'row_action' ), 10, 2 );
+		add_filter( 'post_row_actions', array( self::class, 'row_action' ), 10, 2 );
 	}
 
 	public static function url( int $post_id = 0 ): string {
 		$url = admin_url( 'tools.php?page=' . self::PAGE_SLUG );
 		return $post_id > 0 ? (string) add_query_arg( 'post_id', $post_id, $url ) : $url;
+	}
+
+	/**
+	 * Link an editable draft straight to the browser-based visual QA.
+	 *
+	 * @param array<string, string> $actions Existing post-table actions.
+	 * @param \WP_Post              $post    The row post.
+	 * @return array<string, string>
+	 */
+	public static function row_action( array $actions, $post ): array {
+		if ( is_object( $post ) && isset( $post->ID, $post->post_status )
+			&& in_array( (string) $post->post_status, array( 'draft', 'pending' ), true )
+			&& current_user_can( 'edit_post', $post->ID ) ) {
+			$actions['mcp-preview-studio'] = '<a href="' . esc_url( self::url( (int) $post->ID ) ) . '">' .
+				esc_html__( 'MCP Preview Studio', 'mcp-bridge-for-divi-woocommerce' ) . '</a>';
+		}
+		return $actions;
 	}
 
 	public static function register_page(): void {
