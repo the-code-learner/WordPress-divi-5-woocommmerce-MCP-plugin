@@ -264,7 +264,7 @@ final class Settings {
 		?>
 		<hr />
 		<h2><?php esc_html_e( 'Preview screenshots', 'mcp-bridge-for-divi-woocommerce' ); ?></h2>
-		<p><strong><?php echo esc_html( 'supported' === $status ? __( 'Renderer configured', 'mcp-bridge-for-divi-woocommerce' ) : __( 'Renderer not configured', 'mcp-bridge-for-divi-woocommerce' ) ); ?></strong></p>
+		<p><strong><?php echo esc_html( 'supported' === $status ? __( 'Local browser detected — actual screenshot test required', 'mcp-bridge-for-divi-woocommerce' ) : __( 'Renderer not configured', 'mcp-bridge-for-divi-woocommerce' ) ); ?></strong></p>
 		<p><a href="<?php echo esc_url( PreviewStudio::url() ); ?>"><?php esc_html_e( 'Preview Divi drafts in the built-in WordPress browser viewer', 'mcp-bridge-for-divi-woocommerce' ); ?></a></p>
 		<?php if ( '' !== $engine ) : ?>
 			<p><?php echo esc_html( sprintf( /* translators: %s is the renderer identifier. */ __( 'Backend: %s', 'mcp-bridge-for-divi-woocommerce' ), $engine ) ); ?></p>
