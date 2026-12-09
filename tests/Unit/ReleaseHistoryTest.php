@@ -77,8 +77,10 @@ final class ReleaseHistoryTest extends TestCase {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Test reads trusted local docs.
 		$inventory = file_get_contents( $root . '/docs/release-history.md' );
 		self::assertIsString( $inventory );
-		foreach ( array( '0.1.0', '0.1.1', '0.1.2', 'ci-divi-5.20.1' ) as $unpublished_version ) {
+		foreach ( array( '0.1.0', '0.1.1', '0.1.2' ) as $unpublished_version ) {
 			self::assertStringNotContainsString( '[`v' . $unpublished_version . '`](', $inventory );
 		}
+		// The independently published Divi fixture is not a plugin release.
+		self::assertStringNotContainsString( '| [`ci-divi-5.20.1`](', $inventory );
 	}
 }
