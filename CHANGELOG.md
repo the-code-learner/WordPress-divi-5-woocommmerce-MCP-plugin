@@ -18,23 +18,23 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 ### Added
 
-- Official beta releases now use the existing WordPress/GitHub MCP self-updater for Hostinger QA: strict versioned CI before publishing, required post-update draft and screenshot acceptance before calling a beta validated or promoting a stable build.
-- Guided remote Chromium setup from Settings > MCP Bridge, with one-time Cloudflare account/token connection, AES-256-GCM encrypted token, server-side test PNG, and disconnect; requires no editing wp-config.php or installing local browser binaries.
-- WordPress Tools > MCP Preview Studio displays authenticated editable draft previews in a real browser iframe at desktop/tablet/mobile widths, without depending on an external screenshot service. Admin-only nonce-verified PNG capture and direct Divi editor link are available with a configured browser renderer.
-- Require every Divi 5 page-creation release acceptance to randomly select a verified Awwwards winner and attempt a native-module-only reproduction, recording visual comparisons and limitations; reject Code modules, custom HTML/CSS/JS and layout shortcodes.
-- Added a cryptographically auditable Awwwards reference selector and randomly styled Divi 5 integration test fixtures.
-- Built-in optional Cloudflare Browser Rendering screenshot engine using real Chromium pixels, configured via WordPress server constants; screenshot requests remain constrained to WordPress-generated same-site URLs and validated output.
-- Release metadata checks require substantive changelog sections in both `CHANGELOG.md` and the WordPress `readme.txt` for the *exact* version being shipped, including beta releases.
-- Release procedure documents mandatory Hostinger acceptance on unpublished Divi pages, draft WooCommerce products and WooCommerce preview pages, plus screenshot verification.
+- A real headless Chromium rendering engine runs on the SAME WordPress hosting server through PHP process control. Official GitHub release ZIPs bundle Chrome for Testing headless-shell; no screenshot SaaS, external browser accounts, API tokens, SSH or manual browser installation.
+- Tools > MCP Preview Studio displays editable draft previews with desktop/tablet/mobile viewports and an automatic on-host PNG Capture screenshot button; native browser screen sharing was deliberately removed.
+- Settings > MCP Bridge shows local browser binary, architecture, process-execution and permission diagnostics, including safe executable-bit repair following WordPress plugin updates.
+- Every Divi 5 page-creation release test randomly selects a verified Awwwards winner and attempts an accurate visual reproduction using ONLY real native Divi 5 modules/design controls, with no Code, custom HTML/CSS/JS or shortcode layouts.
+- Exact-version changelog validation and Hostinger draft Divi, draft WooCommerce product/cart/checkout, visual preview screenshot acceptance for beta/stable releases.
 
 ### Changed
 
-- Screenshot capability remains explicitly unavailable until a compatible backend is configured; authentication keys are not stored in plugin settings, returned through MCP or sent in telemetry.
+- Removed the earlier Cloudflare Browser Rendering integration and every credential/account setting for external screenshot services.
+- Official beta installation uses ONLY the plugin's existing GitHub update-self Ability. Hostinger real-world QA is required AFTER beta installation and BEFORE stable promotion; stable release gates remain strict.
+- On-host Chromium currently provides viewport PNGs; JPEG and automatic full-page screenshots explicitly report unsupported. If the host forbids process execution, local sandboxing or required libraries, screenshots fail honestly rather than faking rendered pixels.
 
 ### Tests
 
-- Added unit coverage for the optional browser rendering engine, configuration detection and error handling.
-- Hostinger acceptance for v1.4.0-beta.1 exercised draft Divi authoring/render, draft WooCommerce product and cart/checkout pages; real screenshot capture correctly reported `render_engine_unavailable` before renderer configuration.
+- Added local-engine URL, process availability, mode restrictions and privacy regression tests.
+- CI builds a distribution embedding an official version-pinned Chromium headless shell and checks its executable.
+- Hostinger QA is not marked complete until an installed beta actually returns valid desktop/mobile PNG screenshots from the native Divi 5 Awwwards draft.
 
 ## [1.4.0-beta.2] - 2026-12-09
 
