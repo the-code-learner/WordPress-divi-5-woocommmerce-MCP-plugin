@@ -97,7 +97,7 @@ mcp_personal_assert( ! DelegatedPermissions::can( 'update_plugins' ), 'Restricte
 
 // Separate WP users must not overwrite each other's policy or grant data.
 wp_set_current_user( $admin_id );
-mcp_personal_assert( ! DelegatedPermissions::can( 'update_plugins' ), 'Other user's policy changed admin policy' );
+mcp_personal_assert( ! DelegatedPermissions::can( 'update_plugins' ), 'Another account changed admin permission policy' );
 mcp_personal_assert( PermissionPolicy::save_current( 'inherit', array() ), 'Could not restore inherited policy' );
 mcp_personal_assert( PermissionPolicy::save_current( 'inherit', array() ), 'Unchanged policy should save successfully' );
 mcp_personal_assert( DelegatedPermissions::can( 'update_plugins' ), 'Inherited mode did not restore existing WordPress update right' );
