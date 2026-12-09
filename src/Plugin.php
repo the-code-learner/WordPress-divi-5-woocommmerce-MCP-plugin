@@ -11,7 +11,6 @@ namespace CodeLearner\Divi5WooCommerceMCP;
 
 use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
 use CodeLearner\Divi5WooCommerceMCP\Admin\PreviewStudio;
-use CodeLearner\Divi5WooCommerceMCP\Admin\BrowserSettings;
 use CodeLearner\Divi5WooCommerceMCP\Admin\AccessSettings;
 use CodeLearner\Divi5WooCommerceMCP\Divi\Abilities as DiviAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Divi\CleanBreakAbilities;
@@ -43,7 +42,6 @@ final class Plugin {
 		Settings::hooks();
 		AccessSettings::hooks();
 		PreviewStudio::hooks();
-		BrowserSettings::hooks();
 		GitHubUpdater::boot();
 		Telemetry::boot();
 		TelemetryAbilities::hooks();
