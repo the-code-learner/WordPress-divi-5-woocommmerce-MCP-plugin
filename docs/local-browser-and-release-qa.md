@@ -1,5 +1,13 @@
 # Local WordPress browser rendering and release acceptance
 
+## 1.4.0-beta.92 — corrected PHP wireframe MCP image transport
+
+Real Hostinger beta.91 diagnostic results: local Chromium version startup and explicit private-loader Chromium startup both fail with `local_browser_sigtrap` and no stderr; loader version, ELF `--verify`, private shared-library dependency listing (`--list`) and matched private glibc self-test **all pass**. This narrows the failure to Chromium initialization after dependency resolution; it does not prove a specific kernel restriction or justify removing sandbox protection.
+
+The initial beta.91 `divi-wireframe-preview` Ability returned raw PNG bytes, which is correct for the WordPress Preview Studio AJAX binary response and for **direct MCP image content**. But the official generic `mcp-adapter/execute-ability` tool first nests the Ability output in its `{success, data}` JSON wrapper, where raw PNG contains invalid UTF-8. On real Hostinger beta.91, this was exposed as an internal MCP tool failure despite correctly registered schemas.
+
+Beta.92 preserves the native post/edit permission checks and the bounded same-host PHP PNG raster but adds a **JSON-safe MCP wireframe transport**: `image_base64` with `encoding: base64`, `mimeType: image/png`, `image_byte_size`, `preview_kind: structural_wireframe`, and `is_browser_screenshot: false`. The real PNG remains available directly from the authenticated WordPress Preview Studio. Consumers decode `image_base64` before displaying it. The generic wrapper is now strictly JSON serializable, with an explicit regression test for exact decoded PNG equality and image metadata. The real `divi-screenshot` contract remains unchanged: PHP schematics never satisfy pixel-accurate or Awwwards visual QA.
+
 ## 1.4.0-beta.91 — on-host browser probes and PHP-only fallback
 
 **Track A: real browser.** The administrator-only `divi-browser-diagnostics` ability still starts exactly the bundled Chrome binary with its production ELF interpreter. If `chrome-headless-shell --version` fails, it now checks (a) matching private GNU loader startup, (b) ELF verification, (c) dependency closure using private `ld-linux --library-path ... --list` (which does not enter Chromium), (d) a matched bundled glibc self-test under that loader, and (e) actual direct-loader Chromium startup. Outputs are bounded status/error enums; neither raw logs nor private paths, page URLs, command arguments, or user content are exposed. These probes are diagnostic only. Chromium production sandbox flags are unchanged, and there is no remote browser.
