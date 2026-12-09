@@ -65,6 +65,7 @@ final class LocalElfInterpreter {
 			if ( 0 !== fseek( $stream, 0 ) ) {
 				return false;
 			}
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Binary ELF header cannot be read with text-oriented WordPress Filesystem API.
 			$header = fread( $stream, 64 );
 			if ( ! is_string( $header ) || 64 !== strlen( $header )
 				|| "\x7fELF" !== substr( $header, 0, 4 )
@@ -86,6 +87,7 @@ final class LocalElfInterpreter {
 				if ( 0 !== fseek( $stream, $program_offset + $i * $entry_size ) ) {
 					return false;
 				}
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Reads validated PT_INTERP program header bytes only.
 				$entry = fread( $stream, 56 );
 				if ( ! is_string( $entry ) || 56 !== strlen( $entry ) ) {
 					return false;
@@ -102,6 +104,7 @@ final class LocalElfInterpreter {
 				if ( 0 !== fseek( $stream, $offset ) ) {
 					return false;
 				}
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Reads only the reserved ELF interpreter slot.
 				$value = fread( $stream, $length );
 				if ( ! is_string( $value ) || strlen( $value ) !== $length ) {
 					return false;
@@ -130,6 +133,7 @@ final class LocalElfInterpreter {
 			}
 			return false;
 		} finally {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Releases private, locked ELF byte stream.
 			fclose( $stream );
 		}
 	}
