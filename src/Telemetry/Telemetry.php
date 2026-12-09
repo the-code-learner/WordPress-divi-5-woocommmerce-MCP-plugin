@@ -251,6 +251,7 @@ final class Telemetry {
 			return 'woocommerce';
 		}
 		if ( 0 === strpos( $name, 'wp-' ) ) {
+			// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable lowercase machine enum.
 			return 'wordpress';
 		}
 		if ( 0 === strpos( $name, 'fs-' ) ) {
@@ -312,10 +313,11 @@ final class Telemetry {
 	 * @return array<string, mixed>
 	 */
 	public static function diagnostics(): array {
+		$next = wp_next_scheduled( self::HEARTBEAT_HOOK );
 		return array(
 			'last_confirmed_heartbeat' => get_option( self::OPTION_LAST_HEARTBEAT_ACK, null ),
-			'next_heartbeat'          => wp_next_scheduled( self::HEARTBEAT_HOOK ) ?: null,
-			'events'                  => EventQueue::diagnostics(),
+			'next_heartbeat'           => false !== $next ? $next : null,
+			'events'                   => EventQueue::diagnostics(),
 		);
 	}
 
@@ -333,7 +335,7 @@ final class Telemetry {
 	 */
 	public static function plugin_deactivated(): void {
 		if ( Settings::is_usage_telemetry_enabled() ) {
-			$meta = EventQueue::normalize( 'plugin_deactivated', array() );
+			$meta   = EventQueue::normalize( 'plugin_deactivated', array() );
 			if ( null !== $meta ) {
 				$body = array_merge(
 					Payload::heartbeat(),
