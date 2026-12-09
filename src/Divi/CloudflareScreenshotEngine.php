@@ -91,9 +91,16 @@ final class CloudflareScreenshotEngine implements ScreenshotEngineInterface {
 
 		$payload = array(
 			'url'               => $url,
-			'viewport'          => array( 'width' => $width, 'height' => $height, 'deviceScaleFactor' => 1 ),
+			'viewport'          => array(
+				'width'             => $width,
+				'height'            => $height,
+				'deviceScaleFactor' => 1,
+			),
 			'screenshotOptions' => $screenshot,
-			'gotoOptions'       => array( 'waitUntil' => 'networkidle2', 'timeout' => 20000 ),
+			'gotoOptions'       => array(
+				'waitUntil' => 'networkidle2',
+				'timeout'   => 20000,
+			),
 			'waitForTimeout'    => 350,
 		);
 
