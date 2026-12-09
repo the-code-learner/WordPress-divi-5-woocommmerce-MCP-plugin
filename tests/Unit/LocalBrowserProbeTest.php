@@ -87,7 +87,7 @@ final class LocalBrowserProbeTest extends TestCase {
 		self::assertTrue( is_null( $indicators['php_seccomp_mode'] ) || in_array( $indicators['php_seccomp_mode'], array( 0, 1, 2 ), true ) );
 		self::assertTrue( is_null( $indicators['php_no_new_privs'] ) || is_bool( $indicators['php_no_new_privs'] ) );
 		self::assertTrue( is_null( $indicators['kernel_userns_enabled'] ) || is_bool( $indicators['kernel_userns_enabled'] ) );
-		self::assertStringNotContainsString( '/proc/', wp_json_encode( $indicators ) );
+		self::assertStringNotContainsString( '/proc/', json_encode( $indicators ) );
 	}
 
 	public function test_probe_reports_missing_browser_without_exposing_private_details(): void {
