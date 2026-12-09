@@ -86,11 +86,11 @@ final class PhpWireframePreview {
 
 		// Avoid generic MCP adapter's raw-image type detection. This is
 		// explicitly a structural diagram, not a browser screenshot.
-		$result['type']                    = 'structural-wireframe';
-		$result['encoding']                = 'base64';
-		$result['image_base64']            = base64_encode( $png ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Required encoding for binary PNG in MCP JSON transport.
-		$result['image_byte_size']         = strlen( $png );
-		$result['_meta']['encoding']       = 'base64';
+		$result['type']                     = 'structural-wireframe';
+		$result['encoding']                 = 'base64';
+		$result['image_base64']             = base64_encode( $png ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Required encoding for binary PNG in MCP JSON transport.
+		$result['image_byte_size']          = strlen( $png );
+		$result['_meta']['encoding']        = 'base64';
 		$result['_meta']['image_byte_size'] = strlen( $png );
 		return $result;
 	}
