@@ -118,6 +118,7 @@ Writes are intentionally conservative:
 ### Real-pixel screenshot ability
 
 - `divi5-woocommerce-mcp/divi-screenshot`
+- `divi5-woocommerce-mcp/divi-wireframe-preview` — PHP-only structural hierarchy PNG, clearly not a screenshot.
 - `divi5-woocommerce-mcp/divi-browser-diagnostics` (administrator-only)
 
 The `divi-screenshot` contract originated in 1.2.0 and requires actual browser-rendered frontend pixels, never reconstructed pixels from `do_blocks()`, DOM parsing, GD, Imagick or PDF layout. Starting with **1.4.0-beta.3**, the official release ZIP **does bundle Chromium headless-shell**, running inside the WordPress hosting environment. Later betas added portable shared libraries, private GNU loader/GLIBC and safe local startup diagnostics. No Cloudflare browser rendering, SaaS screenshot API or visitor browser is used.
