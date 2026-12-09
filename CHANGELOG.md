@@ -16,6 +16,19 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.94] - 2026-12-09
+
+### Fixed
+
+- Make the on-host PHP `divi-layout-approximation` read genuine native Divi 5 root attribute groups: `attrs.content.innerContent`, `attrs.content.decoration.bodyFont`, `attrs.button.innerContent` and `attrs.button.decoration`. The first beta93 Hostinger PNG showed section backgrounds and column geometry but incorrect generic `TEXT MODULE` / `BUTTON MODULE` labels because content/button fields were incorrectly sought beneath `module`.
+- Retain the verified `attrs.module` sections, backgrounds and row sizing, and preserve the separate structural `divi-wireframe-preview` and unchanged real `divi-screenshot`.
+- Add regression tests using the actual top-level Divi data shape, including copy and responsive text-size values rather than checking only the number of rendered module boxes.
+
+### QA status
+
+- Beta93 still returned `local_browser_sigtrap` on Hostinger after successful ELF loader/library/glibc probes. PHP worker diagnostic hints were seccomp mode 0, no-new-privs enabled, and userns unknown. These **do not** identify why the Chromium child traps.
+- Real browser screenshot acceptance remains blocked pending actual Hostinger desktop/mobile PNG proof. No remote browser, sandbox bypass or WordPress hosting changes.
+
 ## [1.4.0-beta.93] - 2026-12-09
 
 ### Added

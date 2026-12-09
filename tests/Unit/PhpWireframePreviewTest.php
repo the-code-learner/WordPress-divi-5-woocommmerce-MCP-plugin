@@ -187,15 +187,16 @@ final class PhpWireframePreviewTest extends TestCase {
 												'blockName' => 'divi/text',
 												'attrs' => array(
 													'module' => array(
-														'content' => array(
-															'innerContent' => array( 'desktop' => array( 'value' => 'BRANDS THAT KISS' ) ),
-															'decoration' => array(
-																'bodyFont' => array(
-																	'body' => array(
-																		'font' => array(
-																			'desktop' => array( 'value' => array( 'color' => '#FFFFFF', 'size' => '48px' ) ),
-																			'phone' => array( 'value' => array( 'size' => '28px' ) ),
-																		),
+														'meta' => array( 'adminLabel' => array( 'desktop' => array( 'value' => 'Hero headline' ) ) ),
+													),
+													'content' => array(
+														'innerContent' => array( 'desktop' => array( 'value' => 'BRANDS THAT KISS' ) ),
+														'decoration' => array(
+															'bodyFont' => array(
+																'body' => array(
+																	'font' => array(
+																		'desktop' => array( 'value' => array( 'color' => '#FFFFFF', 'size' => '48px' ) ),
+																		'phone' => array( 'value' => array( 'size' => '28px' ) ),
 																	),
 																),
 															),
@@ -213,13 +214,14 @@ final class PhpWireframePreviewTest extends TestCase {
 												'blockName' => 'divi/button',
 												'attrs' => array(
 													'module' => array(
-														'button' => array(
-															'innerContent' => array(
-																'desktop' => array( 'value' => array( 'text' => 'EXPLORE WORK', 'linkUrl' => 'https://example.test/never-fetch' ) ),
-															),
-															'decoration' => array(
-																'background' => array( 'desktop' => array( 'value' => array( 'color' => '#000000' ) ) ),
-															),
+														'meta' => array( 'adminLabel' => array( 'desktop' => array( 'value' => 'Contact action' ) ) ),
+													),
+													'button' => array(
+														'innerContent' => array(
+															'desktop' => array( 'value' => array( 'text' => 'EXPLORE WORK', 'linkUrl' => 'https://example.test/never-fetch' ) ),
+														),
+														'decoration' => array(
+															'background' => array( 'desktop' => array( 'value' => array( 'color' => '#000000' ) ) ),
 														),
 													),
 												),
@@ -233,6 +235,31 @@ final class PhpWireframePreviewTest extends TestCase {
 					),
 				),
 			),
+		);
+	}
+
+	public function test_real_divi_root_attribute_groups_produce_headline_and_button_copy(): void {
+		$fixture = $this->native_layout_fixture();
+		$text = $fixture[0]['innerBlocks'][0]['innerBlocks'][0]['innerBlocks'][0]['innerBlocks'][0];
+		$button = $fixture[0]['innerBlocks'][0]['innerBlocks'][0]['innerBlocks'][1]['innerBlocks'][0];
+		self::assertArrayHasKey( 'content', $text['attrs'] );
+		self::assertArrayHasKey( 'button', $button['attrs'] );
+		self::assertArrayNotHasKey( 'content', $text['attrs']['module'] );
+		self::assertArrayNotHasKey( 'button', $button['attrs']['module'] );
+
+		$read_text = new \ReflectionMethod( PhpWireframePreview::class, 'module_text' );
+		$read_text->setAccessible( true );
+		self::assertSame( 'BRANDS THAT KISS', $read_text->invoke( null, $text, 'desktop' ) );
+		self::assertSame( 'BRANDS THAT KISS', $read_text->invoke( null, $text, 'phone' ) );
+		self::assertSame( 'EXPLORE WORK', $read_text->invoke( null, $button, 'desktop' ) );
+
+		$read_attribute = new \ReflectionMethod( PhpWireframePreview::class, 'module_value' );
+		$read_attribute->setAccessible( true );
+		$font = $read_attribute->invoke( null, $text, array( 'content', 'decoration', 'bodyFont', 'body', 'font' ), 'desktop' );
+		self::assertSame( array( 'color' => '#FFFFFF', 'size' => '48px' ), $font );
+		self::assertSame(
+			array( 'size' => '28px' ),
+			$read_attribute->invoke( null, $text, array( 'content', 'decoration', 'bodyFont', 'body', 'font' ), 'phone' )
 		);
 	}
 

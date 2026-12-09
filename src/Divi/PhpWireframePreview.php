@@ -327,9 +327,9 @@ final class PhpWireframePreview {
 						}
 						++$modules;
 						$content = self::module_text( $item, $device );
-						$font    = self::module_value( $item, array( 'module', 'content', 'decoration', 'bodyFont', 'body', 'font' ), $device );
+						$font    = self::module_value( $item, array( 'content', 'decoration', 'bodyFont', 'body', 'font' ), $device );
 						if ( 'divi/button' === $name ) {
-							$font = self::module_value( $item, array( 'module', 'button', 'decoration', 'font', 'font' ), $device );
+							$font = self::module_value( $item, array( 'button', 'decoration', 'font', 'font' ), $device );
 						}
 						$color      = self::module_color( is_array( $font ) ? ( $font['color'] ?? null ) : null, $ink );
 						$font_size  = is_array( $font ) ? self::pixel_number( $font['size'] ?? null, 12, 72 ) : 12;
@@ -338,7 +338,7 @@ final class PhpWireframePreview {
 						$content    = self::clean_label( $content, $line_chars * 2 );
 						$button     = 'divi/button' === $name;
 						if ( $button ) {
-							$button_bg = self::module_color( self::module_value( $item, array( 'module', 'button', 'decoration', 'background' ), $device ), "\x20\x35\x4a" );
+							$button_bg = self::module_color( self::module_value( $item, array( 'button', 'decoration', 'background' ), $device ), "\x20\x35\x4a" );
 							self::rect( $rows, $width, $height, $x + 6, $y, min( $col_width - 12, max( 72, strlen( $content ) * 6 + 16 ) ), 23, $button_bg );
 							$color      = self::readable_ink( $button_bg );
 							$text_scale = 1;
@@ -464,8 +464,10 @@ final class PhpWireframePreview {
 	 * @param array<string,mixed> $block Native module.
 	 */
 	private static function module_text( array $block, string $device ): string {
+		// Real Divi 5 block attributes use top-level groups: module, content,
+		// button and image. Content/button data is NOT nested under module.
 		$name = (string) ( $block['blockName'] ?? '' );
-		$path = 'divi/button' === $name ? array( 'module', 'button', 'innerContent' ) : array( 'module', 'content', 'innerContent' );
+		$path = 'divi/button' === $name ? array( 'button', 'innerContent' ) : array( 'content', 'innerContent' );
 		$text = self::module_value( $block, $path, $device );
 		if ( is_array( $text ) ) {
 			$text = $text['text'] ?? null;

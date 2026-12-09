@@ -1,5 +1,13 @@
 # Local WordPress browser rendering and release acceptance
 
+## 1.4.0-beta.94 — correct real Divi content mapping after Hostinger image inspection
+
+Hostinger beta93 returned valid layout approximation PNGs at 390×800, 768×800 and 1440×800; the raw images showed red/black section backgrounds and column geometry, but **generic text/button placeholders** instead of the real Divi copy. This is a genuine beta93 defect missed by tests whose fixture mistakenly nested `content` and `button` under `module`.
+
+Actual Divi 5 attributes use distinct top-level groups: `attrs.module` contains module metadata/section styling, while `attrs.content.innerContent.desktop.value`, `attrs.content.decoration.bodyFont.body.font` and `attrs.button.innerContent.desktop.value.text` contain text/button copy and selected font attributes. Beta94 corrects those paths and adds tests using that actual shape. Text, font/color and button results must be visually inspected again on the installed Hostinger beta94 before declaring PHP approximation functional beyond structural blocks. No arbitrary CSS/JS execution, remote image download or external screenshot provider.
+
+On Hostinger beta93, browser diagnostics still reported SIGTRAP on Chromium `--version` even though loader version, ELF verification, ELF dependencies and private-glibc probes passed. PHP process indicators were `php_seccomp_mode=0`, `php_no_new_privs=true`, and `kernel_userns_enabled=null`. Those are **PHP worker observations** only. Chromium startup root cause remains undetermined; unchanged real screenshot QA stays blocked.
+
 ## 1.4.0-beta.93 — portable native-layout approximation and PHP hosting indicators
 
 ### Independent PHP approximation (not browser pixels)
