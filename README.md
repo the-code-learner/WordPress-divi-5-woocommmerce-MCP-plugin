@@ -8,7 +8,7 @@ A WordPress plugin that exposes controlled WordPress and Divi 5 capabilities to 
 
 The primary Divi surface is the **clean-break Runtime + Document API**: runtime-driven discovery, normalized document reads, dry-run validation, atomic semantic/native mutation, server-side render inspection, and an optional real-pixel screenshot ability.
 
-> **Plugin development version:** `1.4.0-beta.91` (the site may run an older published beta)  
+> **Plugin development version:** `1.4.0-beta.92` (the site may run an older published beta)  
 > **Clean-break API generation:** `clean-break-1`  
 > **Clean-break API version:** `1.2.0-alpha.1`  
 > **Primary API:** `clean-break-runtime-document+generic-runtime-bridge`
@@ -41,20 +41,20 @@ A source checkout is not the distributable package. Production builds are create
 
 ## Current beta capabilities and release status
 
-The current development prerelease is **1.4.0-beta.91** (publication and Hostinger acceptance must be checked separately); the last stable plugin release is **1.3.0**. GitHub beta release labels do not prove that visual screenshots work on every hosting environment.
+The development prerelease is **1.4.0-beta.92**; **1.4.0-beta.91** was separately published on 9 December 2026 and tested on Hostinger. The last stable plugin release is **1.3.0**. GitHub beta release labels do not prove that visual screenshots work on every hosting environment.
 
 - **Installed build and delegated permissions:** Settings → MCP Bridge identifies the actual installed version and numbered beta independently of the selected update channel. Tools → MCP permissions allows each logged-in WordPress user to inherit or further restrict their native WordPress capabilities for all MCP clients authenticated as that user. The plugin cannot grant new permissions; no separate per-client OAuth permission profile or per-action admin approval is required.
 - **Telemetry:** bounded, pseudonymous, opt-out-capable lifecycle and diagnostic events complement the acknowledged weekly heartbeat. Settings → MCP Bridge reports confirmation, pending events, delivery state and the administrator test. A separate Cloudflare Worker receives telemetry; **it never renders pages or captures screenshots**. See [telemetry design](docs/telemetry-events-beta.md).
-- **Local browser diagnostics:** official beta ZIPs bundle Chrome for Testing headless-shell plus a private runtime on the WordPress host. The administrator-only `divi-browser-diagnostics` ability probes local browser startup and the private ELF loader without sending pages to an external browser. The last verified Hostinger installation, beta.90, reports `local_browser_sigtrap` before producing real browser screenshot pixels. Beta.91 adds bounded ELF/libc diagnostics; its actual host compatibility must be tested separately. The server-side Divi renderer works, but browser visual acceptance remains blocked. See [browser QA](docs/local-browser-and-release-qa.md).
+- **Local browser diagnostics:** official beta ZIPs bundle Chrome for Testing headless-shell plus a private runtime on the WordPress host. The administrator-only `divi-browser-diagnostics` ability probes local browser startup and the private ELF loader without sending pages to an external browser. Hostinger beta.91 reports `local_browser_sigtrap` before any real screenshot pixels despite successful bundled loader, ELF verification, dependency-list and glibc self-test probes. The failure is now isolated beyond dependency loading but is not yet resolved. The server-side Divi renderer works, but browser visual acceptance remains blocked. See [browser QA](docs/local-browser-and-release-qa.md).
 
 
-The new **`divi-wireframe-preview`** MCP Ability and WordPress Preview Studio fallback create *structural schematics* with PHP/zlib even if Chromium cannot start. These are visually watermarked as **NOT screenshots** and cannot be used to pass real-pixel responsive QA. They do not download external assets, execute PHP code from content, or interpret CSS. The real Chromium screenshot API remains separate.
+The new **`divi-wireframe-preview`** MCP Ability (Base64-encoded PNG for generic MCP JSON transport) and WordPress Preview Studio fallback (raw PNG) create *structural schematics* with PHP/zlib even if Chromium cannot start. These are visually watermarked as **NOT screenshots** and cannot be used to pass real-pixel responsive QA. They do not download external assets, execute PHP code from content, or interpret CSS. The real Chromium screenshot API remains separate.
 
 ### Complete chronological release history
 
-The [published release inventory](docs/release-history.md) lists the **30 verified GitHub plugin releases as of beta.90**, in **reverse chronological order by actual UTC publication time** (newest first), including previously omitted `0.1.9`, `0.2.0`, `0.2.1`, and all `1.4.0-beta.1` through `beta.10` plus `beta.90`.
+The [published release inventory](docs/release-history.md) lists the **31 verified GitHub plugin releases through beta.91**, in **reverse chronological order by actual UTC publication time** (newest first), including previously omitted `0.1.9`, `0.2.0`, `0.2.1`, and all `1.4.0-beta.1` through `beta.10` plus `beta.90`.
 
-The December 2026 sequence is **beta.90 → beta.10 → beta.9 → beta.8 → beta.7 → beta.6 → beta.5 → beta.4 → beta.3 → beta.2 → beta.1**, newest first. GitHub's automatic release listing can place `beta.10` below `beta.2`, which is not the publication chronology. The plugin updater selects the highest *semantic version* independently of this historical display ordering.
+The published December 2026 sequence is **beta.91 → beta.90 → beta.10 → beta.9 → beta.8 → beta.7 → beta.6 → beta.5 → beta.4 → beta.3 → beta.2 → beta.1**, newest first (beta.92 is an unpublished candidate). GitHub's automatic release listing can place `beta.10` below `beta.2`, which is not the publication chronology. The plugin updater selects the highest *semantic version* independently of this historical display ordering.
 
 Full release-by-release technical notes are in [CHANGELOG.md](CHANGELOG.md). The `ci-divi-5.20.1` asset is an external Divi CI fixture and is not one of the 30 plugin versions. Versions 0.1.0–0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
