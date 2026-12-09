@@ -153,6 +153,31 @@ def main():
             "bytes": destination.stat().st_size,
             "license_notice": license_file,
         }
+    # Launching a program via the private ld-linux interpreter makes
+    # /proc/self/exe resolve to that interpreter rather than Chrome.
+    # Chromium locates ICU and other data relative to /proc/self/exe, so
+    # duplicate only the authenticated release's immutable resource files
+    # next to our private loader. Do NOT fetch or synthesize any assets.
+    # Unlike a symlink outside runtime-libs, plain copied files remain
+    # deterministic after ZIP extraction and on limited shared hosting.
+    needed_resources = ("icudtl.dat", "v8_context_snapshot.bin")
+    optional_resources = ("headless_command_resources.pak", "headless_lib_data.pak")
+    resource_manifest = {}
+    for filename in needed_resources + optional_resources:
+        source = executable.parent / filename
+        if not source.is_file() or source.is_symlink():
+            if filename in needed_resources:
+                fail("Pinned Chrome archive is missing " + filename)
+            continue
+        dest = output / filename
+        shutil.copyfile(source, dest)
+        os.chmod(dest, 0o644)
+        resource_manifest[filename] = {
+            "sha256": sha256(dest),
+            "bytes": dest.stat().st_size,
+        }
+    manifest["chromium_resources"] = resource_manifest
+
     # Never leave the executable browser with a runtime that lacks NSS.
     for expected in ("libnss3.so", "libnspr4.so", "libglib-2.0.so.0"):
         if expected not in libraries:
