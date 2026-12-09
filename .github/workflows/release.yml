@@ -45,7 +45,9 @@ jobs:
             composer run validate-release-acceptance
           fi
 
-      - name: Build distributable ZIP
+      - name: Build distributable ZIP with on-host Chromium
+        env:
+          BUNDLE_LOCAL_BROWSER: '1'
         run: ./scripts/build-zip.sh
 
       - name: Generate curated release notes
