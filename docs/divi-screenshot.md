@@ -21,8 +21,8 @@ Optional:
 Examples:
 
 ```text
-divi-screenshot(post_id=85, width=1440, full_page=true)
-divi-screenshot(post_id=85, width=390, full_page=true)
+divi-screenshot(post_id=85, width=1440, height=800, full_page=false, format=png)
+divi-screenshot(post_id=85, width=390, height=800, full_page=false, format=png)
 divi-screenshot(post_id=85, width=1440, height=900, full_page=false)
 ```
 
@@ -32,9 +32,9 @@ The width is not limited to Divi breakpoints. Intermediate values such as 1366, 
 
 The plugin does **not** turn `do_blocks()`, `DOMDocument`, GD, Imagick, a PDF layout, or reconstructed markup into a pseudo-screenshot. Those approaches do not execute the frontend CSS layout engine and therefore cannot verify the layout problems this ability is intended to detect.
 
-The plugin also does not bundle Playwright, Puppeteer, Node.js, JavaScript browser automation, Chromium, or a SaaS screenshot service.
+Since beta.3, official GitHub release ZIPs bundle Chrome for Testing headless-shell and execute it ON THIS WordPress hosting server through PHP. No SaaS/browser provider, API token, user screen-sharing or remote browser is used. The first local implementation supports fixed viewport PNG only; full-page and JPEG require a later CDP adapter. System restrictions on local process execution or the sandbox cannot be overridden by PHP.
 
-A successful screenshot requires a backend renderer implementing `ScreenshotEngineInterface`. If none is registered, or the registered renderer is unavailable, the ability fails explicitly with:
+A successful screenshot requires a locally runnable Chromium engine implementing `ScreenshotEngineInterface`. When PHP cannot launch the browser, or its sandbox or dependencies are missing, the ability fails explicitly with:
 
 ```text
 error_code = render_engine_unavailable

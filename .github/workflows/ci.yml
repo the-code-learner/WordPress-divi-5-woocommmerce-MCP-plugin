@@ -67,6 +67,9 @@ jobs:
       - name: Version consistency
         run: composer run validate-version
 
+      - name: Verify Awwwards native-only random challenge references
+        run: composer run validate-awwwards-pool
+
       - name: PHP syntax
         run: composer run lint:syntax
 
@@ -81,13 +84,16 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Verify native browser preview script syntax
+        run: node --check assets/preview-studio.js
+
       - name: Test Cloudflare event collector (no Cloudflare credentials)
         run: node --test cloudflare/telemetry-events/worker.test.mjs
 
       - name: Install production dependencies
         run: composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress
 
-      - name: Build distributable ZIP
+      - name: Build slim distributable for WordPress Plugin Check
         run: ./scripts/build-zip.sh
 
       - name: Verify distribution contents
@@ -99,6 +105,20 @@ jobs:
           test ! -e build/mcp-bridge-for-divi-woocommerce/languages/.gitkeep
           test -e build/mcp-bridge-for-divi-woocommerce/vendor
           test -e build/mcp-bridge-for-divi-woocommerce/divi-5-woocommerce-mcp.php
+          test -e build/mcp-bridge-for-divi-woocommerce/assets/preview-studio.js
+          test -e build/mcp-bridge-for-divi-woocommerce/assets/preview-studio.css
+          test -e build/mcp-bridge-for-divi-woocommerce/src/Admin/PreviewStudio.php
+
+      - name: Audit the sole on-host process launcher
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if grep -REn 'proc_open[[:space:]]*\(' src --include='*.php' | grep -v '^src/Divi/LocalBrowserEngine.php:'; then
+            echo '::error::Unapproved process launch outside the on-host screenshot engine'
+            exit 1
+          fi
+          grep -q 'proc_open( $argv,' src/Divi/LocalBrowserEngine.php
+          ! grep -Eq -- '--no-sandbox|shell_exec|passthru\(' src/Divi/LocalBrowserEngine.php
 
       - name: WordPress Plugin Check
         uses: wordpress/plugin-check-action@v1
@@ -107,10 +127,41 @@ jobs:
           # Temporary while GitHub Releases are the distribution channel.
           # Re-enable the updater check before building the WordPress.org package.
           exclude-checks: plugin_updater
+          # GitHub-only beta: the sole allowlisted proc_open (local bundled
+          # Chromium) is audited above. WordPress.org forbids this function;
+          # do not submit this build to WordPress.org without a redesign.
+          ignore-codes: Generic.PHP.ForbiddenFunctions.Found
           categories: |
             general
             plugin_repo
             security
+
+      - name: Bundle on-host Chromium for official GitHub distribution
+        env:
+          BUNDLE_LOCAL_BROWSER: '1'
+        run: |
+          ./scripts/build-zip.sh
+          test -x build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell
+          test -s build/mcp-bridge-for-divi-woocommerce.zip
+
+      - name: Verify local browser executable starts on CI host
+        run: |
+          build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell --version
+
+      - name: Verify that bundled Chromium actually renders real PNG pixels in CI
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          tempdir="$(mktemp -d)"
+          trap 'rm -rf "$tempdir"' EXIT
+          browser=build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell
+          # CI-only: the disposable GitHub runner may not expose Linux sandbox.
+          # The installed WordPress plugin NEVER uses --no-sandbox.
+          timeout 30 "$browser" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage \
+            --window-size=390,720 --force-device-scale-factor=1 \
+            --screenshot="$tempdir/sample.png" --virtual-time-budget=1500 \
+            'data:text/html,<html><body style="background:rgb(200,20,20)"><h1>Local Chromium smoke</h1></body></html>'
+          python3 -c 'import pathlib,struct,sys; p=pathlib.Path(sys.argv[1]).read_bytes(); assert p[:8]==b"\x89PNG\r\n\x1a\n"; w,h=struct.unpack(">II",p[16:24]); assert (w,h)==(390,720), (w,h); print("Verified actual Chromium PNG",w,h,len(p),"bytes")' "$tempdir/sample.png"
 
       - name: Upload distributable
         uses: actions/upload-artifact@v4

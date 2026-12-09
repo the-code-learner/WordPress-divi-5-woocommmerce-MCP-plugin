@@ -14,6 +14,69 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.3] - 2026-12-09
+
+### Added
+
+- A real headless Chromium rendering engine runs on the SAME WordPress hosting server through PHP process control. Official GitHub release ZIPs bundle Chrome for Testing headless-shell; no screenshot SaaS, external browser accounts, API tokens, SSH or manual browser installation.
+- Tools > MCP Preview Studio displays editable draft previews with desktop/tablet/mobile viewports and an automatic on-host PNG Capture screenshot button; native browser screen sharing was deliberately removed.
+- Settings > MCP Bridge shows local browser binary, architecture, process-execution and permission diagnostics, including safe executable-bit repair following WordPress plugin updates.
+- Every Divi 5 page-creation release test randomly selects a verified Awwwards winner and attempts an accurate visual reproduction using ONLY real native Divi 5 modules/design controls, with no Code, custom HTML/CSS/JS or shortcode layouts.
+- Exact-version changelog validation and Hostinger draft Divi, draft WooCommerce product/cart/checkout, visual preview screenshot acceptance for beta/stable releases.
+
+### Changed
+
+- Removed the earlier Cloudflare Browser Rendering integration and every credential/account setting for external screenshot services.
+- Official beta installation uses ONLY the plugin's existing GitHub update-self Ability. Hostinger real-world QA is required AFTER beta installation and BEFORE stable promotion; stable release gates remain strict.
+- On-host Chromium currently provides viewport PNGs; JPEG and automatic full-page screenshots explicitly report unsupported. If the host forbids process execution, local sandboxing or required libraries, screenshots fail honestly rather than faking rendered pixels.
+
+### Tests
+
+- Added local-engine URL, process availability, mode restrictions and privacy regression tests.
+- CI builds a distribution embedding an official version-pinned Chromium headless shell and checks its executable.
+- Hostinger QA is not marked complete until an installed beta actually returns valid desktop/mobile PNG screenshots from the native Divi 5 Awwwards draft.
+
+## [1.4.0-beta.2] - 2026-12-09
+
+### Added
+
+- Weekly heartbeat delivery acknowledgment and bounded retries, plus pseudonymous lifecycle/version-change and aggregated MCP outcome events.
+- Admin telemetry diagnostics showing confirmed deliveries, pending events and opt-out queue purging.
+- Companion Cloudflare D1 collector support for development events.
+
+## [1.4.0-beta.1] - 2026-12-09
+
+### Added
+
+- WordPress dashboard shows the actual installed beta or stable build independently of the selected update channel.
+- Tools > MCP permissions lets each WordPress user inherit their native permissions or restrict MCP delegation to an explicit subset, never exceeding live WordPress privileges.
+- Live delegated WordPress user permissions are enforced on MCP Abilities and direct callbacks.
+
+### Tests
+
+- Extended role/delegation and per-user permission policy regression tests.
+
+## [1.3.0] - 2026-12-08
+
+### Added
+
+- Stable-only or latest-including-beta GitHub release channels for WordPress updates and the MCP self-updater; exact expected-version checks.
+- Connected site identity and MCP OAuth endpoint in the `get-status` Ability.
+- Read-only WooCommerce product list/get Abilities gated by `manage_woocommerce`.
+- Ephemeral WordPress/Divi 5/WooCommerce integration checks with SHA256-verified Divi fixtures and WordPress upgrade coverage.
+
+### Fixed
+
+- Discovered native Divi core modules on runtimes that do not register them through PHP.
+
+## [1.2.0] - 2026-08-31
+
+### Added
+
+- Read-only real-pixel `divi-screenshot` Ability with a hosting-supplied `ScreenshotEngineInterface`, signed short-lived draft preview URLs and same-site target validation.
+- Strict output image format, dimensions, timeout and byte-limit checks; explicit `render_engine_unavailable` when no browser engine is registered.
+- Deterministic production builds through committed `composer.lock`, lock-derived OAuth dependency provenance, dependency auditing and GitHub Dependency Review.
+
 ## [1.1.1] - 2026-08-31
 
 ### Fixed

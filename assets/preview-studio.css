@@ -1,0 +1,11 @@
+.mcp-preview-studio .mcp-preview-select,
+.mcp-preview-studio .mcp-preview-toolbar,
+.mcp-preview-studio .mcp-preview-viewport-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.mcp-preview-studio .mcp-preview-select { margin: 20px 0; }
+.mcp-preview-studio .mcp-preview-select select { max-width: min(440px, 100%); }
+.mcp-preview-studio .mcp-preview-toolbar { margin: 12px 0; }
+.mcp-preview-studio .mcp-preview-frame-shell { overflow: auto; padding: 18px; background: #e6e8eb; border: 1px solid #c8cbd0; min-height: 640px; max-width: 100%; }
+.mcp-preview-studio #mcp-preview-image { display: block; width: 1440px; max-width: 100%; height: auto; margin: 0 auto; border: 1px solid #9fa4ac; background: #fff; box-shadow: 0 2px 14px #0000001a; }
+.mcp-preview-studio .mcp-preview-capture { margin: 20px 0 40px; }
+
+.mcp-preview-studio #mcp-preview-image[hidden] { display: none; }

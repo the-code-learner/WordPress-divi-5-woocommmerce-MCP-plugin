@@ -1,0 +1,54 @@
+{
+  "pool_version": 1,
+  "verified_on": "2026-12-09",
+  "sources": [
+    {
+      "id": "kiss-branding",
+      "name": "Kiss Branding",
+      "awwwards_url": "https://www.awwwards.com/sites/kiss-branding",
+      "award_date": "2026-12-03",
+      "background": "#D30000",
+      "text_color": "#FFFFFF",
+      "contrast_background": "#000000",
+      "headline": "BRANDS THAT KISS",
+      "intro": "Brand consultancy. Design. Experience.",
+      "section_heading": "SELECTED WORK"
+    },
+    {
+      "id": "casa-momo",
+      "name": "Casa Momo",
+      "awwwards_url": "https://www.awwwards.com/sites/casa-momo",
+      "award_date": "2026-12-02",
+      "background": "#FFF0CA",
+      "text_color": "#0E1201",
+      "contrast_background": "#0E1201",
+      "headline": "CASA MOMO",
+      "intro": "Designer apartments. Quiet spaces. Warm atmosphere.",
+      "section_heading": "EXPLORE THE APARTMENTS"
+    },
+    {
+      "id": "grids",
+      "name": "Grids",
+      "awwwards_url": "https://www.awwwards.com/sites/grids-1",
+      "award_date": "2026-11-02",
+      "background": "#FFFFFF",
+      "text_color": "#000000",
+      "contrast_background": "#000000",
+      "headline": "GRIDS",
+      "intro": "Composition, structure and the art of visual rhythm.",
+      "section_heading": "EXPERIMENTS IN COMPOSITION"
+    },
+    {
+      "id": "garcy-studio",
+      "name": "Garcy Studio",
+      "awwwards_url": "https://www.awwwards.com/sites/garcy-studio",
+      "award_date": "2026-12-04",
+      "background": "#F9FC50",
+      "text_color": "#000000",
+      "contrast_background": "#000000",
+      "headline": "GARCY STUDIO",
+      "intro": "Joy through design. An independent creative practice.",
+      "section_heading": "THE WORK / THE STUDIO"
+    }
+  ]
+}

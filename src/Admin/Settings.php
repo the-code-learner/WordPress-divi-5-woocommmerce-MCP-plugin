@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace CodeLearner\Divi5WooCommerceMCP\Admin;
 
 use CodeLearner\Divi5WooCommerceMCP\Version;
+use CodeLearner\Divi5WooCommerceMCP\Divi\ScreenshotRenderer;
+use CodeLearner\Divi5WooCommerceMCP\Divi\LocalBrowserEngine;
 use CodeLearner\Divi5WooCommerceMCP\Telemetry\Telemetry;
 
 final class Settings {
@@ -234,6 +236,7 @@ final class Settings {
 		<div class="wrap">
 			<h1><?php esc_html_e( 'MCP Bridge', 'mcp-bridge-for-divi-woocommerce' ); ?></h1>
 			<?php self::render_installed_version(); ?>
+			<p><a class="button button-secondary" href="<?php echo esc_url( PreviewStudio::url() ); ?>"><?php esc_html_e( 'Open browser preview studio', 'mcp-bridge-for-divi-woocommerce' ); ?></a></p>
 			<p><a href="<?php echo esc_url( AccessSettings::url() ); ?>"><?php esc_html_e( 'Manage my MCP permissions', 'mcp-bridge-for-divi-woocommerce' ); ?></a></p>
 			<form action="options.php" method="post">
 				<?php
@@ -243,7 +246,40 @@ final class Settings {
 				?>
 			</form>
 			<?php self::render_telemetry_diagnostics(); ?>
+			<?php self::render_screenshot_diagnostics(); ?>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Show whether a real pixel renderer is actually installed, without
+	 * displaying credentials or treating server-side HTML as a screenshot.
+	 */
+	public static function render_screenshot_diagnostics(): void {
+		LocalBrowserEngine::prepare_bundled_binary();
+		$local      = LocalBrowserEngine::diagnostics();
+		$capability = ScreenshotRenderer::capability();
+		$status     = isset( $capability['status'] ) ? (string) $capability['status'] : 'unavailable';
+		$engine     = isset( $capability['render_engine'] ) && is_string( $capability['render_engine'] ) ? $capability['render_engine'] : '';
+		?>
+		<hr />
+		<h2><?php esc_html_e( 'Preview screenshots', 'mcp-bridge-for-divi-woocommerce' ); ?></h2>
+		<p><strong><?php echo esc_html( 'supported' === $status ? __( 'Local browser detected — actual screenshot test required', 'mcp-bridge-for-divi-woocommerce' ) : __( 'Renderer not configured', 'mcp-bridge-for-divi-woocommerce' ) ); ?></strong></p>
+		<p><a href="<?php echo esc_url( PreviewStudio::url() ); ?>"><?php esc_html_e( 'Preview Divi drafts in the built-in WordPress browser viewer', 'mcp-bridge-for-divi-woocommerce' ); ?></a></p>
+		<?php if ( '' !== $engine ) : ?>
+			<p><?php echo esc_html( sprintf( /* translators: %s is the renderer identifier. */ __( 'Backend: %s', 'mcp-bridge-for-divi-woocommerce' ), $engine ) ); ?></p>
+		<?php endif; ?>
+
+		<table class="widefat striped" style="max-width: 760px;">
+			<tbody>
+				<tr><th scope="row"><?php esc_html_e( 'Browser location', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php esc_html_e( 'Bundled inside this WordPress plugin (no external service)', 'mcp-bridge-for-divi-woocommerce' ); ?></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Host architecture', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php echo esc_html( (string) $local['architecture'] ); ?></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Chromium binary present', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php echo esc_html( $local['binary_bundled'] ? __( 'Yes', 'mcp-bridge-for-divi-woocommerce' ) : __( 'No', 'mcp-bridge-for-divi-woocommerce' ) ); ?></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Executable permissions', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php echo esc_html( $local['binary_runnable'] ? __( 'Allowed', 'mcp-bridge-for-divi-woocommerce' ) : __( 'Blocked', 'mcp-bridge-for-divi-woocommerce' ) ); ?></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'PHP process launching', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php echo esc_html( $local['process_allowed'] ? __( 'Allowed by PHP', 'mcp-bridge-for-divi-woocommerce' ) : __( 'Disabled by hosting', 'mcp-bridge-for-divi-woocommerce' ) ); ?></td></tr>
+			</tbody>
+		</table>
+		<p><?php esc_html_e( 'A full-page shot and JPEG are not yet supported by the initial local CLI renderer. The automatic desktop and mobile QA uses PNG viewport screenshots. Actual success must be proven with Capture screenshot in Preview Studio; checking executable presence alone is insufficient.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 		<?php
 	}
 
@@ -323,6 +359,7 @@ final class Settings {
 			$links[] = '<a href="' . esc_url( admin_url( 'options-general.php?page=' . self::PAGE_SLUG ) ) . '">' . esc_html__( 'Settings', 'mcp-bridge-for-divi-woocommerce' ) . '</a>';
 		}
 		if ( current_user_can( 'read' ) ) {
+			$links[] = '<a href="' . esc_url( PreviewStudio::url() ) . '">' . esc_html__( 'Preview Studio', 'mcp-bridge-for-divi-woocommerce' ) . '</a>';
 			$links[] = '<a href="' . esc_url( AccessSettings::url() ) . '">' . esc_html__( 'My MCP permissions', 'mcp-bridge-for-divi-woocommerce' ) . '</a>';
 		}
 		return $links;

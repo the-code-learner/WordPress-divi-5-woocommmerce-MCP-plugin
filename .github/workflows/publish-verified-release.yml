@@ -3,7 +3,7 @@ name: Publish tested GitHub plugin release
 # Only a verified upstream main commit can publish a versioned plugin package.
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, WordPress and Divi 5 integration (ephemeral)]
     types: [completed]
 
 permissions:
@@ -59,11 +59,14 @@ jobs:
             exit 0
           fi
 
-          runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/wordpress-divi5-integration.yml/runs?per_page=30")"
-          integration="$(printf '%s' "${runs}" | jq -r --arg sha "${VERIFIED_SHA}" '[.workflow_runs[] | select(.head_sha == $sha and .event == "push") | .conclusion][0] // ""')"
-          if [[ "${integration}" != 'success' ]]; then
-            echo '::error::Matching real Divi 5 / WooCommerce main integration must pass.'
-            exit 1
+          ci_runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?per_page=40")"
+          ci_status="$(printf '%s' "${ci_runs}" | jq -r --arg sha "${VERIFIED_SHA}" '[.workflow_runs[] | select(.head_sha == $sha and .event == "push") | .conclusion][0] // ""')"
+          integration_runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/wordpress-divi5-integration.yml/runs?per_page=40")"
+          integration="$(printf '%s' "${integration_runs}" | jq -r --arg sha "${VERIFIED_SHA}" '[.workflow_runs[] | select(.head_sha == $sha and .event == "push") | .conclusion][0] // ""')"
+          if [[ "${ci_status}" != 'success' || "${integration}" != 'success' ]]; then
+            echo "::notice::Both independent main CI and Divi 5/WooCommerce must succeed before release (CI=${ci_status}, integration=${integration}). Another workflow_run event will retry after the remaining check completes."
+            echo 'publish=false' >> "${GITHUB_OUTPUT}"
+            exit 0
           fi
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
           echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
@@ -81,15 +84,23 @@ jobs:
         if: steps.gate.outputs.publish == 'true'
         env:
           TAG_VERSION: ${{ steps.gate.outputs.version }}
+          BUNDLE_LOCAL_BROWSER: '1'
         shell: bash
         run: |
           set -Eeuo pipefail
           test -f composer.lock
           composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress
           composer run validate-version
+          if [[ "${TAG_VERSION}" == *-beta.* ]]; then
+            echo '::notice::Official beta release: Hostinger QA is mandatory immediately AFTER update-self installs this release. Do not mark beta validated or promote stable before acceptance.'
+          else
+            composer run validate-release-acceptance
+          fi
           composer run validate-oauth-dependency
           ./scripts/build-zip.sh
           test -s build/mcp-bridge-for-divi-woocommerce.zip
+          php scripts/release-notes.php > build/release-notes.md
+          test -s build/release-notes.md
 
       - name: Create stable or beta GitHub release
         if: steps.gate.outputs.publish == 'true'
@@ -112,7 +123,7 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --target "${VERIFIED_SHA}" \
             --title "${RELEASE_TAG}" \
-            --generate-notes \
+            --notes-file build/release-notes.md \
             "${flags[@]}"
           gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" \
             --json tagName,isDraft,isPrerelease,assets \

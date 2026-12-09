@@ -43,6 +43,46 @@ foreach ( $versions as $label => $version ) {
 	}
 }
 
+
+/**
+ * Do not ship a beta or stable ZIP without both developer and WordPress-visible
+ * release notes for this *exact* version. The metadata/header check alone is
+ * insufficient: the WordPress changelog modal reads readme.txt.
+ *
+ * Requiring real bullet points prevents an empty heading or TBD placeholder
+ * from satisfying the gate. TAG_VERSION is checked separately below.
+ */
+$changelog = file_get_contents( $root . '/CHANGELOG.md' );
+if ( false === $changelog ) {
+	fwrite( STDERR, "Unable to read CHANGELOG.md.\n" );
+	exit( 1 );
+}
+
+$escaped_version = preg_quote( Version::NUMBER, '/' );
+$release_sections = array(
+	'CHANGELOG.md' => array(
+		'text'    => $changelog,
+		'pattern' => '/^## \[' . $escaped_version . '\] - \d{4}-\d{2}-\d{2}\R(.*?)(?=^## \[|\z)/ms',
+	),
+	'readme.txt Changelog' => array(
+		'text'    => (string) strstr( $readme, '== Changelog ==' ),
+		'pattern' => '/^= ' . $escaped_version . ' =\R(.*?)(?=^= [^=\r\n]+ =|\z)/ms',
+	),
+);
+
+foreach ( $release_sections as $source => $section ) {
+	if ( ! preg_match( $section['pattern'], $section['text'], $matches ) ) {
+		fwrite( STDERR, sprintf( "%s is missing the current version %s release entry.\n", $source, Version::NUMBER ) );
+		exit( 1 );
+	}
+	$notes = $matches[1];
+	$bullet_count = preg_match_all( '/^\s*(?:\*|-)\s+.{20,}$/m', $notes );
+	if ( false === $bullet_count || $bullet_count < 2 || preg_match( '/\b(?:TBD|TODO|PLACEHOLDER)\b/i', $notes ) ) {
+		fwrite( STDERR, sprintf( "%s needs at least two substantive non-placeholder change bullets for %s.\n", $source, Version::NUMBER ) );
+		exit( 1 );
+	}
+}
+
 $tag_version = getenv( 'TAG_VERSION' );
 
 if ( false !== $tag_version && '' !== $tag_version && Version::NUMBER !== $tag_version ) {

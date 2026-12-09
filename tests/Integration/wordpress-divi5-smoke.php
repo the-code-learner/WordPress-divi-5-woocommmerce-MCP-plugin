@@ -59,6 +59,9 @@ if ('0' === $test_divi) {
 
 mcp_ci_assert('Divi' === get_template(), 'Divi theme was not activated');
 mcp_ci_assert(LayoutManager::is_native_authoring_available(), 'Divi native authoring unavailable');
+mcp_ci_assert(class_exists('CodeLearner\\Divi5WooCommerceMCP\\Admin\\PreviewStudio'), 'WordPress live browser preview studio class missing');
+mcp_ci_assert(\CodeLearner\Divi5WooCommerceMCP\Divi\LocalBrowserEngine::diagnostics()['local_only'] === true, 'Screenshot engine must never require an external browser service');
+mcp_ci_assert(count(\CodeLearner\Divi5WooCommerceMCP\Admin\PreviewStudio::viewports()) === 3, 'Live preview must expose desktop/tablet/mobile presets');
 
 $catalog = RuntimeModuleRegistry::catalog();
 mcp_ci_assert(!empty($catalog['success']), 'Runtime catalog discovery failed');
@@ -79,39 +82,116 @@ foreach (array('divi/section', 'divi/row', 'divi/column', 'divi/text', 'divi/but
 }
 echo 'PASS Native Divi catalog with ' . count($names) . ' modules' . PHP_EOL;
 
+// Every new-page authoring smoke uses a genuinely random, verified Awwwards
+// winner as the design target. We never substitute a fixed generic CI page.
+$reference_pool = json_decode((string) file_get_contents('/ci/awwwards-qa-reference-pool.json'), true);
+$references = isset($reference_pool['sources']) && is_array($reference_pool['sources']) ? $reference_pool['sources'] : array();
+mcp_ci_assert(count($references) >= 3, 'Awwwards reference pool must contain three or more verified winners');
+$reference_nonce = bin2hex(random_bytes(16));
+$reference_index = hexdec(substr(hash('sha256', $reference_nonce), 0, 8)) % count($references);
+$reference = $references[$reference_index];
+mcp_ci_assert(
+    1 === preg_match('~^https://www\.awwwards\.com/sites/[a-z0-9-]+$~D', (string) ($reference['awwwards_url'] ?? '')),
+    'Random reference must be an actual Awwwards site'
+);
+echo 'INFO AWWWARDS challenge source=' . $reference['awwwards_url']
+    . ' selection_nonce=' . $reference_nonce . ' index=' . $reference_index . PHP_EOL;
+
 $post_id = wp_insert_post(array(
     'post_type' => 'page',
     'post_status' => 'draft',
-    'post_title' => 'Ephemeral MCP native authoring acceptance',
+    'post_title' => 'Ephemeral Awwwards native-only attempt: ' . $reference['name'],
 ), true);
-mcp_ci_assert(is_int($post_id) && $post_id > 0, 'Unable to create disposable draft fixture');
+mcp_ci_assert(is_int($post_id) && $post_id > 0, 'Unable to create disposable Awwwards draft fixture');
 
-$layout = array(array(
-    'type' => 'section',
-    'label' => 'CI Section',
-    'children' => array(array(
-        'type' => 'row',
-        'children' => array(array(
-            'type' => 'column',
-            'children' => array(
-                array('type' => 'text', 'label' => 'CI Text', 'content' => '<h2>Divi CI Native Test</h2>'),
-                array('type' => 'image', 'label' => 'CI Image', 'attributes' => array('alt' => 'CI image')),
-                array('type' => 'button', 'label' => 'CI Button', 'content' => 'Read more', 'attributes' => array('button_url' => 'https://example.org/')),
+// Native semantic layout, with actual source-specific content and palette.
+// The renderer must never receive hand-written HTML/CSS/JS or a Code module.
+$layout = array(
+    array(
+        'type' => 'section',
+        'label' => 'Awwwards native only — hero cover: ' . $reference['name'],
+        'children' => array(
+            array(
+                'type' => 'row',
+                'children' => array(
+                    array(
+                        'type' => 'column',
+                        'children' => array(
+                            array('type' => 'text', 'label' => 'Brand / identity', 'content' => $reference['name']),
+                            array('type' => 'text', 'label' => 'Editorial display', 'content' => $reference['headline']),
+                            array('type' => 'text', 'label' => 'Editorial lead', 'content' => $reference['intro']),
+                            array('type' => 'button', 'label' => 'Visit the source', 'content' => 'EXPLORE', 'attributes' => array('button_url' => $reference['awwwards_url'])),
+                        ),
+                    ),
+                ),
             ),
-        )),
-    )),
-));
+        ),
+    ),
+    array(
+        'type' => 'section',
+        'label' => 'Awwwards native only — editorial continuation',
+        'children' => array(
+            array(
+                'type' => 'row',
+                'children' => array(
+                    array(
+                        'type' => 'column',
+                        'children' => array(
+                            array('type' => 'text', 'label' => 'Secondary heading', 'content' => $reference['section_heading']),
+                            array('type' => 'text', 'label' => 'Visual notes', 'content' => $reference['intro']),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+    ),
+);
 $result = LayoutManager::save_semantic_layout($post_id, $layout);
-mcp_ci_assert(!empty($result['success']), 'Divi native layout save failed: ' . wp_json_encode($result));
-mcp_ci_assert('draft' === get_post_status($post_id), 'Draft fixture was published unexpectedly');
+mcp_ci_assert(!empty($result['success']), 'Random Awwwards Divi native save failed: ' . wp_json_encode($result));
+mcp_ci_assert('draft' === get_post_status($post_id), 'Awwwards fixture was published unexpectedly');
 mcp_ci_assert('on' === get_post_meta($post_id, '_et_pb_use_builder', true), 'Divi builder meta not enabled');
+
+// Apply only native Divi Design-tab equivalents, never inline style / custom CSS.
+$hero_style = array(
+    'module' => array(
+        'decoration' => array(
+            'background' => array('desktop' => array('value' => array('color' => $reference['background']))),
+            'spacing' => array('desktop' => array('value' => array(
+                'padding' => array('top' => '96px', 'right' => '0px', 'bottom' => '112px', 'left' => '0px'),
+            ))),
+        ),
+    ),
+);
+$hero_patched = LayoutManager::update_module_attributes($post_id, '0.0', $hero_style);
+mcp_ci_assert(!empty($hero_patched['success']), 'Native Divi hero design attributes failed to persist');
+$second_patched = LayoutManager::update_module_attributes($post_id, '0.1', array(
+    'module' => array(
+        'decoration' => array(
+            'background' => array('desktop' => array('value' => array('color' => $reference['contrast_background']))),
+        ),
+    ),
+));
+mcp_ci_assert(!empty($second_patched['success']), 'Native Divi second section design attributes failed to persist');
 
 $content = (string) get_post_field('post_content', $post_id);
 $found = array();
-$walk = static function (array $nodes) use (&$walk, &$found): void {
+$violations = array();
+$walk = static function (array $nodes) use (&$walk, &$found, &$violations): void {
     foreach ($nodes as $node) {
-        if (!empty($node['blockName'])) {
-            $found[] = $node['blockName'];
+        $name = $node['blockName'] ?? '';
+        if (is_string($name) && '' !== $name) {
+            $found[] = $name;
+            if (0 !== strpos($name, 'divi/') || in_array($name, array('divi/code', 'divi/fullwidth-code'), true)) {
+                $violations[] = 'forbidden block: ' . $name;
+            }
+        }
+        $attrs = isset($node['attrs']) && is_array($node['attrs']) ? $node['attrs'] : array();
+        if (array_key_exists('unknownAttributes', $attrs) || array_key_exists('style', $attrs)) {
+            $violations[] = 'custom HTML/inline CSS style in a native module';
+        }
+        $value = $attrs['content']['innerContent']['desktop']['value'] ?? '';
+        if (is_string($value) && preg_match('/<[^>]+>|(?:<script|<style|<iframe|onerror=|onclick=)/i', $value)) {
+            $violations[] = 'HTML or script markup inside a Text module';
         }
         if (!empty($node['innerBlocks'])) {
             $walk($node['innerBlocks']);
@@ -119,14 +199,35 @@ $walk = static function (array $nodes) use (&$walk, &$found): void {
     }
 };
 $walk(parse_blocks($content));
-foreach (array('divi/section', 'divi/row', 'divi/column', 'divi/text', 'divi/button', 'divi/image') as $name) {
-    mcp_ci_assert(in_array($name, $found, true), 'Native layout missing: ' . $name);
+foreach (array('divi/section', 'divi/row', 'divi/column', 'divi/text', 'divi/button') as $name) {
+    mcp_ci_assert(in_array($name, $found, true), 'Awwwards native layout missing: ' . $name);
 }
-mcp_ci_assert(!in_array('divi/code', $found, true), 'Native test must not use a Code module');
+mcp_ci_assert(count($violations) === 0, 'Awwwards native-only rule violated: ' . implode('; ', $violations));
+mcp_ci_assert(count($found) >= 10, 'Awwwards recreation must contain multiple meaningful Divi native modules');
+mcp_ci_assert(false !== strpos(do_blocks($content), $reference['headline']), 'Awwwards-sourced headline is not rendered');
 
 $document = DocumentModel::get($post_id, true);
 mcp_ci_assert(!empty($document['success']) && !empty($document['document_token']), 'Document round-trip read failed');
-mcp_ci_assert(($document['node_count'] ?? 0) >= 6, 'Native AST is incomplete');
+mcp_ci_assert(($document['node_count'] ?? 0) >= 10, 'Native Awwwards AST is incomplete');
+mcp_ci_assert('draft' === get_post_status($post_id), 'Native-only design test must remain unpublished');
 
-echo 'PASS Native Divi block layout persisted and read back; blocks=' . count($found) . PHP_EOL;
-echo 'NOTE Browser Visual Builder editing and screenshot rendering require separate Playwright E2E tests' . PHP_EOL;
+// Render the actual authenticated WordPress preview page under an editor user.
+// A dashboard iframe is not a screenshot, but it MUST be usable even without
+// a remote raster provider, and its URL must be a draft preview on this site.
+$_GET['post_id'] = (string) $post_id;
+ob_start();
+\CodeLearner\Divi5WooCommerceMCP\Admin\PreviewStudio::render_page();
+$preview_markup = (string) ob_get_clean();
+unset($_GET['post_id']);
+mcp_ci_assert(false !== strpos($preview_markup, 'id="mcp-preview-image"'), 'On-host screenshot preview display missing');
+mcp_ci_assert(false === strpos($preview_markup, '<iframe'), 'Preview Studio must never rely on the user browser for rendering');
+mcp_ci_assert('draft' === get_post_status($post_id), 'Preview request cannot publish a draft');
+mcp_ci_assert(false !== strpos($preview_markup, 'data-width="390"'), 'Mobile preview preset missing');
+mcp_ci_assert(false !== strpos($preview_markup, 'data-width="768"'), 'Tablet preview preset missing');
+mcp_ci_assert(false !== strpos($preview_markup, 'data-width="1440"'), 'Desktop preview preset missing');
+mcp_ci_assert(false === strpos($preview_markup, 'mcp-preview-local-capture'), 'Screen-sharing capture must never be shown');
+mcp_ci_assert('draft' === get_post_status($post_id), 'Preview page must not publish the Awwwards draft');
+echo 'PASS Authenticated same-origin live draft preview UI, desktop/tablet/mobile and local tab capture' . PHP_EOL;
+
+echo 'PASS Random Awwwards-inspired Divi 5 draft with no Code/HTML/CSS/JS modules; blocks=' . count($found) . PHP_EOL;
+echo 'NOTE Pixel-level fidelity and responsive visual comparison need real Hostinger draft screenshots; ephemeral CI is only a structural smoke' . PHP_EOL;

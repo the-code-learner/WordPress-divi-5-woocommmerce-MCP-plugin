@@ -10,6 +10,8 @@ on:
       - '.github/ci/**'
       - '.github/workflows/wordpress-divi5-integration.yml'
       - 'tests/Integration/**'
+      - 'docs/awwwards-qa-reference-pool.json'
+      - 'scripts/select-awwwards-reference.php'
       - 'src/**'
       - 'divi-5-woocommerce-mcp.php'
       - 'composer.json'

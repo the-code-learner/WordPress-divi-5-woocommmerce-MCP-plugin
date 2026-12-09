@@ -1,0 +1,306 @@
+<?php
+/**
+ * Local, bundled Chromium headless screenshot engine.
+ *
+ * The browser process executes on the same host as this WordPress plugin.
+ * There are no SaaS endpoints, browser API keys, external screenshots, or
+ * browser-side screen-sharing permissions. If the host forbids local process
+ * execution, the engine truthfully remains unavailable.
+ *
+ * @package Divi5WooCommerceMCP
+ */
+
+declare(strict_types=1);
+
+namespace CodeLearner\Divi5WooCommerceMCP\Divi;
+
+final class LocalBrowserEngine implements ScreenshotEngineInterface {
+	/** @var string */
+	private $binary;
+
+	/**
+	 * @param string|null $binary An absolute path for test injection only.
+	 */
+	public function __construct( ?string $binary = null ) {
+		$this->binary = null !== $binary ? $binary : self::bundled_binary_path();
+	}
+
+	/**
+	 * Do not replace an explicitly installed on-host custom engine.
+	 *
+	 * @param mixed                $existing Existing screenshot engine.
+	 * @param array<string, mixed> $context  WordPress post metadata.
+	 * @return ScreenshotEngineInterface|null
+	 */
+	public static function register( $existing, array $context = array() ): ?ScreenshotEngineInterface {
+		if ( $existing instanceof ScreenshotEngineInterface ) {
+			return $existing;
+		}
+		$engine = new self();
+		return $engine->is_available() ? $engine : null;
+	}
+
+	public function id(): string {
+		return 'wordpress-bundled-chromium';
+	}
+
+	public function is_available(): bool {
+		return function_exists( 'proc_open' )
+			&& function_exists( 'proc_get_status' )
+			&& function_exists( 'proc_terminate' )
+			&& '' !== $this->binary
+			&& is_file( $this->binary )
+			&& is_executable( $this->binary );
+	}
+
+	/**
+	 * A Chrome for Testing headless-shell binary is bundled in the *official*
+	 * release ZIP. Never search PATH, accept an MCP-supplied executable, or
+	 * download runnable code at screenshot request time.
+	 */
+	public static function bundled_binary_path(): string {
+		if ( ! defined( 'DIVI5_WC_MCP_FILE' ) || ! function_exists( 'plugin_dir_path' ) ) {
+			return '';
+		}
+		$os   = php_uname( 's' );
+		$arch = php_uname( 'm' );
+		if ( 'Linux' !== $os ) {
+			return '';
+		}
+		if ( in_array( $arch, array( 'x86_64', 'amd64' ), true ) ) {
+			return plugin_dir_path( DIVI5_WC_MCP_FILE ) . 'browser/chrome-headless-shell-linux64/chrome-headless-shell';
+		}
+		if ( in_array( $arch, array( 'aarch64', 'arm64' ), true ) ) {
+			return plugin_dir_path( DIVI5_WC_MCP_FILE ) . 'browser/chrome-headless-shell-linux-arm64/chrome-headless-shell';
+		}
+		return '';
+	}
+
+	/**
+	 * WordPress archive extraction can clear executable bits. Restore only the
+	 * fixed, trusted browser binary bundled inside this plugin; never chmod a
+	 * path supplied by a user, an MCP request, or a plugin filter.
+	 */
+	public static function prepare_bundled_binary(): bool {
+		$binary = self::bundled_binary_path();
+		if ( '' === $binary || ! is_file( $binary ) ) {
+			return false;
+		}
+		if ( is_executable( $binary ) ) {
+			return true;
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Checking installed plugin file mode before restoring the trusted executable bit.
+		if ( ! function_exists( 'chmod' ) || ! is_writable( $binary ) ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Only restores the executable bit of a fixed path inside this trusted distribution.
+		@chmod( $binary, 0755 );
+		clearstatcache( true, $binary );
+		return is_executable( $binary );
+	}
+
+	/**
+	 * Diagnostics are data-only; never reveal filesystem paths or page URLs.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function diagnostics(): array {
+		$binary = self::bundled_binary_path();
+		return array(
+			'local_only'         => true,
+			'platform'           => PHP_OS_FAMILY,
+			'architecture'       => php_uname( 'm' ),
+			'process_allowed'    => function_exists( 'proc_open' ),
+			'binary_bundled'     => '' !== $binary && is_file( $binary ),
+			'binary_runnable'    => '' !== $binary && is_executable( $binary ),
+			'supports_png'       => true,
+			'supports_jpeg'      => false,
+			'supports_full_page' => false,
+		);
+	}
+
+	/**
+	 * Execute local headless Chromium and return real CSS/JS-rendered PNG bytes.
+	 * This first implementation supports fixed viewport PNGs. Unsupported
+	 * JPEG/full-page requests return a truthful machine-readable error.
+	 *
+	 * @param array<string, mixed> $request Validated WordPress-renderer request.
+	 * @return array<string, mixed>
+	 */
+	public function render( array $request ): array {
+		if ( ! $this->is_available() ) {
+			return self::failure( 'render_engine_unavailable', 'The on-host Chromium binary is absent or PHP cannot launch local processes.' );
+		}
+		if ( ! empty( $request['full_page'] ) ) {
+			return self::failure( 'full_page_not_supported', 'The bundled local Chromium CLI currently supports fixed-viewport screenshots only.' );
+		}
+		if ( 'png' !== ( $request['format'] ?? 'png' ) ) {
+			return self::failure( 'image_format_not_supported', 'The bundled local Chromium CLI currently supports PNG output only.' );
+		}
+		$url = isset( $request['url'] ) && is_string( $request['url'] ) ? $request['url'] : '';
+		if ( ! self::is_same_site_url( $url ) ) {
+			return self::failure( 'invalid_internal_page_url', 'Only HTTPS URLs from this WordPress site are accepted.' );
+		}
+		$width   = isset( $request['width'] ) ? (int) $request['width'] : 0;
+		$height  = isset( $request['height'] ) ? (int) $request['height'] : 0;
+		$timeout = isset( $request['timeout_seconds'] ) ? (int) $request['timeout_seconds'] : 30;
+		$limit   = isset( $request['max_bytes'] ) ? (int) $request['max_bytes'] : 26214400;
+		if ( $width < 240 || $width > 4096 || $height < 100 || $height > 8192 || $timeout < 1 || $timeout > 60 || $limit < 100 || $limit > 26214400 ) {
+			return self::failure( 'invalid_renderer_request', 'Screenshot viewport or execution limits are invalid.' );
+		}
+
+		$parent = rtrim( sys_get_temp_dir(), DIRECTORY_SEPARATOR );
+		try {
+			$random = bin2hex( random_bytes( 12 ) );
+		} catch ( \Throwable $throwable ) {
+			return self::failure( 'render_failed', 'Unable to create isolated screenshot temporary files.' );
+		}
+		$dir = $parent . DIRECTORY_SEPARATOR . 'mcp-chromium-' . $random;
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Private 0700 scratch directory must be created atomically without WordPress filesystem credentials.
+		if ( ! mkdir( $dir, 0700 ) ) {
+			return self::failure( 'render_failed', 'Unable to create an isolated browser working directory.' );
+		}
+
+		$png         = $dir . '/shot.png';
+		$profile     = $dir . '/profile';
+		$stdout      = $dir . '/stdout.log';
+		$stderr      = $dir . '/stderr.log';
+		$argv        = array(
+			$this->binary,
+			'--headless',
+			'--disable-gpu',
+			'--disable-dev-shm-usage',
+			'--disable-background-networking',
+			'--disable-extensions',
+			'--no-first-run',
+			'--no-default-browser-check',
+			'--hide-scrollbars',
+			'--force-device-scale-factor=1',
+			'--window-size=' . $width . ',' . $height,
+			'--virtual-time-budget=2000',
+			'--user-data-dir=' . $profile,
+			'--screenshot=' . $png,
+			$url,
+		);
+		$descriptors = array(
+			0 => array( 'file', '/dev/null', 'r' ),
+			1 => array( 'file', $stdout, 'w' ),
+			2 => array( 'file', $stderr, 'w' ),
+		);
+
+		$process = false;
+		try {
+			// PHP 7.4+ array argv: never invoke the shell or interpolate a URL.
+			$process = @proc_open( $argv, $descriptors, $pipes, $dir, null, array( 'bypass_shell' => true ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- Required only to run bundled on-host Chromium with safe argv.
+			if ( ! is_resource( $process ) ) {
+				return self::failure( 'local_process_blocked', 'This hosting account does not allow the bundled browser to start.' );
+			}
+			$started   = microtime( true );
+			$timed_out = false;
+			while ( true ) {
+				$status = proc_get_status( $process );
+				if ( ! $status['running'] ) {
+					break;
+				}
+				if ( microtime( true ) - $started > $timeout ) {
+					$timed_out = true;
+					proc_terminate( $process );
+					break;
+				}
+				usleep( 100000 );
+			}
+			proc_close( $process );
+			$process = false;
+
+			if ( $timed_out ) {
+				return self::failure( 'render_timeout', 'The locally running browser exceeded the screenshot time limit.' );
+			}
+			if ( ! is_file( $png ) || ! is_readable( $png ) ) {
+				return self::failure( 'local_browser_failed', 'The on-host browser did not produce an image; inspect PHP process and sandbox permissions.' );
+			}
+			$size = filesize( $png );
+			if ( ! is_int( $size ) || $size < 24 || $size > $limit ) {
+				return self::failure( 'render_output_invalid', 'The on-host browser returned missing or oversized image data.' );
+			}
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- This is a private local PNG file, not a remote URL.
+			$image = file_get_contents( $png );
+			if ( ! is_string( $image ) || 0 !== strpos( $image, "\x89PNG\r\n\x1a\n" ) ) {
+				return self::failure( 'render_output_invalid', 'The locally rendered file is not a PNG image.' );
+			}
+			return array(
+				'success'       => true,
+				'image_data'    => $image,
+				'render_method' => $this->id(),
+			);
+		} catch ( \Throwable $throwable ) {
+			return self::failure( 'render_failed', 'The local Chromium process encountered a rendering error.' );
+		} finally {
+			if ( is_resource( $process ) ) {
+				proc_terminate( $process );
+				proc_close( $process );
+			}
+			foreach ( array( $png, $stdout, $stderr ) as $file ) {
+				if ( is_file( $file ) ) {
+					@unlink( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.unlink_unlink -- Best effort cleanup of private short-lived browser files.
+				}
+			}
+			self::remove_tree( $profile );
+			@rmdir( $dir ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Best effort private scratch cleanup.
+		}
+	}
+
+	private static function is_same_site_url( string $url ): bool {
+		if ( ! function_exists( 'wp_parse_url' ) || ! function_exists( 'home_url' ) ) {
+			return false;
+		}
+		$target = wp_parse_url( $url );
+		$home   = wp_parse_url( home_url( '/' ) );
+		if ( ! is_array( $target ) || ! is_array( $home ) ) {
+			return false;
+		}
+		return 'https' === ( $target['scheme'] ?? null )
+			&& 'https' === ( $home['scheme'] ?? null )
+			&& isset( $target['host'], $home['host'] )
+			&& strtolower( (string) $target['host'] ) === strtolower( (string) $home['host'] )
+			&& (int) ( $target['port'] ?? 443 ) === (int) ( $home['port'] ?? 443 )
+			&& ! isset( $target['user'] )
+			&& ! isset( $target['pass'] )
+			&& ! isset( $target['fragment'] );
+	}
+
+	private static function remove_tree( string $path ): void {
+		if ( ! is_dir( $path ) ) {
+			return;
+		}
+		$root = realpath( $path );
+		if ( false === $root || false === strpos( basename( dirname( $root ) ), 'mcp-chromium-' ) ) {
+			return;
+		}
+		$files = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator( $root, \FilesystemIterator::SKIP_DOTS ),
+			\RecursiveIteratorIterator::CHILD_FIRST
+		);
+		foreach ( $files as $item ) {
+			$name = $item->getPathname();
+			if ( $item->isLink() ) {
+				@unlink( $name ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.unlink_unlink -- Delete only isolated scratch links.
+			} elseif ( $item->isDir() ) {
+				@rmdir( $name ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Delete only isolated scratch dirs.
+			} else {
+				@unlink( $name ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.unlink_unlink -- Delete only isolated scratch files.
+			}
+		}
+		@rmdir( $root ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Delete only isolated scratch root.
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	private static function failure( string $code, string $message ): array {
+		return array(
+			'success'       => false,
+			'error_code'    => $code,
+			'error_message' => $message,
+		);
+	}
+}

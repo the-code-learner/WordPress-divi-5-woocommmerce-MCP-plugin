@@ -36,23 +36,48 @@ jobs:
           export TAG_VERSION="${GITHUB_REF_NAME#v}"
           composer run validate-version
 
-      - name: Build distributable ZIP
+      - name: Require strict Hostinger gate for stable; queue beta post-release QA via self-updater
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_NAME}" == *-beta.* ]]; then
+            echo '::notice::Beta must be installed with the built-in update-self ability and then Hostinger smoke-tested. Never claim it passed prematurely.'
+          else
+            composer run validate-release-acceptance
+          fi
+
+      - name: Build distributable ZIP with on-host Chromium
+        env:
+          BUNDLE_LOCAL_BROWSER: '1'
         run: ./scripts/build-zip.sh
+
+      - name: Generate curated release notes
+        run: php scripts/release-notes.php > build/release-notes.md
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo 'Official release already published by the verified-main workflow.'
+            exit 0
+          fi
+          flags=()
+          if [[ "${GITHUB_REF_NAME}" == *-beta.* ]]; then
+            flags+=(--prerelease --latest=false)
+          else
+            flags+=(--latest)
+          fi
           gh release create "${GITHUB_REF_NAME}" \
             build/mcp-bridge-for-divi-woocommerce.zip \
             --title "${GITHUB_REF_NAME}" \
-            --generate-notes
+            --notes-file build/release-notes.md \
+            "${flags[@]}"
 
   wordpress-org:
     name: Deploy to WordPress.org
     needs: release
-    if: ${{ vars.WORDPRESS_ORG_DEPLOY_ENABLED == 'true' }}
+    if: ${{ vars.WORDPRESS_ORG_DEPLOY_ENABLED == 'true' && !contains(github.ref_name, '-beta.') }}
     runs-on: ubuntu-latest
     environment: wordpress-production
 
@@ -106,6 +131,14 @@ jobs:
         run: |
           export TAG_VERSION="${GITHUB_REF_NAME#v}"
           composer run validate-version
+
+      - name: Require Hostinger acceptance before WordPress.org deployment
+        run: |
+          if [[ "${GITHUB_REF_NAME}" == *-beta.* ]]; then
+            echo 'Beta release allows mandatory post-install Hostinger QA.'
+          else
+            composer run validate-release-acceptance
+          fi
 
       - name: Build WordPress.org package
         run: ./scripts/build-zip.sh
