@@ -150,6 +150,136 @@ final class PhpWireframePreviewTest extends TestCase {
 		self::assertSame( $error, PhpWireframePreview::as_json_transport( $error ) );
 	}
 
+	/**
+	 * Native Divi blocks contain responsive attributes, not CSS strings.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function native_layout_fixture(): array {
+		return array(
+			array(
+				'blockName'   => 'divi/placeholder',
+				'innerBlocks' => array(
+					array(
+						'blockName'   => 'divi/section',
+						'attrs'       => array(
+							'module' => array(
+								'decoration' => array(
+									'background' => array( 'desktop' => array( 'value' => array( 'color' => '#D30000' ) ) ),
+								),
+							),
+						),
+						'innerBlocks' => array(
+							array(
+								'blockName' => 'divi/row',
+								'attrs' => array(
+									'module' => array(
+										'decoration' => array(
+											'sizing' => array( 'desktop' => array( 'value' => array( 'width' => '88%' ) ) ),
+										),
+									),
+								),
+								'innerBlocks' => array(
+									array(
+										'blockName' => 'divi/column',
+										'innerBlocks' => array(
+											array(
+												'blockName' => 'divi/text',
+												'attrs' => array(
+													'module' => array(
+														'content' => array(
+															'innerContent' => array( 'desktop' => array( 'value' => 'BRANDS THAT KISS' ) ),
+															'decoration' => array(
+																'bodyFont' => array(
+																	'body' => array(
+																		'font' => array(
+																			'desktop' => array( 'value' => array( 'color' => '#FFFFFF', 'size' => '48px' ) ),
+																			'phone' => array( 'value' => array( 'size' => '28px' ) ),
+																		),
+																	),
+																),
+															),
+														),
+													),
+												),
+												'innerBlocks' => array(),
+											),
+										),
+									),
+									array(
+										'blockName' => 'divi/column',
+										'innerBlocks' => array(
+											array(
+												'blockName' => 'divi/button',
+												'attrs' => array(
+													'module' => array(
+														'button' => array(
+															'innerContent' => array(
+																'desktop' => array( 'value' => array( 'text' => 'EXPLORE WORK', 'linkUrl' => 'https://example.test/never-fetch' ) ),
+															),
+															'decoration' => array(
+																'background' => array( 'desktop' => array( 'value' => array( 'color' => '#000000' ) ) ),
+															),
+														),
+													),
+												),
+												'innerBlocks' => array(),
+											),
+										),
+									),
+								),
+							),
+						),
+					),
+				),
+			),
+		);
+	}
+
+	public function test_layout_approximation_uses_real_native_colors_and_responsive_columns(): void {
+		if ( ! function_exists( 'gzcompress' ) ) {
+			self::markTestSkipped( 'PHP zlib extension not installed.' );
+		}
+		$fixture = $this->native_layout_fixture();
+		foreach ( array( 390 => 'phone', 1440 => 'desktop' ) as $width => $device ) {
+			$result = PhpWireframePreview::layout_diagram( $fixture, $width, 800, 'Kiss test' );
+			self::assertTrue( $result['success'] );
+			self::assertSame( 'layout_approximation', $result['preview_kind'] );
+			self::assertSame( 'approximate_only', $result['visual_fidelity'] );
+			self::assertSame( $device, $result['device_hint'] );
+			self::assertFalse( $result['is_browser_screenshot'] );
+			self::assertFalse( $result['css_applied'] );
+			self::assertFalse( $result['javascript_executed'] );
+			self::assertSame( 0, $result['network_requests'] );
+			self::assertSame( 1, $result['sections_found'] );
+			self::assertSame( 1, $result['sections_shown'] );
+			self::assertSame( 2, $result['columns_processed'] );
+			self::assertSame( 2, $result['modules_processed'] );
+			self::assertSame( "\x89PNG\r\n\x1a\n", substr( $result['results'], 0, 8 ) );
+			self::assertSame( $width, unpack( 'N', substr( $result['results'], 16, 4 ) )[1] );
+			$transport = PhpWireframePreview::as_json_transport( $result );
+			self::assertSame( 'layout-approximation', $transport['type'] );
+			self::assertSame( 'base64', $transport['encoding'] );
+			self::assertArrayNotHasKey( 'results', $transport );
+			self::assertSame( $result['results'], base64_decode( $transport['image_base64'], true ) );
+			self::assertIsString( json_encode( array( 'success' => true, 'data' => $transport ), JSON_THROW_ON_ERROR ) );
+		}
+	}
+
+	public function test_layout_rejects_bad_dimensions_and_never_uses_untrusted_css_or_media(): void {
+		self::assertSame( 'invalid_wireframe_dimensions', PhpWireframePreview::layout_diagram( array(), 3000, 800 )['error_code'] );
+		if ( ! function_exists( 'gzcompress' ) ) {
+			self::markTestSkipped( 'PHP zlib extension not installed.' );
+		}
+		$fixture = $this->native_layout_fixture();
+		$fixture[0]['innerBlocks'][0]['attrs']['module']['decoration']['background']['desktop']['value']['color'] = 'url(https://secret.test/never-fetch)';
+		$result = PhpWireframePreview::layout_diagram( $fixture, 390, 600, 'No network' );
+		self::assertTrue( $result['success'] );
+		self::assertSame( 0, $result['network_requests'] );
+		self::assertLessThan( 4194304, strlen( $result['results'] ) );
+		self::assertStringNotContainsString( 'https://secret.test/', $result['results'] );
+	}
+
 	public function test_php_diagram_never_implements_the_real_screenshot_contract(): void {
 		self::assertFalse( is_subclass_of( PhpWireframePreview::class, \CodeLearner\Divi5WooCommerceMCP\Divi\ScreenshotEngineInterface::class ) );
 		$screenshot = new \ReflectionClass( ScreenshotRenderer::class );
