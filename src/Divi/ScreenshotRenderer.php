@@ -32,6 +32,7 @@ final class ScreenshotRenderer {
 	private const QUERY_SIG    = '_divi_mcp_ss_sig';
 
 	public static function hooks(): void {
+		add_filter( 'divi5_woocommerce_mcp_screenshot_engine', array( CloudflareScreenshotEngine::class, 'register' ), 10, 2 );
 		add_filter( 'determine_current_user', array( self::class, 'determine_preview_user' ), 5 );
 		add_filter( 'show_admin_bar', array( self::class, 'filter_admin_bar' ), PHP_INT_MAX );
 	}
