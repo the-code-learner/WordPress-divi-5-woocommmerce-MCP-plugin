@@ -134,14 +134,16 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 		$binary = self::bundled_binary_path();
 		$loader = self::bundled_loader_path();
 		if ( ! self::ensure_bundled_executable( $binary ) || ! self::ensure_bundled_executable( $loader )
-			|| ! LocalElfInterpreter::bind( $binary, $loader )
+			|| ( ! LocalElfInterpreter::matches( $binary, $loader ) && ! LocalElfInterpreter::bind( $binary, $loader ) )
 		) {
 			return false;
 		}
-		// Crashpad (if bundled) is its own ELF executable. Patch only its
+		// A previously bound executable can already be in use; avoid reopening
+		// it for writing (Linux ETXTBSY). Crashpad is its own ELF executable.
+		// Patch only its
 		// trusted interpreter slot, never paths provided by an MCP request.
 		$helper = dirname( $binary ) . '/chrome_crashpad_handler';
-		return ! is_file( $helper ) || ( self::ensure_bundled_executable( $helper ) && LocalElfInterpreter::bind( $helper, $loader ) );
+		return ! is_file( $helper ) || ( self::ensure_bundled_executable( $helper ) && ( LocalElfInterpreter::matches( $helper, $loader ) || LocalElfInterpreter::bind( $helper, $loader ) ) );
 	}
 
 	/**
