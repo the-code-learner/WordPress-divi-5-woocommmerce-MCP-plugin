@@ -1,5 +1,13 @@
 # Local WordPress browser rendering and release acceptance
 
+## 1.4.0-beta.10 — isolate startup before raster
+
+Live Hostinger beta.9 successfully updated through `update-self`, but even a **plain local bundled Chromium `--version`** terminated with `local_browser_sigtrap`. Because no HTML/CSS or renderer launch is needed for `--version`, the result does not justify attributing the crash to a page, responsive breakpoint or Chromium sandbox without additional evidence.
+
+On beta.10, the same administrator-only, argument-free `divi-browser-diagnostics` ability first runs `chromium --version`; if it fails, it performs three independent fixed probes: the **bundled GNU loader's own `--version`**, private loader `--verify` of the fixed Chromium ELF binary, and explicit private `ld-linux --library-path <bundled-runtime-libs> <bundled-chromium> --version`. Only the actual on-host bundled files are executable targets. No user-supplied path, URL, shell command or external browser is accepted.
+
+The response contains fixed failure codes, whether each stage passed, an optional boolean indicating private stderr presence, and a conservative `failure_scope` enum. It does not expose raw stdout/stderr, library paths or signed WordPress previews. The direct-loader probe is **diagnostic only**, not a runtime screenshot substitute: Chromium's subprocess identity may differ when launched as a loader argument. Normal pixel capture remains unchanged and sandboxed.
+
 ## 1.4.0-beta.9 — private two-stage diagnostic
 
 The administrator-only MCP ability `divi5-woocommerce-mcp/divi-browser-diagnostics` runs two real commands **on the WordPress host** with the exact bundled private ELF runtime: first `chrome-headless-shell --version`, then an inert hard-coded data-document screenshot at 390×360. The latter uses the production sandbox, never `--no-sandbox`. The output is a safe `version_probe` and `raster_probe` status/error enum and validated dimensions. The tool has **no parameters**, never accepts external URLs or executable paths, never returns raw stderr or captured pixels, and requires the WordPress `manage_options` capability under the user's MCP ceiling.
