@@ -36,7 +36,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: wordpress-divi5-ci
+  # Keep CI isolated per pull request / branch, so independent workstreams
+  # never cancel each other's queued disposable WordPress integration.
+  group: wordpress-divi5-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
