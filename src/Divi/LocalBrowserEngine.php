@@ -515,7 +515,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			1 => array( 'file', $stdout, 'w' ),
 			2 => array( 'file', $stderr, 'w' ),
 		);
-		$process = false;
+		$process     = false;
 		try {
 			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- Runs only the fixed bundled executable with array argv; never a shell or requested URL.
 			$process = @proc_open( $argv, $descriptors, $pipes, $dir, $env, array( 'bypass_shell' => true ) );
