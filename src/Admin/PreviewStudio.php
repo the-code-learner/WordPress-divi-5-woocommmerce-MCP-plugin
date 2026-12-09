@@ -2,9 +2,9 @@
 /**
  * Browser preview studio for editable Divi 5 and WooCommerce drafts.
  *
- * The iframe uses the user's normal authenticated WordPress preview. It does
- * not require a remote renderer and it never publishes content. Optional
- * screenshots reuse the same permission-checked MCP browser renderer.
+ * The iframe uses WordPress's ordinary authenticated previews. Automatic
+ * screenshots render with the Chromium engine running ON THIS WordPress
+ * host. No third-party screenshot providers or user screen sharing.
  *
  * @package Divi5WooCommerceMCP
  */
@@ -62,7 +62,7 @@ final class PreviewStudio {
 
 	/**
 	 * The admin-only JavaScript changes iframe viewport sizes and invokes
-	 * the signed, permission-checked screenshot AJAX endpoint.
+	 * the nonce-verified, local screenshot AJAX endpoint.
 	 */
 	public static function enqueue_assets( string $hook_suffix ): void {
 		if ( 'tools_page_' . self::PAGE_SLUG !== $hook_suffix || ! current_user_can( 'read' ) ) {
@@ -208,13 +208,11 @@ final class PreviewStudio {
 				</div>
 				<div class="mcp-preview-capture">
 					<h2><?php esc_html_e( 'Real browser screenshot for MCP', 'mcp-bridge-for-divi-woocommerce' ); ?></h2>
-					<p><?php esc_html_e( 'You can capture the separate preview tab to PNG using your browser’s screen-sharing permission, without any external rendering service. Select the preview tab in the browser chooser. The image stays local in your browser and is not uploaded.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
-					<button type="button" class="button" id="mcp-preview-local-capture"><?php esc_html_e( 'Capture selected browser tab to PNG', 'mcp-bridge-for-divi-woocommerce' ); ?></button>
 					<?php if ( $screenshot_available ) : ?>
-						<p><?php esc_html_e( 'Use the configured real-pixel renderer to capture the current viewport for visual QA.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
+						<p><?php esc_html_e( 'Capture real PNG pixels with the Chromium browser bundled inside this WordPress plugin; no external screenshot service.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 						<button type="button" class="button button-primary" id="mcp-preview-capture"><?php esc_html_e( 'Capture screenshot', 'mcp-bridge-for-divi-woocommerce' ); ?></button>
 					<?php else : ?>
-						<p><?php esc_html_e( 'Interactive preview and manual PNG capture run entirely through WordPress and your browser. Unattended MCP screenshots require a Chromium-compatible executable running on this same WordPress server; no external provider is contacted.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
+						<p><?php esc_html_e( 'The browser binary must be executable on this WordPress server. Check local browser diagnostics under Settings > MCP Bridge; no remote rendering service will be contacted.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 						<a href="<?php echo esc_url( admin_url( 'options-general.php?page=mcp-bridge-settings' ) ); ?>"><?php esc_html_e( 'Renderer configuration status', 'mcp-bridge-for-divi-woocommerce' ); ?></a>
 					<?php endif; ?>
 					<p id="mcp-preview-result" role="status" aria-live="polite"></p>
