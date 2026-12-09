@@ -3,23 +3,116 @@
 	'use strict';
 	const toolbar = document.getElementById('mcp-preview-toolbar');
 	const image = document.getElementById('mcp-preview-image');
-	if (!toolbar || !image) return;
+	if (!toolbar || !image || typeof McpPreviewStudio === 'undefined') return;
 
 	let selectedWidth = 1440;
-	let screenshotUrl = null;
+	let lastMode = document.getElementById('mcp-preview-capture') ? 'browser' : 'wireframe';
+	let previewUrl = null;
+	let requestSequence = 0;
 	const buttons = toolbar.querySelectorAll('.mcp-preview-size');
 	const refresh = document.getElementById('mcp-preview-refresh');
-	const capture = document.getElementById('mcp-preview-capture');
+	const browserButton = document.getElementById('mcp-preview-capture');
+	const phpButton = document.getElementById('mcp-preview-wireframe');
 	const download = document.getElementById('mcp-preview-download');
 	const status = document.getElementById('mcp-preview-result');
 
-	function clearScreenshot() {
-		if (screenshotUrl) URL.revokeObjectURL(screenshotUrl);
-		screenshotUrl = null;
-		if (image) { image.hidden = true; image.removeAttribute('src'); }
+	function clearPreview() {
+		if (previewUrl) URL.revokeObjectURL(previewUrl);
+		previewUrl = null;
+		image.hidden = true;
+		image.removeAttribute('src');
 		if (download) { download.hidden = true; download.removeAttribute('href'); }
 		if (status) status.textContent = '';
 	}
+	function setBusy(busy) {
+		if (browserButton) browserButton.disabled = busy;
+		if (phpButton) phpButton.disabled = busy;
+		if (refresh) refresh.disabled = busy;
+	}
+
+	async function requestPng(mode, failureNote, sequence) {
+		const params = new URLSearchParams({
+			action: McpPreviewStudio.action,
+			nonce: McpPreviewStudio.nonce,
+			post_id: toolbar.getAttribute('data-post-id'),
+			width: String(selectedWidth),
+			mode: mode
+		});
+		const response = await fetch(McpPreviewStudio.ajaxUrl, {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+			body: params.toString(),
+			cache: 'no-store'
+		});
+		const mime = (response.headers.get('Content-Type') || '').toLowerCase();
+		if (!response.ok || mime.indexOf('image/png') !== 0) {
+			let message = McpPreviewStudio.failureLabel;
+			try {
+				const error = await response.json();
+				if (error && error.data && typeof error.data.message === 'string') {
+					message += ': ' + error.data.message;
+				} else if (error && error.data && error.data.error_code) {
+					message += ': ' + error.data.error_code;
+				}
+			} catch (ignored) {}
+			throw new Error(message);
+		}
+		const kind = response.headers.get('X-MCP-Preview-Kind');
+		if ((mode === 'wireframe' && kind !== 'structural-wireframe') ||
+			(mode === 'browser' && kind !== 'browser-screenshot')) {
+			throw new Error('Unrecognized preview rendering mode.');
+		}
+		const blob = await response.blob();
+		if (!blob.size || blob.type !== 'image/png') throw new Error(McpPreviewStudio.failureLabel);
+		if (sequence !== requestSequence) return;
+		previewUrl = URL.createObjectURL(blob);
+		image.src = previewUrl;
+		image.alt = mode === 'wireframe'
+			? 'PHP structural block wireframe only, NOT a screenshot'
+			: 'Real Chromium screenshot generated on the WordPress server';
+		image.hidden = false;
+		if (download) {
+			download.href = previewUrl;
+			download.download = mode === 'wireframe'
+				? 'divi-PHP-STRUCTURE-NOT-SCREENSHOT-' + selectedWidth + '.png'
+				: 'divi-browser-screenshot-' + selectedWidth + '.png';
+			download.hidden = false;
+		}
+		const description = mode === 'wireframe' ? McpPreviewStudio.fallbackLabel : McpPreviewStudio.successLabel;
+		if (status) status.textContent = (failureNote ? failureNote + ' ' : '') +
+			description + ' · PNG ' + selectedWidth + ' × 800 · ' + Math.round(blob.size / 1024) + ' KB';
+	}
+
+	async function captureMode(mode) {
+		lastMode = mode;
+		requestSequence += 1;
+		const sequence = requestSequence;
+		clearPreview();
+		setBusy(true);
+		if (status) status.textContent = mode === 'browser'
+			? McpPreviewStudio.workingLabel : McpPreviewStudio.fallbackLabel;
+		try {
+			await requestPng(mode, '', sequence);
+		} catch (error) {
+			const message = error && error.message ? error.message : McpPreviewStudio.failureLabel;
+			if (mode === 'browser') {
+				// Preserve the real Chromium failure in the visible status:
+				// an approximate diagram is NEVER labelled a screenshot.
+				try {
+					await requestPng('wireframe', message + '.', sequence);
+					lastMode = 'wireframe';
+				} catch (fallbackError) {
+					if (status) status.textContent = message + ' · PHP fallback: ' + fallbackError.message;
+				}
+			} else if (status) {
+				status.textContent = message;
+			}
+		} finally {
+			if (sequence === requestSequence) setBusy(false);
+		}
+	}
+
 	buttons.forEach(function (button) {
 		button.addEventListener('click', function () {
 			selectedWidth = Number(button.getAttribute('data-width'));
@@ -29,67 +122,14 @@
 				item.setAttribute('aria-pressed', active ? 'true' : 'false');
 				item.classList.toggle('button-primary', active);
 			});
-			clearScreenshot();
-			if (capture) capture.click();
+			captureMode(lastMode);
 		});
 	});
-	if (refresh) refresh.addEventListener('click', function () {
-		clearScreenshot();
-		if (capture) capture.click();
-	});
-
-	if (!capture || typeof McpPreviewStudio === 'undefined') return;
-
-	capture.addEventListener('click', async function () {
-		capture.disabled = true;
-		clearScreenshot();
-		if (status) status.textContent = McpPreviewStudio.workingLabel;
-		const params = new URLSearchParams({
-			action: McpPreviewStudio.action,
-			nonce: McpPreviewStudio.nonce,
-			post_id: toolbar.getAttribute('data-post-id'),
-			width: String(selectedWidth)
-		});
-		try {
-			const response = await fetch(McpPreviewStudio.ajaxUrl, {
-				method: 'POST',
-				credentials: 'same-origin',
-				headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-				body: params.toString(),
-				cache: 'no-store'
-			});
-			const mime = (response.headers.get('Content-Type') || '').toLowerCase();
-			if (!response.ok || mime.indexOf('image/png') !== 0) {
-				let message = McpPreviewStudio.failureLabel;
-				try {
-					const error = await response.json();
-					if (error && error.data && typeof error.data.message === 'string') {
-						message += ': ' + error.data.message;
-					} else if (error && error.data && error.data.error_code) {
-						message += ': ' + error.data.error_code;
-					}
-				} catch (ignored) {}
-				throw new Error(message);
-			}
-			const blob = await response.blob();
-			if (!blob.size || blob.type !== 'image/png') throw new Error(McpPreviewStudio.failureLabel);
-			screenshotUrl = URL.createObjectURL(blob);
-			image.src = screenshotUrl;
-			image.hidden = false;
-			if (download) {
-				download.href = screenshotUrl;
-				download.download = 'divi-mcp-preview-' + selectedWidth + '.png';
-				download.hidden = false;
-			}
-			if (status) status.textContent = 'PNG ' + selectedWidth + ' × 800 · ' + Math.round(blob.size / 1024) + ' KB';
-		} catch (error) {
-			if (status) status.textContent = error.message || McpPreviewStudio.failureLabel;
-		} finally {
-			capture.disabled = false;
-		}
-	});
-	// First preview is generated on the WordPress server without any
-	// frontend iframe or user screen-sharing permission.
-	capture.click();
-	window.addEventListener('pagehide', clearScreenshot);
+	if (refresh) refresh.addEventListener('click', function () { captureMode(lastMode); });
+	if (browserButton) browserButton.addEventListener('click', function () { captureMode('browser'); });
+	if (phpButton) phpButton.addEventListener('click', function () { captureMode('wireframe'); });
+	// The visitor's browser ONLY displays server-generated PNG bytes: never
+	// an iframe, client-side Divi rendering or a user-screen capture.
+	captureMode(lastMode);
+	window.addEventListener('pagehide', clearPreview);
 }());

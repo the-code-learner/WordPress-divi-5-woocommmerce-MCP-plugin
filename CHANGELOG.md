@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** The [complete 30-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 30-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -15,6 +15,19 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Browser-based preview and DOM/CSS inspection.
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
+
+## [1.4.0-beta.91] - 2026-12-09
+
+### Added
+
+- Introduce a fully on-host pure-PHP/zlib native-block-tree PNG wireframe engine, exposed by a distinct permission-gated MCP Ability `divi-wireframe-preview`. This is a clearly marked schematic overview rather than a browser screenshot: no Divi CSS, media, fonts, JavaScript or responsive style fidelity is claimed.
+- Add an explicit PHP fallback to Tools → MCP Preview Studio that becomes available when Chromium cannot start. Preserve the Chromium error visibly, label fallback images and downloads separately, and never inject an approximate engine into `ScreenshotEngineInterface`.
+- Expand on-host admin diagnostics with fixed private GNU loader dependency listing and matched bundled libc startup probes. No external runtime, shell parameters from callers, private logs, sandbox bypass or host package install.
+- Add bounded PNG structural/CRC tests and retain automated WordPress permission/delegation protections.
+
+### QA status
+
+- A real on-host Chromium screenshot is **not yet verified on Hostinger**; `local_browser_sigtrap` currently blocks browser pixels. The wireframe cannot satisfy native-only Awwwards visual screenshot acceptance and does not permit stable promotion.
 
 ## [1.4.0-beta.90] - 2026-12-09
 

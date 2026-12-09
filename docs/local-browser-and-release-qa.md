@@ -1,5 +1,15 @@
 # Local WordPress browser rendering and release acceptance
 
+## 1.4.0-beta.91 — on-host browser probes and PHP-only fallback
+
+**Track A: real browser.** The administrator-only `divi-browser-diagnostics` ability still starts exactly the bundled Chrome binary with its production ELF interpreter. If `chrome-headless-shell --version` fails, it now checks (a) matching private GNU loader startup, (b) ELF verification, (c) dependency closure using private `ld-linux --library-path ... --list` (which does not enter Chromium), (d) a matched bundled glibc self-test under that loader, and (e) actual direct-loader Chromium startup. Outputs are bounded status/error enums; neither raw logs nor private paths, page URLs, command arguments, or user content are exposed. These probes are diagnostic only. Chromium production sandbox flags are unchanged, and there is no remote browser.
+
+**Track B: PHP-only structural fallback.** The new `divi5-woocommerce-mcp/divi-wireframe-preview` read-only Ability uses the current user's edit permission and personal MCP ceiling, WordPress `parse_blocks()`, and a bounded PHP scanline/PNG encoder using `gzcompress()`. This renders a hierarchy diagram of real native Divi blocks, labelled **structural-only, NOT a screenshot**, in a fixed PNG viewport. No `proc_open`, browser binary, GD, Imagick, PDF renderer or external HTTP request is used. It is limited to 64 nodes, seven nesting levels, max 1600×1200 pixels and 4 MiB compressed PNG. If PHP zlib is unavailable, it fails honestly with `php_zlib_unavailable`.
+
+**WordPress dashboard:** Tools → MCP Preview Studio provides an explicit PHP schematic fallback, and automatically displays it with a persistent explanation if the real Chromium screenshot request fails. It never silently claims to be a screenshot or changes the existing `divi-screenshot` real-pixel contract.
+
+**Honest QA boundary:** structural schematics cannot reproduce CSS, flexible columns, absolute positioning, media, typography or interactive Divi states. Real responsive visual tests, Awwwards comparisons and stable acceptance still require valid *browser* screenshots on the actual WordPress hosting installation. A future, separately marked partial HTML/CSS renderer can improve fallback fidelity, but cannot truthfully replace Blink.
+
 ## 1.4.0-beta.90 — diagnostics plus semantic updater recovery
 
 The beta.10 private loader diagnostics are included unchanged in beta.90, which is the Hostinger self-update-compatible transition release. Beta.10 could not be installed on Hostinger through the old first-release GitHub strategy because the GitHub list placed beta.10 behind beta.9; the new strategy in beta.90 uses semantic version selection. Real image QA must be re-run against the actually installed beta.90.

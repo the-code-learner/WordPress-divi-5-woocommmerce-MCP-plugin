@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.90
+Stable tag: 1.4.0-beta.91
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -51,6 +51,7 @@ The plugin exposes bridge abilities through the WordPress MCP Adapter gateway, i
 * `divi5-woocommerce-mcp/divi-document-native-mutate` - persist the same native operations after complete validation.
 * `divi5-woocommerce-mcp/divi-render` - server-side render and inspect HTML metadata, classes, IDs, inline CSS, warnings, and basic selectors.
 * `divi5-woocommerce-mcp/divi-screenshot` - obtain real PNG frontend pixels from the bundled on-host Chromium engine (fixed viewport, no external browser).
+* `divi5-woocommerce-mcp/divi-wireframe-preview` - return a separate server-generated PNG diagram of native block hierarchy using PHP/zlib only; it is NOT a real CSS/JS frontend screenshot.
 
 The older v0.4 layout/module abilities remain available as compatibility shims. New integrations should prefer the clean-break runtime/document API.
 
@@ -71,6 +72,10 @@ The GitHub source checkout requires Composer and is not itself the production pa
 = What is the primary Divi API in version 1.2.0? =
 
 Use the clean-break runtime/document abilities plus the generic runtime bridge: runtime/registry discovery, module describe, document get, semantic/native validate and mutate, and `divi-render`. `divi-runtime-describe` negotiates capability status from the active runtime. The older path-oriented abilities remain compatibility shims.
+
+= What happens if the bundled on-host Chromium cannot start? =
+
+Use the separate `divi-wireframe-preview` Ability or PHP schematic mode in Tools > MCP Preview Studio. It produces a native module-tree diagram directly on the WordPress server without any browser, remote rendering, GD, Imagick or PDF conversion. The PNG is visibly marked NOT a screenshot: it cannot confirm layout, typography, colors, media, CSS or responsive behavior, and does not pass visual release QA. If PHP zlib is disabled, it returns php_zlib_unavailable.
 
 = Does divi-screenshot always work? =
 
@@ -114,7 +119,14 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 
 == Changelog ==
 
-All separately published plugin releases, newest first by GitHub publication time (UTC). The dates below are verified publication dates, not dates inferred from tag numbers.
+The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
+
+= 1.4.0-beta.91 =
+* Add a separate, permission-gated divi-wireframe-preview MCP Ability that draws a deliberately schematic native block-tree PNG using pure PHP and zlib, with no external browser, subprocess, GD, Imagick or PDF dependency.
+* Add explicit PHP diagram fallback to Tools > MCP Preview Studio when the real on-host Chromium screenshot fails; label the output as structural-only, never an actual CSS/JS screenshot or an acceptable substitute for visual QA.
+* Extend administrator-only bundled Chromium diagnostics with fixed on-host ELF shared-library dependency listing and matched private-glibc self-test probes to narrow the remaining SIGTRAP startup failure without raw logs, sensitive URLs or sandbox bypass.
+* Do not claim Hostinger screenshot support or promote to stable until real desktop and mobile pixels pass. Existing backend screenshot contract and built-in GitHub self-updater are unchanged.
+* Publication: release candidate; the verified UTC publication timestamp will be recorded in docs/release-history.md after GitHub publishes the signed-tagged ZIP.
 
 = 1.4.0-beta.90 =
 * Published: 2026-12-09 21:08:55 UTC.
