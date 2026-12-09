@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace CodeLearner\Divi5WooCommerceMCP;
 
 use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
+use CodeLearner\Divi5WooCommerceMCP\Admin\PreviewStudio;
 use CodeLearner\Divi5WooCommerceMCP\Admin\AccessSettings;
 use CodeLearner\Divi5WooCommerceMCP\Divi\Abilities as DiviAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Divi\CleanBreakAbilities;
@@ -40,6 +41,7 @@ final class Plugin {
 
 		Settings::hooks();
 		AccessSettings::hooks();
+		PreviewStudio::hooks();
 		GitHubUpdater::boot();
 		Telemetry::boot();
 		TelemetryAbilities::hooks();
