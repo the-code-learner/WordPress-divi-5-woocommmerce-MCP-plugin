@@ -83,6 +83,46 @@ final class Abilities {
 		);
 
 		wp_register_ability(
+			'divi5-woocommerce-mcp/divi-layout-approximation',
+			array(
+				'label'               => __( 'Draw approximate on-host PHP Divi layout', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'JSON-safe Base64 PNG approximating native Divi 5 sections, responsive row/column arrangement, selected plain text, backgrounds and text colors. PHP/zlib only. Does not evaluate CSS or media, execute JS, or supply real screenshot pixels.', 'mcp-bridge-for-divi-woocommerce' ),
+				'category'            => self::CATEGORY,
+				'execute_callback'    => array( self::class, 'layout_approximation' ),
+				'permission_callback' => array( self::class, 'can_edit_post' ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'required'             => array( 'post_id' ),
+					'additionalProperties' => false,
+					'properties'           => array(
+						'post_id' => array(
+							'type'    => 'integer',
+							'minimum' => 1,
+						),
+						'width'   => array(
+							'type'    => 'integer',
+							'minimum' => 240,
+							'maximum' => 1600,
+							'default' => 390,
+						),
+						'height'  => array(
+							'type'    => 'integer',
+							'minimum' => 320,
+							'maximum' => 1200,
+							'default' => 800,
+						),
+					),
+				),
+				'output_schema'       => array(
+					'type'                 => 'object',
+					'additionalProperties' => true,
+					'properties'           => array( 'success' => array( 'type' => 'boolean' ) ),
+				),
+				'meta'                => self::mcp_meta( true, false, true ),
+			)
+		);
+
+		wp_register_ability(
 			'divi5-woocommerce-mcp/divi-get-layout',
 			array(
 				'label'               => __( 'Inspect native Divi 5 layout', 'mcp-bridge-for-divi-woocommerce' ),
@@ -297,6 +337,21 @@ final class Abilities {
 			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
 		}
 		return PhpWireframePreview::render_mcp(
+			(int) $input['post_id'],
+			(int) ( $input['width'] ?? 390 ),
+			(int) ( $input['height'] ?? 800 )
+		);
+	}
+
+	/**
+	 * @param array<string,mixed> $input Schema-validated layout hint request.
+	 * @return array<string,mixed>
+	 */
+	public static function layout_approximation( array $input ): array {
+		if ( ! self::can_edit_post( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+		return PhpWireframePreview::render_layout_mcp(
 			(int) $input['post_id'],
 			(int) ( $input['width'] ?? 390 ),
 			(int) ( $input['height'] ?? 800 )
