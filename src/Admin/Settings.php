@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace CodeLearner\Divi5WooCommerceMCP\Admin;
 
 use CodeLearner\Divi5WooCommerceMCP\Version;
+use CodeLearner\Divi5WooCommerceMCP\Divi\ScreenshotRenderer;
 use CodeLearner\Divi5WooCommerceMCP\Telemetry\Telemetry;
 
 final class Settings {
@@ -243,7 +244,27 @@ final class Settings {
 				?>
 			</form>
 			<?php self::render_telemetry_diagnostics(); ?>
+			<?php self::render_screenshot_diagnostics(); ?>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Show whether a real pixel renderer is actually installed, without
+	 * displaying credentials or treating server-side HTML as a screenshot.
+	 */
+	public static function render_screenshot_diagnostics(): void {
+		$capability = ScreenshotRenderer::capability();
+		$status     = isset( $capability['status'] ) ? (string) $capability['status'] : 'unavailable';
+		$engine     = isset( $capability['render_engine'] ) && is_string( $capability['render_engine'] ) ? $capability['render_engine'] : '';
+		?>
+		<hr />
+		<h2><?php esc_html_e( 'Preview screenshots', 'mcp-bridge-for-divi-woocommerce' ); ?></h2>
+		<p><strong><?php echo esc_html( 'supported' === $status ? __( 'Renderer configured', 'mcp-bridge-for-divi-woocommerce' ) : __( 'Renderer not configured', 'mcp-bridge-for-divi-woocommerce' ) ); ?></strong></p>
+		<?php if ( '' !== $engine ) : ?>
+			<p><?php echo esc_html( sprintf( /* translators: %s is the renderer identifier. */ __( 'Backend: %s', 'mcp-bridge-for-divi-woocommerce' ), $engine ) ); ?></p>
+		<?php endif; ?>
+		<p><?php esc_html_e( 'The optional Cloudflare Browser Rendering backend requires server-side account ID and API token constants in wp-config.php. When enabled, draft preview URLs and page content are sent to Cloudflare for visual rendering. No keys are shown here.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 		<?php
 	}
 
