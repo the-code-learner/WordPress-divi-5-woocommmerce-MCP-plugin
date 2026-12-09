@@ -237,7 +237,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 				'message' => 'The hosting kernel blocked Chromium sandbox or user namespaces. Screenshot capture remains disabled; no unsafe sandbox bypass was attempted.',
 			);
 		}
-		if ( false !== strpos( $error, 'seccomp' ) && ( false !== strpos( $error, 'denied' ) || false !== strpos( $error, 'blocked' ) || false !== strpos( $error, 'operation not permitted' ) )
+		if ( ( false !== strpos( $error, 'seccomp' ) && ( false !== strpos( $error, 'denied' ) || false !== strpos( $error, 'blocked' ) || false !== strpos( $error, 'operation not permitted' ) ) )
 			|| false !== strpos( $error, 'bad system call' )
 			|| false !== strpos( $error, 'sigsys' ) ) {
 			return array(
@@ -290,7 +290,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 				'message' => 'The hosting account blocked Chromium from creating the processes or threads needed to render.',
 			);
 		}
-		if ( false !== strpos( $error, 'check failed:' ) || false !== strpos( $error, 'fatal:') ) {
+		if ( false !== strpos( $error, 'check failed:' ) || false !== strpos( $error, 'fatal:' ) ) {
 			return array(
 				'code'    => 'local_browser_assertion_failed',
 				'message' => 'The local Chromium program reported a fatal internal assertion before producing an image.',
