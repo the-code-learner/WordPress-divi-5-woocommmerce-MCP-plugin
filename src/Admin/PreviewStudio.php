@@ -126,8 +126,8 @@ final class PreviewStudio {
 				'post_type'        => array( 'page', 'post', 'product' ),
 				'post_status'      => array( 'draft', 'pending' ),
 				'posts_per_page'   => 50,
-				'orderby'         => 'modified',
-				'order'           => 'DESC',
+				'orderby'          => 'modified',
+				'order'            => 'DESC',
 				'suppress_filters' => false,
 			)
 		);
@@ -141,15 +141,15 @@ final class PreviewStudio {
 		);
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only post selection, never a mutation.
-		$post_id          = isset( $_GET['post_id'] ) ? absint( wp_unslash( $_GET['post_id'] ) ) : 0;
-		$post             = $post_id > 0 ? get_post( $post_id ) : ( isset( $recent[0] ) ? $recent[0] : null );
-		$authorized       = is_object( $post ) && current_user_can( 'edit_post', $post->ID );
-		$preview_url      = '';
+		$post_id     = isset( $_GET['post_id'] ) ? absint( wp_unslash( $_GET['post_id'] ) ) : 0;
+		$post        = $post_id > 0 ? get_post( $post_id ) : ( isset( $recent[0] ) ? $recent[0] : null );
+		$authorized  = is_object( $post ) && current_user_can( 'edit_post', $post->ID );
+		$preview_url = '';
 		if ( $authorized ) {
 			$candidate = get_preview_post_link( $post );
 			$preview_url = is_string( $candidate ) && self::is_same_origin_preview( $candidate, home_url( '/' ) ) ? $candidate : '';
 		}
-		$engine              = ScreenshotRenderer::capability();
+		$engine               = ScreenshotRenderer::capability();
 		$screenshot_available = 'supported' === ( $engine['status'] ?? '' );
 		?>
 		<div class="wrap mcp-preview-studio">
