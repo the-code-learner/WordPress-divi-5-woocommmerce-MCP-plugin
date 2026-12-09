@@ -91,9 +91,9 @@ final class LocalBrowserProbe {
 			// A fixed, local document with no remote assets or JS. This tests
 			// the same production sandbox as page capture, without contacting
 			// the website or requiring a signed WordPress draft preview.
-			$png  = $dir . '/probe.png';
-			$url  = 'data:text/html,%3Chtml%3E%3Cbody%3E%3Ch1%3EMCP%20local%20raster%20probe%3C%2Fh1%3E%3C%2Fbody%3E%3C%2Fhtml%3E';
-			$argv = array(
+			$png    = $dir . '/probe.png';
+			$url    = 'data:text/html,%3Chtml%3E%3Cbody%3E%3Ch1%3EMCP%20local%20raster%20probe%3C%2Fh1%3E%3C%2Fbody%3E%3C%2Fhtml%3E';
+			$argv   = array(
 				$binary,
 				'--headless',
 				'--disable-gpu',
