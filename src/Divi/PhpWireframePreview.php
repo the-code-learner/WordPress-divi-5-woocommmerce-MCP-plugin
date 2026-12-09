@@ -55,6 +55,47 @@ final class PhpWireframePreview {
 	}
 
 	/**
+	 * Return JSON-safe wireframe content to the generic MCP execute-ability.
+	 *
+	 * Unlike the direct MCP tool dispatcher (which recognizes raw image
+	 * blocks), mcp-adapter/execute-ability wraps responses in {data: ...}.
+	 * Binary PNG in that nested JSON value is invalid UTF-8. Only the generic
+	 * Ability path uses base64; Preview Studio serves the raw PNG from render().
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function render_mcp( int $post_id, int $width = 390, int $height = 800 ): array {
+		return self::as_json_transport( self::render( $post_id, $width, $height ) );
+	}
+
+	/**
+	 * Encode an already generated PNG for the wrapped JSON transport.
+	 *
+	 * @param array<string,mixed> $result PNG image result or safe failure.
+	 * @return array<string,mixed>
+	 */
+	public static function as_json_transport( array $result ): array {
+		if ( true !== ( $result['success'] ?? false )
+			|| ! isset( $result['results'] )
+			|| ! is_string( $result['results'] )
+		) {
+			return $result;
+		}
+		$png = $result['results'];
+		unset( $result['results'] );
+
+		// Avoid generic MCP adapter's raw-image type detection. This is
+		// explicitly a structural diagram, not a browser screenshot.
+		$result['type']                    = 'structural-wireframe';
+		$result['encoding']                = 'base64';
+		$result['image_base64']            = base64_encode( $png ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Required encoding for binary PNG in MCP JSON transport.
+		$result['image_byte_size']         = strlen( $png );
+		$result['_meta']['encoding']       = 'base64';
+		$result['_meta']['image_byte_size'] = strlen( $png );
+		return $result;
+	}
+
+	/**
 	 * Build a deliberately schematic viewport image from bounded native blocks.
 	 * No DOM/CSS interpretation, external assets, or shell calls occur here.
 	 *
