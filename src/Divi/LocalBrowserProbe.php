@@ -93,7 +93,10 @@ final class LocalBrowserProbe {
 				);
 				$loader_elf = $loader_version['success']
 					? LocalBrowserEngine::run_probe_process( array( $loader, '--verify', $binary ), $dir, $env, 5, 'loader-elf' )
-					: array( 'success' => false, 'error_code' => 'probe_not_run' );
+					: array(
+						'success'    => false,
+						'error_code' => 'probe_not_run',
+					);
 				$direct_loader = $loader_version['success']
 					? LocalBrowserEngine::run_probe_process(
 						array( $loader, '--library-path', $libdir, $binary, '--version' ),
@@ -102,7 +105,10 @@ final class LocalBrowserProbe {
 						8,
 						'direct-loader'
 					)
-					: array( 'success' => false, 'error_code' => 'probe_not_run' );
+					: array(
+						'success'    => false,
+						'error_code' => 'probe_not_run',
+					);
 				$scope = ! $loader_version['success'] ? 'private_loader_startup_failed'
 					: ( $direct_loader['success'] ? 'kernel_interpreter_launch_differs'
 						: ( ! $loader_elf['success'] ? 'elf_verification_failed' : 'chromium_startup_failed_with_private_loader' ) );
