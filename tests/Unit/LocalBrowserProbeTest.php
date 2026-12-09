@@ -20,6 +20,40 @@ final class LocalBrowserProbeTest extends TestCase {
 		self::assertSame( 0, $probe->getNumberOfParameters() );
 	}
 
+	public function test_privacy_safe_stage_response_never_discloses_stderr_or_paths(): void {
+		$formatter = new \\ReflectionMethod( LocalBrowserProbe::class, 'public_result' );
+		$formatter->setAccessible( true );
+		$failure = $formatter->invoke(
+			null,
+			array(
+				'success'        => false,
+				'error_code'     => 'local_browser_sigtrap',
+				'stderr_present' => true,
+				'private_stderr' => 'https://example.test/?secret=never-expose /home/private/wp-config.php',
+			)
+		);
+		self::assertSame(
+			array(
+				'status'         => 'failed',
+				'error_code'     => 'local_browser_sigtrap',
+				'stderr_present' => true,
+			),
+			$failure
+		);
+		self::assertArrayNotHasKey( 'private_stderr', $failure );
+		self::assertArrayNotHasKey( 'url', $failure );
+		self::assertArrayNotHasKey( 'path', $failure );
+
+		$skipped = $formatter->invoke(
+			null,
+			array(
+				'success'    => false,
+				'error_code' => 'probe_not_run',
+			)
+		);
+		self::assertSame( 'not_run', $skipped['status'] );
+	}
+
 	public function test_probe_reports_missing_browser_without_exposing_private_details(): void {
 		$result = LocalBrowserProbe::run();
 		// In the unit-test checkout there is no binary release asset yet.
