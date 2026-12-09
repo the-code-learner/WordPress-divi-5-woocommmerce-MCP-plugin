@@ -98,7 +98,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 	 */
 	private function runtime_environment( string $scratch_dir ): ?array {
 		$library_dir = dirname( $this->binary ) . '/runtime-libs';
-		if ( $this->binary !== self::bundled_binary_path()
+		if ( self::bundled_binary_path() !== $this->binary
 			|| ! is_dir( $library_dir )
 			|| is_link( $library_dir )
 			|| ! is_file( $library_dir . '/manifest.json' )
