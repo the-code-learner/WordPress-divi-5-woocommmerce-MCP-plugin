@@ -31,7 +31,7 @@ final class CloudflareScreenshotEngine implements ScreenshotEngineInterface {
 	 * @param callable|null $transport  Injectable HTTP client for isolated tests.
 	 */
 	public function __construct( ?string $account_id = null, ?string $api_token = null, ?callable $transport = null ) {
-		$saved           = null === $account_id || null === $api_token ? BrowserSettings::credentials() : null;
+		$saved            = null === $account_id || null === $api_token ? BrowserSettings::credentials() : null;
 		$this->account_id = null !== $account_id ? $account_id : ( defined( 'DIVI5_WC_MCP_CF_ACCOUNT_ID' ) ? (string) constant( 'DIVI5_WC_MCP_CF_ACCOUNT_ID' ) : ( $saved['account_id'] ?? '' ) );
 		$this->api_token  = null !== $api_token ? $api_token : ( defined( 'DIVI5_WC_MCP_CF_API_TOKEN' ) ? (string) constant( 'DIVI5_WC_MCP_CF_API_TOKEN' ) : ( $saved['api_token'] ?? '' ) );
 		$this->transport  = $transport ?? static function ( string $url, array $args ) {
