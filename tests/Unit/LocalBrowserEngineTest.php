@@ -118,6 +118,60 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			}
 		}
 
+		public function test_local_process_signals_are_classified_with_no_private_data_leaks(): void {
+			$expected = array(
+				4  => 'local_browser_sigill',
+				5  => 'local_browser_sigtrap',
+				6  => 'local_browser_sigabrt',
+				7  => 'local_browser_sigbus',
+				9  => 'local_browser_sigkill',
+				11 => 'local_browser_sigsegv',
+				31 => 'local_seccomp_blocked',
+				15 => 'local_browser_signaled',
+			);
+			foreach ( $expected as $signal => $code ) {
+				$output = LocalBrowserEngine::classify_startup_failure(
+					'signed preview https://example.test/?_divi_mcp_ss_sig=secret /home/private/wp-config.php',
+					-1,
+					$signal
+				);
+				self::assertSame( $code, $output['code'], 'signal ' . $signal );
+				self::assertStringNotContainsString( 'secret', $output['message'] );
+				self::assertStringNotContainsString( '/home/private/', $output['message'] );
+			}
+			self::assertSame( 'local_browser_sigtrap', LocalBrowserEngine::classify_startup_failure( '', 133 )['code'] );
+			self::assertSame( 'local_seccomp_blocked', LocalBrowserEngine::classify_startup_failure( '', 159 )['code'] );
+			self::assertSame( 'local_browser_failed', LocalBrowserEngine::classify_startup_failure( '', 200, 999 )['code'] );
+		}
+
+		public function test_unrecognized_stderr_reports_only_presence_and_safe_exit_code(): void {
+			$sensitive = 'Some unknown failure: https://example.test/?_divi_mcp_ss_sig=top-secret /private/wp-config.php';
+			$with_data = LocalBrowserEngine::classify_startup_failure( $sensitive, 127 );
+			self::assertSame( 'local_browser_failed', $with_data['code'] );
+			self::assertStringContainsString( 'exit status 127', $with_data['message'] );
+			self::assertStringContainsString( 'stderr: present', $with_data['message'] );
+			self::assertStringNotContainsString( 'top-secret', $with_data['message'] );
+			self::assertStringNotContainsString( '/private/', $with_data['message'] );
+
+			$empty = LocalBrowserEngine::classify_startup_failure( "\n", null );
+			self::assertSame( 'local_browser_failed', $empty['code'] );
+			self::assertStringContainsString( 'stderr: empty', $empty['message'] );
+			self::assertStringContainsString( 'exit status unavailable', $empty['message'] );
+		}
+
+		public function test_specific_linux_errors_override_unknown_exit_status(): void {
+			$cases = array(
+				array( 'Invalid file descriptor to ICU data received', 'local_icu_initialization_failed' ),
+				array( 'BAD SYSTEM CALL', 'local_seccomp_blocked' ),
+				array( 'seccomp denied access', 'local_seccomp_blocked' ),
+				array( 'Running as root without --no-sandbox is not supported.', 'local_sandbox_blocked' ),
+				array( 'FATAL:base/threading error check failed:', 'local_browser_assertion_failed' ),
+			);
+			foreach ( $cases as $case ) {
+				self::assertSame( $case[1], LocalBrowserEngine::classify_startup_failure( $case[0], -1 )['code'] );
+			}
+		}
+
 		public function test_safe_loader_soname_is_extracted_without_any_signed_preview_data(): void {
 			$message = LocalBrowserEngine::missing_library_message(
 				'/home/private/chrome-headless-shell: error while loading shared libraries: libnss3.so: cannot open shared object file: No such file or directory'
