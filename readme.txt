@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.8
+Stable tag: 1.4.0-beta.9
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -18,7 +18,7 @@ On the development branch after v1.3.0, delegated access permissions are re-eval
 
 Version 1.4.0-beta.2 adds bounded, pseudonymous telemetry events for plugin, WordPress, Divi and WooCommerce version changes, plugin lifecycle/crashes and coarse grouped MCP successes/failures. The existing weekly heartbeat now tracks HTTP acknowledgment and bounded retries. Settings > MCP Bridge shows last confirmed heartbeat, pending events, delivery status and an admin-only test. Usage telemetry opt-out purges queued usage events. No customer/user/site content or credentials are intentionally sent by the new event path. Requires a separate Cloudflare Worker before releasing the beta; see docs/telemetry-events-beta.md.
 
-Version 1.4.0-beta.4 automatically restores the local Chromium executable bit during the first MCP screenshot request after WordPress updates and adds explicit local-browser diagnostics to get-status, without exposing file paths or leaving the WordPress server. This is a corrective beta following a render_engine_unavailable result on Hostinger after beta.3 installation via update-self. The browser remains entirely on-host; if PHP disables local process creation the plugin cannot bypass that restriction.
+Version 1.4.0-beta.9 adds an explicit administrator-only local Chromium diagnostic Ability that tests the actual installed binary's --version startup and a fixed inert PNG screenshot on the WordPress host. It differentiates loader/launch failures from sandbox/raster failures without exposing signed preview URLs, temporary files, or Chromium logs and does not disable sandbox. The existing GitHub updater remains unchanged. This beta is unverified until real Hostinger draft screenshots pass.\n\nVersion 1.4.0-beta.4 automatically restores the local Chromium executable bit during the first MCP screenshot request after WordPress updates and adds explicit local-browser diagnostics to get-status, without exposing file paths or leaving the WordPress server. This is a corrective beta following a render_engine_unavailable result on Hostinger after beta.3 installation via update-self. The browser remains entirely on-host; if PHP disables local process creation the plugin cannot bypass that restriction.
 
 Version 1.4.0-beta.3 bundles a real local Chromium headless shell inside the official WordPress plugin release ZIP and uses PHP to render screenshots on the SAME hosting server. There are no external browser services, credentials or user-screen-capture fallbacks. If the hosting account forbids process execution or the browser sandbox, capture remains honestly unavailable. Current local implementation supports fixed viewport PNG. Release QA randomly recreates Awwwards designs using only native Divi 5 modules. See docs/local-browser-and-release-qa.md.
 
