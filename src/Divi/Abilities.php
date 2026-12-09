@@ -31,12 +31,12 @@ final class Abilities {
 					'type'                 => 'object',
 					'additionalProperties' => false,
 				),
-				'output_schema' => array(
+				'output_schema'       => array(
 					'type'                 => 'object',
 					'additionalProperties' => true,
 					'properties'           => array( 'success' => array( 'type' => 'boolean' ) ),
 				),
-				'meta' => self::mcp_meta( true, false, false ),
+				'meta'                => self::mcp_meta( true, false, false ),
 			)
 		);
 
@@ -57,13 +57,13 @@ final class Abilities {
 							'type'    => 'integer',
 							'minimum' => 1,
 						),
-						'width' => array(
+						'width'   => array(
 							'type'    => 'integer',
 							'minimum' => 240,
 							'maximum' => 1600,
 							'default' => 390,
 						),
-						'height' => array(
+						'height'  => array(
 							'type'    => 'integer',
 							'minimum' => 320,
 							'maximum' => 1200,
@@ -71,14 +71,14 @@ final class Abilities {
 						),
 					),
 				),
-				'output_schema' => array(
+				'output_schema'       => array(
 					'type'                 => 'object',
 					'additionalProperties' => true,
 					'properties'           => array(
 						'success' => array( 'type' => 'boolean' ),
 					),
 				),
-				'meta' => self::mcp_meta( true, false, true ),
+				'meta'                => self::mcp_meta( true, false, true ),
 			)
 		);
 
@@ -113,7 +113,7 @@ final class Abilities {
 							'type'    => 'integer',
 							'minimum' => 1,
 						),
-						'layout' => array(
+						'layout'  => array(
 							'type'     => 'array',
 							'minItems' => 1,
 							'items'    => array(
@@ -125,13 +125,13 @@ final class Abilities {
 									'label'      => array( 'type' => 'string' ),
 									'content'    => array( 'type' => 'string' ),
 									'attributes' => array(
-										'type'                 => 'object',
+										'type' => 'object',
 										'additionalProperties' => true,
 									),
-									'children' => array(
+									'children'   => array(
 										'type'  => 'array',
 										'items' => array(
-											'type'                 => 'object',
+											'type' => 'object',
 											'additionalProperties' => true,
 										),
 									),
@@ -140,8 +140,8 @@ final class Abilities {
 						),
 					),
 				),
-				'output_schema' => self::layout_output_schema(),
-				'meta'          => self::mcp_meta( false, true, false ),
+				'output_schema'       => self::layout_output_schema(),
+				'meta'                => self::mcp_meta( false, true, false ),
 			)
 		);
 
@@ -158,11 +158,11 @@ final class Abilities {
 					'required'             => array( 'post_id', 'path', 'attributes' ),
 					'additionalProperties' => false,
 					'properties'           => array(
-						'post_id' => array(
+						'post_id'    => array(
 							'type'    => 'integer',
 							'minimum' => 1,
 						),
-						'path' => array(
+						'path'       => array(
 							'type'    => 'string',
 							'pattern' => '^\\d+(?:\\.\\d+)*$',
 						),
@@ -173,8 +173,8 @@ final class Abilities {
 						),
 					),
 				),
-				'output_schema' => self::layout_output_schema(),
-				'meta'          => self::mcp_meta( false, true, false ),
+				'output_schema'       => self::layout_output_schema(),
+				'meta'                => self::mcp_meta( false, true, false ),
 			)
 		);
 
@@ -210,8 +210,8 @@ final class Abilities {
 						),
 					),
 				),
-				'output_schema' => self::module_registry_output_schema(),
-				'meta'          => self::mcp_meta( true, false, true ),
+				'output_schema'       => self::module_registry_output_schema(),
+				'meta'                => self::mcp_meta( true, false, true ),
 			)
 		);
 
@@ -231,13 +231,13 @@ final class Abilities {
 
 		foreach (
 			array(
-				'divi-delete-module' => array(
+				'divi-delete-module'    => array(
 					__( 'Delete native Divi 5 module', 'mcp-bridge-for-divi-woocommerce' ),
 					__( 'Deletes one native Divi 5 module identified by a real inspection path. The root placeholder and the last usable native layout cannot be removed.', 'mcp-bridge-for-divi-woocommerce' ),
 					'delete_module',
 					false,
 				),
-				'divi-move-module' => array(
+				'divi-move-module'      => array(
 					__( 'Move native Divi 5 module', 'mcp-bridge-for-divi-woocommerce' ),
 					__( 'Moves or reorders one native Divi 5 module to a validated parent path and final child index.', 'mcp-bridge-for-divi-woocommerce' ),
 					'move_module',
@@ -486,7 +486,7 @@ final class Abilities {
 					'type'    => 'integer',
 					'minimum' => 1,
 				),
-				'path' => self::path_schema(),
+				'path'    => self::path_schema(),
 			),
 		);
 	}
@@ -500,7 +500,7 @@ final class Abilities {
 			'required'             => array( 'post_id', 'path', 'parent_path', 'index' ),
 			'additionalProperties' => false,
 			'properties'           => array(
-				'post_id' => array(
+				'post_id'     => array(
 					'type'    => 'integer',
 					'minimum' => 1,
 				),
@@ -523,7 +523,7 @@ final class Abilities {
 			'required'             => array( 'post_id', 'parent_path', 'index', 'module' ),
 			'additionalProperties' => false,
 			'properties'           => array(
-				'post_id' => array(
+				'post_id'     => array(
 					'type'    => 'integer',
 					'minimum' => 1,
 				),
@@ -532,12 +532,12 @@ final class Abilities {
 					'type'    => 'integer',
 					'minimum' => 0,
 				),
-				'module' => array(
+				'module'      => array(
 					'type'                 => 'object',
 					'required'             => array( 'type' ),
 					'additionalProperties' => false,
 					'properties'           => array(
-						'type' => array(
+						'type'       => array(
 							'type' => 'string',
 							'enum' => array( 'section', 'row', 'column', 'text', 'button', 'image', 'code', 'divider' ),
 						),
@@ -547,7 +547,7 @@ final class Abilities {
 							'type'                 => 'object',
 							'additionalProperties' => true,
 						),
-						'children' => array(
+						'children'   => array(
 							'type'  => 'array',
 							'items' => array(
 								'type'                 => 'object',
@@ -579,9 +579,9 @@ final class Abilities {
 			'required'             => array( 'success', 'error_code', 'error_message' ),
 			'additionalProperties' => true,
 			'properties'           => array(
-				'success'      => array( 'type' => 'boolean' ),
-				'module_count' => array( 'type' => 'integer' ),
-				'modules'      => array(
+				'success'       => array( 'type' => 'boolean' ),
+				'module_count'  => array( 'type' => 'integer' ),
+				'modules'       => array(
 					'type'  => 'array',
 					'items' => array(
 						'type'                 => 'object',
@@ -617,15 +617,15 @@ final class Abilities {
 						'additionalProperties' => true,
 					),
 				),
-				'revision_id'   => array( 'type' => array( 'integer', 'null' ) ),
-				'write_method'  => array( 'type' => 'string' ),
-				'operation'     => array( 'type' => 'string' ),
-				'source_path'   => array( 'type' => 'string' ),
-				'parent_path'   => array( 'type' => 'string' ),
-				'updated_path'  => array( 'type' => 'string' ),
-				'updated_block' => array( 'type' => 'string' ),
-				'error_code'    => array( 'type' => array( 'string', 'null' ) ),
-				'error_message' => array( 'type' => array( 'string', 'null' ) ),
+				'revision_id'        => array( 'type' => array( 'integer', 'null' ) ),
+				'write_method'       => array( 'type' => 'string' ),
+				'operation'          => array( 'type' => 'string' ),
+				'source_path'        => array( 'type' => 'string' ),
+				'parent_path'        => array( 'type' => 'string' ),
+				'updated_path'       => array( 'type' => 'string' ),
+				'updated_block'      => array( 'type' => 'string' ),
+				'error_code'         => array( 'type' => array( 'string', 'null' ) ),
+				'error_message'      => array( 'type' => array( 'string', 'null' ) ),
 			),
 		);
 	}
@@ -641,7 +641,7 @@ final class Abilities {
 				'public' => true,
 				'type'   => 'tool',
 			),
-			'annotations' => array(
+			'annotations'  => array(
 				'readonly'    => $is_readonly,
 				'destructive' => $destructive,
 				'idempotent'  => $idempotent,
