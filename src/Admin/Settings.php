@@ -235,6 +235,7 @@ final class Settings {
 		<div class="wrap">
 			<h1><?php esc_html_e( 'MCP Bridge', 'mcp-bridge-for-divi-woocommerce' ); ?></h1>
 			<?php self::render_installed_version(); ?>
+			<p><a class="button button-secondary" href="<?php echo esc_url( PreviewStudio::url() ); ?>"><?php esc_html_e( 'Open browser preview studio', 'mcp-bridge-for-divi-woocommerce' ); ?></a></p>
 			<p><a href="<?php echo esc_url( AccessSettings::url() ); ?>"><?php esc_html_e( 'Manage my MCP permissions', 'mcp-bridge-for-divi-woocommerce' ); ?></a></p>
 			<form action="options.php" method="post">
 				<?php
@@ -261,6 +262,7 @@ final class Settings {
 		<hr />
 		<h2><?php esc_html_e( 'Preview screenshots', 'mcp-bridge-for-divi-woocommerce' ); ?></h2>
 		<p><strong><?php echo esc_html( 'supported' === $status ? __( 'Renderer configured', 'mcp-bridge-for-divi-woocommerce' ) : __( 'Renderer not configured', 'mcp-bridge-for-divi-woocommerce' ) ); ?></strong></p>
+		<p><a href="<?php echo esc_url( PreviewStudio::url() ); ?>"><?php esc_html_e( 'Preview Divi drafts in your browser (works without Cloudflare)', 'mcp-bridge-for-divi-woocommerce' ); ?></a></p>
 		<?php if ( '' !== $engine ) : ?>
 			<p><?php echo esc_html( sprintf( /* translators: %s is the renderer identifier. */ __( 'Backend: %s', 'mcp-bridge-for-divi-woocommerce' ), $engine ) ); ?></p>
 		<?php endif; ?>
