@@ -62,6 +62,22 @@ mcp_ci_assert(LayoutManager::is_native_authoring_available(), 'Divi native autho
 mcp_ci_assert(class_exists('CodeLearner\\Divi5WooCommerceMCP\\Admin\\PreviewStudio'), 'WordPress live browser preview studio class missing');
 mcp_ci_assert(count(\CodeLearner\Divi5WooCommerceMCP\Admin\PreviewStudio::viewports()) === 3, 'Live preview must expose desktop/tablet/mobile presets');
 
+// WordPress admin configures the remote Chromium integration inside the
+// plugin, not by manually editing wp-config.php. Never contact Cloudflare in CI.
+$browser_token = str_repeat('T', 40);
+$encrypted_token = \CodeLearner\Divi5WooCommerceMCP\Admin\BrowserSettings::encrypt($browser_token);
+mcp_ci_assert(is_string($encrypted_token) && false === strpos($encrypted_token, $browser_token), 'Cloudflare browser credentials not encrypted');
+update_option(\CodeLearner\Divi5WooCommerceMCP\Admin\BrowserSettings::OPTION_CREDENTIALS, array(
+    'account_id' => str_repeat('a', 32),
+    'encrypted_token' => $encrypted_token,
+), false);
+$browser_credentials = \CodeLearner\Divi5WooCommerceMCP\Admin\BrowserSettings::credentials();
+mcp_ci_assert(is_array($browser_credentials) && $browser_credentials['api_token'] === $browser_token, 'Cannot decrypt configured remote browser credentials');
+mcp_ci_assert((new \CodeLearner\Divi5WooCommerceMCP\Divi\CloudflareScreenshotEngine())->is_available(), 'Remote renderer is not detected after dashboard setup');
+delete_option(\CodeLearner\Divi5WooCommerceMCP\Admin\BrowserSettings::OPTION_CREDENTIALS);
+mcp_ci_assert(null === \CodeLearner\Divi5WooCommerceMCP\Admin\BrowserSettings::credentials(), 'Disconnect must revoke stored browser credentials');
+echo 'PASS Guided remote-browser dashboard settings: encrypted credential, detection, disconnect' . PHP_EOL;
+
 $catalog = RuntimeModuleRegistry::catalog();
 mcp_ci_assert(!empty($catalog['success']), 'Runtime catalog discovery failed');
 $names = array_column((array) ($catalog['modules'] ?? array()), 'name');
