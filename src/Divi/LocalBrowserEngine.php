@@ -229,7 +229,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			|| false !== strpos( $error, 'failed to enter new namespace' )
 			|| false !== strpos( $error, 'namespace sandbox' )
 			|| false !== strpos( $error, 'sandbox_linux.cc' )
-			|| false !== strpos( $error, 'running as root without --' . 'no-sandbox' )
+			|| ( false !== strpos( $error, 'running as root without' ) && false !== strpos( $error, 'sandbox' ) )
 			|| ( false !== strpos( $error, 'operation not permitted' ) && ( false !== strpos( $error, 'namespace' ) || false !== strpos( $error, 'sandbox' ) || false !== strpos( $error, 'zygote' ) ) )
 		) {
 			return array(
