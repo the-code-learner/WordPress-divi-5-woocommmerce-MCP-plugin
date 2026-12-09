@@ -1,5 +1,14 @@
 # GitHub release channels, MCP self-update and site identity
 
+## 1.4.0-beta.90 — semantic updater recovery for two-digit beta versions
+
+Observed: GitHub's releases listing placed `v1.4.0-beta.10` **after `v1.4.0-beta.2`**, even though beta.10 was published later. The previous PUC GitHub strategy selected the **first** matching release; installed beta.9 therefore returned `no_update_available` for beta.10 despite the valid GitHub Release and ZIP.
+
+Beta.90 is a transitional GitHub prerelease whose name is greater than beta.9 under the old lexical list ordering as well as under SemVer. It carries the beta.10 private ELF diagnostics and changes only the PUC release selection strategy to pick the highest **eligible** version using `version_compare()` across bounded official GitHub releases. The strategy constructs a PUC Reference pointing only to the official `mcp-bridge-for-divi-woocommerce.zip` asset; it does not fetch or install source branch archives or unverified URLs. Stable-only channel still rejects prereleases.
+
+The Hostinger beta.9 installation must update to beta.90 through `update-self(expected_version="1.4.0-beta.90")`, never manual installation. Subsequent versions will no longer rely on lexicographical API ordering. Beta.10 is a historical diagnostic candidate; the beta.90 release must be Hostinger-tested independently.
+
+
 From plugin v1.3.0, open **WordPress Admin > Settings > MCP Bridge > Updates**.
 
 **GitHub updates** remains enabled by default and can be disabled. The new
