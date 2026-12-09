@@ -12,6 +12,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Updates;
 use CodeLearner\Divi5WooCommerceMCP\Audit\Logger;
 use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
 use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
+use CodeLearner\Divi5WooCommerceMCP\Security\SiteIdentity;
 use CodeLearner\Divi5WooCommerceMCP\Version;
 
 final class SelfUpdater {
@@ -76,6 +77,15 @@ final class SelfUpdater {
 		$expected     = isset( $input['expected_version'] ) && is_string( $input['expected_version'] )
 			? trim( $input['expected_version'] )
 			: '';
+
+		// Optional for legacy update-self callers, mandatory for new
+		// cross-site-sensitive Abilities. Preserve the existing updater path.
+		if ( '' === SiteIdentity::id() ) {
+			return self::failure( $from_version, null, 'site_identity_unavailable', 'WordPress site identity could not be established.' );
+		}
+		if ( array_key_exists( 'expected_site_id', $input ) && ! SiteIdentity::matches( $input['expected_site_id'] ) ) {
+			return self::failure( $from_version, null, 'site_identity_mismatch', 'The expected WordPress site does not match the current installation.' );
+		}
 
 		if ( ! DelegatedPermissions::can( 'update_plugins' ) ) {
 			return self::failure( $from_version, null, 'forbidden', 'The current WordPress user cannot update plugins.' );
