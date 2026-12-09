@@ -87,11 +87,11 @@ final class PreviewStudio {
 			'mcp-preview-studio',
 			'McpPreviewStudio',
 			array(
-				'ajaxUrl'      => admin_url( 'admin-ajax.php' ),
-				'nonce'        => wp_create_nonce( self::NONCE_ACTION ),
-				'action'       => self::AJAX_NAME,
-				'workingLabel' => __( 'Generating real browser screenshot…', 'mcp-bridge-for-divi-woocommerce' ),
-				'failureLabel' => __( 'Screenshot unavailable', 'mcp-bridge-for-divi-woocommerce' ),
+				'ajaxUrl'       => admin_url( 'admin-ajax.php' ),
+				'nonce'         => wp_create_nonce( self::NONCE_ACTION ),
+				'action'        => self::AJAX_NAME,
+				'workingLabel'  => __( 'Generating real browser screenshot…', 'mcp-bridge-for-divi-woocommerce' ),
+				'failureLabel'  => __( 'Screenshot unavailable', 'mcp-bridge-for-divi-woocommerce' ),
 				'fallbackLabel' => __( 'Fallback PHP: structural diagram ONLY; not a visual screenshot or Divi CSS rendering.', 'mcp-bridge-for-divi-woocommerce' ),
 				'successLabel'  => __( 'Real browser screenshot', 'mcp-bridge-for-divi-woocommerce' ),
 			)
