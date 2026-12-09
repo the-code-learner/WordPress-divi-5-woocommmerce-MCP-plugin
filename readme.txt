@@ -127,6 +127,7 @@ The MCP `divi-screenshot` ability returns real image content to compatible MCP c
 == Changelog ==
 
 = 1.4.0-beta.3 =
+* Beta installation on Hostinger uses only the existing official GitHub update-self workflow; mandatory live QA follows installation, with beta marked unverified and stable promotion blocked until desktop/mobile real screenshots pass.
 * Connect a remote Chromium browser from Settings > MCP Bridge without SSH or wp-config edits. WordPress encrypts the Cloudflare API token with site salts, can test real PNG output, and can disconnect at any time.
 * Add Tools > MCP Preview Studio: real logged-in browser previews of editable draft Divi 5, WordPress and WooCommerce pages at desktop, tablet and mobile widths, without Cloudflare. Browser tab screen-sharing allows user-initiated local PNG download with no server upload; optional nonce-protected automatic screenshots use a configured remote browser backend.
 * Every Divi 5 page-creation acceptance now chooses a verified Awwwards winner at random and attempts a native-module-only visual recreation; code modules, custom HTML/CSS/JS and shortcode layouts are forbidden.
