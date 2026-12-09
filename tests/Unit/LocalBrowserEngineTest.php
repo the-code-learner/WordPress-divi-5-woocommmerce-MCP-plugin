@@ -100,6 +100,35 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			self::assertSame( 'image_format_not_supported', $jpeg['error_code'] );
 		}
 
+		public function test_classifies_local_browser_failures_without_raw_stderr_leaks(): void {
+			$cases = array(
+				array( '[ERROR:sandbox_linux.cc(377)] No usable sandbox!', 'local_sandbox_blocked' ),
+				array( 'Failed to move to new namespace: Operation not permitted', 'local_sandbox_blocked' ),
+				array( '/tmp/chrome: error while loading shared libraries: libnss3.so: cannot open shared object file', 'local_shared_library_missing' ),
+				array( '/lib/libc.so.6: version GLIBC_2.38 not found', 'local_libc_incompatible' ),
+				array( 'cannot execute binary file: Exec format error', 'local_binary_incompatible' ),
+				array( 'chrome-headless-shell: Permission denied', 'local_execution_denied' ),
+				array( 'chrome_crashpad_handler: --database is required', 'local_crashpad_failed' ),
+				array( 'pthread_create: Resource temporarily unavailable', 'local_process_limit' ),
+			);
+			foreach ( $cases as $case ) {
+				$output = LocalBrowserEngine::classify_startup_failure( $case[0] );
+				self::assertSame( $case[1], $output['code'], $case[0] );
+				self::assertStringNotContainsString( $case[0], $output['message'] );
+			}
+		}
+
+		public function test_diagnostics_redact_signed_preview_url_and_private_filesystem_path(): void {
+			$sensitive = 'https://example.test/?preview=true&_divi_mcp_ss_sig=private-token & /home/customer/wordpress/wp-config.php';
+			$output = LocalBrowserEngine::classify_startup_failure( 'Unexpected error ' . $sensitive, 127 );
+			self::assertSame( 'local_browser_failed', $output['code'] );
+			self::assertStringNotContainsString( '_divi_mcp_ss_sig', $output['message'] );
+			self::assertStringNotContainsString( '/home/customer/', $output['message'] );
+			self::assertStringContainsString( '127', $output['message'] );
+			$unknown = LocalBrowserEngine::classify_startup_failure( 'unknown', -1 );
+			self::assertStringNotContainsString( '-1', $unknown['message'] );
+		}
+
 		public function test_diagnostics_do_not_reveal_local_paths_or_credentials(): void {
 			$diagnostics = LocalBrowserEngine::diagnostics();
 			self::assertTrue( $diagnostics['local_only'] );
