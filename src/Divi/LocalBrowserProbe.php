@@ -52,12 +52,20 @@ final class LocalBrowserProbe {
 		try {
 			$suffix = bin2hex( random_bytes( 12 ) );
 		} catch ( \Throwable $throwable ) {
-			return array( 'success' => false, 'local_only' => true, 'error_code' => 'local_probe_temp_unavailable' );
+			return array(
+				'success' => false,
+				'local_only' => true,
+				'error_code' => 'local_probe_temp_unavailable',
+			);
 		}
 		$dir = rtrim( sys_get_temp_dir(), DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . 'mcp-chromium-probe-' . $suffix;
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Dedicated private scratch directory, no WordPress credentials or public files.
 		if ( ! @mkdir( $dir, 0700 ) ) {
-			return array( 'success' => false, 'local_only' => true, 'error_code' => 'local_probe_temp_unavailable' );
+			return array(
+				'success' => false,
+				'local_only' => true,
+				'error_code' => 'local_probe_temp_unavailable',
+			);
 		}
 
 		$env = array(
@@ -106,10 +114,10 @@ final class LocalBrowserProbe {
 			if ( $raster['success'] ) {
 				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads only the PNG header from an isolated local test file.
 				$header = is_file( $png ) ? @file_get_contents( $png, false, null, 0, 24 ) : false;
-				$dimensions = is_string( $header ) && strlen( $header ) === 24 && substr( $header, 0, 8 ) === "\x89PNG\r\n\x1a\n"
+				$dimensions = is_string( $header ) && 24 === strlen( $header ) && "\x89PNG\r\n\x1a\n" === substr( $header, 0, 8 )
 					? unpack( 'Nwidth/Nheight', substr( $header, 16, 8 ) )
 					: false;
-				if ( ! is_array( $dimensions ) || (int) $dimensions['width'] !== self::WIDTH || (int) $dimensions['height'] !== self::HEIGHT ) {
+				if ( ! is_array( $dimensions ) || self::WIDTH !== (int) $dimensions['width'] || self::HEIGHT !== (int) $dimensions['height'] ) {
 					$raster = array( 'success' => false, 'error_code' => 'local_probe_png_invalid' );
 				}
 			}
@@ -145,7 +153,10 @@ final class LocalBrowserProbe {
 			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- Runs only the fixed bundled executable with array argv; never a shell or requested URL.
 			$process = @proc_open( $argv, $descriptors, $pipes, $dir, $env, array( 'bypass_shell' => true ) );
 			if ( ! is_resource( $process ) ) {
-				return array( 'success' => false, 'error_code' => 'local_process_blocked' );
+				return array(
+					'success' => false,
+					'error_code' => 'local_process_blocked',
+				);
 			}
 			$start = microtime( true );
 			$exit_code = null;
@@ -168,17 +179,29 @@ final class LocalBrowserProbe {
 			proc_close( $process );
 			$process = false;
 			if ( $timed_out ) {
-				return array( 'success' => false, 'error_code' => 'local_probe_timeout' );
+				return array(
+					'success' => false,
+					'error_code' => 'local_probe_timeout',
+				);
 			}
 			if ( 0 === $exit_code ) {
-				return array( 'success' => true, 'error_code' => null );
+				return array(
+					'success' => true,
+					'error_code' => null,
+				);
 			}
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Private bounded stderr is only classified in memory, never disclosed or stored.
 			$private_stderr = is_file( $stderr ) ? @file_get_contents( $stderr, false, null, 0, 8192 ) : '';
 			$failure = LocalBrowserEngine::classify_startup_failure( is_string( $private_stderr ) ? $private_stderr : '', $exit_code, $signal );
-			return array( 'success' => false, 'error_code' => $failure['code'] );
+			return array(
+				'success' => false,
+				'error_code' => $failure['code'],
+			);
 		} catch ( \Throwable $throwable ) {
-			return array( 'success' => false, 'error_code' => 'local_probe_failed' );
+			return array(
+				'success' => false,
+				'error_code' => 'local_probe_failed',
+			);
 		} finally {
 			if ( is_resource( $process ) ) {
 				proc_terminate( $process );
