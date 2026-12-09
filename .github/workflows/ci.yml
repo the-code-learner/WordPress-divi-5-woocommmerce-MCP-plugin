@@ -84,6 +84,9 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Verify native browser preview script syntax
+        run: node --check assets/preview-studio.js
+
       - name: Test Cloudflare event collector (no Cloudflare credentials)
         run: node --test cloudflare/telemetry-events/worker.test.mjs
 
@@ -102,6 +105,9 @@ jobs:
           test ! -e build/mcp-bridge-for-divi-woocommerce/languages/.gitkeep
           test -e build/mcp-bridge-for-divi-woocommerce/vendor
           test -e build/mcp-bridge-for-divi-woocommerce/divi-5-woocommerce-mcp.php
+          test -e build/mcp-bridge-for-divi-woocommerce/assets/preview-studio.js
+          test -e build/mcp-bridge-for-divi-woocommerce/assets/preview-studio.css
+          test -e build/mcp-bridge-for-divi-woocommerce/src/Admin/PreviewStudio.php
 
       - name: WordPress Plugin Check
         uses: wordpress/plugin-check-action@v1
