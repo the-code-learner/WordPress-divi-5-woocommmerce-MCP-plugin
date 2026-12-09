@@ -27,6 +27,8 @@ final class EventQueue {
 
 	private const MAX_BATCH = 5;
 
+	private const DAY_IN_SECONDS = 86400;
+
 	private const MAX_EVENT_AGE = 2592000;
 
 	private const MAX_ATTEMPTS = 7;
@@ -320,7 +322,7 @@ final class EventQueue {
 	}
 
 	public static function retry_seconds( int $attempt ): int {
-		return min( DAY_IN_SECONDS, 300 * ( 2 ** max( 0, min( 9, $attempt - 1 ) ) ) );
+		return min( self::DAY_IN_SECONDS, 300 * ( 2 ** max( 0, min( 9, $attempt - 1 ) ) ) );
 	}
 
 	private static function valid_version( string $candidate ): bool {
