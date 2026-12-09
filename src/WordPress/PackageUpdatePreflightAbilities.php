@@ -379,7 +379,7 @@ final class PackageUpdatePreflightAbilities {
 				'success'                       => true,
 				'site_id'                       => SiteIdentity::id(),
 				'kind'                          => $kind,
-				'resource_id'                  => $resource_id,
+				'resource_id'                   => $resource_id,
 				'installed_version'             => $installed,
 				'target_version'                => $target,
 				'cached_update_age_seconds'     => $age,
