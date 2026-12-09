@@ -39,40 +39,21 @@ composer install
 
 A source checkout is not the distributable package. Production builds are created by `scripts/build-zip.sh` after installing the locked production dependencies.
 
-## Beta 1.4.0 — installed version and per-user MCP permissions
+## Current beta capabilities and release status
 
-MCP Bridge **1.4.0-beta.1** adds an installed-version indicator on
-**Settings → MCP Bridge** and a **Tools → MCP permissions** dashboard
-page for every logged-in WordPress user. Users can choose to inherit
-their existing WordPress rights or remove any selected capabilities
-from the MCP Bridge connection. The WordPress account's live
-permissions remain the maximum; unchecked capabilities cannot be
-exercised by the plugin. These settings never grant user roles or
-permissions, and apply to all connected MCP clients authenticated as
-that WordPress user. The MCP `get-status` response now distinguishes
-the **installed beta number** from the **selected future update
-channel**. See [beta dashboard and permissions](docs/beta-dashboard-and-permission-ceiling.md).
+The latest published plugin prerelease is **1.4.0-beta.90**. It is not a stable version. The latest separately published stable plugin version is **1.3.0**. GitHub beta release labels are not proof that visual screenshot QA passed on every hosting environment.
 
-The build must be distributed and validated as a numbered GitHub
-prerelease before installation on the authorized Hostinger test site.
-The existing v1.3.0 already has the stable/latest-including-beta
-update-channel selector. No untested stable is permitted.
+- **Installed build and delegated permissions:** Settings → MCP Bridge identifies the actual installed version and numbered beta independently of the selected update channel. Tools → MCP permissions allows each logged-in WordPress user to inherit or further restrict their native WordPress capabilities for all MCP clients authenticated as that user. The plugin cannot grant new permissions; no separate per-client OAuth permission profile or per-action admin approval is required.
+- **Telemetry:** bounded, pseudonymous, opt-out-capable lifecycle and diagnostic events complement the acknowledged weekly heartbeat. Settings → MCP Bridge reports confirmation, pending events, delivery state and the administrator test. A separate Cloudflare Worker receives telemetry; **it never renders pages or captures screenshots**. See [telemetry design](docs/telemetry-events-beta.md).
+- **Local browser diagnostics:** official beta ZIPs bundle Chrome for Testing headless-shell plus a private runtime on the WordPress host. The administrator-only `divi-browser-diagnostics` ability probes local browser startup and the private ELF loader without sending pages to an external browser. On the Hostinger test site, beta.90 still reports `local_browser_sigtrap` before producing real screenshot pixels. The server-side Divi renderer works, but browser visual acceptance remains blocked. See [browser QA](docs/local-browser-and-release-qa.md).
 
-## 1.4.0-beta.2 — weekly + event-driven development telemetry
+### Complete chronological release history
 
-Adds privacy-bounded, opt-out-capable lifecycle and diagnostic telemetry
-without replacing the existing weekly heartbeat: plugin and supported
-component version transitions, crash signals, coarse aggregated MCP
-operation outcomes, and a WordPress dashboard with last acknowledged
-delivery, pending events, next heartbeat and manual test. Events
-are queued locally, HTTP-acknowledged, retried with bounded backoff,
-and received by a separately deployed Cloudflare Worker in D1.
+The [complete published release inventory](docs/release-history.md) lists **all 30 GitHub plugin releases**, in **reverse chronological order by actual UTC publication time** (newest first), including previously omitted `0.1.9`, `0.2.0`, `0.2.1`, and all `1.4.0-beta.1` through `beta.10` plus `beta.90`.
 
-The persistent random installation identifier is **pseudonymous**.
-No user, domain, IP, content, order or credential fields are stored by
-the new D1 event schema. Details, privacy controls, limits and backend
-deployment order: [Telemetry beta design](docs/telemetry-events-beta.md).
-This functionality is **not** a stable release.
+The December 2026 sequence is **beta.90 → beta.10 → beta.9 → beta.8 → beta.7 → beta.6 → beta.5 → beta.4 → beta.3 → beta.2 → beta.1**, newest first. GitHub's automatic release listing can place `beta.10` below `beta.2`, which is not the publication chronology. The plugin updater selects the highest *semantic version* independently of this historical display ordering.
+
+Full release-by-release technical notes are in [CHANGELOG.md](CHANGELOG.md). The `ci-divi-5.20.1` asset is an external Divi CI fixture and is not one of the 30 plugin versions. Versions 0.1.0–0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## MCP endpoint and OAuth
 
@@ -94,7 +75,7 @@ WordPress usernames, Application Passwords, bearer tokens, refresh tokens, autho
 - `divi5-woocommerce-mcp/get-update-status`
 - `divi5-woocommerce-mcp/update-self`
 
-The self-update path is restricted to this plugin and the stable GitHub release channel. `update-self` requires the WordPress `update_plugins` capability and an exact expected version.
+The self-update path is restricted to this plugin and its selected official GitHub release channel (stable-only by default, or latest including beta). `update-self` requires the live WordPress `update_plugins` capability, the user's MCP permission ceiling and an exact expected version. Since beta.90, candidate selection uses semantic version comparison rather than alphabetic tag order.
 
 ### Runtime and registry discovery
 
@@ -134,20 +115,15 @@ Writes are intentionally conservative:
 ### Real-pixel screenshot ability
 
 - `divi5-woocommerce-mcp/divi-screenshot`
+- `divi5-woocommerce-mcp/divi-browser-diagnostics` (administrator-only)
 
-Version 1.2.0 adds a read-only visual capture contract for real frontend pixels at arbitrary viewport widths from 240 through 4096 px.
+The `divi-screenshot` contract originated in 1.2.0 and requires actual browser-rendered frontend pixels, never reconstructed pixels from `do_blocks()`, DOM parsing, GD, Imagick or PDF layout. Starting with **1.4.0-beta.3**, the official release ZIP **does bundle Chromium headless-shell**, running inside the WordPress hosting environment. Later betas added portable shared libraries, private GNU loader/GLIBC and safe local startup diagnostics. No Cloudflare browser rendering, SaaS screenshot API or visitor browser is used.
 
-The plugin deliberately does **not** reconstruct a screenshot from `do_blocks()`, DOM parsing, GD, Imagick, PDF layout, or other server-side approximations. It also does not bundle Playwright, Puppeteer, Node.js, Chromium, JavaScript browser automation, or a screenshot SaaS.
+The bundled local implementation currently supports **viewport PNG only**. JPEG and automatic full-page capture are unavailable for the bundled engine. A compatible externally installed local engine may implement the `ScreenshotEngineInterface` filter, but remote browser services are excluded from project scope. Chromium startup remains dependent on hosting process/kernel constraints; on the tested Hostinger installation beta.90 fails with `local_browser_sigtrap`, so **real screenshot output has not passed Hostinger acceptance testing**. Server-side `divi-render` remains distinct and does not provide computed browser styles.
 
-A successful capture requires the hosting environment or a separate integration to provide a compatible `ScreenshotEngineInterface` through the `divi5_woocommerce_mcp_screenshot_engine` filter. When no real raster engine is available, the ability fails explicitly with:
+The caller supplies a WordPress `post_id`, not an arbitrary URL. The plugin checks same-site host/port, signs non-public preview access with short-lived HMAC tied to the post, user, target and expiry, and validates returned PNG data and dimensions before MCP transport.
 
-```text
-render_engine_unavailable
-```
-
-The caller cannot supply an arbitrary URL. The plugin derives the target from `post_id`, requires the target host/port to match the current WordPress site, signs non-public preview access with a short-lived HMAC bound to the post, user, target, and expiry, and validates returned PNG/JPEG bytes, dimensions, format, requested width, total pixels, byte size, and time limits.
-
-See [`docs/divi-screenshot.md`](docs/divi-screenshot.md) for the renderer contract, limits, preview authorization, SSRF protections, and MCP image transport.
+See [local browser and acceptance](docs/local-browser-and-release-qa.md) and [screenshot security contract](docs/divi-screenshot.md).
 
 ### Legacy compatibility abilities
 
@@ -215,19 +191,15 @@ Development-only files such as `.github/`, tests, scripts, local tooling configu
 
 ## Release process
 
-The project uses Semantic Versioning (`MAJOR.MINOR.PATCH`). The plugin version is centralized in `src/Version.php` and checked against the main plugin header and `readme.txt` stable tag. Tagged release validation additionally requires the Git tag version to match those files.
+The project uses numbered semantic versions, including prerelease suffixes such as `1.4.0-beta.90`. Version metadata in `src/Version.php`, the main plugin header and `readme.txt` must match.
 
-Release flow:
+1. Changes are reviewed through a pull request and pass dependency, PHP, WordPress Plugin Check and integration checks.
+2. The verified change is merged to `main`.
+3. Both independent **CI** and **WordPress/Divi 5/WooCommerce integration** workflows must succeed on the **exact same `main` commit**.
+4. The guarded publication workflow verifies the commit and version, builds the browser-including plugin ZIP from locked dependencies, and publishes the matching GitHub Release if it does not already exist.
+5. The installed WordPress site uses the plugin's **built-in updater** to install an official eligible release; beta releases require separate real-host visual acceptance and must not be presented as stable before that acceptance.
 
-1. Feature pull request passes `PHP, tests, build, Plugin Check`, `Dependency Integrity`, and `Dependency Review`.
-2. Feature is merged to `main`.
-3. A release branch updates version metadata and public documentation.
-4. The release pull request passes the same checks.
-5. The release branch is merged to `main`.
-6. Tag `vX.Y.Z` is created on the exact release commit.
-7. The tag workflow validates the version, installs production dependencies from `composer.lock`, builds the ZIP, and publishes the GitHub Release.
-
-Release tags should be protected against deletion and movement.
+GitHub may list some beta tags alphabetically instead of chronologically. Publication chronology lives in [release-history.md](docs/release-history.md); update eligibility follows validated semantic version ordering.
 
 ## Architecture and safety boundaries
 

@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** The [complete 30-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+
 ## [Unreleased]
 
 ### Planned
@@ -223,7 +225,7 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 - Added regression coverage for semantic Custom Attribute class mapping, safe generic HTML attributes, event-handler rejection, runtime-proven responsive breakpoints including non-hardcoded names, hover state mapping, preset assignment, stale/unproven native paths, and render inspection.
 
-## [1.0.0] - 2026-08-31
+## [1.0.0] - 2026-08-30
 
 ### Added
 
@@ -344,6 +346,27 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 - Added regression coverage for site activation, network activation, inactive plugins, activation errors, and false-success prevention.
 
+## [0.2.1] - 2026-08-30
+
+### Fixed
+
+- Reject fallback conversion of Divi content to legacy shortcodes where native Divi 5 authoring is required.
+- Release [v0.2.1](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.2.1) was published at 15:02:11 UTC.
+
+## [0.2.0] - 2026-08-30
+
+### Added
+
+- First native Divi 5 layout authoring over MCP, with constrained module-based writes instead of shortcode conversion.
+- Release [v0.2.0](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.2.0) was published at 13:57:50 UTC.
+
+## [0.1.9] - 2026-08-30
+
+### Fixed
+
+- Correct RFC 9728 live status and OAuth discovery metadata caching so MCP clients receive consistent protected-resource information.
+- Release [v0.1.9](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.9) was published at 12:25:17 UTC.
+
 ## [0.1.8] - 2026-08-30
 
 ### Fixed
@@ -438,7 +461,7 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Bumped the plugin version to `0.1.4`.
 - Kept the official `wordpress/mcp-adapter` runtime at 0.6.1 while explicitly validating source compatibility with the OAuth transport integration.
 
-## [0.1.3] - 2026-08-30
+## [0.1.3] - 2026-08-29
 
 ### Added
 
@@ -458,7 +481,7 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 - Bumped the plugin version to `0.1.3`.
 
-## [0.1.2] - 2026-08-30
+## [0.1.2] — development milestone (included in v0.1.3; not separately published)
 
 ### Added
 
@@ -477,7 +500,7 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - For the temporary pre-WordPress.org GitHub distribution, usage telemetry and automatic error reporting are enabled by default with independent administrator opt-out controls.
 - Documented the mandatory migration of both telemetry controls to disabled-by-default explicit opt-in before WordPress.org submission.
 
-## [0.1.1] - 2026-08-29
+## [0.1.1] — development milestone (included in v0.1.3; not separately published)
 
 ### Added
 
@@ -496,7 +519,7 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Plugin Check continues to run repository/general/security checks while temporarily excluding only the external updater check.
 - WordPress.org deployment now hard-fails until the GitHub updater, external Update URI, and updater dependency have been removed.
 
-## [0.1.0] - 2026-08-29
+## [0.1.0] — development milestone (included in v0.1.3; not separately published)
 
 ### Added
 
