@@ -70,13 +70,13 @@ final class PhpWireframePreviewTest extends TestCase {
 		self::assertSame( 600, $dimensions['height'] );
 		self::assertLessThan( 4194304, strlen( $png ) );
 
-		$pointer = 8;
+		$pointer    = 8;
 		$compressed = '';
 		while ( $pointer < strlen( $png ) ) {
-			$length = unpack( 'N', substr( $png, $pointer, 4 ) )[1];
-			$type = substr( $png, $pointer + 4, 4 );
+			$length  = unpack( 'N', substr( $png, $pointer, 4 ) )[1];
+			$type    = substr( $png, $pointer + 4, 4 );
 			$payload = substr( $png, $pointer + 8, $length );
-			$crc = substr( $png, $pointer + 8 + $length, 4 );
+			$crc     = substr( $png, $pointer + 8 + $length, 4 );
 			self::assertSame( pack( 'H*', hash( 'crc32b', $type . $payload ) ), $crc );
 			if ( 'IDAT' === $type ) {
 				$compressed .= $payload;
