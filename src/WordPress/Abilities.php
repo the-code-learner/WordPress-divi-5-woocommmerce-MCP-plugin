@@ -177,7 +177,14 @@ final class Abilities {
 					'properties'           => array(
 						'expected_version' => array(
 							'type'      => 'string',
-							'pattern'   => '^\\d+\\.\\d+\\.\\d+(?:-beta\\.[1-9]\\d*)?
+							'pattern'   => '^\\d+\\.\\d+\\.\\d+(?:-beta\\.[1-9]\\d*)?$',
+							'minLength' => 5,
+							'maxLength' => 32,
+						),
+						'expected_site_id' => array(
+							'type'    => 'string',
+							'pattern' => '^[a-f0-9]{64}$',
+						),
 					),
 				),
 				'output_schema'       => array(
