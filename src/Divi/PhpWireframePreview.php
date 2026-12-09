@@ -329,7 +329,7 @@ final class PhpWireframePreview {
 						$content = self::module_text( $item, $device );
 						$font    = self::module_value( $item, array( 'module', 'content', 'decoration', 'bodyFont', 'body', 'font' ), $device );
 						if ( 'divi/button' === $name ) {
-							$font    = self::module_value( $item, array( 'module', 'button', 'decoration', 'font', 'font' ), $device );
+							$font = self::module_value( $item, array( 'module', 'button', 'decoration', 'font', 'font' ), $device );
 						}
 						$color      = self::module_color( is_array( $font ) ? ( $font['color'] ?? null ) : null, $ink );
 						$font_size  = is_array( $font ) ? self::pixel_number( $font['size'] ?? null, 12, 72 ) : 12;
