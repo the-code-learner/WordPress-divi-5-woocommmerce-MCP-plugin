@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 30 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 35 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -123,18 +123,17 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
 
 = 1.4.0-beta.95 =
+* Published: 2026-12-09 23:34:17 UTC.
 * Fit native Divi headlines and module text inside each bounded approximate layout column, wrapping up to two word-bounded lines and truncating longer labels with an explicit clipped-content flag. Avoid text bleeding across adjacent desktop columns or outside a narrow mobile viewport.
 * Retain correct root-level Divi content/button attributes introduced in beta94, separately labelled PHP structural/approximate modes, and the unchanged real Chromium screenshot API and sandbox.
 * Add regression tests for the actual long Hostinger mobile headline, overlong button text and unbroken tokens. Verify actual PNG at mobile/desktop widths after installing via the plugin's built-in updater.
-* Release candidate: official publication and its UTC timestamp are pending; Hostinger Chromium SIGTRAP remains a known limitation.
+* Published: 2026-12-09 23:34:17 UTC. Hostinger beta95 upgrade via update-self succeeded; the actual on-host 390/768/1440 PHP PNGs were reviewed, with Chromium SIGTRAP still blocking browser screenshots.
 
 = 1.4.0-beta.94 =
 * Published: 2026-12-09 23:20:18 UTC.
 * Correct the PHP native-layout approximation to read text, button labels and font colors/sizes from actual root-level Divi 5 attributes (`content`, `button`) rather than incorrectly nesting them under `module`. This was detected by inspecting a genuine PNG produced on Hostinger after beta93 installed.
 * Add real-shape regression tests for the actual native Divi 5 data model, including headline text, button text and responsive font values. Existing on-host Chromium screenshot and sandbox remain unchanged.
 * The approximation remains an honestly labelled PHP/zlib rendering without browser CSS, images, JavaScript, or external services. Stable release awaits real Chromium pixels on Hostinger.
-* Release candidate; official GitHub publication timestamp is pending.
-
 = 1.4.0-beta.93 =
 * Published: 2026-12-09 23:08:04 UTC.
 * Introduce a separate `divi-layout-approximation` MCP Ability: server-side PHP/zlib PNG approximating native Divi 5 sections, responsive row/column arrangement, selected plain text, backgrounds and text colors. Does not execute a CSS/JS layout engine, fetch images, or count as a real screenshot.
