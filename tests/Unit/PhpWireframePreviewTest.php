@@ -111,6 +111,45 @@ final class PhpWireframePreviewTest extends TestCase {
 		self::assertLessThan( 10, $result['node_count_shown'] );
 	}
 
+	public function test_generic_mcp_wrapper_encodes_png_as_json_safe_base64(): void {
+		if ( ! function_exists( 'gzcompress' ) ) {
+			self::markTestSkipped( 'PHP zlib extension not installed.' );
+		}
+
+		$raw = PhpWireframePreview::diagram( $this->fixture(), 390, 600, 'Native-only test' );
+		self::assertTrue( $raw['success'] );
+
+		$transport = PhpWireframePreview::as_json_transport( $raw );
+		self::assertSame( 'structural-wireframe', $transport['type'] );
+		self::assertSame( 'structural_wireframe', $transport['preview_kind'] );
+		self::assertSame( 'base64', $transport['encoding'] );
+		self::assertSame( 'base64', $transport['_meta']['encoding'] );
+		self::assertSame( 'image/png', $transport['mimeType'] );
+		self::assertFalse( $transport['is_browser_screenshot'] );
+		self::assertArrayNotHasKey( 'results', $transport );
+		self::assertSame( strlen( $raw['results'] ), $transport['image_byte_size'] );
+		self::assertSame( $raw['results'], base64_decode( $transport['image_base64'], true ) );
+
+		// Exact shape that the official MCP adapter wraps under its data
+		// output: it must survive a strict JSON round-trip without bad UTF-8.
+		$wrapped = array(
+			'success' => true,
+			'data'    => $transport,
+		);
+		$json = json_encode( $wrapped, JSON_THROW_ON_ERROR );
+		self::assertIsString( $json );
+		$decoded = json_decode( $json, true );
+		self::assertSame( $transport, $decoded['data'] );
+	}
+
+	public function test_generic_mcp_wrapper_preserves_failure_without_binary_payload(): void {
+		$error = array(
+			'success'    => false,
+			'error_code' => 'php_zlib_unavailable',
+		);
+		self::assertSame( $error, PhpWireframePreview::as_json_transport( $error ) );
+	}
+
 	public function test_php_diagram_never_implements_the_real_screenshot_contract(): void {
 		self::assertFalse( is_subclass_of( PhpWireframePreview::class, \CodeLearner\Divi5WooCommerceMCP\Divi\ScreenshotEngineInterface::class ) );
 		$screenshot = new \ReflectionClass( ScreenshotRenderer::class );
