@@ -9,6 +9,7 @@ on:
     paths:
       - '.github/ci/**'
       - '.github/workflows/wordpress-divi5-integration.yml'
+      - '.github/workflows/publish-verified-release.yml'
       - 'tests/Integration/**'
       - 'docs/awwwards-qa-reference-pool.json'
       - 'scripts/select-awwwards-reference.php'
@@ -21,6 +22,7 @@ on:
     paths:
       - '.github/ci/**'
       - '.github/workflows/wordpress-divi5-integration.yml'
+      - '.github/workflows/publish-verified-release.yml'
       - 'tests/Integration/**'
       - 'src/**'
       - 'divi-5-woocommerce-mcp.php'

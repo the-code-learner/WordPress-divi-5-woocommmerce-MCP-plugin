@@ -59,10 +59,13 @@ jobs:
             exit 0
           fi
 
-          ci_runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?per_page=40")"
-          ci_status="$(printf '%s' "${ci_runs}" | jq -r --arg sha "${VERIFIED_SHA}" '[.workflow_runs[] | select(.head_sha == $sha and .event == "push") | .conclusion][0] // ""')"
-          integration_runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/wordpress-divi5-integration.yml/runs?per_page=40")"
-          integration="$(printf '%s' "${integration_runs}" | jq -r --arg sha "${VERIFIED_SHA}" '[.workflow_runs[] | select(.head_sha == $sha and .event == "push") | .conclusion][0] // ""')"
+          # Only trusted MAIN push runs may satisfy the release gate. New feature
+          # branches created at main HEAD can share the same commit SHA and
+          # appear in this API listing before main runs.
+          ci_runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?per_page=100")"
+          ci_status="$(printf '%s' "${ci_runs}" | jq -r --arg sha "${VERIFIED_SHA}" '[.workflow_runs[] | select(.head_sha == $sha and .event == "push" and .head_branch == "main") | .conclusion][0] // ""')"
+          integration_runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/wordpress-divi5-integration.yml/runs?per_page=100")"
+          integration="$(printf '%s' "${integration_runs}" | jq -r --arg sha "${VERIFIED_SHA}" '[.workflow_runs[] | select(.head_sha == $sha and .event == "push" and .head_branch == "main") | .conclusion][0] // ""')"
           if [[ "${ci_status}" != 'success' || "${integration}" != 'success' ]]; then
             echo "::notice::Both independent main CI and Divi 5/WooCommerce must succeed before release (CI=${ci_status}, integration=${integration}). Another workflow_run event will retry after the remaining check completes."
             echo 'publish=false' >> "${GITHUB_OUTPUT}"
