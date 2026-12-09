@@ -106,13 +106,13 @@ mcp_personal_assert( DelegatedPermissions::can( 'update_plugins' ), 'Inherited m
 // independent, both in the admin HTML and the MCP get-status response.
 $meta = Abilities::get_status();
 mcp_personal_assert( '1.4.0-beta.4' === $meta['plugin_version'], 'MCP status misreported installed beta' );
-mcp_personal_assert( 'beta' === $meta['installed_release_type'] && 3 === $meta['installed_beta_number'], 'MCP status did not identify specific beta number' );
+mcp_personal_assert( 'beta' === $meta['installed_release_type'] && 4 === $meta['installed_beta_number'], 'MCP status did not identify specific beta number' );
 mcp_personal_assert( Settings::get_release_channel() === $meta['selected_update_channel'], 'Future update channel was confused with installed version' );
 
 ob_start();
 Settings::render_installed_version();
 $markup = (string) ob_get_clean();
-mcp_personal_assert( false !== strpos( $markup, '1.4.0-beta.4' ) && false !== strpos( $markup, 'Beta 3' ), 'WordPress dashboard did not display exact beta build' );
+mcp_personal_assert( false !== strpos( $markup, '1.4.0-beta.4' ) && false !== strpos( $markup, 'Beta 4' ), 'WordPress dashboard did not display exact beta build' );
 
 // The integration fixtures only exist on ephemeral CI WordPress; clean
 // current user metadata and the disposable draft afterwards.
