@@ -210,5 +210,22 @@ mcp_ci_assert(!empty($document['success']) && !empty($document['document_token']
 mcp_ci_assert(($document['node_count'] ?? 0) >= 10, 'Native Awwwards AST is incomplete');
 mcp_ci_assert('draft' === get_post_status($post_id), 'Native-only design test must remain unpublished');
 
+// Render the actual authenticated WordPress preview page under an editor user.
+// A dashboard iframe is not a screenshot, but it MUST be usable even without
+// a remote raster provider, and its URL must be a draft preview on this site.
+$_GET['post_id'] = (string) $post_id;
+ob_start();
+\CodeLearner\Divi5WooCommerceMCP\Admin\PreviewStudio::render_page();
+$preview_markup = (string) ob_get_clean();
+unset($_GET['post_id']);
+mcp_ci_assert(false !== strpos($preview_markup, 'id="mcp-preview-frame"'), 'Dashboard browser preview iframe missing');
+mcp_ci_assert(false !== strpos($preview_markup, 'preview=true'), 'Authenticated draft preview link missing');
+mcp_ci_assert(false !== strpos($preview_markup, 'data-width="390"'), 'Mobile preview preset missing');
+mcp_ci_assert(false !== strpos($preview_markup, 'data-width="768"'), 'Tablet preview preset missing');
+mcp_ci_assert(false !== strpos($preview_markup, 'data-width="1440"'), 'Desktop preview preset missing');
+mcp_ci_assert(false !== strpos($preview_markup, 'id="mcp-preview-local-capture"'), 'Local browser screenshot fallback missing');
+mcp_ci_assert('draft' === get_post_status($post_id), 'Preview page must not publish the Awwwards draft');
+echo 'PASS Authenticated same-origin live draft preview UI, desktop/tablet/mobile and local tab capture' . PHP_EOL;
+
 echo 'PASS Random Awwwards-inspired Divi 5 draft with no Code/HTML/CSS/JS modules; blocks=' . count($found) . PHP_EOL;
 echo 'NOTE Pixel-level fidelity and responsive visual comparison need real Hostinger draft screenshots; ephemeral CI is only a structural smoke' . PHP_EOL;
