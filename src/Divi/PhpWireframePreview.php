@@ -48,7 +48,7 @@ final class PhpWireframePreview {
 		$title  = isset( $post->post_title ) ? (string) $post->post_title : 'WordPress document';
 		$result = self::diagram( $blocks, $width, $height, $title );
 		if ( true === ( $result['success'] ?? false ) ) {
-			$result['post_id']           = $post_id;
+			$result['post_id']          = $post_id;
 			$result['_meta']['post_id'] = $post_id;
 		}
 		return $result;
