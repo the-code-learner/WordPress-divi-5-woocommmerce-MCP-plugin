@@ -146,7 +146,7 @@ final class PreviewStudio {
 		$authorized  = is_object( $post ) && current_user_can( 'edit_post', $post->ID );
 		$preview_url = '';
 		if ( $authorized ) {
-			$candidate = get_preview_post_link( $post );
+			$candidate   = get_preview_post_link( $post );
 			$preview_url = is_string( $candidate ) && self::is_same_origin_preview( $candidate, home_url( '/' ) ) ? $candidate : '';
 		}
 		$engine               = ScreenshotRenderer::capability();
