@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.7
+Stable tag: 1.4.0-beta.8
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -127,6 +127,12 @@ No. Version 1.2.0 materially expands conservative draft-first runtime authoring 
 The MCP `divi-screenshot` ability returns real viewport PNG image content using the on-host Chromium binary bundled with beta.3, provided the hosting server permits its execution. This section is not a WordPress.org marketing screenshot gallery.
 
 == Changelog ==
+
+= 1.4.0-beta.8 =
+* Report precise privacy-safe local Chromium process termination signals (including SIGTRAP, SIGSYS, SIGILL, SIGSEGV, SIGKILL), with no raw logs, preview URLs, credentials or filesystem paths exposed to MCP clients.
+* Recognize specific on-host ICU data, Linux seccomp, namespace sandbox, thread quotas and browser assertion failures; unknown exits indicate only the bounded status number and whether private stderr was present.
+* Keep all browser rendering on the installed WordPress server without Cloudflare Browser Rendering, external screenshot SaaS, visitor screen sharing or unsafe production sandbox bypass.
+* After installing beta8 only with update-self, re-test actual mobile/desktop PNG rendering of the native-only Divi draft 231 on Hostinger; do not mark screenshot QA passed unless valid PNG pixels are returned.
 
 = 1.4.0-beta.7 =
 * Bundle a genuine local Chromium headless shell, matched Ubuntu 22.04 private GNU ELF loader, GLIBC, NSS and GLib files inside the normal WordPress ZIP. No external browser, screen sharing, hosting configuration or screenshot SaaS is involved.

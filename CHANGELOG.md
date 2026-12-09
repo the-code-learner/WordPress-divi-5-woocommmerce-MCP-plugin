@@ -14,6 +14,19 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.8] - 2026-12-09
+
+### Fixed
+
+- When the bundled on-host Chromium exits without a PNG, preserve the Linux process exit code and termination signal reported by PHP process management and classify SIGSYS/seccomp, SIGTRAP, SIGSEGV, SIGILL, SIGABRT, SIGKILL and other signals into safe stable error codes.
+- Distinguish Chromium ICU initialization, sandbox restrictions, browser assertions, Linux library failures and process/thread quotas without sending page content to a remote renderer. Unknown failures disclose only a bounded exit code and whether private stderr contained text.
+- Protect draft preview URLs, file paths, tokens and raw stderr: all diagnostic output to MCP is a fixed message; temporary browser stdout/stderr are securely cleaned. The plugin never disables Chromium's production sandbox to obtain a screenshot.
+
+### Tests
+
+- Add PHPUnit coverage for all supported POSIX termination signals, exit-code fallback, sensitive token/path redaction, blank or populated stderr and known sandbox/ICU diagnostics.
+- The beta is for diagnosing the actual installed Hostinger runtime. It does not declare the real screenshot acceptance gate complete until the native-only Divi Awwwards draft #231 produces verified mobile and desktop PNG output.
+
 ## [1.4.0-beta.7] - 2026-12-09
 
 ### Added
