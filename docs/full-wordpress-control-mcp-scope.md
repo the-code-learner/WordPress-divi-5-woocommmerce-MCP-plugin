@@ -88,7 +88,7 @@ Regola formale: **Permesso effettivo = capacità dell'utente WordPress autentica
 - **FS-04** fs-read-chunk / fs-download: chunk binari con base64 o resource/blob MCP, offset e checksum; stream o download tokenizzato quando disponibile.
 - **FS-05** fs-upload-init, fs-upload-chunk, fs-upload-commit, fs-upload-abort: upload riprendibile, trasferimento chunk base64, session ID, total bytes, expected SHA-256, validazione per singolo chunk, scadenza, quota e staging.
 - **FS-06** fs-import-url: server scarica via HTTPS una URL autorizzata, con controllo contenuto, MIME, dimensione, hash e protezione SSRF; mai fetch indiscriminato di URL interne o metadata cloud.
-- **FS-07** fs-download-link: URL HTTPS firmata, monouso o scadenza breve, associata a user/client/site_id/path e autenticazione; niente URL pubbliche per file riservati.
+- **FS-07** fs-download-link: URL HTTPS firmata, monouso o scadenza breve, associata a user/site_id/path e autenticazione, senza un profilo di permesso diverso per client OAuth; niente URL pubbliche per file riservati.
 - **FS-08** fs-mkdir, fs-copy, fs-move, fs-rename, fs-delete: preview/diff quando utile, controllo privilegi e versioni, no perdita silenziosa e backup/soft-delete quando possibile; nessun secondo approval gate obbligatorio.
 - **FS-09** fs-search: ricerca per nome/path e, per file testuali consentiti, contenuto, limiti e mascheramento segreti.
 - **FS-10** fs-diff e fs-patch: diff testuale, hash/version guard, scrittura atomica, preflight e backup.
@@ -159,9 +159,10 @@ Contromisure obbligatorie: canonicalizzazione realpath, blocco dot-dot/traversal
 - **D-04** responsive: desktop/tablet/mobile, breakpoints custom, responsive styles, hover/states, preset e variabili globali solo se il runtime fornisce mapping verificato.
 - **D-05** Theme Builder, Divi Library, reusable/global elements, templates per condizioni, dynamic content, Divi/Woo modules.
 - **D-06** create/inspect/apply presets e design tokens; import/export layout/preset nel formato ufficiale verificato.
-- **D-07** browser E2E Visual Builder: Playwright apre/salva/riapre, DOM/computed style, screenshot desktop/tablet/mobile, regression pixel dove stabile, errori JS/PHP.
+- **D-07** browser E2E Visual Builder: Chromium reale incluso/eseguito nella stessa installazione WordPress sotto test; apertura/salvataggio/riapertura, DOM/computed style dove disponibile, screenshot desktop/tablet/mobile, regressione pixel dove stabile, errori JS/PHP. Nessun servizio browser esterno o cattura tramite il browser dell'utente per la produzione.
 - **D-08** pubblicazione distinta dall'editing, con permessi WordPress, diff/preflight e protezioni contro pubblicazioni accidentali; nessun secondo approval obbligatorio.
 - **D-09** matrice per modulo: discovered, schema-validated, persist-tested, Visual Builder-tested, frontend-render-tested; "116 scoperti" NON implica full-control.
+- **D-10 — Challenge visuale Awwwards:** selezionare casualmente un sito realmente premiato, documentare la selezione, studiarne riferimento desktop/mobile, ricrearlo fedelmente con **soli moduli e impostazioni native Divi 5** (nessun Code module, HTML/CSS/JS custom o shortcode di layout), produrre screenshot sul server WordPress e registrare confronto visivo, differenze e funzionalità native mancanti. Una bozza generica ispirata ai colori del sito o una selezione casuale limitata a pochi esempi curati **non soddisfa da sola** il requisito di replica approfondita.
 
 ## 6. WooCommerce: amministrazione negozio completa (W)
 
@@ -194,7 +195,7 @@ Proposta: mantenere il namespace storico divi5-woocommerce-mcp per compatibilit�
 
 **Disposable integration:** WordPress 7.1/7.2, Divi 5.20.1 archive SHA256 pinned, WooCommerce 11.3.1 pinned, clean/upgrade install, private draft, customer fixtures sanitizzati, subscribers denied. PHP versions and MySQL variants to be added with compatibility matrix.
 
-**MCP E2E:** OAuth consent/revocation, resource/read and binary data, tool calls through real adapter (not only callbacks), cross-site guard, remote file upload/download, expected checksum, write preconditions and rollback.
+**MCP E2E:** OAuth login/revocation (non approval extra per azione), resource/read e dati binari, chiamate tramite adapter reale (non solo callback), cross-site guard, upload/download file, checksum, precondizioni e rollback.
 
 **Browser E2E:** Playwright on Divi Visual Builder and Woo storefront; persisted edits, frontend rendering, mobile breakpoints, no browser console errors.
 
@@ -212,7 +213,7 @@ Proposta: mantenere il namespace storico divi5-woocommerce-mcp per compatibilit�
 | M1 — filesystem transfers | P0 | Upload/download Base64 chunk + signed URL + HTTPS import, list/stat/read/backup/restore for permitted paths | End-to-end binary SHA256 match, traversal/SSRF block, rollback |
 | M2 — WordPress package ops | P0 | list/install/update/deactivate/delete plugin/theme + safe Core update, one-at-a-time and controlled batch | Upgrade from known old version, failure recovery, capability e version guards WordPress |
 | M3 — WP management | P1 | settings/content/users/roles/media/cron/cache/backups/site health, multisite later | Capability matrix + version/diff/backup protections |
-| M4 — Divi full builder acceptance | P1 | Visual Builder browser tests, responsive, Theme Builder, library, presets and verified modules | Per-module compatibility matrix, persisted builder round-trip |
+| M4 — Divi full builder acceptance | P1 | Browser Chromium nello stesso WordPress, challenge Awwwards da riferimento casuale, replica con soli moduli nativi, screenshot e confronto visuale, responsive, Theme Builder, Library, preset e moduli verificati | Matrice per modulo, screenshot reali desktop/mobile, confronto fedeltà e round-trip Visual Builder |
 | M5 — Woo admin and sales | P1/P2 | catalog writes/variations, order/search, checkout, tax/shipping/coupon, privacy controls | Tests for pricing accuracy, stock consistency and PII minimization |
 | M6 — operations/release | continuous | Security audits, benchmark, API versioning, migration, docs, stable/beta package and runbooks | CI + end-to-end + recovery gates all green |
 
