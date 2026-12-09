@@ -127,7 +127,7 @@ The MCP `divi-screenshot` ability returns real image content to compatible MCP c
 == Changelog ==
 
 = 1.4.0-beta.3 =
-* Add Tools > MCP Preview Studio: real logged-in browser previews of editable draft Divi 5, WordPress and WooCommerce pages at desktop, tablet and mobile widths, without Cloudflare. Optional nonce-protected screenshot capture uses a configured real browser backend.
+* Add Tools > MCP Preview Studio: real logged-in browser previews of editable draft Divi 5, WordPress and WooCommerce pages at desktop, tablet and mobile widths, without Cloudflare. Browser tab screen-sharing allows user-initiated local PNG download with no server upload; optional nonce-protected automatic screenshots use a configured remote browser backend.
 * Every Divi 5 page-creation acceptance now chooses a verified Awwwards winner at random and attempts a native-module-only visual recreation; code modules, custom HTML/CSS/JS and shortcode layouts are forbidden.
 * Check the actual Divi module inventory and compare desktop/mobile captures against the chosen reference, documenting differences and any impossible effects.
 * Add optional Cloudflare Browser Rendering for real-pixel Divi preview screenshots, configured via server-side WordPress constants; without credentials the ability still fails safely.
