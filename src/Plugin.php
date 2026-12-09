@@ -14,6 +14,7 @@ use CodeLearner\Divi5WooCommerceMCP\Divi\Abilities as DiviAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Divi\CleanBreakAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Divi\NativeModuleAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Divi\RuntimeBridgeAbilities;
+use CodeLearner\Divi5WooCommerceMCP\Divi\WriteRouteAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Divi\ScreenshotRenderer;
 use CodeLearner\Divi5WooCommerceMCP\MCP\Server;
 use CodeLearner\Divi5WooCommerceMCP\Telemetry\Telemetry;
@@ -46,6 +47,7 @@ final class Plugin {
 		NativeModuleAbilities::hooks();
 		CleanBreakAbilities::hooks();
 		RuntimeBridgeAbilities::hooks();
+		WriteRouteAbilities::hooks();
 		Server::boot();
 	}
 
