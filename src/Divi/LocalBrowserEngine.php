@@ -36,6 +36,9 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 		if ( $existing instanceof ScreenshotEngineInterface ) {
 			return $existing;
 		}
+		// WordPress ZIP extraction can strip executable bits. Repair the
+		// fixed, trusted bundled executable on first use, without admin setup.
+		self::prepare_bundled_binary();
 		$engine = new self();
 		return $engine->is_available() ? $engine : null;
 	}
@@ -86,6 +89,9 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 		if ( '' === $binary || ! is_file( $binary ) ) {
 			return false;
 		}
+		if ( is_link( $binary ) ) {
+			return false;
+		}
 		if ( is_executable( $binary ) ) {
 			return true;
 		}
@@ -106,13 +112,17 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 	 */
 	public static function diagnostics(): array {
 		$binary = self::bundled_binary_path();
+		$process_allowed = function_exists( 'proc_open' ) && function_exists( 'proc_get_status' ) && function_exists( 'proc_terminate' );
+		$binary_bundled  = '' !== $binary && is_file( $binary ) && ! is_link( $binary );
+		$binary_runnable = $binary_bundled && is_executable( $binary );
+		$reason          = ! $process_allowed ? 'php_process_disabled' : ( ! $binary_bundled ? 'bundled_binary_missing' : ( ! $binary_runnable ? 'executable_permission_denied' : 'ready_for_render_test' ) );
 		return array(
-			'local_only'         => true,
+			'reason'         => true,
 			'platform'           => PHP_OS_FAMILY,
 			'architecture'       => php_uname( 'm' ),
-			'process_allowed'    => function_exists( 'proc_open' ),
-			'binary_bundled'     => '' !== $binary && is_file( $binary ),
-			'binary_runnable'    => '' !== $binary && is_executable( $binary ),
+			'process_allowed'    => $process_allowed,
+			'binary_bundled'     => $binary_bundled,
+			'binary_runnable'    => $binary_runnable,
 			'supports_png'       => true,
 			'supports_jpeg'      => false,
 			'supports_full_page' => false,
