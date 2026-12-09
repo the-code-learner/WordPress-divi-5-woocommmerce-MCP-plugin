@@ -75,6 +75,8 @@ test -x "$BIN"
 python3 "${ROOT_DIR}/scripts/package-browser-libs.py" "${BIN}"
 test -s "${STAGE_DIR}/browser/chrome-headless-shell-${PLATFORM}/runtime-libs/manifest.json"
 test -s "${STAGE_DIR}/browser/chrome-headless-shell-${PLATFORM}/runtime-libs/libnss3.so"
+test -s "${STAGE_DIR}/browser/chrome-headless-shell-${PLATFORM}/runtime-libs/libc.so.6"
+test -x "${STAGE_DIR}/browser/chrome-headless-shell-${PLATFORM}/runtime-libs/ld-linux-x86-64.so.2"
 
 # Supply-chain provenance is recorded in CI's build log.
 echo "Google Chrome for Testing SHA256 ($PLATFORM):"
