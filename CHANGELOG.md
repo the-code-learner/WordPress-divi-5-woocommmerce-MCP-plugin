@@ -14,6 +14,18 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.5] - 2026-12-09
+
+### Fixed
+
+- When the bundled on-host Chromium process exits without a PNG, inspect at most 8 KiB of its *private temporary* stderr, classify known startup errors and return a precise machine-readable diagnostic for sandbox/user-namespace restrictions, missing Linux shared libraries, incompatible GLIBC, binary format/permissions, crash-handler failures or process/thread limits.
+- Do not leak signed WordPress draft preview URLs, private filesystem paths, error logs, credentials or raw Chromium stderr in any MCP result. Browser operation remains local to WordPress, sandbox enabled, and no external rendering services or end-user browser capture may be used.
+
+### Tests
+
+- Add positive and negative PHPUnit examples for all classifier categories, unknown exit statuses, and sensitive preview-path redaction; keep the disposable WordPress/Divi/WooCommerce and GitHub release gates.
+- Hostinger QA remains pending until this official beta is installed using the existing plugin self-updater and successfully produces real desktop and mobile PNG screenshots.
+
 ## [1.4.0-beta.4] - 2026-12-09
 
 ### Fixed

@@ -8,7 +8,7 @@ A WordPress plugin that exposes controlled WordPress and Divi 5 capabilities to 
 
 The primary Divi surface is the **clean-break Runtime + Document API**: runtime-driven discovery, normalized document reads, dry-run validation, atomic semantic/native mutation, server-side render inspection, and an optional real-pixel screenshot ability.
 
-> **Plugin version:** `1.2.0`  
+> **Plugin development version:** `1.4.0-beta.5` (the site may run an older published beta)  
 > **Clean-break API generation:** `clean-break-1`  
 > **Clean-break API version:** `1.2.0-alpha.1`  
 > **Primary API:** `clean-break-runtime-document+generic-runtime-bridge`
@@ -253,6 +253,8 @@ Before WordPress.org submission, the repository still requires the documented ha
 The WordPress.org deployment workflow remains guarded and disabled unless the repository is explicitly configured after approval.
 
 ## Documentation
+
+- [Scope completo M0–M6 (decisioni approvate)](docs/full-wordpress-control-mcp-scope.md): WordPress, Divi 5, WooCommerce e filesystem; permessi solo per utente WordPress, senza approvazioni aggiuntive per azione.
 
 - [`docs/clean-break-runtime-document-foundation.md`](docs/clean-break-runtime-document-foundation.md) — clean-break runtime/document architecture.
 - [`docs/divi-screenshot.md`](docs/divi-screenshot.md) — real-pixel screenshot renderer contract and security model.
