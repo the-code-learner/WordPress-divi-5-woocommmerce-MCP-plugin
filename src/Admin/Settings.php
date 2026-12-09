@@ -257,7 +257,7 @@ final class Settings {
 	 */
 	public static function render_screenshot_diagnostics(): void {
 		LocalBrowserEngine::prepare_bundled_binary();
-		$local = LocalBrowserEngine::diagnostics();
+		$local      = LocalBrowserEngine::diagnostics();
 		$capability = ScreenshotRenderer::capability();
 		$status     = isset( $capability['status'] ) ? (string) $capability['status'] : 'unavailable';
 		$engine     = isset( $capability['render_engine'] ) && is_string( $capability['render_engine'] ) ? $capability['render_engine'] : '';
