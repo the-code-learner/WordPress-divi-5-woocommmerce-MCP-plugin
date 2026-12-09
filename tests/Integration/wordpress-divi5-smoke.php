@@ -60,6 +60,7 @@ if ('0' === $test_divi) {
 mcp_ci_assert('Divi' === get_template(), 'Divi theme was not activated');
 mcp_ci_assert(LayoutManager::is_native_authoring_available(), 'Divi native authoring unavailable');
 mcp_ci_assert(class_exists('CodeLearner\\Divi5WooCommerceMCP\\Admin\\PreviewStudio'), 'WordPress live browser preview studio class missing');
+mcp_ci_assert(\CodeLearner\Divi5WooCommerceMCP\Divi\LocalBrowserEngine::diagnostics()['local_only'] === true, 'Screenshot engine must never require an external browser service');
 mcp_ci_assert(count(\CodeLearner\Divi5WooCommerceMCP\Admin\PreviewStudio::viewports()) === 3, 'Live preview must expose desktop/tablet/mobile presets');
 
 $catalog = RuntimeModuleRegistry::catalog();
