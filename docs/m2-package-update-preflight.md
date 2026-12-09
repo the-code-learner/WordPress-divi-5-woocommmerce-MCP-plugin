@@ -6,31 +6,31 @@ site deployment, and it introduces no installation/update callback.
 
 ## Three new read-only MCP Abilities
 
-- \`wp-plan-plugin-update\`: plan a single *already installed* plugin,
-  identified by its exact \`plugin_file\` from \`wp-list-plugins\`.
-- \`wp-plan-theme-update\`: plan a single *already installed* theme,
-  identified by its exact \`stylesheet\` from \`wp-list-themes\`.
-- \`wp-plan-core-update\`: inspect one cached WordPress Core upgrade
+- `wp-plan-plugin-update`: plan a single *already installed* plugin,
+  identified by its exact `plugin_file` from `wp-list-plugins`.
+- `wp-plan-theme-update`: plan a single *already installed* theme,
+  identified by its exact `stylesheet` from `wp-list-themes`.
+- `wp-plan-core-update`: inspect one cached WordPress Core upgrade
   recommendation against the site's currently installed version.
 
-Each requires \`expected_site_id\` (64 lowercase SHA256 hex characters),
-\`expected_installed_version\` and \`expected_target_version\`, plus
+Each requires `expected_site_id` (64 lowercase SHA256 hex characters),
+`expected_installed_version` and `expected_target_version`, plus
 the exact plugin/theme key where appropriate. No wildcard, all-updates,
 source package URL, arbitrary filesystem path, or remote shell argument.
 
 The permission callback **and direct execute callback** require the
-authenticated WordPress user to hold \`manage_options\` plus the
-applicable native \`update_plugins\`, \`update_themes\` or \`update_core\`
+authenticated WordPress user to hold `manage_options` plus the
+applicable native `update_plugins`, `update_themes` or `update_core`
 capability. Every call checks the exact fingerprint from
-\`site-describe\`. Subscriber, wrong site, permission revocation and
+`site-describe`. Subscriber, wrong site, permission revocation and
 malformed identifiers fail closed.
 
 ## Evidence contract
 
-WordPress itself populates \`update_plugins\`, \`update_themes\`, and
-\`update_core\` site transients. The preflight reads **only this preexisting
-metadata**. It does not call \`wp_update_plugins\`, \`wp_update_themes\`,
-\`wp_version_check\` or make its own network requests.
+WordPress itself populates `update_plugins`, `update_themes`, and
+`update_core` site transients. The preflight reads **only this preexisting
+metadata**. It does not call `wp_update_plugins`, `wp_update_themes`,
+`wp_version_check` or make its own network requests.
 
 A preflight succeeds only when:
 1. The target WordPress site and current user are permitted.
@@ -45,13 +45,13 @@ Successful results identify current and intended versions, cache age,
 current plugin/theme activation hints, the intended *future* WordPress
 Upgrader route, and the required safety checks for any later executor.
 They **explicitly** state:
-\`modified_wordpress=false\`, \`performed_network_request=false\`,
-\`downloaded_package=false\`,
-\`can_execute_from_this_ability=false\`,
-\`requires_backup=true\`,
-\`requires_separate_approval=true\`,
-\`requires_source_validation=true\` and
-\`requires_live_recheck=true\`.
+`modified_wordpress=false`, `performed_network_request=false`,
+`downloaded_package=false`,
+`can_execute_from_this_ability=false`,
+`requires_backup=true`,
+`requires_separate_approval=true`,
+`requires_source_validation=true` and
+`requires_live_recheck=true`.
 
 Errors distinguish invalid inputs, wrong site/capability, changed
 installed version, missing or stale update cache, and unavailable or
@@ -101,5 +101,5 @@ verified repository/package provenance, backup + rollback and an
 administrator's one-time confirmation bound to the exact operation.
 
 **Release policy:** any distribution of newly implemented M2 features
-must first ship as a \`-beta.N\` prerelease to the authorized development
+must first ship as a `-beta.N` prerelease to the authorized development
 installation, never as an untested stable.
