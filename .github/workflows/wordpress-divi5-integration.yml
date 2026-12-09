@@ -193,6 +193,8 @@ jobs:
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
             --user=ci-admin eval-file /ci/woocommerce-smoke.php
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
+            --user=ci-admin eval-file /ci/woo-draft-products-smoke.php
+          docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
             --user=ci-admin eval-file /ci/delegated-permissions-smoke.php
 
       - name: Upgrade disposable WordPress to 7.2 for compatibility testing
@@ -203,6 +205,8 @@ jobs:
             --user=ci-admin eval-file /ci/wordpress-divi5-smoke.php
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
             --user=ci-admin eval-file /ci/woocommerce-smoke.php
+          docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
+            --user=ci-admin eval-file /ci/woo-draft-products-smoke.php
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
             --user=ci-admin eval-file /ci/delegated-permissions-smoke.php
 
