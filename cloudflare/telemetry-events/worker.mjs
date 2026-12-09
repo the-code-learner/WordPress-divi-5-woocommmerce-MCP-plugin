@@ -26,6 +26,7 @@ const FIELDS = new Set([
 ]);
 const MAX_BODY_BYTES = 2048;
 const MAX_REQUESTS_PER_DAY = 120;
+const MAX_GLOBAL_REQUESTS_PER_DAY = 20000;
 
 function response(status, error = "") {
   const body = error ? { accepted: false, error } : { accepted: true };
@@ -129,10 +130,29 @@ export async function ingest(request, env) {
 
   let raw;
   try {
-    raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
-      return response(413, "payload_too_large");
+    // Limit memory even if the caller omits Content-Length or streams
+    // unbounded data. Never concatenate more than 2048 bytes.
+    const reader = request.body?.getReader();
+    if (!reader) return response(400, "invalid_body");
+    const parts = [];
+    let length = 0;
+    for (;;) {
+      const item = await reader.read();
+      if (item.done) break;
+      length += item.value.byteLength;
+      if (length > MAX_BODY_BYTES) {
+        await reader.cancel();
+        return response(413, "payload_too_large");
+      }
+      parts.push(item.value);
     }
+    const bounded = new Uint8Array(length);
+    let offset = 0;
+    for (const part of parts) {
+      bounded.set(part, offset);
+      offset += part.byteLength;
+    }
+    raw = new TextDecoder("utf-8", { fatal: true }).decode(bounded);
   } catch {
     return response(400, "invalid_body");
   }
@@ -156,9 +176,9 @@ export async function ingest(request, env) {
     ).bind(data.id).first();
     if (existing) return response(200);
 
-    // Per-random-installation, daily anti-abuse ceiling.
+    // Global and per-random-installation atomic rate ceilings protect D1.
     const day = Math.floor(Date.now() / 86400000);
-    const quota = await env.DB.prepare(
+    const quotaSQL =
       "INSERT INTO telemetry_event_rate_limits " +
       "(install_hash, day_bucket, request_count) VALUES (?1, ?2, 1) " +
       "ON CONFLICT(install_hash) DO UPDATE SET " +
@@ -167,8 +187,15 @@ export async function ingest(request, env) {
       "WHEN telemetry_event_rate_limits.day_bucket = excluded.day_bucket " +
       "THEN telemetry_event_rate_limits.request_count + 1 ELSE 1 END " +
       "WHERE telemetry_event_rate_limits.day_bucket != excluded.day_bucket " +
-      "OR telemetry_event_rate_limits.request_count < ?3"
-    ).bind(installHash, day, MAX_REQUESTS_PER_DAY).run();
+      "OR telemetry_event_rate_limits.request_count < ?3";
+    const globalQuota = await env.DB.prepare(quotaSQL)
+      .bind("global_daily", day, MAX_GLOBAL_REQUESTS_PER_DAY).run();
+    if (!globalQuota || globalQuota.success !== true || !globalQuota.meta ||
+        globalQuota.meta.changes !== 1) {
+      return response(429, "global_rate_limited");
+    }
+    const quota = await env.DB.prepare(quotaSQL)
+      .bind(installHash, day, MAX_REQUESTS_PER_DAY).run();
     if (!quota || quota.success !== true || !quota.meta ||
         quota.meta.changes !== 1) {
       return response(429, "rate_limited");
@@ -211,6 +238,7 @@ export default {
 export const CONTRACT = {
   MAX_BODY_BYTES,
   MAX_REQUESTS_PER_DAY,
+  MAX_GLOBAL_REQUESTS_PER_DAY,
   validate,
   version
 };
