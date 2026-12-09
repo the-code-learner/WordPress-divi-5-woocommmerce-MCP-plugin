@@ -99,6 +99,7 @@ PHP
 try_fagus(){
   say 'package=nforst/fagus:^1.3, native Rust worker via proc_open; NOT no-executable fallback'
   cd "$work"
+  composer init --no-interaction --name=divi/renderer-probe --type=project --description="Isolated rendering probe"
   composer config --no-interaction allow-plugins.nforst/fagus true
   composer require --no-interaction --no-progress --prefer-dist nforst/fagus:^1.3
   cat > render.php <<'PHP'
