@@ -6,13 +6,14 @@
 	if (!toolbar || !image || typeof McpPreviewStudio === 'undefined') return;
 
 	let selectedWidth = 1440;
-	let lastMode = document.getElementById('mcp-preview-capture') ? 'browser' : 'wireframe';
+	let lastMode = document.getElementById('mcp-preview-capture') ? 'browser' : 'layout';
 	let previewUrl = null;
 	let requestSequence = 0;
 	const buttons = toolbar.querySelectorAll('.mcp-preview-size');
 	const refresh = document.getElementById('mcp-preview-refresh');
 	const browserButton = document.getElementById('mcp-preview-capture');
 	const phpButton = document.getElementById('mcp-preview-wireframe');
+	const layoutButton = document.getElementById('mcp-preview-layout');
 	const download = document.getElementById('mcp-preview-download');
 	const status = document.getElementById('mcp-preview-result');
 
@@ -27,6 +28,7 @@
 	function setBusy(busy) {
 		if (browserButton) browserButton.disabled = busy;
 		if (phpButton) phpButton.disabled = busy;
+		if (layoutButton) layoutButton.disabled = busy;
 		if (refresh) refresh.disabled = busy;
 	}
 
@@ -60,6 +62,7 @@
 		}
 		const kind = response.headers.get('X-MCP-Preview-Kind');
 		if ((mode === 'wireframe' && kind !== 'structural-wireframe') ||
+			(mode === 'layout' && kind !== 'layout-approximation') ||
 			(mode === 'browser' && kind !== 'browser-screenshot')) {
 			throw new Error('Unrecognized preview rendering mode.');
 		}
@@ -70,16 +73,16 @@
 		image.src = previewUrl;
 		image.alt = mode === 'wireframe'
 			? 'PHP structural block wireframe only, NOT a screenshot'
-			: 'Real Chromium screenshot generated on the WordPress server';
+			: (mode === 'layout' ? 'PHP Divi layout approximation ONLY, NOT a screenshot' : 'Real Chromium screenshot generated on the WordPress server');
 		image.hidden = false;
 		if (download) {
 			download.href = previewUrl;
 			download.download = mode === 'wireframe'
 				? 'divi-PHP-STRUCTURE-NOT-SCREENSHOT-' + selectedWidth + '.png'
-				: 'divi-browser-screenshot-' + selectedWidth + '.png';
+				: (mode === 'layout' ? 'divi-PHP-LAYOUT-APPROX-NOT-SCREENSHOT-' + selectedWidth + '.png' : 'divi-browser-screenshot-' + selectedWidth + '.png');
 			download.hidden = false;
 		}
-		const description = mode === 'wireframe' ? McpPreviewStudio.fallbackLabel : McpPreviewStudio.successLabel;
+		const description = mode === 'wireframe' ? McpPreviewStudio.fallbackLabel : (mode === 'layout' ? McpPreviewStudio.layoutLabel : McpPreviewStudio.successLabel);
 		if (status) status.textContent = (failureNote ? failureNote + ' ' : '') +
 			description + ' · PNG ' + selectedWidth + ' × 800 · ' + Math.round(blob.size / 1024) + ' KB';
 	}
@@ -91,7 +94,7 @@
 		clearPreview();
 		setBusy(true);
 		if (status) status.textContent = mode === 'browser'
-			? McpPreviewStudio.workingLabel : McpPreviewStudio.fallbackLabel;
+			? McpPreviewStudio.workingLabel : (mode === 'layout' ? McpPreviewStudio.layoutLabel : McpPreviewStudio.fallbackLabel);
 		try {
 			await requestPng(mode, '', sequence);
 		} catch (error) {
@@ -100,8 +103,8 @@
 				// Preserve the real Chromium failure in the visible status:
 				// an approximate diagram is NEVER labelled a screenshot.
 				try {
-					await requestPng('wireframe', message + '.', sequence);
-					lastMode = 'wireframe';
+					await requestPng('layout', message + '.', sequence);
+					lastMode = 'layout';
 				} catch (fallbackError) {
 					if (status) status.textContent = message + ' · PHP fallback: ' + fallbackError.message;
 				}
@@ -128,6 +131,7 @@
 	if (refresh) refresh.addEventListener('click', function () { captureMode(lastMode); });
 	if (browserButton) browserButton.addEventListener('click', function () { captureMode('browser'); });
 	if (phpButton) phpButton.addEventListener('click', function () { captureMode('wireframe'); });
+	if (layoutButton) layoutButton.addEventListener('click', function () { captureMode('layout'); });
 	// The visitor's browser ONLY displays server-generated PNG bytes: never
 	// an iframe, client-side Divi rendering or a user-screen capture.
 	captureMode(lastMode);
