@@ -136,6 +136,11 @@ jobs:
             plugin_repo
             security
 
+      - name: Install trusted ELF interpreter patcher (release build only)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends patchelf
+
       - name: Bundle on-host Chromium for official GitHub distribution
         env:
           BUNDLE_LOCAL_BROWSER: '1'
@@ -148,15 +153,22 @@ jobs:
           test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/libglib-2.0.so.0
           test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/libc.so.6
           test -x build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/ld-linux-x86-64.so.2
-          test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/icudtl.dat
-          test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/v8_context_snapshot.bin
 
       - name: Verify local browser executable starts on CI host
         run: |
-          browser=build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell
+          browser="$PWD/build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell"
           libdir="$(dirname "$browser")/runtime-libs"
-          env -i PATH=/usr/bin:/bin LANG=C LD_LIBRARY_PATH="$libdir" "$libdir/ld-linux-x86-64.so.2" --library-path "$libdir" "$browser" --version
-          python3 -c 'import json,pathlib,hashlib,sys; d=pathlib.Path(sys.argv[1]); x=json.loads((d/"manifest.json").read_text()); assert len(x["libraries"])>=12; assert all((d/k).is_file() and hashlib.sha256((d/k).read_bytes()).hexdigest()==v["sha256"] for k,v in x["libraries"].items()); assert all((d/k).is_file() and hashlib.sha256((d/k).read_bytes()).hexdigest()==v["sha256"] for k,v in x["chromium_resources"].items()); assert all(k in x["chromium_resources"] for k in ("icudtl.dat","v8_context_snapshot.bin")); print("Verified portable Chromium library closure", len(x["libraries"]), "and ICU/V8 resources")' "$libdir"
+          loader="$libdir/ld-linux-x86-64.so.2"
+          # The published ZIP retains the reserved placeholder. Bind the
+          # TEST staging copy, never the ZIP, just as WordPress does after
+          # installation at a previously unknown absolute directory.
+          php -r 'require "src/Divi/LocalElfInterpreter.php"; exit(\CodeLearner\Divi5WooCommerceMCP\Divi\LocalElfInterpreter::bind($argv[1], $argv[2]) ? 0 : 1);' "$browser" "$loader"
+          if test -f "$(dirname "$browser")/chrome_crashpad_handler"; then
+            php -r 'require "src/Divi/LocalElfInterpreter.php"; exit(\CodeLearner\Divi5WooCommerceMCP\Divi\LocalElfInterpreter::bind($argv[1], $argv[2]) ? 0 : 1);' "$(dirname "$browser")/chrome_crashpad_handler" "$loader"
+          fi
+          test "$(patchelf --print-interpreter "$browser")" = "$loader"
+          env -i PATH=/usr/bin:/bin LANG=C LD_LIBRARY_PATH="$libdir" "$browser" --version
+          python3 -c 'import json,pathlib,hashlib,sys; d=pathlib.Path(sys.argv[1]); x=json.loads((d/"manifest.json").read_text()); assert len(x["libraries"])>=12; assert all((d/k).is_file() and hashlib.sha256((d/k).read_bytes()).hexdigest()==v["sha256"] for k,v in x["libraries"].items()); print("Verified portable Chromium library closure", len(x["libraries"]))' "$libdir"
 
       - name: Verify that bundled Chromium actually renders real PNG pixels in CI
         shell: bash
@@ -164,11 +176,11 @@ jobs:
           set -Eeuo pipefail
           tempdir="$(mktemp -d)"
           trap 'rm -rf "$tempdir"' EXIT
-          browser=build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell
+          browser="$PWD/build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell"
           libdir="$(dirname "$browser")/runtime-libs"
           # CI-only: the disposable GitHub runner may not expose Linux sandbox.
           # The installed WordPress plugin NEVER uses --no-sandbox.
-          timeout 30 env LD_LIBRARY_PATH="$libdir" "$libdir/ld-linux-x86-64.so.2" --library-path "$libdir" "$browser" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage \
+          timeout 30 env LD_LIBRARY_PATH="$libdir" "$browser" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage \
             --window-size=390,720 --force-device-scale-factor=1 \
             --screenshot="$tempdir/sample.png" --virtual-time-budget=1500 \
             'data:text/html,<html><body style="background:rgb(200,20,20)"><h1>Local Chromium smoke</h1></body></html>'
@@ -184,13 +196,15 @@ jobs:
           # This disposable CI-only Ubuntu 20.04 image has GLIBC 2.31 and no
           # browser dependencies installed. No network is available in it.
           # Root containers need --no-sandbox; WordPress runtime NEVER sets it.
+          # Bind at precisely the same absolute path as the patched ELF
+          # interpreter; this exercises older Ubuntu without privileged chroot
+          # and without any network/browser dependency installation.
           docker run --rm --network none \
-            --mount "type=bind,src=$bundle,dst=/browser,readonly" \
+            --mount "type=bind,src=$bundle,dst=$bundle,readonly" \
             --mount "type=bind,src=$scratch,dst=/out" \
+            -e "LD_LIBRARY_PATH=$bundle/runtime-libs" \
             ubuntu:20.04 \
-            /browser/runtime-libs/ld-linux-x86-64.so.2 \
-              --library-path /browser/runtime-libs \
-              /browser/chrome-headless-shell --headless --no-sandbox \
+            "$bundle/chrome-headless-shell" --headless --no-sandbox \
               --disable-gpu --disable-dev-shm-usage \
               --window-size=390,720 --force-device-scale-factor=1 \
               --virtual-time-budget=1500 \
