@@ -1,6 +1,6 @@
 # M0: Site identity and cross-site preconditions
 
-This document describes implementation on the development branch after PR #51.
+This document describes the draft M0 implementation following PR #71, based on the owner-approved scope merged in PR #69.
 It is **not** a release/deployment claim.
 
 ## Purpose
@@ -24,14 +24,15 @@ It returns:
 
 `get-status` and `get-access-profile` also include `site_id`, without
 changing existing returned keys. The ID is **not a secret or bearer grant**.
-Only the existing WordPress user and per-object capability checks authorize
-operations.
+Only the existing WordPress user, that user's optional MCP restrictions and
+per-object WordPress capability checks authorize operations. There are no
+independent per-client OAuth permission profiles.
 
 ## Storage, cloning and migration
 
 The option `mcp_bridge_installation_identity_v1` is created atomically with
 `add_option` on first read; it is not derived from a public hostname.
-The fingerprint also includes the configured `site_url` and blog ID, so a
+The fingerprint also includes the configured WordPress URL and blog ID, so a
 staged clone on a different configured WordPress URL cannot inherit the same
 site_id just by copying options. If the canonical WordPress URL is changed,
 the fingerprint changes and connected clients must verify the target again.
@@ -52,15 +53,18 @@ validate again in their direct execute callbacks immediately before side
 effects, in addition to the user's real WordPress capabilities.
 
 Existing `update-self` accepts an **optional** `expected_site_id` to avoid
-breaking deployed v1.3.0 clients; when provided, a mismatch is rejected
+breaking currently deployed beta clients; when provided, a mismatch is rejected
 **before** GitHub/network/upgrade operations. If the local site identity cannot
 be established, self-update fails. Omitting `expected_site_id` is currently
 supported only as a **legacy compatibility mode** and does not provide
-cross-site precondition protection. A later API transition should require the
-site ID and an explicit short-lived approval.
+cross-site precondition protection. A later API transition may require the
+site ID as a standard mis-targeting precondition, but it must **not** add an
+extra mandatory WordPress administrator approval for every operation.
 
-Do not deploy or update the connected test site until its independent domain
-identity is verified. This branch does not modify any live WordPress site.
+The dashboard **Settings > MCP Bridge** displays the local site fingerprint
+and labels aliases as unverified. Hostinger updates continue only through the
+plugin's official GitHub self-updater and must target the already connected
+canonical installation; this draft branch does not alter the live test site.
 
 ## Tests
 
