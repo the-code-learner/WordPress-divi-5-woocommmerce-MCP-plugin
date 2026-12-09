@@ -91,7 +91,7 @@ final class LocalBrowserProbe {
 					5,
 					'loader-version'
 				);
-				$loader_elf     = $loader_version['success']
+				$loader_elf = $loader_version['success']
 					? LocalBrowserEngine::run_probe_process( array( $loader, '--verify', $binary ), $dir, $env, 5, 'loader-elf' )
 					: array(
 						'success'    => false,
@@ -126,7 +126,7 @@ final class LocalBrowserProbe {
 						'success'    => false,
 						'error_code' => 'probe_not_run',
 					);
-				$direct_loader  = $loader_version['success']
+				$direct_loader = $loader_version['success']
 					? LocalBrowserEngine::run_probe_process(
 						array( $loader, '--library-path', $libdir, $binary, '--version' ),
 						$dir,
@@ -138,7 +138,7 @@ final class LocalBrowserProbe {
 						'success'    => false,
 						'error_code' => 'probe_not_run',
 					);
-				$scope          = ! $loader_version['success'] ? 'private_loader_startup_failed'
+				$scope = ! $loader_version['success'] ? 'private_loader_startup_failed'
 					: ( ! $loader_elf['success'] ? 'elf_verification_failed'
 						: ( ! $loader_deps['success'] ? 'elf_dependency_resolution_failed'
 							: ( ! $libc_probe['success'] ? 'private_glibc_self_test_failed'
@@ -162,9 +162,9 @@ final class LocalBrowserProbe {
 			// A fixed, local document with no remote assets or JS. This tests
 			// the same production sandbox as page capture, without contacting
 			// the website or requiring a signed WordPress draft preview.
-			$png    = $dir . '/probe.png';
-			$url    = 'data:text/html,%3Chtml%3E%3Cbody%3E%3Ch1%3EMCP%20local%20raster%20probe%3C%2Fh1%3E%3C%2Fbody%3E%3C%2Fhtml%3E';
-			$argv   = array(
+			$png  = $dir . '/probe.png';
+			$url  = 'data:text/html,%3Chtml%3E%3Cbody%3E%3Ch1%3EMCP%20local%20raster%20probe%3C%2Fh1%3E%3C%2Fbody%3E%3C%2Fhtml%3E';
+			$argv = array(
 				$binary,
 				'--headless',
 				'--disable-gpu',
