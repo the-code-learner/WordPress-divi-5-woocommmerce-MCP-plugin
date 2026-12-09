@@ -94,11 +94,7 @@ jobs:
           if [[ "${TAG_VERSION}" == *-beta.* ]]; then
             echo '::notice::Official beta release: Hostinger QA is mandatory immediately AFTER update-self installs this release. Do not mark beta validated or promote stable before acceptance.'
           else
-            if [[ "${TAG_VERSION}" != *-beta.* ]]; then
             composer run validate-release-acceptance
-          else
-            echo 'Beta is released for official plugin self-updater testing; Hostinger post-install QA remains mandatory before stable promotion.'
-          fi
           fi
           composer run validate-oauth-dependency
           ./scripts/build-zip.sh
