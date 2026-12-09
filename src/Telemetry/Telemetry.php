@@ -335,9 +335,9 @@ final class Telemetry {
 	 */
 	public static function plugin_deactivated(): void {
 		if ( Settings::is_usage_telemetry_enabled() ) {
-			$meta   = EventQueue::normalize( 'plugin_deactivated', array() );
+			$meta = EventQueue::normalize( 'plugin_deactivated', array() );
 			if ( null !== $meta ) {
-				$body = array_merge(
+				$body   = array_merge(
 					Payload::heartbeat(),
 					$meta,
 					array(
