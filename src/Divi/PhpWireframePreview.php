@@ -271,24 +271,28 @@ final class PhpWireframePreview {
 			self::text( $rows, $width, $height, $margin + 9, $section_top + 9, 'SECTION: ' . $caption, $ink, 1 );
 			$cursor += 42;
 
-			$rows_in_section = array_values( array_filter(
-				self::children( $section ),
-				static function ( $block ): bool {
-					return is_array( $block ) && 'divi/row' === ( $block['blockName'] ?? '' );
-				}
-			) );
+			$rows_in_section = array_values(
+				array_filter(
+					self::children( $section ),
+					static function ( $block ): bool {
+						return is_array( $block ) && 'divi/row' === ( $block['blockName'] ?? '' );
+					}
+				)
+			);
 			$rows_in_section = array_slice( $rows_in_section, 0, 8 );
 			foreach ( $rows_in_section as $divi_row ) {
 				if ( $cursor + 32 >= $limit ) {
 					$clipped = true;
 					break;
 				}
-				$column_nodes = array_values( array_filter(
-					self::children( $divi_row ),
-					static function ( $block ): bool {
-						return is_array( $block ) && 'divi/column' === ( $block['blockName'] ?? '' );
-					}
-				) );
+				$column_nodes = array_values(
+					array_filter(
+						self::children( $divi_row ),
+						static function ( $block ): bool {
+							return is_array( $block ) && 'divi/column' === ( $block['blockName'] ?? '' );
+						}
+					)
+				);
 				$column_nodes = array_slice( $column_nodes, 0, 4 );
 				if ( array() === $column_nodes ) {
 					$column_nodes = array( $divi_row );
@@ -303,9 +307,9 @@ final class PhpWireframePreview {
 				$row_start    = $cursor;
 				$row_bottom   = $cursor;
 				foreach ( $column_nodes as $index => $column ) {
-					$x     = $horizontal ? $row_left + $index * ( $col_width + $gap ) : $row_left;
-					$y     = $horizontal ? $row_start : $row_bottom;
-					$items = array_slice( self::children( $column ), 0, 7 );
+					$x           = $horizontal ? $row_left + $index * ( $col_width + $gap ) : $row_left;
+					$y           = $horizontal ? $row_start : $row_bottom;
+					$items       = array_slice( self::children( $column ), 0, 7 );
 					$card_height = min( $limit - $y, max( 38, 17 + count( $items ) * 43 ) );
 					self::rect( $rows, $width, $height, $x, $y, $col_width, $card_height, $background );
 					self::rect( $rows, $width, $height, $x, $y, 3, $card_height, "\x80\x9b\xba" );
@@ -323,26 +327,26 @@ final class PhpWireframePreview {
 						}
 						++$modules;
 						$content = self::module_text( $item, $device );
-						$font = self::module_value( $item, array( 'module', 'content', 'decoration', 'bodyFont', 'body', 'font' ), $device );
+						$font    = self::module_value( $item, array( 'module', 'content', 'decoration', 'bodyFont', 'body', 'font' ), $device );
 						if ( 'divi/button' === $name ) {
-							$font = self::module_value( $item, array( 'module', 'button', 'decoration', 'font', 'font' ), $device );
+							$font    = self::module_value( $item, array( 'module', 'button', 'decoration', 'font', 'font' ), $device );
 						}
-						$color = self::module_color( is_array( $font ) ? ( $font['color'] ?? null ) : null, $ink );
-						$font_size = is_array( $font ) ? self::pixel_number( $font['size'] ?? null, 12, 72 ) : 12;
+						$color      = self::module_color( is_array( $font ) ? ( $font['color'] ?? null ) : null, $ink );
+						$font_size  = is_array( $font ) ? self::pixel_number( $font['size'] ?? null, 12, 72 ) : 12;
 						$text_scale = $font_size >= 24 && $col_width >= 190 ? 2 : 1;
 						$line_chars = max( 4, (int) floor( ( $col_width - 20 ) / ( 6 * $text_scale ) ) );
-						$content = self::clean_label( $content, $line_chars * 2 );
-						$button = 'divi/button' === $name;
+						$content    = self::clean_label( $content, $line_chars * 2 );
+						$button     = 'divi/button' === $name;
 						if ( $button ) {
 							$button_bg = self::module_color( self::module_value( $item, array( 'module', 'button', 'decoration', 'background' ), $device ), "\x20\x35\x4a" );
 							self::rect( $rows, $width, $height, $x + 6, $y, min( $col_width - 12, max( 72, strlen( $content ) * 6 + 16 ) ), 23, $button_bg );
-							$color = self::readable_ink( $button_bg );
+							$color      = self::readable_ink( $button_bg );
 							$text_scale = 1;
 						}
 						if ( 'divi/image' === $name ) {
 							self::rect( $rows, $width, $height, $x + 6, $y, $col_width - 12, 24, "\xbf\xce\xd9" );
-							$content = 'IMAGE PLACEHOLDER - MEDIA NOT LOADED';
-							$color = "\x1d\x34\x47";
+							$content    = 'IMAGE PLACEHOLDER - MEDIA NOT LOADED';
+							$color      = "\x1d\x34\x47";
 							$text_scale = 1;
 						}
 						self::text( $rows, $width, $height, $x + 10, $y + 5, $content, $color, $text_scale );
@@ -476,14 +480,14 @@ final class PhpWireframePreview {
 	 * Accept only RGB literals, never CSS functions, URLs or named values.
 	 *
 	 * @param mixed  $value Untrusted native attribute.
-	 * @param string $default Three byte RGB default.
+	 * @param string $default_rgb Three byte RGB default.
 	 */
-	private static function module_color( $value, string $default ): string {
+	private static function module_color( $value, string $default_rgb ): string {
 		if ( is_array( $value ) ) {
 			$value = $value['color'] ?? null;
 		}
 		if ( ! is_string( $value ) ) {
-			return $default;
+			return $default_rgb;
 		}
 		if ( 1 === preg_match( '/^#[0-9a-fA-F]{6}$/D', $value ) ) {
 			return (string) hex2bin( substr( $value, 1 ) );
@@ -491,7 +495,7 @@ final class PhpWireframePreview {
 		if ( 1 === preg_match( '/^#[0-9a-fA-F]{3}$/D', $value ) ) {
 			return (string) hex2bin( $value[1] . $value[1] . $value[2] . $value[2] . $value[3] . $value[3] );
 		}
-		return $default;
+		return $default_rgb;
 	}
 
 	private static function readable_ink( string $rgb ): string {
