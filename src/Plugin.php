@@ -18,6 +18,7 @@ use CodeLearner\Divi5WooCommerceMCP\Divi\RuntimeBridgeAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Divi\ScreenshotRenderer;
 use CodeLearner\Divi5WooCommerceMCP\MCP\Server;
 use CodeLearner\Divi5WooCommerceMCP\Telemetry\Telemetry;
+use CodeLearner\Divi5WooCommerceMCP\Telemetry\Abilities as TelemetryAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Updates\GitHubUpdater;
 use CodeLearner\Divi5WooCommerceMCP\WordPress\Abilities;
 use CodeLearner\Divi5WooCommerceMCP\WooCommerce\Abilities as WooCommerceAbilities;
@@ -41,6 +42,7 @@ final class Plugin {
 		AccessSettings::hooks();
 		GitHubUpdater::boot();
 		Telemetry::boot();
+		TelemetryAbilities::hooks();
 		ScreenshotRenderer::hooks();
 		Abilities::hooks();
 		WooCommerceAbilities::hooks();
