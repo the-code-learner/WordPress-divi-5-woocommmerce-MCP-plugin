@@ -14,7 +14,7 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
-## [1.4.0-beta.2] - 2026-12-09
+## [1.4.0-beta.3] - 2026-12-09
 
 ### Added
 
@@ -30,6 +30,14 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 - Added unit coverage for the optional browser rendering engine, configuration detection and error handling.
 - Hostinger acceptance for v1.4.0-beta.1 exercised draft Divi authoring/render, draft WooCommerce product and cart/checkout pages; real screenshot capture correctly reported `render_engine_unavailable` before renderer configuration.
+
+## [1.4.0-beta.2] - 2026-12-09
+
+### Added
+
+- Weekly heartbeat delivery acknowledgment and bounded retries, plus pseudonymous lifecycle/version-change and aggregated MCP outcome events.
+- Admin telemetry diagnostics showing confirmed deliveries, pending events and opt-out queue purging.
+- Companion Cloudflare D1 collector support for development events.
 
 ## [1.4.0-beta.1] - 2026-12-09
 
