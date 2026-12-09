@@ -161,7 +161,9 @@ final class CloudflareScreenshotEngine implements ScreenshotEngineInterface {
 			&& isset( $target['host'], $home['host'] )
 			&& strtolower( (string) $target['host'] ) === strtolower( (string) $home['host'] )
 			&& (int) ( $target['port'] ?? 443 ) === (int) ( $home['port'] ?? 443 )
-			&& ! isset( $target['user'], $target['pass'], $target['fragment'] );
+			&& ! isset( $target['user'] )
+			&& ! isset( $target['pass'] )
+			&& ! isset( $target['fragment'] );
 	}
 
 	/**
