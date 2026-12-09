@@ -29,7 +29,7 @@ final class PermissionPolicy {
 	 */
 	public static function groups(): array {
 		return array(
-			'General and content' => array(
+			'General and content'       => array(
 				'read'                 => 'Read MCP Bridge status and content',
 				'edit_posts'           => 'Edit posts owned by this user',
 				'edit_others_posts'    => 'Edit posts owned by other users',
@@ -44,12 +44,12 @@ final class PermissionPolicy {
 				'upload_files'         => 'Use WordPress media capabilities',
 				'unfiltered_html'      => 'Use unfiltered HTML where WordPress allows it',
 			),
-			'WooCommerce' => array(
-				'manage_woocommerce'     => 'Manage WooCommerce settings and catalog views',
-				'edit_products'          => 'Edit products owned by this user',
-				'edit_others_products'   => 'Edit products owned by other users',
-				'edit_published_products'=> 'Edit published products where supported',
-				'publish_products'       => 'Publish products where an approved MCP tool exists',
+			'WooCommerce'               => array(
+				'manage_woocommerce'      => 'Manage WooCommerce settings and catalog views',
+				'edit_products'           => 'Edit products owned by this user',
+				'edit_others_products'    => 'Edit products owned by other users',
+				'edit_published_products' => 'Edit published products where supported',
+				'publish_products'        => 'Publish products where an approved MCP tool exists',
 			),
 			'Administrator and updates' => array(
 				'manage_options'     => 'Manage WordPress site options',
