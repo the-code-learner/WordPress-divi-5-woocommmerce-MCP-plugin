@@ -91,7 +91,7 @@ final class DraftProductAbilities {
 		callable $execute,
 		callable $permission,
 		array $schema,
-		bool $readonly,
+		bool $is_readonly,
 		bool $destructive
 	): void {
 		wp_register_ability(
@@ -119,9 +119,9 @@ final class DraftProductAbilities {
 						'type'   => 'tool',
 					),
 					'annotations'  => array(
-						'readonly'    => $readonly,
+						'readonly'    => $is_readonly,
 						'destructive' => $destructive,
-						'idempotent'  => $readonly,
+						'idempotent'  => $is_readonly,
 					),
 				),
 			)
@@ -216,12 +216,12 @@ final class DraftProductAbilities {
 		}
 
 		return array(
-			'success'   => true,
-			'site_id'   => SiteIdentity::id(),
-			'items'     => $items,
-			'page'      => $page,
-			'limit'     => $limit,
-			'has_more'  => count( $products ) > $limit,
+			'success'  => true,
+			'site_id'  => SiteIdentity::id(),
+			'items'    => $items,
+			'page'     => $page,
+			'limit'    => $limit,
+			'has_more' => count( $products ) > $limit,
 		);
 	}
 
@@ -418,16 +418,16 @@ final class DraftProductAbilities {
 	 */
 	private static function product_result( \WC_Product_Simple $product ): array {
 		return array(
-			'success'           => true,
-			'site_id'           => SiteIdentity::id(),
-			'product_id'        => (int) $product->get_id(),
-			'product_type'      => 'simple',
-			'product_status'    => 'draft',
-			'name'              => (string) $product->get_name(),
-			'description'       => (string) $product->get_description(),
-			'short_description' => (string) $product->get_short_description(),
+			'success'            => true,
+			'site_id'            => SiteIdentity::id(),
+			'product_id'         => (int) $product->get_id(),
+			'product_type'       => 'simple',
+			'product_status'     => 'draft',
+			'name'               => (string) $product->get_name(),
+			'description'        => (string) $product->get_description(),
+			'short_description'  => (string) $product->get_short_description(),
 			'catalog_visibility' => (string) $product->get_catalog_visibility(),
-			'etag'              => self::etag( $product ),
+			'etag'               => self::etag( $product ),
 		);
 	}
 
@@ -513,7 +513,7 @@ final class DraftProductAbilities {
 
 		$required = array( 'name', 'description', 'short_description' );
 		if ( $is_update ) {
-			$props['product_id']   = array(
+			$props['product_id']    = array(
 				'type'    => 'integer',
 				'minimum' => 1,
 			);
@@ -521,7 +521,7 @@ final class DraftProductAbilities {
 				'type'    => 'string',
 				'pattern' => '^[a-f0-9]{64}$',
 			);
-			$required = array_merge( array( 'product_id', 'expected_etag' ), $required );
+			$required               = array_merge( array( 'product_id', 'expected_etag' ), $required );
 		}
 
 		return self::schema( $props, $required );
