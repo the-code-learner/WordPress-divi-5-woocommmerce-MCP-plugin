@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.93
+Stable tag: 1.4.0-beta.94
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -122,7 +122,14 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
 
+= 1.4.0-beta.94 =
+* Correct the PHP native-layout approximation to read text, button labels and font colors/sizes from actual root-level Divi 5 attributes (`content`, `button`) rather than incorrectly nesting them under `module`. This was detected by inspecting a genuine PNG produced on Hostinger after beta93 installed.
+* Add real-shape regression tests for the actual native Divi 5 data model, including headline text, button text and responsive font values. Existing on-host Chromium screenshot and sandbox remain unchanged.
+* The approximation remains an honestly labelled PHP/zlib rendering without browser CSS, images, JavaScript, or external services. Stable release awaits real Chromium pixels on Hostinger.
+* Release candidate; official GitHub publication timestamp is pending.
+
 = 1.4.0-beta.93 =
+* Published: 2026-12-09 23:08:04 UTC.
 * Introduce a separate `divi-layout-approximation` MCP Ability: server-side PHP/zlib PNG approximating native Divi 5 sections, responsive row/column arrangement, selected plain text, backgrounds and text colors. Does not execute a CSS/JS layout engine, fetch images, or count as a real screenshot.
 * Extend Tools > MCP Preview Studio with a separate native-layout approximation mode and a clearly labelled automatic fallback on Chromium failure, while retaining the original structural wireframe option and the untouched real `divi-screenshot` contract.
 * Add privacy-safe, read-only host-capability hints to Chromium diagnostics (the current PHP worker's seccomp/no-new-privs and kernel user-namespace toggle when readable); these are observations, NOT proof of what caused Chromium's SIGTRAP.
