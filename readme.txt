@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.91
+Stable tag: 1.4.0-beta.92
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -51,7 +51,7 @@ The plugin exposes bridge abilities through the WordPress MCP Adapter gateway, i
 * `divi5-woocommerce-mcp/divi-document-native-mutate` - persist the same native operations after complete validation.
 * `divi5-woocommerce-mcp/divi-render` - server-side render and inspect HTML metadata, classes, IDs, inline CSS, warnings, and basic selectors.
 * `divi5-woocommerce-mcp/divi-screenshot` - obtain real PNG frontend pixels from the bundled on-host Chromium engine (fixed viewport, no external browser).
-* `divi5-woocommerce-mcp/divi-wireframe-preview` - return a separate server-generated PNG diagram of native block hierarchy using PHP/zlib only; it is NOT a real CSS/JS frontend screenshot.
+* `divi5-woocommerce-mcp/divi-wireframe-preview` - return a JSON-safe Base64 PNG diagram of native block hierarchy with explicit structural-only metadata using PHP/zlib; NOT a real CSS/JS frontend screenshot.
 
 The older v0.4 layout/module abilities remain available as compatibility shims. New integrations should prefer the clean-break runtime/document API.
 
@@ -75,7 +75,7 @@ Use the clean-break runtime/document abilities plus the generic runtime bridge: 
 
 = What happens if the bundled on-host Chromium cannot start? =
 
-Use the separate `divi-wireframe-preview` Ability or PHP schematic mode in Tools > MCP Preview Studio. It produces a native module-tree diagram directly on the WordPress server without any browser, remote rendering, GD, Imagick or PDF conversion. The PNG is visibly marked NOT a screenshot: it cannot confirm layout, typography, colors, media, CSS or responsive behavior, and does not pass visual release QA. If PHP zlib is disabled, it returns php_zlib_unavailable.
+Use the separate `divi-wireframe-preview` Ability (returns Base64 PNG for JSON-safe MCP transport) or the PHP schematic mode in Tools > MCP Preview Studio (delivers raw PNG bytes directly). It produces a native module-tree diagram directly on the WordPress server without any browser, remote rendering, GD, Imagick or PDF conversion. The PNG is visibly marked NOT a screenshot: it cannot confirm layout, typography, colors, media, CSS or responsive behavior, and does not pass visual release QA. If PHP zlib is disabled, it returns php_zlib_unavailable.
 
 = Does divi-screenshot always work? =
 
@@ -121,7 +121,14 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
 
+= 1.4.0-beta.92 =
+* Correct the separate PHP structural preview Ability to return Base64-encoded PNG data and explicit encoding/byte-size metadata through the official MCP adapter's JSON-wrapped execute-ability transport; raw binary PNG is not JSON-safe.
+* Preserve direct raw PNG delivery through the authenticated WordPress Preview Studio. No remote browser, no image approximation substituted for the real divi-screenshot Ability and no Chromium sandbox bypass.
+* Add binary-to-Base64 round-trip, JSON serialization and failure-preservation regression tests, then verify the installed beta with the built-in WordPress/MCP updater on Hostinger.
+* Release candidate: official publication and its UTC timestamp are pending; real Hostinger Chromium screenshots remain blocked by SIGTRAP.
+
 = 1.4.0-beta.91 =
+* Published: 2026-12-09 22:03:14 UTC.
 * Add a separate, permission-gated divi-wireframe-preview MCP Ability that draws a deliberately schematic native block-tree PNG using pure PHP and zlib, with no external browser, subprocess, GD, Imagick or PDF dependency.
 * Add explicit PHP diagram fallback to Tools > MCP Preview Studio when the real on-host Chromium screenshot fails; label the output as structural-only, never an actual CSS/JS screenshot or an acceptable substitute for visual QA.
 * Extend administrator-only bundled Chromium diagnostics with fixed on-host ELF shared-library dependency listing and matched private-glibc self-test probes to narrow the remaining SIGTRAP startup failure without raw logs, sensitive URLs or sandbox bypass.
