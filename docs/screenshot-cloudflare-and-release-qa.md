@@ -1,5 +1,20 @@
 # Real preview screenshots and release acceptance (Divi 5 / WooCommerce)
 
+## Easiest setup: remote browser included in the WordPress plugin
+
+Install/upgrade **MCP Bridge for Divi 5 and WooCommerce** through its own built-in GitHub release updater (stable/latest beta), just like normal WordPress updates. **Do not upload a development ZIP manually for the Hostinger acceptance site.**
+
+The remote browser client is built into the plugin. Chromium itself runs on Cloudflare, not on PHP shared hosting. No local browser installation is attempted and the WordPress host needs no SSH, Node.js, Playwright, Docker or Chromium binaries.
+
+1. Open **WordPress Dashboard → Settings → MCP Bridge → Remote browser — guided connection**.
+2. In your own Cloudflare account, create an API token limited to **Browser Rendering: Edit** for the selected account. Paste the account's 32-character ID and token into the WordPress form. The plugin never shows the token after submission.
+3. Click **Connect remote browser**. Credentials are encrypted with AES-256-GCM using keys derived from your WordPress site salts, stored in a non-autoloaded WordPress option and are not sent to MCP, telemetry, browser JavaScript or public page content.
+4. Click **Test connection and PNG**. The plugin tests its *public homepage*, not a private draft, and only reports success if the provider returns real 390×320 PNG bytes. If Cloudflare returns 429 or 401/403, WordPress displays a specific diagnostic, not false success.
+5. Open **Tools → MCP Preview Studio**, select an editable draft and click **Capture screenshot**. Desktop/tablet/mobile captures are delivered directly to the logged-in user as PNG, not uploaded publicly. The same browser engine is available to the MCP \`divi-screenshot\` Ability, including short-lived authorized draft previews.
+6. **Disconnect browser** from the same settings screen to delete the encrypted credential. For advanced administrators, existing \`wp-config.php\` constants still work and take precedence over dashboard settings.
+
+The browser service is an optional paid/limited third-party Cloudflare capability. The plugin does **not** create a Cloudflare account or silently expose a shared developer token; each WordPress administrator connects their own account and explicitly authorizes external draft processing. The fallback in-page preview and user-approved local tab capture remain usable even when the remote service is unconfigured or over quota.
+
 ## Live browser preview in WordPress (works even without Cloudflare)
 
 In the WordPress dashboard, navigate to **Tools > MCP Preview Studio**, or follow the "Open browser preview studio" link under **Settings > MCP Bridge**.
