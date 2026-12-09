@@ -54,6 +54,42 @@ final class LocalBrowserProbeTest extends TestCase {
 		self::assertSame( 'not_run', $skipped['status'] );
 	}
 
+	public function test_kernel_indicators_are_only_safe_enums_and_not_raw_procfs_data(): void {
+		$parser = new \ReflectionMethod( LocalBrowserProbe::class, 'parse_proc_status' );
+		$parser->setAccessible( true );
+		$parsed = $parser->invoke( null, "Name:\tphp-fpm\nNoNewPrivs:\t1\nSeccomp:\t2\nSecret:\tsecret-token\n" );
+		self::assertSame(
+			array(
+				'seccomp'      => 2,
+				'no_new_privs' => true,
+			),
+			$parsed
+		);
+		self::assertSame(
+			array(
+				'seccomp'      => null,
+				'no_new_privs' => null,
+			),
+			$parser->invoke( null, "Seccomp:\t99\nNoNewPrivs:\tsecret-token\n" )
+		);
+		$indicators = LocalBrowserProbe::hosting_constraints();
+		self::assertSame(
+			array(
+				'php_process_functions',
+				'php_scratch_writable',
+				'php_seccomp_mode',
+				'php_no_new_privs',
+				'kernel_userns_enabled',
+				'interpretation',
+			),
+			array_keys( $indicators )
+		);
+		self::assertTrue( is_null( $indicators['php_seccomp_mode'] ) || in_array( $indicators['php_seccomp_mode'], array( 0, 1, 2 ), true ) );
+		self::assertTrue( is_null( $indicators['php_no_new_privs'] ) || is_bool( $indicators['php_no_new_privs'] ) );
+		self::assertTrue( is_null( $indicators['kernel_userns_enabled'] ) || is_bool( $indicators['kernel_userns_enabled'] ) );
+		self::assertStringNotContainsString( '/proc/', wp_json_encode( $indicators ) );
+	}
+
 	public function test_probe_reports_missing_browser_without_exposing_private_details(): void {
 		$result = LocalBrowserProbe::run();
 		// In the unit-test checkout there is no binary release asset yet.
