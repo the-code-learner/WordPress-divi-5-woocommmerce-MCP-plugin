@@ -93,9 +93,7 @@ jobs:
       - name: Install production dependencies
         run: composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress
 
-      - name: Build distributable ZIP with on-host Chromium
-        env:
-          BUNDLE_LOCAL_BROWSER: '1'
+      - name: Build slim distributable for WordPress Plugin Check
         run: ./scripts/build-zip.sh
 
       - name: Verify distribution contents
@@ -110,7 +108,6 @@ jobs:
           test -e build/mcp-bridge-for-divi-woocommerce/assets/preview-studio.js
           test -e build/mcp-bridge-for-divi-woocommerce/assets/preview-studio.css
           test -e build/mcp-bridge-for-divi-woocommerce/src/Admin/PreviewStudio.php
-          test -x build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell
 
       - name: WordPress Plugin Check
         uses: wordpress/plugin-check-action@v1
@@ -123,6 +120,18 @@ jobs:
             general
             plugin_repo
             security
+
+      - name: Bundle on-host Chromium for official GitHub distribution
+        env:
+          BUNDLE_LOCAL_BROWSER: '1'
+        run: |
+          ./scripts/build-zip.sh
+          test -x build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell
+          test -s build/mcp-bridge-for-divi-woocommerce.zip
+
+      - name: Verify local browser executable starts on CI host
+        run: |
+          build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell --version
 
       - name: Upload distributable
         uses: actions/upload-artifact@v4
