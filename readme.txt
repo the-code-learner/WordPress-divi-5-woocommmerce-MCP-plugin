@@ -18,6 +18,8 @@ On the development branch after v1.3.0, delegated access permissions are re-eval
 
 Version 1.4.0-beta.2 adds bounded, pseudonymous telemetry events for plugin, WordPress, Divi and WooCommerce version changes, plugin lifecycle/crashes and coarse grouped MCP successes/failures. The existing weekly heartbeat now tracks HTTP acknowledgment and bounded retries. Settings > MCP Bridge shows last confirmed heartbeat, pending events, delivery status and an admin-only test. Usage telemetry opt-out purges queued usage events. No customer/user/site content or credentials are intentionally sent by the new event path. Requires a separate Cloudflare Worker before releasing the beta; see docs/telemetry-events-beta.md.
 
+Version 1.4.0-beta.2 adds an optional Cloudflare Browser Rendering engine for real frontend screenshots when configured in wp-config.php; absent credentials continue to yield a clear unavailable error. Release checks now require matching substantive entries in CHANGELOG.md and readme.txt. See docs/screenshot-cloudflare-and-release-qa.md.
+
 Version 1.4.0-beta.1 adds WordPress dashboard installed build identification, including the exact beta number and independent selected update channel, plus Tools > MCP permissions for each WordPress user. Users may inherit all native WordPress rights or restrict MCP Bridge to a selectable subset; current WordPress permissions remain an absolute upper bound and user roles are unchanged. The MCP get-status Ability exposes installed_release_type, installed_beta_number and selected_update_channel. This build is a prerelease, NOT a stable. See docs/beta-dashboard-and-permission-ceiling.md.
 
 Version 1.3.0 introduces admin-selectable GitHub release channels: stable-only (default) or latest release including beta builds. Both the WordPress updater and MCP update Abilities honor the selected channel, reject unrelated release assets, and require an exact expected version for upgrades. The get-status MCP Ability now reports the connected WordPress site URL, hostname, WordPress installation URL and MCP OAuth endpoint. WooCommerce product catalog read Abilities (list/get) are permission-gated with manage_woocommerce; real Divi 5 and WooCommerce CI runs verify native layouts and product reads before and after the disposable WordPress 7.2 upgrade.
@@ -123,6 +125,22 @@ No. Version 1.2.0 materially expands conservative draft-first runtime authoring 
 The MCP `divi-screenshot` ability returns real image content to compatible MCP clients when the hosting environment supplies a real-pixel renderer. This section is not a WordPress.org marketing screenshot gallery.
 
 == Changelog ==
+
+= 1.4.0-beta.2 =
+* Add optional Cloudflare Browser Rendering for real-pixel Divi preview screenshots, configured via server-side WordPress constants; without credentials the ability still fails safely.
+* Validate version-specific changelog entries in both readme.txt and CHANGELOG.md for every beta and stable release; fail CI/release publishing when missing.
+* Document required Hostinger draft Divi, draft product, cart/checkout and screenshot acceptance checks before release.
+
+= 1.4.0-beta.1 =
+* Identify the actual installed beta number or stable version in the WordPress dashboard, independently of the selected update channel.
+* Let each WordPress user inherit or restrict personal MCP delegation from Tools > MCP permissions without granting extra WordPress permissions.
+* Recheck live delegated user permission limits on each MCP Ability call.
+
+= 1.3.0 =
+* Support stable-only and beta-inclusive GitHub release channels for WordPress and MCP self-updates.
+* Report connected WordPress site URL, host and MCP OAuth endpoint through get-status.
+* Add permission-gated, read-only WooCommerce product list/get Abilities.
+* Add real Divi 5 and WooCommerce CI smoke tests with WordPress version upgrade coverage and runtime module discovery fixes.
 
 = 1.2.0 =
 * Add the read-only `divi-screenshot` MCP ability and hosting-supplied `ScreenshotEngineInterface` for real frontend pixel rendering.
