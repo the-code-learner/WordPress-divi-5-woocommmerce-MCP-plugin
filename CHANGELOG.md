@@ -14,6 +14,56 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.2] - 2026-12-09
+
+### Added
+
+- Built-in optional Cloudflare Browser Rendering screenshot engine using real Chromium pixels, configured via WordPress server constants; screenshot requests remain constrained to WordPress-generated same-site URLs and validated output.
+- Release metadata checks require substantive changelog sections in both `CHANGELOG.md` and the WordPress `readme.txt` for the *exact* version being shipped, including beta releases.
+- Release procedure documents mandatory Hostinger acceptance on unpublished Divi pages, draft WooCommerce products and WooCommerce preview pages, plus screenshot verification.
+
+### Changed
+
+- Screenshot capability remains explicitly unavailable until a compatible backend is configured; authentication keys are not stored in plugin settings, returned through MCP or sent in telemetry.
+
+### Tests
+
+- Added unit coverage for the optional browser rendering engine, configuration detection and error handling.
+- Hostinger acceptance for v1.4.0-beta.1 exercised draft Divi authoring/render, draft WooCommerce product and cart/checkout pages; real screenshot capture correctly reported `render_engine_unavailable` before renderer configuration.
+
+## [1.4.0-beta.1] - 2026-12-09
+
+### Added
+
+- WordPress dashboard shows the actual installed beta or stable build independently of the selected update channel.
+- Tools > MCP permissions lets each WordPress user inherit their native permissions or restrict MCP delegation to an explicit subset, never exceeding live WordPress privileges.
+- Live delegated WordPress user permissions are enforced on MCP Abilities and direct callbacks.
+
+### Tests
+
+- Extended role/delegation and per-user permission policy regression tests.
+
+## [1.3.0] - 2026-12-08
+
+### Added
+
+- Stable-only or latest-including-beta GitHub release channels for WordPress updates and the MCP self-updater; exact expected-version checks.
+- Connected site identity and MCP OAuth endpoint in the `get-status` Ability.
+- Read-only WooCommerce product list/get Abilities gated by `manage_woocommerce`.
+- Ephemeral WordPress/Divi 5/WooCommerce integration checks with SHA256-verified Divi fixtures and WordPress upgrade coverage.
+
+### Fixed
+
+- Discovered native Divi core modules on runtimes that do not register them through PHP.
+
+## [1.2.0] - 2026-08-31
+
+### Added
+
+- Read-only real-pixel `divi-screenshot` Ability with a hosting-supplied `ScreenshotEngineInterface`, signed short-lived draft preview URLs and same-site target validation.
+- Strict output image format, dimensions, timeout and byte-limit checks; explicit `render_engine_unavailable` when no browser engine is registered.
+- Deterministic production builds through committed `composer.lock`, lock-derived OAuth dependency provenance, dependency auditing and GitHub Dependency Review.
+
 ## [1.1.1] - 2026-08-31
 
 ### Fixed
