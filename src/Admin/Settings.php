@@ -246,6 +246,7 @@ final class Settings {
 			</form>
 			<?php self::render_telemetry_diagnostics(); ?>
 			<?php self::render_screenshot_diagnostics(); ?>
+			<?php BrowserSettings::render(); ?>
 		</div>
 		<?php
 	}
@@ -266,7 +267,7 @@ final class Settings {
 		<?php if ( '' !== $engine ) : ?>
 			<p><?php echo esc_html( sprintf( /* translators: %s is the renderer identifier. */ __( 'Backend: %s', 'mcp-bridge-for-divi-woocommerce' ), $engine ) ); ?></p>
 		<?php endif; ?>
-		<p><?php esc_html_e( 'The optional Cloudflare Browser Rendering backend requires server-side account ID and API token constants in wp-config.php. When enabled, draft preview URLs and page content are sent to Cloudflare for visual rendering. No keys are shown here.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
+		<p><?php esc_html_e( 'Connect Cloudflare Browser Rendering using the guided fields below. The API token is stored encrypted with WordPress salts and is never displayed here. Alternatively, hosts can supply credentials through server-side constants. Once enabled, the Cloudflare browser processes the preview page including private drafts.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 		<?php
 	}
 
