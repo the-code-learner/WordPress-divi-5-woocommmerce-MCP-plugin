@@ -67,6 +67,9 @@ jobs:
       - name: Version consistency
         run: composer run validate-version
 
+      - name: Verify Awwwards native-only random challenge references
+        run: composer run validate-awwwards-pool
+
       - name: PHP syntax
         run: composer run lint:syntax
 
