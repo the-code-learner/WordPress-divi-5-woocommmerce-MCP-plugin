@@ -405,7 +405,7 @@ final class PhpWireframePreview {
 			'image_height'          => $height,
 			'device_hint'           => $device,
 			'breakpoint_source'     => 'divi5_defaults_only',
-			'custom_breakpoints_resolved' => false,
+			'custom_bp_read'      => false,
 			'sections_shown'        => $shown,
 			'sections_found'        => count( $sections ),
 			'columns_processed'     => $columns,
