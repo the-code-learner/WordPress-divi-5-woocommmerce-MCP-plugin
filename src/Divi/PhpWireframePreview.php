@@ -48,7 +48,7 @@ final class PhpWireframePreview {
 		$title  = isset( $post->post_title ) ? (string) $post->post_title : 'WordPress document';
 		$result = self::diagram( $blocks, $width, $height, $title );
 		if ( true === ( $result['success'] ?? false ) ) {
-			$result['post_id'] = $post_id;
+			$result['post_id']           = $post_id;
 			$result['_meta']['post_id'] = $post_id;
 		}
 		return $result;
@@ -276,8 +276,8 @@ final class PhpWireframePreview {
 	 * @param array<int,string> $rows Unfiltered RGB scanlines.
 	 */
 	private static function text( array &$rows, int $w, int $h, int $x, int $y, string $value, string $rgb, int $scale ): void {
-		$font  = self::alphabet();
-		$value = self::clean_label( $value, 180 );
+		$font         = self::alphabet();
+		$value        = self::clean_label( $value, 180 );
 		$value_length = strlen( $value );
 		for ( $n = 0; $n < $value_length; $n++ ) {
 			$glyph_x = $x + $n * 6 * $scale;
