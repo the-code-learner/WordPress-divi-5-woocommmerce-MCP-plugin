@@ -14,6 +14,19 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.7] - 2026-12-09
+
+### Added
+
+- The on-host Chrome for Testing screenshot subprocess now uses a **private, matching Ubuntu 22.04 GNU ELF interpreter and GLIBC runtime** bundled in the normal WordPress GitHub release ZIP. The private loader launches only Chromium with an isolated --library-path; the PHP/WordPress process continues using the hosting system's original GLIBC and loader.
+- The release builder includes the required libc.so.6, libm.so.6, ld-linux-x86-64.so.2 and NSS/NSPR/GLib dependencies with SHA-256 manifest and Linux distribution copyright notices. WordPress restores executable permissions only on its fixed trusted browser and private-loader files, never on a user-supplied path.
+- Additional local browser diagnostics report whether the private loader and GLIBC are present and executable; no secrets, signed draft URLs, or raw Chromium stderr are returned.
+
+### Tests
+
+- GitHub CI runs the bundled private ELF loader with real PNG rendering in Ubuntu 22.04 and in a disposable, network-disabled Ubuntu 20.04 container (older GLIBC 2.31 and no system browser dependencies). CI-only container rendering may require --no-sandbox, which the WordPress screenshot engine NEVER uses.
+- Actual Hostinger acceptance remains pending until this official beta is installed using its existing update-self Ability and returns real desktop/mobile PNGs for Divi draft 231. If the kernel forbids user namespaces/sandbox, the plugin must fail honestly without external browser fallbacks.
+
 ## [1.4.0-beta.6] - 2026-12-09
 
 ### Added
