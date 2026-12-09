@@ -1,5 +1,9 @@
 # Local WordPress browser rendering and release acceptance
 
+## 1.4.0-beta.90 — diagnostics plus semantic updater recovery
+
+The beta.10 private loader diagnostics are included unchanged in beta.90, which is the Hostinger self-update-compatible transition release. Beta.10 could not be installed on Hostinger through the old first-release GitHub strategy because the GitHub list placed beta.10 behind beta.9; the new strategy in beta.90 uses semantic version selection. Real image QA must be re-run against the actually installed beta.90.
+
 ## 1.4.0-beta.10 — isolate startup before raster
 
 Live Hostinger beta.9 successfully updated through `update-self`, but even a **plain local bundled Chromium `--version`** terminated with `local_browser_sigtrap`. Because no HTML/CSS or renderer launch is needed for `--version`, the result does not justify attributing the crash to a page, responsive breakpoint or Chromium sandbox without additional evidence.

@@ -264,7 +264,7 @@ final class SelfUpdater {
 
 	private static function candidate_error_message( string $error_code ): string {
 		$messages = array(
-			'no_update_available'     => 'No newer stable release is available.',
+			'no_update_available'     => 'No newer eligible GitHub release is available on the selected update channel.',
 			'invalid_release_version' => 'The detected release version is not an accepted stable/beta version.',
 			'prerelease_not_allowed'  => 'Beta updates are disabled by the selected release channel.',
 			'invalid_plugin_target'   => 'The detected update does not target this plugin.',

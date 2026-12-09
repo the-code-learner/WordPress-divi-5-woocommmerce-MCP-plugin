@@ -18,6 +18,6 @@ final class VersionTest extends TestCase {
 	}
 
 	public function test_current_version(): void {
-		self::assertSame( '1.4.0-beta.10', Version::NUMBER );
+		self::assertSame( '1.4.0-beta.90', Version::NUMBER );
 	}
 }
