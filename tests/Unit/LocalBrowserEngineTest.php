@@ -118,6 +118,30 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			}
 		}
 
+		public function test_safe_loader_soname_is_extracted_without_any_signed_preview_data(): void {
+			$message = LocalBrowserEngine::missing_library_message(
+				'/home/private/chrome-headless-shell: error while loading shared libraries: libnss3.so: cannot open shared object file: No such file or directory'
+			);
+			self::assertStringContainsString( 'libnss3.so', $message );
+			self::assertStringNotContainsString( '/home/private/', $message );
+			self::assertStringNotContainsString( 'chrome-headless-shell:', $message );
+			self::assertSame(
+				'The local Chromium browser could not load a required Linux shared library; bundled dependency compatibility needs inspection.',
+				LocalBrowserEngine::missing_library_message(
+					'error while loading shared libraries: ../../wp-config.php: cannot open shared object file'
+				)
+			);
+			$token = 'https://example.test/?_divi_mcp_ss_sig=private-token';
+			self::assertStringNotContainsString(
+				'private-token',
+				LocalBrowserEngine::missing_library_message( $token . ' error while loading shared libraries: libgbm.so.1: missing' )
+			);
+			self::assertStringContainsString(
+				'libgbm.so.1',
+				LocalBrowserEngine::missing_library_message( 'error while loading shared libraries: libgbm.so.1: missing' )
+			);
+		}
+
 		public function test_diagnostics_redact_signed_preview_url_and_private_filesystem_path(): void {
 			$sensitive = 'https://example.test/?preview=true&_divi_mcp_ss_sig=private-token & /home/customer/wordpress/wp-config.php';
 			$output = LocalBrowserEngine::classify_startup_failure( 'Unexpected error ' . $sensitive, 127 );
