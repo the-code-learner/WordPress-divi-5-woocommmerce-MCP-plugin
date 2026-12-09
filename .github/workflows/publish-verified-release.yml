@@ -91,6 +91,8 @@ jobs:
           composer run validate-oauth-dependency
           ./scripts/build-zip.sh
           test -s build/mcp-bridge-for-divi-woocommerce.zip
+          php scripts/release-notes.php > build/release-notes.md
+          test -s build/release-notes.md
 
       - name: Create stable or beta GitHub release
         if: steps.gate.outputs.publish == 'true'
@@ -113,7 +115,7 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --target "${VERIFIED_SHA}" \
             --title "${RELEASE_TAG}" \
-            --generate-notes \
+            --notes-file build/release-notes.md \
             "${flags[@]}"
           gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" \
             --json tagName,isDraft,isPrerelease,assets \
