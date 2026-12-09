@@ -18,13 +18,13 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 ### Added
 
-- The on-host Chrome for Testing screenshot subprocess now uses a **private, matching Ubuntu 22.04 GNU ELF interpreter and GLIBC runtime** bundled in the normal WordPress GitHub release ZIP. The private loader launches only Chromium with an isolated --library-path; the PHP/WordPress process continues using the hosting system's original GLIBC and loader.
-- The release builder includes the required libc.so.6, libm.so.6, ld-linux-x86-64.so.2 and NSS/NSPR/GLib dependencies with SHA-256 manifest and Linux distribution copyright notices. WordPress restores executable permissions only on its fixed trusted browser and private-loader files, never on a user-supplied path.
+- The on-host Chrome for Testing executable now contains a **reserved ELF PT_INTERP section** which the plugin binds to its trusted, matching Ubuntu 22.04 private GNU loader once installed. The Linux kernel runs Chromium as the actual executable, preserving ICU data, child-process spawning and `/proc/self/exe`; the PHP/WordPress process continues using its original hosting GLIBC and loader. No `patchelf` or extra hosting setup is required at runtime.
+- The trusted GitHub release builder uses `patchelf` to reserve a fixed-length interpreter field and includes matched libc.so.6, libm.so.6, ld-linux-x86-64.so.2, NSS/NSPR/GLib dependencies with SHA-256 manifest and Linux distribution notices. WordPress rewrites only the reserved field for the fixed, trusted browser/crashpad ELF programs and restores their executable bits when necessary; no untrusted binary paths are accepted.
 - Additional local browser diagnostics report whether the private loader and GLIBC are present and executable; no secrets, signed draft URLs, or raw Chromium stderr are returned.
 
 ### Tests
 
-- GitHub CI runs the bundled private ELF loader with real PNG rendering in Ubuntu 22.04 and in a disposable, network-disabled Ubuntu 20.04 container (older GLIBC 2.31 and no system browser dependencies). CI-only container rendering may require --no-sandbox, which the WordPress screenshot engine NEVER uses.
+- GitHub CI binds PT_INTERP in a throwaway staging copy of the bundled browser, then verifies a real 390×720 PNG on Ubuntu 22.04 and in network-disabled Ubuntu 20.04 (system GLIBC 2.31, no host browser dependencies). The release ZIP retains the reserved placeholder for automatic WordPress binding after installation. CI-only root execution may require --no-sandbox, which the WordPress screenshot engine NEVER uses.
 - Actual Hostinger acceptance remains pending until this official beta is installed using its existing update-self Ability and returns real desktop/mobile PNGs for Divi draft 231. If the kernel forbids user namespaces/sandbox, the plugin must fail honestly without external browser fallbacks.
 
 ## [1.4.0-beta.6] - 2026-12-09
