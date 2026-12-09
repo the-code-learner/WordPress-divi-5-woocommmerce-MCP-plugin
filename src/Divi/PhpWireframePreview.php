@@ -45,7 +45,7 @@ final class PhpWireframePreview {
 		if ( ! is_array( $blocks ) ) {
 			return self::failure( 'wordpress_block_parser_failed' );
 		}
-		$title = isset( $post->post_title ) ? (string) $post->post_title : 'WordPress document';
+		$title  = isset( $post->post_title ) ? (string) $post->post_title : 'WordPress document';
 		$result = self::diagram( $blocks, $width, $height, $title );
 		if ( true === ( $result['success'] ?? false ) ) {
 			$result['post_id'] = $post_id;
@@ -70,22 +70,22 @@ final class PhpWireframePreview {
 		}
 		$nodes = array();
 		self::collect_nodes( $blocks, 0, $nodes );
-		$scale = $width >= 680 ? 2 : 1;
+		$scale       = $width >= 680 ? 2 : 1;
 		$line_height = 30;
-		$visible = min( count( $nodes ), max( 0, (int) floor( ( $height - 145 ) / $line_height ) ) );
-		$background = "\xf4\xf6\xf9";
-		$rows = array_fill( 0, $height, str_repeat( $background, $width ) );
+		$visible     = min( count( $nodes ), max( 0, (int) floor( ( $height - 145 ) / $line_height ) ) );
+		$background  = "\xf4\xf6\xf9";
+		$rows        = array_fill( 0, $height, str_repeat( $background, $width ) );
 		self::rect( $rows, $width, $height, 0, 0, $width, 71, "\x19\x34\x53" );
 		self::text( $rows, $width, $height, 16, 11, 'PHP STRUCTURAL PREVIEW', "\xff\xff\xff", $scale );
 		self::text( $rows, $width, $height, 16, 35, self::clean_label( $title, 90 ), "\xd8\xe8\xf9", 1 );
-		self::text( $rows, $width, $height, 16, 78, 'WORDPRESS NATIVE BLOCK TREE - NOT WEB LAYOUT', "\x25\x3f\x5c", 1 );
+		self::text( $rows, $width, $height, 16, 78, 'WP NATIVE BLOCK TREE - NOT WEB LAYOUT', "\x25\x3f\x5c", 1 );
 		self::text( $rows, $width, $height, 16, 94, 'NO CSS / JAVASCRIPT / BROWSER / NETWORK', "\x25\x3f\x5c", 1 );
 
 		for ( $i = 0; $i < $visible; $i++ ) {
-			$node = $nodes[ $i ];
+			$node  = $nodes[ $i ];
 			$depth = min( 7, (int) $node['depth'] );
-			$left = min( $width - 72, 12 + $depth * 17 );
-			$top = 118 + $i * $line_height;
+			$left  = min( $width - 72, 12 + $depth * 17 );
+			$top   = 118 + $i * $line_height;
 			$shade = 0 === $depth ? "\xd8\xe5\xf2" : ( 1 === $depth ? "\xe0\xec\xe8" : "\xff\xff\xff" );
 			self::rect( $rows, $width, $height, $left, $top, $width - $left - 12, 26, $shade );
 			self::rect( $rows, $width, $height, $left, $top, 4, 26, 0 === $depth ? "\x36\x6b\xa6" : "\x5b\x9a\x89" );
@@ -115,19 +115,19 @@ final class PhpWireframePreview {
 		}
 
 		$meta = array(
-			'success'             => true,
-			'preview_kind'        => 'structural_wireframe',
-			'render_method'       => 'php-block-tree-raster',
-			'visual_fidelity'     => 'schematic_only',
+			'success'               => true,
+			'preview_kind'          => 'structural_wireframe',
+			'render_method'         => 'php-block-tree-raster',
+			'visual_fidelity'       => 'schematic_only',
 			'is_browser_screenshot' => false,
-			'css_applied'         => false,
-			'javascript_executed' => false,
-			'network_requests'    => 0,
-			'image_width'         => $width,
-			'image_height'        => $height,
-			'node_count_shown'    => $visible,
-			'node_count_total'    => count( $nodes ),
-			'warning'             => 'This PNG diagrams native block hierarchy only. It does NOT reproduce Divi layout, CSS, fonts, media, interactions or real frontend pixels.',
+			'css_applied'           => false,
+			'javascript_executed'   => false,
+			'network_requests'      => 0,
+			'image_width'           => $width,
+			'image_height'          => $height,
+			'node_count_shown'      => $visible,
+			'node_count_total'      => count( $nodes ),
+			'warning'               => 'This PNG diagrams native block hierarchy only. It does NOT reproduce Divi layout, CSS, fonts, media, interactions or real frontend pixels.',
 		);
 		return array_merge(
 			$meta,
@@ -161,7 +161,7 @@ final class PhpWireframePreview {
 			if ( '' !== $name && 1 === preg_match( '~^[a-z0-9-]+/[a-z0-9-]+$~', $name ) ) {
 				$label = $name;
 				if ( isset( $block['innerHTML'] ) && is_string( $block['innerHTML'] ) ) {
-					$snippet = trim( preg_replace( '/\s+/u', ' ', strip_tags( substr( $block['innerHTML'], 0, 256 ) ) ) ?? '' );
+					$snippet = trim( preg_replace( '/\s+/u', ' ', self::strip_markup( substr( $block['innerHTML'], 0, 256 ) ) ) ?? '' );
 					if ( '' !== $snippet ) {
 						$label .= ': ' . $snippet;
 					}
@@ -185,56 +185,68 @@ final class PhpWireframePreview {
 	 */
 	private static function alphabet(): array {
 		return array(
-			'A' => array( '01110','10001','10001','11111','10001','10001','10001' ),
-			'B' => array( '11110','10001','10001','11110','10001','10001','11110' ),
-			'C' => array( '01111','10000','10000','10000','10000','10000','01111' ),
-			'D' => array( '11110','10001','10001','10001','10001','10001','11110' ),
-			'E' => array( '11111','10000','10000','11110','10000','10000','11111' ),
-			'F' => array( '11111','10000','10000','11110','10000','10000','10000' ),
-			'G' => array( '01111','10000','10000','10111','10001','10001','01110' ),
-			'H' => array( '10001','10001','10001','11111','10001','10001','10001' ),
-			'I' => array( '11111','00100','00100','00100','00100','00100','11111' ),
-			'J' => array( '00111','00010','00010','00010','10010','10010','01100' ),
-			'K' => array( '10001','10010','10100','11000','10100','10010','10001' ),
-			'L' => array( '10000','10000','10000','10000','10000','10000','11111' ),
-			'M' => array( '10001','11011','10101','10101','10001','10001','10001' ),
-			'N' => array( '10001','11001','10101','10011','10001','10001','10001' ),
-			'O' => array( '01110','10001','10001','10001','10001','10001','01110' ),
-			'P' => array( '11110','10001','10001','11110','10000','10000','10000' ),
-			'Q' => array( '01110','10001','10001','10001','10101','10010','01101' ),
-			'R' => array( '11110','10001','10001','11110','10100','10010','10001' ),
-			'S' => array( '01111','10000','10000','01110','00001','00001','11110' ),
-			'T' => array( '11111','00100','00100','00100','00100','00100','00100' ),
-			'U' => array( '10001','10001','10001','10001','10001','10001','01110' ),
-			'V' => array( '10001','10001','10001','10001','10001','01010','00100' ),
-			'W' => array( '10001','10001','10001','10101','10101','10101','01010' ),
-			'X' => array( '10001','10001','01010','00100','01010','10001','10001' ),
-			'Y' => array( '10001','10001','01010','00100','00100','00100','00100' ),
-			'Z' => array( '11111','00001','00010','00100','01000','10000','11111' ),
-			'0' => array( '01110','10001','10011','10101','11001','10001','01110' ),
-			'1' => array( '00100','01100','00100','00100','00100','00100','01110' ),
-			'2' => array( '01110','10001','00001','00010','00100','01000','11111' ),
-			'3' => array( '11110','00001','00001','01110','00001','00001','11110' ),
-			'4' => array( '00010','00110','01010','10010','11111','00010','00010' ),
-			'5' => array( '11111','10000','10000','11110','00001','00001','11110' ),
-			'6' => array( '01110','10000','10000','11110','10001','10001','01110' ),
-			'7' => array( '11111','00001','00010','00100','01000','01000','01000' ),
-			'8' => array( '01110','10001','10001','01110','10001','10001','01110' ),
-			'9' => array( '01110','10001','10001','01111','00001','00001','01110' ),
-			' ' => array( '00000','00000','00000','00000','00000','00000','00000' ),
-			':' => array( '00000','00100','00100','00000','00100','00100','00000' ),
-			'.' => array( '00000','00000','00000','00000','00000','00110','00110' ),
-			'-' => array( '00000','00000','00000','11111','00000','00000','00000' ),
-			'/' => array( '00001','00001','00010','00100','01000','10000','10000' ),
-			'?' => array( '01110','10001','00001','00010','00100','00000','00100' ),
-			'_' => array( '00000','00000','00000','00000','00000','00000','11111' ),
-			'+' => array( '00000','00100','00100','11111','00100','00100','00000' ),
-			'#' => array( '01010','11111','01010','01010','11111','01010','00000' ),
-			'!' => array( '00100','00100','00100','00100','00100','00000','00100' ),
-			'(' => array( '00010','00100','01000','01000','01000','00100','00010' ),
-			')' => array( '01000','00100','00010','00010','00010','00100','01000' ),
-			'=' => array( '00000','11111','00000','11111','00000','00000','00000' ),
+			'A' => array( '01110', '10001', '10001', '11111', '10001', '10001', '10001' ),
+			'B' => array( '11110', '10001', '10001', '11110', '10001', '10001', '11110' ),
+			'C' => array( '01111', '10000', '10000', '10000', '10000', '10000', '01111' ),
+			'D' => array( '11110', '10001', '10001', '10001', '10001', '10001', '11110' ),
+			'E' => array( '11111', '10000', '10000', '11110', '10000', '10000', '11111' ),
+			'F' => array( '11111', '10000', '10000', '11110', '10000', '10000', '10000' ),
+			'G' => array( '01111', '10000', '10000', '10111', '10001', '10001', '01110' ),
+			'H' => array( '10001', '10001', '10001', '11111', '10001', '10001', '10001' ),
+			'I' => array( '11111', '00100', '00100', '00100', '00100', '00100', '11111' ),
+			'J' => array( '00111', '00010', '00010', '00010', '10010', '10010', '01100' ),
+			'K' => array( '10001', '10010', '10100', '11000', '10100', '10010', '10001' ),
+			'L' => array( '10000', '10000', '10000', '10000', '10000', '10000', '11111' ),
+			'M' => array( '10001', '11011', '10101', '10101', '10001', '10001', '10001' ),
+			'N' => array( '10001', '11001', '10101', '10011', '10001', '10001', '10001' ),
+			'O' => array( '01110', '10001', '10001', '10001', '10001', '10001', '01110' ),
+			'P' => array( '11110', '10001', '10001', '11110', '10000', '10000', '10000' ),
+			'Q' => array( '01110', '10001', '10001', '10001', '10101', '10010', '01101' ),
+			'R' => array( '11110', '10001', '10001', '11110', '10100', '10010', '10001' ),
+			'S' => array( '01111', '10000', '10000', '01110', '00001', '00001', '11110' ),
+			'T' => array( '11111', '00100', '00100', '00100', '00100', '00100', '00100' ),
+			'U' => array( '10001', '10001', '10001', '10001', '10001', '10001', '01110' ),
+			'V' => array( '10001', '10001', '10001', '10001', '10001', '01010', '00100' ),
+			'W' => array( '10001', '10001', '10001', '10101', '10101', '10101', '01010' ),
+			'X' => array( '10001', '10001', '01010', '00100', '01010', '10001', '10001' ),
+			'Y' => array( '10001', '10001', '01010', '00100', '00100', '00100', '00100' ),
+			'Z' => array( '11111', '00001', '00010', '00100', '01000', '10000', '11111' ),
+			'0' => array( '01110', '10001', '10011', '10101', '11001', '10001', '01110' ),
+			'1' => array( '00100', '01100', '00100', '00100', '00100', '00100', '01110' ),
+			'2' => array( '01110', '10001', '00001', '00010', '00100', '01000', '11111' ),
+			'3' => array( '11110', '00001', '00001', '01110', '00001', '00001', '11110' ),
+			'4' => array( '00010', '00110', '01010', '10010', '11111', '00010', '00010' ),
+			'5' => array( '11111', '10000', '10000', '11110', '00001', '00001', '11110' ),
+			'6' => array( '01110', '10000', '10000', '11110', '10001', '10001', '01110' ),
+			'7' => array( '11111', '00001', '00010', '00100', '01000', '01000', '01000' ),
+			'8' => array( '01110', '10001', '10001', '01110', '10001', '10001', '01110' ),
+			'9' => array( '01110', '10001', '10001', '01111', '00001', '00001', '01110' ),
+			' ' => array( '00000', '00000', '00000', '00000', '00000', '00000', '00000' ),
+			':' => array( '00000', '00100', '00100', '00000', '00100', '00100', '00000' ),
+			'.' => array( '00000', '00000', '00000', '00000', '00000', '00110', '00110' ),
+			'-' => array( '00000', '00000', '00000', '11111', '00000', '00000', '00000' ),
+			'/' => array( '00001', '00001', '00010', '00100', '01000', '10000', '10000' ),
+			'?' => array( '01110', '10001', '00001', '00010', '00100', '00000', '00100' ),
+			'_' => array( '00000', '00000', '00000', '00000', '00000', '00000', '11111' ),
+			'+' => array( '00000', '00100', '00100', '11111', '00100', '00100', '00000' ),
+			'#' => array( '01010', '11111', '01010', '01010', '11111', '01010', '00000' ),
+			'!' => array( '00100', '00100', '00100', '00100', '00100', '00000', '00100' ),
+			'(' => array( '00010', '00100', '01000', '01000', '01000', '00100', '00010' ),
+			')' => array( '01000', '00100', '00010', '00010', '00010', '00100', '01000' ),
+			'=' => array( '00000', '11111', '00000', '11111', '00000', '00000', '00000' ),
 		);
+	}
+
+	/**
+	 * Use the WordPress sanitizer in production; keep pure-PHP unit fixtures
+	 * runnable without booting WordPress itself.
+	 */
+	private static function strip_markup( string $html ): string {
+		if ( function_exists( 'wp_strip_all_tags' ) ) {
+			return (string) wp_strip_all_tags( $html, true );
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- Pure PHP isolated unit fixture, never used in WordPress runtime.
+		return strip_tags( $html );
 	}
 
 	private static function clean_label( string $label, int $max_chars ): string {
@@ -264,9 +276,10 @@ final class PhpWireframePreview {
 	 * @param array<int,string> $rows Unfiltered RGB scanlines.
 	 */
 	private static function text( array &$rows, int $w, int $h, int $x, int $y, string $value, string $rgb, int $scale ): void {
-		$font = self::alphabet();
+		$font  = self::alphabet();
 		$value = self::clean_label( $value, 180 );
-		for ( $n = 0; $n < strlen( $value ); $n++ ) {
+		$value_length = strlen( $value );
+		for ( $n = 0; $n < $value_length; $n++ ) {
 			$glyph_x = $x + $n * 6 * $scale;
 			if ( $glyph_x + 5 * $scale > $w ) {
 				break;
@@ -291,8 +304,8 @@ final class PhpWireframePreview {
 	 */
 	private static function failure( string $code ): array {
 		return array(
-			'success'    => false,
-			'error_code' => $code,
+			'success'       => false,
+			'error_code'    => $code,
 			'error_message' => 'The local PHP structural preview could not be generated.',
 		);
 	}
