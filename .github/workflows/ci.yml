@@ -48,7 +48,7 @@ jobs:
 
   quality:
     name: PHP, tests, build, Plugin Check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
 
     steps:
       - name: Checkout
@@ -143,10 +143,18 @@ jobs:
           ./scripts/build-zip.sh
           test -x build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell
           test -s build/mcp-bridge-for-divi-woocommerce.zip
+          test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/manifest.json
+          test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/libnss3.so
+          test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/libglib-2.0.so.0
+          test ! -e build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/libc.so.6
+          test ! -e build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/ld-linux-x86-64.so.2
 
       - name: Verify local browser executable starts on CI host
         run: |
-          build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell --version
+          browser=build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell
+          libdir="$(dirname "$browser")/runtime-libs"
+          env -i PATH=/usr/bin:/bin LANG=C LD_LIBRARY_PATH="$libdir" "$browser" --version
+          python3 -c 'import json,pathlib,hashlib,sys; d=pathlib.Path(sys.argv[1]); x=json.loads((d/"manifest.json").read_text()); assert len(x["libraries"])>=12; assert all((d/k).is_file() and hashlib.sha256((d/k).read_bytes()).hexdigest()==v["sha256"] for k,v in x["libraries"].items()); print("Verified portable Chromium library closure", len(x["libraries"]))' "$libdir"
 
       - name: Verify that bundled Chromium actually renders real PNG pixels in CI
         shell: bash
@@ -155,9 +163,10 @@ jobs:
           tempdir="$(mktemp -d)"
           trap 'rm -rf "$tempdir"' EXIT
           browser=build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell
+          libdir="$(dirname "$browser")/runtime-libs"
           # CI-only: the disposable GitHub runner may not expose Linux sandbox.
           # The installed WordPress plugin NEVER uses --no-sandbox.
-          timeout 30 "$browser" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage \
+          timeout 30 env LD_LIBRARY_PATH="$libdir" "$browser" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage \
             --window-size=390,720 --force-device-scale-factor=1 \
             --screenshot="$tempdir/sample.png" --virtual-time-budget=1500 \
             'data:text/html,<html><body style="background:rgb(200,20,20)"><h1>Local Chromium smoke</h1></body></html>'
