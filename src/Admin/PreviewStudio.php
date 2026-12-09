@@ -16,8 +16,8 @@ namespace CodeLearner\Divi5WooCommerceMCP\Admin;
 use CodeLearner\Divi5WooCommerceMCP\Divi\ScreenshotRenderer;
 
 final class PreviewStudio {
-	private const PAGE_SLUG = 'mcp-bridge-preview';
-	private const AJAX_NAME = 'mcp_bridge_preview_capture';
+	private const PAGE_SLUG    = 'mcp-bridge-preview';
+	private const AJAX_NAME    = 'mcp_bridge_preview_capture';
 	private const NONCE_ACTION = 'mcp_bridge_preview_capture';
 
 	public static function hooks(): void {
@@ -67,9 +67,9 @@ final class PreviewStudio {
 			'mcp-preview-studio',
 			'McpPreviewStudio',
 			array(
-				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-				'nonce' => wp_create_nonce( self::NONCE_ACTION ),
-				'action' => self::AJAX_NAME,
+				'ajaxUrl'      => admin_url( 'admin-ajax.php' ),
+				'nonce'        => wp_create_nonce( self::NONCE_ACTION ),
+				'action'       => self::AJAX_NAME,
 				'workingLabel' => __( 'Generating real browser screenshot…', 'mcp-bridge-for-divi-woocommerce' ),
 				'failureLabel' => __( 'Screenshot unavailable', 'mcp-bridge-for-divi-woocommerce' ),
 			)
@@ -81,9 +81,18 @@ final class PreviewStudio {
 	 */
 	public static function viewports(): array {
 		return array(
-			array( 'width' => 1440, 'label' => 'Desktop · 1440px' ),
-			array( 'width' => 768, 'label' => 'Tablet · 768px' ),
-			array( 'width' => 390, 'label' => 'Mobile · 390px' ),
+			array(
+				'width' => 1440,
+				'label' => 'Desktop · 1440px',
+			),
+			array(
+				'width' => 768,
+				'label' => 'Tablet · 768px',
+			),
+			array(
+				'width' => 390,
+				'label' => 'Mobile · 390px',
+			),
 		);
 	}
 
@@ -122,20 +131,25 @@ final class PreviewStudio {
 				'suppress_filters' => false,
 			)
 		);
-		$recent = array_values( array_filter( $recent, static function ( $post ): bool {
-			return is_object( $post ) && current_user_can( 'edit_post', $post->ID );
-		} ) );
+		$recent = array_values(
+			array_filter(
+				$recent,
+				static function ( $post ): bool {
+					return is_object( $post ) && current_user_can( 'edit_post', $post->ID );
+				}
+			)
+		);
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only post selection, never a mutation.
-		$post_id = isset( $_GET['post_id'] ) ? absint( wp_unslash( $_GET['post_id'] ) ) : 0;
-		$post = $post_id > 0 ? get_post( $post_id ) : ( isset( $recent[0] ) ? $recent[0] : null );
-		$authorized = is_object( $post ) && current_user_can( 'edit_post', $post->ID );
-		$preview_url = '';
+		$post_id          = isset( $_GET['post_id'] ) ? absint( wp_unslash( $_GET['post_id'] ) ) : 0;
+		$post             = $post_id > 0 ? get_post( $post_id ) : ( isset( $recent[0] ) ? $recent[0] : null );
+		$authorized       = is_object( $post ) && current_user_can( 'edit_post', $post->ID );
+		$preview_url      = '';
 		if ( $authorized ) {
 			$candidate = get_preview_post_link( $post );
 			$preview_url = is_string( $candidate ) && self::is_same_origin_preview( $candidate, home_url( '/' ) ) ? $candidate : '';
 		}
-		$engine = ScreenshotRenderer::capability();
+		$engine              = ScreenshotRenderer::capability();
 		$screenshot_available = 'supported' === ( $engine['status'] ?? '' );
 		?>
 		<div class="wrap mcp-preview-studio">
@@ -150,7 +164,7 @@ final class PreviewStudio {
 							<?php echo esc_html( sprintf( '%s (#%d) — %s', get_the_title( $draft ), $draft->ID, $draft->post_type ) ); ?>
 						</option>
 					<?php endforeach; ?>
-					<?php if ( $authorized && ! in_array( $post->ID, array_map( static function ( $entry ): int { return (int) $entry->ID; }, $recent ), true ) ) : ?>
+					<?php if ( $authorized && ! in_array( $post->ID, array_map( 'intval', wp_list_pluck( $recent, 'ID' ) ), true ) ) : ?>
 						<option value="<?php echo esc_attr( (string) $post->ID ); ?>" selected="selected"><?php echo esc_html( sprintf( '%s (#%d)', get_the_title( $post ), $post->ID ) ); ?></option>
 					<?php endif; ?>
 				</select>
