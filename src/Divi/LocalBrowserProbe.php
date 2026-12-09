@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 
 final class LocalBrowserProbe {
-	private const WIDTH = 390;
+	private const WIDTH  = 390;
 	private const HEIGHT = 360;
 
 	/**
@@ -28,12 +28,12 @@ final class LocalBrowserProbe {
 		$diagnostics = LocalBrowserEngine::diagnostics();
 		if ( 'ready_for_render_test' !== $diagnostics['reason'] ) {
 			return array(
-				'success'        => false,
-				'local_only'     => true,
-				'version_probe'  => array( 'status' => 'not_run' ),
-				'raster_probe'   => array( 'status' => 'not_run' ),
-				'error_code'     => (string) $diagnostics['reason'],
-				'error_message'  => 'The trusted local Chromium executable is not ready to start.',
+				'success'       => false,
+				'local_only'    => true,
+				'version_probe' => array( 'status' => 'not_run' ),
+				'raster_probe'  => array( 'status' => 'not_run' ),
+				'error_code'    => (string) $diagnostics['reason'],
+				'error_message' => 'The trusted local Chromium executable is not ready to start.',
 			);
 		}
 
@@ -53,16 +53,16 @@ final class LocalBrowserProbe {
 			$suffix = bin2hex( random_bytes( 12 ) );
 		} catch ( \Throwable $throwable ) {
 			return array(
-				'success' => false,
+				'success'    => false,
 				'local_only' => true,
 				'error_code' => 'local_probe_temp_unavailable',
 			);
 		}
 		$dir = rtrim( sys_get_temp_dir(), DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . 'mcp-chromium-probe-' . $suffix;
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Dedicated private scratch directory, no WordPress credentials or public files.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir,WordPress.PHP.NoSilencedErrors.Discouraged -- Dedicated private scratch directory, no WordPress credentials or public files.
 		if ( ! @mkdir( $dir, 0700 ) ) {
 			return array(
-				'success' => false,
+				'success'    => false,
 				'local_only' => true,
 				'error_code' => 'local_probe_temp_unavailable',
 			);
@@ -91,8 +91,8 @@ final class LocalBrowserProbe {
 			// A fixed, local document with no remote assets or JS. This tests
 			// the same production sandbox as page capture, without contacting
 			// the website or requiring a signed WordPress draft preview.
-			$png = $dir . '/probe.png';
-			$url = 'data:text/html,%3Chtml%3E%3Cbody%3E%3Ch1%3EMCP%20local%20raster%20probe%3C%2Fh1%3E%3C%2Fbody%3E%3C%2Fhtml%3E';
+			$png  = $dir . '/probe.png';
+			$url  = 'data:text/html,%3Chtml%3E%3Cbody%3E%3Ch1%3EMCP%20local%20raster%20probe%3C%2Fh1%3E%3C%2Fbody%3E%3C%2Fhtml%3E';
 			$argv = array(
 				$binary,
 				'--headless',
@@ -112,13 +112,16 @@ final class LocalBrowserProbe {
 			);
 			$raster = self::spawn( $argv, $dir, $env, 25, 'raster' );
 			if ( $raster['success'] ) {
-				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads only the PNG header from an isolated local test file.
-				$header = is_file( $png ) ? @file_get_contents( $png, false, null, 0, 24 ) : false;
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Reads only the PNG header from an isolated local test file.
+				$header     = is_file( $png ) ? @file_get_contents( $png, false, null, 0, 24 ) : false;
 				$dimensions = is_string( $header ) && 24 === strlen( $header ) && "\x89PNG\r\n\x1a\n" === substr( $header, 0, 8 )
 					? unpack( 'Nwidth/Nheight', substr( $header, 16, 8 ) )
 					: false;
 				if ( ! is_array( $dimensions ) || self::WIDTH !== (int) $dimensions['width'] || self::HEIGHT !== (int) $dimensions['height'] ) {
-					$raster = array( 'success' => false, 'error_code' => 'local_probe_png_invalid' );
+					$raster = array(
+						'success'    => false,
+						'error_code' => 'local_probe_png_invalid',
+					);
 				}
 			}
 			return array(
@@ -141,8 +144,8 @@ final class LocalBrowserProbe {
 	 * @return array{success:bool,error_code:?string}
 	 */
 	private static function spawn( array $argv, string $dir, array $env, int $timeout, string $label ): array {
-		$stderr = $dir . '/' . $label . '.stderr';
-		$stdout = $dir . '/' . $label . '.stdout';
+		$stderr      = $dir . '/' . $label . '.stderr';
+		$stdout      = $dir . '/' . $label . '.stdout';
 		$descriptors = array(
 			0 => array( 'file', '/dev/null', 'r' ),
 			1 => array( 'file', $stdout, 'w' ),
@@ -154,19 +157,19 @@ final class LocalBrowserProbe {
 			$process = @proc_open( $argv, $descriptors, $pipes, $dir, $env, array( 'bypass_shell' => true ) );
 			if ( ! is_resource( $process ) ) {
 				return array(
-					'success' => false,
+					'success'    => false,
 					'error_code' => 'local_process_blocked',
 				);
 			}
-			$start = microtime( true );
+			$start     = microtime( true );
 			$exit_code = null;
-			$signal = null;
+			$signal    = null;
 			$timed_out = false;
 			while ( true ) {
 				$status = proc_get_status( $process );
 				if ( ! $status['running'] ) {
 					$exit_code = isset( $status['exitcode'] ) ? (int) $status['exitcode'] : null;
-					$signal = ! empty( $status['signaled'] ) && isset( $status['termsig'] ) ? (int) $status['termsig'] : null;
+					$signal    = ! empty( $status['signaled'] ) && isset( $status['termsig'] ) ? (int) $status['termsig'] : null;
 					break;
 				}
 				if ( microtime( true ) - $start > $timeout ) {
@@ -180,26 +183,26 @@ final class LocalBrowserProbe {
 			$process = false;
 			if ( $timed_out ) {
 				return array(
-					'success' => false,
+					'success'    => false,
 					'error_code' => 'local_probe_timeout',
 				);
 			}
 			if ( 0 === $exit_code ) {
 				return array(
-					'success' => true,
+					'success'    => true,
 					'error_code' => null,
 				);
 			}
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Private bounded stderr is only classified in memory, never disclosed or stored.
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Private bounded stderr is only classified in memory, never disclosed or stored.
 			$private_stderr = is_file( $stderr ) ? @file_get_contents( $stderr, false, null, 0, 8192 ) : '';
-			$failure = LocalBrowserEngine::classify_startup_failure( is_string( $private_stderr ) ? $private_stderr : '', $exit_code, $signal );
+			$failure        = LocalBrowserEngine::classify_startup_failure( is_string( $private_stderr ) ? $private_stderr : '', $exit_code, $signal );
 			return array(
-				'success' => false,
+				'success'    => false,
 				'error_code' => $failure['code'],
 			);
 		} catch ( \Throwable $throwable ) {
 			return array(
-				'success' => false,
+				'success'    => false,
 				'error_code' => 'local_probe_failed',
 			);
 		} finally {
