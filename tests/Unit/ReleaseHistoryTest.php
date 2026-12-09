@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit;
 
+use CodeLearner\Divi5WooCommerceMCP\Version;
 use PHPUnit\Framework\TestCase;
 
 final class ReleaseHistoryTest extends TestCase {
@@ -61,6 +62,17 @@ final class ReleaseHistoryTest extends TestCase {
 			$changelog,
 			$changelog_matches
 		);
+		// During a new beta PR, CHANGELOG.md must already describe the
+		// upcoming version, but it is NOT in the published UTC catalog until
+		// GitHub actually creates a release asset. Permit only that one
+		// current-version candidate before the verified historical entries.
+		if ( isset( $changelog_matches[1][0] )
+			&& Version::NUMBER === $changelog_matches[1][0]
+			&& 'v' . Version::NUMBER !== $tags[0]
+		) {
+			array_shift( $changelog_matches[1] );
+			array_shift( $changelog_matches[2] );
+		}
 		self::assertSame( $tags, array_map( static function ( string $v ): string {
 			return 'v' . $v;
 		}, $changelog_matches[1] ) );
