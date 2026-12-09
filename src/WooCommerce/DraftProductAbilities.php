@@ -269,8 +269,12 @@ final class DraftProductAbilities {
 			return self::failure( 'product_create_failed' );
 		}
 
-		if ( (int) $product->get_id() < 1 || 'draft' !== $product->get_status() ||
-			'' !== (string) $product->get_price() || ! self::within_limits( $product ) ) {
+		// WooCommerce may hydrate date_modified and catalog terms only when
+		// loading a saved product afresh. Return the same ETag the next read
+		// will calculate, rather than a pre-reload in-memory fingerprint.
+		$saved = self::load_draft( (int) $product->get_id() );
+		if ( null === $saved || '' !== (string) $saved->get_price() ||
+			! self::within_limits( $saved ) ) {
 			return self::failure( 'unexpected_product_state' );
 		}
 
@@ -282,7 +286,7 @@ final class DraftProductAbilities {
 			)
 		);
 
-		return self::product_result( $product );
+		return self::product_result( $saved );
 	}
 
 	/**
