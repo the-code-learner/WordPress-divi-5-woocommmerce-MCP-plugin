@@ -148,13 +148,15 @@ jobs:
           test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/libglib-2.0.so.0
           test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/libc.so.6
           test -x build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/ld-linux-x86-64.so.2
+          test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/icudtl.dat
+          test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/v8_context_snapshot.bin
 
       - name: Verify local browser executable starts on CI host
         run: |
           browser=build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell
           libdir="$(dirname "$browser")/runtime-libs"
           env -i PATH=/usr/bin:/bin LANG=C LD_LIBRARY_PATH="$libdir" "$libdir/ld-linux-x86-64.so.2" --library-path "$libdir" "$browser" --version
-          python3 -c 'import json,pathlib,hashlib,sys; d=pathlib.Path(sys.argv[1]); x=json.loads((d/"manifest.json").read_text()); assert len(x["libraries"])>=12; assert all((d/k).is_file() and hashlib.sha256((d/k).read_bytes()).hexdigest()==v["sha256"] for k,v in x["libraries"].items()); print("Verified portable Chromium library closure", len(x["libraries"]))' "$libdir"
+          python3 -c 'import json,pathlib,hashlib,sys; d=pathlib.Path(sys.argv[1]); x=json.loads((d/"manifest.json").read_text()); assert len(x["libraries"])>=12; assert all((d/k).is_file() and hashlib.sha256((d/k).read_bytes()).hexdigest()==v["sha256"] for k,v in x["libraries"].items()); assert all((d/k).is_file() and hashlib.sha256((d/k).read_bytes()).hexdigest()==v["sha256"] for k,v in x["chromium_resources"].items()); assert all(k in x["chromium_resources"] for k in ("icudtl.dat","v8_context_snapshot.bin")); print("Verified portable Chromium library closure", len(x["libraries"]), "and ICU/V8 resources")' "$libdir"
 
       - name: Verify that bundled Chromium actually renders real PNG pixels in CI
         shell: bash
