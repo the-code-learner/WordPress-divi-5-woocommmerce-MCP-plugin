@@ -16,6 +16,20 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.93] - 2026-12-09
+
+### Added
+
+- Introduce a separate `divi-layout-approximation` MCP read-only Ability, drawing native Divi 5 sections, responsive row/column arrangement, selected plain text, backgrounds and text colors into a PHP/zlib PNG without GD, Imagick, shell processes, CSS engine, JavaScript or network requests.
+- Extend WordPress Tools → MCP Preview Studio with a distinctly labelled approximation mode. When Chromium fails, prefer that approximation without hiding the browser error; preserve the original structural wireframe as a separate user-selected mode and never return approximation bytes under `divi-screenshot`.
+- Expose limited, read-only host-kernel capability observations in the admin-only Chromium failure diagnostic: current PHP worker seccomp/no-new-privs and kernel user-namespace toggle when readable. Report them only as indicators, **not** a Chromium root-cause determination.
+- Add native-attribute phone/desktop layout, exact PNG/Base64 JSON, bounds, no-network and safe diagnostic parser regression tests.
+
+### Acceptance boundary
+
+- Hosting compatibility still varies by architecture, process restrictions, kernel and memory. No remote browser, visitor-side rendering, automatic Chromium sandbox bypass or arbitrary process invocation.
+- Real Hostinger Chromium still fails `local_browser_sigtrap` before any real screenshot pixels in beta.92. PHP layout approximation is not pixel-accurate browser QA and never qualifies for stable promotion.
+
 ## [1.4.0-beta.92] - 2026-12-09
 
 ### Fixed
