@@ -277,6 +277,7 @@ final class Settings {
 				<tr><th scope="row"><?php esc_html_e( 'Chromium binary present', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php echo esc_html( $local['binary_bundled'] ? __( 'Yes', 'mcp-bridge-for-divi-woocommerce' ) : __( 'No', 'mcp-bridge-for-divi-woocommerce' ) ); ?></td></tr>
 				<tr><th scope="row"><?php esc_html_e( 'Executable permissions', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php echo esc_html( $local['binary_runnable'] ? __( 'Allowed', 'mcp-bridge-for-divi-woocommerce' ) : __( 'Blocked', 'mcp-bridge-for-divi-woocommerce' ) ); ?></td></tr>
 				<tr><th scope="row"><?php esc_html_e( 'PHP process launching', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php echo esc_html( $local['process_allowed'] ? __( 'Allowed by PHP', 'mcp-bridge-for-divi-woocommerce' ) : __( 'Disabled by hosting', 'mcp-bridge-for-divi-woocommerce' ) ); ?></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Local browser diagnostic code', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><code><?php echo esc_html( (string) $local['reason'] ); ?></code></td></tr>
 			</tbody>
 		</table>
 		<p><?php esc_html_e( 'A full-page shot and JPEG are not yet supported by the initial local CLI renderer. The automatic desktop and mobile QA uses PNG viewport screenshots. Actual success must be proven with Capture screenshot in Preview Studio; checking executable presence alone is insufficient.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
