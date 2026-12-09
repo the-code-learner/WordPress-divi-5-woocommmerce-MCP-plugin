@@ -200,6 +200,10 @@ final class PermissionPolicy {
 			);
 		}
 
+		$current = self::current();
+		if ( $current === $policy ) {
+			return true;
+		}
 		return false !== update_user_meta( get_current_user_id(), self::USER_META_KEY, $policy );
 	}
 
