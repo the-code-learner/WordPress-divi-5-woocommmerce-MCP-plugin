@@ -8,7 +8,7 @@ A WordPress plugin that exposes controlled WordPress and Divi 5 capabilities to 
 
 The primary Divi surface is the **clean-break Runtime + Document API**: runtime-driven discovery, normalized document reads, dry-run validation, atomic semantic/native mutation, server-side render inspection, and an optional real-pixel screenshot ability.
 
-> **Plugin development version:** `1.4.0-beta.7` (the site may run an older published beta)  
+> **Plugin development version:** `1.4.0-beta.9` (the site may run an older published beta)  
 > **Clean-break API generation:** `clean-break-1`  
 > **Clean-break API version:** `1.2.0-alpha.1`  
 > **Primary API:** `clean-break-runtime-document+generic-runtime-bridge`
