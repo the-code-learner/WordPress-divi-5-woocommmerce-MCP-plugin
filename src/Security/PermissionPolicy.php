@@ -97,6 +97,13 @@ final class PermissionPolicy {
 			);
 		}
 
+		if ( self::MODE_RESTRICTED !== $raw['mode'] ) {
+			return array(
+				'mode'    => self::MODE_RESTRICTED,
+				'allowed' => array(),
+			);
+		}
+
 		$allowed = array();
 		$list    = isset( $raw['allowed'] ) && is_array( $raw['allowed'] ) ? $raw['allowed'] : array();
 		$known   = self::capabilities();
