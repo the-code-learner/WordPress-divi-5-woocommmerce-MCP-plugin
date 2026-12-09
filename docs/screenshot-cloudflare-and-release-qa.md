@@ -1,5 +1,17 @@
 # Real preview screenshots and release acceptance (Divi 5 / WooCommerce)
 
+## Live browser preview in WordPress (works even without Cloudflare)
+
+In the WordPress dashboard, navigate to **Tools > MCP Preview Studio**, or follow the "Open browser preview studio" link under **Settings > MCP Bridge**.
+
+1. Select the editable draft. The preview loads through WordPress's own authenticated \`get_preview_post_link()\` URL in a same-origin iframe. Only posts you may edit are selectable; the endpoint does not publish posts, bypass a login or expose a signed server-side URL.
+2. Switch between **Desktop 1440px**, **Tablet 768px**, and **Mobile 390px**, or open the same authenticated preview in a normal browser tab. The iframe is actual browser rendering (real CSS and Divi frontend), not reconstructed HTML.
+3. Refresh the iframe after editing the native Divi modules. The iframe must display the latest **saved** draft; it does not show unsaved edits inside the Divi Visual Builder.
+4. If the optional screenshot engine is configured, press **Capture screenshot**. This sends a same-origin, nonce-checked authenticated POST to WordPress admin-ajax and returns only real verified PNG bytes. The browser displays the result without sending it to the WordPress media library or storing private drafts publicly.
+5. Without a configured backend, the preview viewer is still fully usable; screenshot generation is accurately labeled unavailable. This interactive viewer is not sufficient for autonomous AI visual-diff verification: unattended MCP needs the separate pixel renderer.
+
+**Security:** A local user must have \`read\` and \`edit_post\` permissions. The iframe is restricted to the same scheme, host and port; direct URL access is protected by WordPress login, not by an external screenshot service. A screenshot requires the same permissions plus a WordPress AJAX nonce. Never place preview screenshots into public \`wp-content/uploads\` without independent explicit authorization.
+
 ## Screenshot backend
 
 The \`divi-screenshot\` MCP Ability does **not** make a fake raster image from HTML. It needs real browser pixels. Host integrations can inject a \`ScreenshotEngineInterface\` through the \`divi5_woocommerce_mcp_screenshot_engine\` filter. From version 1.4.0-beta.3 there is also an opt-in Cloudflare Browser Rendering integration.
