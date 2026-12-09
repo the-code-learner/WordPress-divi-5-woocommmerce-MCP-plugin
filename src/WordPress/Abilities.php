@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace CodeLearner\Divi5WooCommerceMCP\WordPress;
 
+use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
 use CodeLearner\Divi5WooCommerceMCP\Divi\Detector as DiviDetector;
 use CodeLearner\Divi5WooCommerceMCP\Divi\LayoutManager as DiviLayoutManager;
 use CodeLearner\Divi5WooCommerceMCP\Updates\SelfUpdater;
@@ -47,14 +48,17 @@ final class Abilities {
 					'type'       => 'object',
 					'required'   => array( 'plugin_version', 'site_url', 'site_host', 'wordpress_url', 'mcp_endpoint', 'divi_detected', 'divi_native_authoring', 'woocommerce_detected' ),
 					'properties' => array(
-						'plugin_version'        => array( 'type' => 'string' ),
-						'site_url'              => array( 'type' => 'string' ),
-						'site_host'             => array( 'type' => 'string' ),
-						'wordpress_url'         => array( 'type' => 'string' ),
-						'mcp_endpoint'          => array( 'type' => 'string' ),
-						'divi_detected'         => array( 'type' => 'boolean' ),
-						'divi_native_authoring' => array( 'type' => 'boolean' ),
-						'woocommerce_detected'  => array( 'type' => 'boolean' ),
+						'plugin_version'          => array( 'type' => 'string' ),
+						'installed_release_type'  => array( 'type' => 'string' ),
+						'installed_beta_number'   => array( 'type' => array( 'integer', 'null' ) ),
+						'selected_update_channel' => array( 'type' => 'string' ),
+						'site_url'                => array( 'type' => 'string' ),
+						'site_host'               => array( 'type' => 'string' ),
+						'wordpress_url'           => array( 'type' => 'string' ),
+						'mcp_endpoint'            => array( 'type' => 'string' ),
+						'divi_detected'           => array( 'type' => 'boolean' ),
+						'divi_native_authoring'   => array( 'type' => 'boolean' ),
+						'woocommerce_detected'    => array( 'type' => 'boolean' ),
 					),
 				),
 				'meta'                => self::mcp_meta( true, false, true ),
@@ -175,14 +179,17 @@ final class Abilities {
 		}
 
 		return array(
-			'plugin_version'        => Version::NUMBER,
-			'site_url'              => home_url( '/' ),
-			'site_host'             => (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ),
-			'wordpress_url'         => site_url( '/' ),
-			'mcp_endpoint'          => rest_url( 'mcp/mcp-oauth-server' ),
-			'divi_detected'         => DiviDetector::is_available(),
-			'divi_native_authoring' => DiviLayoutManager::is_native_authoring_available(),
-			'woocommerce_detected'  => WooCommerceDetector::is_available(),
+			'plugin_version'          => Version::NUMBER,
+			'installed_release_type'  => Version::release_type(),
+			'installed_beta_number'   => Version::beta_number(),
+			'selected_update_channel' => Settings::get_release_channel(),
+			'site_url'                => home_url( '/' ),
+			'site_host'               => (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ),
+			'wordpress_url'           => site_url( '/' ),
+			'mcp_endpoint'            => rest_url( 'mcp/mcp-oauth-server' ),
+			'divi_detected'           => DiviDetector::is_available(),
+			'divi_native_authoring'   => DiviLayoutManager::is_native_authoring_available(),
+			'woocommerce_detected'    => WooCommerceDetector::is_available(),
 		);
 	}
 

@@ -39,6 +39,25 @@ composer install
 
 A source checkout is not the distributable package. Production builds are created by `scripts/build-zip.sh` after installing the locked production dependencies.
 
+## Beta 1.4.0 — installed version and per-user MCP permissions
+
+MCP Bridge **1.4.0-beta.1** adds an installed-version indicator on
+**Settings → MCP Bridge** and a **Tools → MCP permissions** dashboard
+page for every logged-in WordPress user. Users can choose to inherit
+their existing WordPress rights or remove any selected capabilities
+from the MCP Bridge connection. The WordPress account's live
+permissions remain the maximum; unchecked capabilities cannot be
+exercised by the plugin. These settings never grant user roles or
+permissions, and apply to all connected MCP clients authenticated as
+that WordPress user. The MCP `get-status` response now distinguishes
+the **installed beta number** from the **selected future update
+channel**. See [beta dashboard and permissions](docs/beta-dashboard-and-permission-ceiling.md).
+
+The build must be distributed and validated as a numbered GitHub
+prerelease before installation on the authorized Hostinger test site.
+The existing v1.3.0 already has the stable/latest-including-beta
+update-channel selector. No untested stable is permitted.
+
 ## MCP endpoint and OAuth
 
 The OAuth MCP endpoint is:

@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace CodeLearner\Divi5WooCommerceMCP\Admin;
 
+use CodeLearner\Divi5WooCommerceMCP\Version;
+
 final class Settings {
 	public const OPTION_GITHUB_UPDATES = 'mcp_bridge_github_updates_enabled';
 
@@ -29,6 +31,7 @@ final class Settings {
 	public static function hooks(): void {
 		add_action( 'admin_menu', array( self::class, 'register_page' ) );
 		add_action( 'admin_init', array( self::class, 'register_settings' ) );
+		add_filter( 'plugin_action_links_' . plugin_basename( DIVI5_WC_MCP_FILE ), array( self::class, 'plugin_links' ) );
 	}
 
 	public static function register_page(): void {
@@ -229,6 +232,8 @@ final class Settings {
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'MCP Bridge', 'mcp-bridge-for-divi-woocommerce' ); ?></h1>
+			<?php self::render_installed_version(); ?>
+			<p><a href="<?php echo esc_url( AccessSettings::url() ); ?>"><?php esc_html_e( 'Manage my MCP permissions', 'mcp-bridge-for-divi-woocommerce' ); ?></a></p>
 			<form action="options.php" method="post">
 				<?php
 				settings_fields( self::OPTION_GROUP );
@@ -238,6 +243,45 @@ final class Settings {
 			</form>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Display the actual installed build separately from the preferred
+	 * future update channel. Never claim a beta is installed just because
+	 * the administrator opted into the latest channel.
+	 */
+	public static function render_installed_version(): void {
+		$version = Version::NUMBER;
+		$beta    = Version::beta_number( $version );
+		?>
+		<div class="notice notice-info inline">
+			<p>
+				<strong><?php esc_html_e( 'Installed MCP Bridge version:', 'mcp-bridge-for-divi-woocommerce' ); ?> <?php echo esc_html( $version ); ?></strong>
+				<?php if ( null !== $beta ) : ?>
+					<strong><?php echo esc_html( sprintf( /* translators: %d is the installed beta sequence number. */ __( '(Beta %d)', 'mcp-bridge-for-divi-woocommerce' ), $beta ) ); ?></strong>
+				<?php else : ?>
+					<strong><?php esc_html_e( '(Stable)', 'mcp-bridge-for-divi-woocommerce' ); ?></strong>
+				<?php endif; ?>
+			</p>
+			<p><?php esc_html_e( 'Installed version and selected update channel are different things: choosing latest allows future betas, but does not install one automatically.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Add direct settings links on Plugins > Installed Plugins.
+	 *
+	 * @param array<int, string> $links Existing action links.
+	 * @return array<int, string>
+	 */
+	public static function plugin_links( array $links ): array {
+		if ( current_user_can( 'manage_options' ) ) {
+			$links[] = '<a href="' . esc_url( admin_url( 'options-general.php?page=' . self::PAGE_SLUG ) ) . '">' . esc_html__( 'Settings', 'mcp-bridge-for-divi-woocommerce' ) . '</a>';
+		}
+		if ( current_user_can( 'read' ) ) {
+			$links[] = '<a href="' . esc_url( AccessSettings::url() ) . '">' . esc_html__( 'My MCP permissions', 'mcp-bridge-for-divi-woocommerce' ) . '</a>';
+		}
+		return $links;
 	}
 
 	/**
