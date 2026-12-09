@@ -18,6 +18,8 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 ### Added
 
+- Require every Divi 5 page-creation release acceptance to randomly select a verified Awwwards winner and attempt a native-module-only reproduction, recording visual comparisons and limitations; reject Code modules, custom HTML/CSS/JS and layout shortcodes.
+- Added a cryptographically auditable Awwwards reference selector and randomly styled Divi 5 integration test fixtures.
 - Built-in optional Cloudflare Browser Rendering screenshot engine using real Chromium pixels, configured via WordPress server constants; screenshot requests remain constrained to WordPress-generated same-site URLs and validated output.
 - Release metadata checks require substantive changelog sections in both `CHANGELOG.md` and the WordPress `readme.txt` for the *exact* version being shipped, including beta releases.
 - Release procedure documents mandatory Hostinger acceptance on unpublished Divi pages, draft WooCommerce products and WooCommerce preview pages, plus screenshot verification.
