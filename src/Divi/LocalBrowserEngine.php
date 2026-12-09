@@ -84,14 +84,14 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 	public static function diagnostics(): array {
 		$binary = self::bundled_binary_path();
 		return array(
-			'local_only'      => true,
-			'platform'        => PHP_OS_FAMILY,
-			'architecture'    => php_uname( 'm' ),
-			'process_allowed' => function_exists( 'proc_open' ),
-			'binary_bundled'  => '' !== $binary && is_file( $binary ),
-			'binary_runnable' => '' !== $binary && is_executable( $binary ),
-			'supports_png'    => true,
-			'supports_jpeg'   => false,
+			'local_only'         => true,
+			'platform'           => PHP_OS_FAMILY,
+			'architecture'       => php_uname( 'm' ),
+			'process_allowed'    => function_exists( 'proc_open' ),
+			'binary_bundled'     => '' !== $binary && is_file( $binary ),
+			'binary_runnable'    => '' !== $binary && is_executable( $binary ),
+			'supports_png'       => true,
+			'supports_jpeg'      => false,
 			'supports_full_page' => false,
 		);
 	}
@@ -133,6 +133,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			return self::failure( 'render_failed', 'Unable to create isolated screenshot temporary files.' );
 		}
 		$dir = $parent . DIRECTORY_SEPARATOR . 'mcp-chromium-' . $random;
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Private 0700 scratch directory must be created atomically without WordPress filesystem credentials.
 		if ( ! mkdir( $dir, 0700 ) ) {
 			return self::failure( 'render_failed', 'Unable to create an isolated browser working directory.' );
 		}
@@ -167,11 +168,11 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 		$process = false;
 		try {
 			// PHP 7.4+ array argv: never invoke the shell or interpolate a URL.
-			$process = @proc_open( $argv, $descriptors, $pipes, $dir, null, array( 'bypass_shell' => true ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Hosting may deny process creation, detected explicitly.
+			$process = @proc_open( $argv, $descriptors, $pipes, $dir, null, array( 'bypass_shell' => true ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- Required only to run bundled on-host Chromium with safe argv.
 			if ( ! is_resource( $process ) ) {
 				return self::failure( 'local_process_blocked', 'This hosting account does not allow the bundled browser to start.' );
 			}
-			$started = microtime( true );
+			$started   = microtime( true );
 			$timed_out = false;
 			while ( true ) {
 				$status = proc_get_status( $process );
@@ -198,6 +199,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			if ( ! is_int( $size ) || $size < 24 || $size > $limit ) {
 				return self::failure( 'render_output_invalid', 'The on-host browser returned missing or oversized image data.' );
 			}
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- This is a private local PNG file, not a remote URL.
 			$image = file_get_contents( $png );
 			if ( ! is_string( $image ) || 0 !== strpos( $image, "\x89PNG\r\n\x1a\n" ) ) {
 				return self::failure( 'render_output_invalid', 'The locally rendered file is not a PNG image.' );
@@ -216,11 +218,11 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			}
 			foreach ( array( $png, $stdout, $stderr ) as $file ) {
 				if ( is_file( $file ) ) {
-					@unlink( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Best effort isolated scratch cleanup.
+					@unlink( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.unlink_unlink -- Best effort cleanup of private short-lived browser files.
 				}
 			}
 			self::remove_tree( $profile );
-			@rmdir( $dir ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Best effort isolated scratch cleanup.
+			@rmdir( $dir ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Best effort private scratch cleanup.
 		}
 	}
 
@@ -258,14 +260,14 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 		foreach ( $files as $item ) {
 			$name = $item->getPathname();
 			if ( $item->isLink() ) {
-				@unlink( $name ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Delete only scratch links.
+				@unlink( $name ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.unlink_unlink -- Delete only isolated scratch links.
 			} elseif ( $item->isDir() ) {
-				@rmdir( $name ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Delete only scratch dirs.
+				@rmdir( $name ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Delete only isolated scratch dirs.
 			} else {
-				@unlink( $name ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Delete only scratch files.
+				@unlink( $name ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.unlink_unlink -- Delete only isolated scratch files.
 			}
 		}
-		@rmdir( $root ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Delete only scratch root.
+		@rmdir( $root ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Delete only isolated scratch root.
 	}
 
 	/**
