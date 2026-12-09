@@ -89,6 +89,16 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 	}
 
 	/**
+	 * Matching Ubuntu 22.04 GNU ELF interpreter packaged with Chromium.
+	 * This interpreter is run only in a child process; WordPress itself
+	 * continues using the hosting system's loader and glibc.
+	 */
+	public static function bundled_loader_path(): string {
+		$library_dir = self::bundled_library_path();
+		return '' !== $library_dir ? $library_dir . '/ld-linux-x86-64.so.2' : '';
+	}
+
+	/**
 	 * Supply the ELF loader with trusted bundled system libraries for Chromium
 	 * only. Do not change the PHP/WordPress process environment using putenv().
 	 * Without the directory, return the native host environment (beta5
@@ -121,23 +131,30 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 	 */
 	public static function prepare_bundled_binary(): bool {
 		$binary = self::bundled_binary_path();
-		if ( '' === $binary || ! is_file( $binary ) ) {
+		$loader = self::bundled_loader_path();
+		return self::ensure_bundled_executable( $binary )
+			&& self::ensure_bundled_executable( $loader );
+	}
+
+	/**
+	 * Restore executable permissions only for two fixed, trusted files inside
+	 * this plugin package. Never accept a path from an MCP caller or filter.
+	 */
+	private static function ensure_bundled_executable( string $path ): bool {
+		if ( '' === $path || ! is_file( $path ) || is_link( $path ) ) {
 			return false;
 		}
-		if ( is_link( $binary ) ) {
-			return false;
-		}
-		if ( is_executable( $binary ) ) {
+		if ( is_executable( $path ) ) {
 			return true;
 		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Checking installed plugin file mode before restoring the trusted executable bit.
-		if ( ! function_exists( 'chmod' ) || ! is_writable( $binary ) ) {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Only checks trusted installed plugin binaries.
+		if ( ! function_exists( 'chmod' ) || ! is_writable( $path ) ) {
 			return false;
 		}
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Only restores the executable bit of a fixed path inside this trusted distribution.
-		@chmod( $binary, 0755 );
-		clearstatcache( true, $binary );
-		return is_executable( $binary );
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Re-enable executable bit only for the two fixed trusted local Chromium/loader files.
+		@chmod( $path, 0755 );
+		clearstatcache( true, $path );
+		return is_executable( $path );
 	}
 
 	/**
@@ -152,7 +169,11 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 		$binary_runnable = $binary_bundled && is_executable( $binary );
 		$libdir          = self::bundled_library_path();
 		$portable        = '' !== $libdir && ! is_link( $libdir ) && is_file( $libdir . '/manifest.json' ) && is_file( $libdir . '/libnss3.so' );
-		$reason          = ! $process_allowed ? 'php_process_disabled' : ( ! $binary_bundled ? 'bundled_binary_missing' : ( ! $binary_runnable ? 'executable_permission_denied' : 'ready_for_render_test' ) );
+		$loader          = self::bundled_loader_path();
+		$private_loader  = '' !== $loader && ! is_link( $loader ) && is_file( $loader );
+		$loader_runnable = $private_loader && is_executable( $loader );
+		$private_glibc   = $portable && is_file( $libdir . '/libc.so.6' ) && is_file( $libdir . '/libm.so.6' );
+		$reason          = ! $process_allowed ? 'php_process_disabled' : ( ! $binary_bundled ? 'bundled_binary_missing' : ( ! $binary_runnable ? 'executable_permission_denied' : ( ! $private_loader ? 'private_glibc_loader_missing' : ( ! $loader_runnable ? 'private_glibc_loader_not_executable' : ( ! $private_glibc ? 'private_glibc_missing' : 'ready_for_render_test' ) ) ) ) );
 		return array(
 			'local_only'         => true,
 			'reason'             => $reason,
@@ -162,6 +183,9 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			'binary_bundled'     => $binary_bundled,
 			'binary_runnable'    => $binary_runnable,
 			'portable_libraries' => $portable,
+			'private_glibc'      => $private_glibc,
+			'private_loader'     => $private_loader,
+			'loader_runnable'    => $loader_runnable,
 			'supports_png'       => true,
 			'supports_jpeg'      => false,
 			'supports_full_page' => false,
@@ -319,6 +343,18 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			'--screenshot=' . $png,
 			$url,
 		);
+		// Force the short-lived Chromium child to use the exact bundled GNU
+		// loader matching its private glibc. This does not affect the PHP
+		// interpreter's already loaded libc or disable Chromium's sandbox.
+		$loader = self::bundled_loader_path();
+		if ( self::bundled_binary_path() === $this->binary
+			&& '' !== $loader
+			&& ! is_link( $loader )
+			&& is_executable( $loader )
+			&& is_file( dirname( $loader ) . '/libc.so.6' )
+		) {
+			array_unshift( $argv, $loader, '--library-path', dirname( $loader ) );
+		}
 		$descriptors = array(
 			0 => array( 'file', '/dev/null', 'r' ),
 			1 => array( 'file', $stdout, 'w' ),
