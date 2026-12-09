@@ -44,7 +44,7 @@ final class Abilities {
 			'divi5-woocommerce-mcp/divi-wireframe-preview',
 			array(
 				'label'               => __( 'Draw simplified PHP structure preview', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Renders a bounded, labelled PNG diagram of native WordPress/Divi block hierarchy using PHP and zlib only. NOT a CSS/JS frontend screenshot and never used as a substitute for divi-screenshot.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Returns a JSON-safe Base64 PNG diagram of native WordPress/Divi block hierarchy using PHP and zlib, with explicit structural-only metadata. It is NOT a CSS/JS frontend screenshot, and never replaces divi-screenshot.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'wireframe_preview' ),
 				'permission_callback' => array( self::class, 'can_edit_post' ),
@@ -296,7 +296,7 @@ final class Abilities {
 		if ( ! self::can_edit_post( $input ) ) {
 			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
 		}
-		return PhpWireframePreview::render(
+		return PhpWireframePreview::render_mcp(
 			(int) $input['post_id'],
 			(int) ( $input['width'] ?? 390 ),
 			(int) ( $input['height'] ?? 800 )
