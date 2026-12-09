@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit;
 
-use CodeLearner\Divi5WooCommerceMCP\Version;
 use PHPUnit\Framework\TestCase;
 
 final class ReleaseHistoryTest extends TestCase {
@@ -34,11 +33,15 @@ final class ReleaseHistoryTest extends TestCase {
 		);
 		$dates = $rows[1];
 		$tags  = $rows[2];
-		// The catalog is deliberately explicit: future releases must update
-		// all three documents and their chronological publication timestamps.
-		self::assertCount( 30, $tags );
+		// These 30 published releases are the verified historical baseline.
+		// A future Version::NUMBER may be unreleased, so do not require it
+		// to appear as a published entry before the GitHub release exists.
+		self::assertGreaterThanOrEqual( 30, count( $tags ) );
 		self::assertSame( count( $tags ), count( array_unique( $tags ) ) );
-		self::assertSame( 'v' . Version::NUMBER, $tags[0] );
+		self::assertSame( 'v0.1.3', $tags[ count( $tags ) - 1 ] );
+		foreach ( array( 'v0.1.9', 'v0.2.0', 'v0.2.1', 'v1.4.0-beta.10', 'v1.4.0-beta.90' ) as $historically_missing ) {
+			self::assertContains( $historically_missing, $tags );
+		}
 		for ( $i = 1; $i < count( $dates ); $i++ ) {
 			self::assertGreaterThan( strtotime( $dates[ $i ] ), strtotime( $dates[ $i - 1 ] ) );
 		}
