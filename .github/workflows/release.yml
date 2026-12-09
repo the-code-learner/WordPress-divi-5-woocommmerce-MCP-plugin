@@ -36,6 +36,9 @@ jobs:
           export TAG_VERSION="${GITHUB_REF_NAME#v}"
           composer run validate-version
 
+      - name: Require actual Hostinger live acceptance for this tagged version
+        run: composer run validate-release-acceptance
+
       - name: Build distributable ZIP
         run: ./scripts/build-zip.sh
 
@@ -106,6 +109,9 @@ jobs:
         run: |
           export TAG_VERSION="${GITHUB_REF_NAME#v}"
           composer run validate-version
+
+      - name: Require Hostinger acceptance before WordPress.org deployment
+        run: composer run validate-release-acceptance
 
       - name: Build WordPress.org package
         run: ./scripts/build-zip.sh
