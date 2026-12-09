@@ -48,6 +48,17 @@ if ( file_exists( $divi5_wc_mcp_autoloader ) ) {
 	return;
 }
 
+// Lifecycle events are best effort and subject to the usage telemetry
+// setting; plugin activation/deactivation must never depend on the Worker.
+register_activation_hook(
+	__FILE__,
+	array( \CodeLearner\Divi5WooCommerceMCP\Telemetry\Telemetry::class, 'plugin_activated' )
+);
+register_deactivation_hook(
+	__FILE__,
+	array( \CodeLearner\Divi5WooCommerceMCP\Telemetry\Telemetry::class, 'plugin_deactivated' )
+);
+
 add_action(
 	'plugins_loaded',
 	static function (): void {
