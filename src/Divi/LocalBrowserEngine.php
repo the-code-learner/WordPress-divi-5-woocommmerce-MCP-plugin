@@ -53,7 +53,8 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			&& function_exists( 'proc_terminate' )
 			&& '' !== $this->binary
 			&& is_file( $this->binary )
-			&& is_executable( $this->binary );
+			&& is_executable( $this->binary )
+			&& ( self::bundled_binary_path() !== $this->binary || LocalElfInterpreter::matches( $this->binary, self::bundled_loader_path() ) );
 	}
 
 	/**
@@ -89,6 +90,16 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 	}
 
 	/**
+	 * Matching Ubuntu 22.04 GNU ELF interpreter packaged with Chromium.
+	 * This interpreter is run only in a child process; WordPress itself
+	 * continues using the hosting system's loader and glibc.
+	 */
+	public static function bundled_loader_path(): string {
+		$library_dir = self::bundled_library_path();
+		return '' !== $library_dir ? $library_dir . '/ld-linux-x86-64.so.2' : '';
+	}
+
+	/**
 	 * Supply the ELF loader with trusted bundled system libraries for Chromium
 	 * only. Do not change the PHP/WordPress process environment using putenv().
 	 * Without the directory, return the native host environment (beta5
@@ -121,23 +132,39 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 	 */
 	public static function prepare_bundled_binary(): bool {
 		$binary = self::bundled_binary_path();
-		if ( '' === $binary || ! is_file( $binary ) ) {
+		$loader = self::bundled_loader_path();
+		if ( ! self::ensure_bundled_executable( $binary ) || ! self::ensure_bundled_executable( $loader )
+			|| ( ! LocalElfInterpreter::matches( $binary, $loader ) && ! LocalElfInterpreter::bind( $binary, $loader ) )
+		) {
 			return false;
 		}
-		if ( is_link( $binary ) ) {
+		// A previously bound executable can already be in use; avoid reopening
+		// it for writing (Linux ETXTBSY). Crashpad is its own ELF executable.
+		// Patch only its
+		// trusted interpreter slot, never paths provided by an MCP request.
+		$helper = dirname( $binary ) . '/chrome_crashpad_handler';
+		return ! is_file( $helper ) || ( self::ensure_bundled_executable( $helper ) && ( LocalElfInterpreter::matches( $helper, $loader ) || LocalElfInterpreter::bind( $helper, $loader ) ) );
+	}
+
+	/**
+	 * Restore executable permissions only for two fixed, trusted files inside
+	 * this plugin package. Never accept a path from an MCP caller or filter.
+	 */
+	private static function ensure_bundled_executable( string $path ): bool {
+		if ( '' === $path || ! is_file( $path ) || is_link( $path ) ) {
 			return false;
 		}
-		if ( is_executable( $binary ) ) {
+		if ( is_executable( $path ) ) {
 			return true;
 		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Checking installed plugin file mode before restoring the trusted executable bit.
-		if ( ! function_exists( 'chmod' ) || ! is_writable( $binary ) ) {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Only checks trusted installed plugin binaries.
+		if ( ! function_exists( 'chmod' ) || ! is_writable( $path ) ) {
 			return false;
 		}
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Only restores the executable bit of a fixed path inside this trusted distribution.
-		@chmod( $binary, 0755 );
-		clearstatcache( true, $binary );
-		return is_executable( $binary );
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Re-enable executable bit only for the two fixed trusted local Chromium/loader files.
+		@chmod( $path, 0755 );
+		clearstatcache( true, $path );
+		return is_executable( $path );
 	}
 
 	/**
@@ -152,7 +179,12 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 		$binary_runnable = $binary_bundled && is_executable( $binary );
 		$libdir          = self::bundled_library_path();
 		$portable        = '' !== $libdir && ! is_link( $libdir ) && is_file( $libdir . '/manifest.json' ) && is_file( $libdir . '/libnss3.so' );
-		$reason          = ! $process_allowed ? 'php_process_disabled' : ( ! $binary_bundled ? 'bundled_binary_missing' : ( ! $binary_runnable ? 'executable_permission_denied' : 'ready_for_render_test' ) );
+		$loader          = self::bundled_loader_path();
+		$private_loader  = '' !== $loader && ! is_link( $loader ) && is_file( $loader );
+		$loader_runnable = $private_loader && is_executable( $loader );
+		$private_glibc   = $portable && is_file( $libdir . '/libc.so.6' ) && is_file( $libdir . '/libm.so.6' );
+		$interpreter_set = $binary_bundled && $loader_runnable && LocalElfInterpreter::matches( $binary, $loader );
+		$reason          = ! $process_allowed ? 'php_process_disabled' : ( ! $binary_bundled ? 'bundled_binary_missing' : ( ! $binary_runnable ? 'executable_permission_denied' : ( ! $private_loader ? 'private_glibc_loader_missing' : ( ! $loader_runnable ? 'private_glibc_loader_not_executable' : ( ! $private_glibc ? 'private_glibc_missing' : ( ! $interpreter_set ? 'elf_interpreter_unbound' : 'ready_for_render_test' ) ) ) ) ) );
 		return array(
 			'local_only'         => true,
 			'reason'             => $reason,
@@ -162,6 +194,10 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			'binary_bundled'     => $binary_bundled,
 			'binary_runnable'    => $binary_runnable,
 			'portable_libraries' => $portable,
+			'private_glibc'      => $private_glibc,
+			'private_loader'     => $private_loader,
+			'interpreter_bound'  => $interpreter_set,
+			'loader_runnable'    => $loader_runnable,
 			'supports_png'       => true,
 			'supports_jpeg'      => false,
 			'supports_full_page' => false,
@@ -298,11 +334,11 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			return self::failure( 'render_failed', 'Unable to create an isolated browser working directory.' );
 		}
 
-		$png         = $dir . '/shot.png';
-		$profile     = $dir . '/profile';
-		$stdout      = $dir . '/stdout.log';
-		$stderr      = $dir . '/stderr.log';
-		$argv        = array(
+		$png     = $dir . '/shot.png';
+		$profile = $dir . '/profile';
+		$stdout  = $dir . '/stdout.log';
+		$stderr  = $dir . '/stderr.log';
+		$argv    = array(
 			$this->binary,
 			'--headless',
 			'--disable-gpu',
@@ -319,6 +355,9 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			'--screenshot=' . $png,
 			$url,
 		);
+		// The ELF PT_INTERP was safely bound to our private loader at plugin
+		// installation/startup. Launch the REAL Chromium program so all
+		// child processes, ICU data and /proc/self/exe resolve correctly.
 		$descriptors = array(
 			0 => array( 'file', '/dev/null', 'r' ),
 			1 => array( 'file', $stdout, 'w' ),

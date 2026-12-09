@@ -83,6 +83,12 @@ jobs:
           coverage: none
           tools: composer:v2
 
+      - name: Install trusted ELF interpreter patcher (build-time only)
+        if: steps.gate.outputs.publish == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends patchelf
+
       - name: Verify and build release ZIP
         if: steps.gate.outputs.publish == 'true'
         env:

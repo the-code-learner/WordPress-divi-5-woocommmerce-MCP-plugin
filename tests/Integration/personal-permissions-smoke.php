@@ -22,7 +22,7 @@ function mcp_personal_assert( bool $okay, string $message ): void {
 
 $admin_id = get_current_user_id();
 mcp_personal_assert( $admin_id > 0 && current_user_can( 'manage_options' ) && current_user_can( 'update_plugins' ), 'CI must authenticate as real WordPress admin' );
-mcp_personal_assert( '1.4.0-beta.6' === Version::NUMBER && 'beta' === Version::release_type(), 'Expected versioned beta under test' );
+mcp_personal_assert( '1.4.0-beta.7' === Version::NUMBER && 'beta' === Version::release_type(), 'Expected versioned beta under test' );
 
 $initial_profile = DelegatedPermissions::profile();
 mcp_personal_assert( 'inherit' === ( $initial_profile['permission_mode'] ?? '' ), 'Existing users should inherit real WP rights by default' );
@@ -105,14 +105,14 @@ mcp_personal_assert( DelegatedPermissions::can( 'update_plugins' ), 'Inherited m
 // True installed version, beta sequence, and future release channel are
 // independent, both in the admin HTML and the MCP get-status response.
 $meta = Abilities::get_status();
-mcp_personal_assert( '1.4.0-beta.6' === $meta['plugin_version'], 'MCP status misreported installed beta' );
-mcp_personal_assert( 'beta' === $meta['installed_release_type'] && 6 === $meta['installed_beta_number'], 'MCP status did not identify specific beta number' );
+mcp_personal_assert( '1.4.0-beta.7' === $meta['plugin_version'], 'MCP status misreported installed beta' );
+mcp_personal_assert( 'beta' === $meta['installed_release_type'] && 7 === $meta['installed_beta_number'], 'MCP status did not identify specific beta number' );
 mcp_personal_assert( Settings::get_release_channel() === $meta['selected_update_channel'], 'Future update channel was confused with installed version' );
 
 ob_start();
 Settings::render_installed_version();
 $markup = (string) ob_get_clean();
-mcp_personal_assert( false !== strpos( $markup, '1.4.0-beta.6' ) && false !== strpos( $markup, 'Beta 6' ), 'WordPress dashboard did not display exact beta build' );
+mcp_personal_assert( false !== strpos( $markup, '1.4.0-beta.7' ) && false !== strpos( $markup, 'Beta 7' ), 'WordPress dashboard did not display exact beta build' );
 
 // The integration fixtures only exist on ephemeral CI WordPress; clean
 // current user metadata and the disposable draft afterwards.

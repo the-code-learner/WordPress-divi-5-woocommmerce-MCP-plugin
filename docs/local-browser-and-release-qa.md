@@ -1,5 +1,28 @@
 # Local WordPress browser rendering and release acceptance
 
+## Private GNU loader and GLIBC since 1.4.0-beta.7
+
+On hosts with older system GLIBC, copying more libraries is insufficient:
+Chrome's ELF interpreter still loads the hosting system's libc. To avoid any
+global configuration changes, the verified official GitHub release ZIP ships
+a **matching GNU `ld-linux-x86-64.so.2`, `libc.so.6`, and required runtime
+libraries** from the pinned Ubuntu 22.04 release builder.
+
+The plugin starts its short-lived Chromium child process via the exact
+private ELF interpreter with `--library-path` pointing exclusively at
+the plugin's `runtime-libs` directory. This is a supported GNU dynamic
+linker interface. **The WordPress/PHP process does not load or replace
+GLIBC**, no package manager/SSH/system-wide `LD_LIBRARY_PATH` is used,
+and no external browser or screenshot service is involved.
+
+CI validates actual screenshots using these libraries in both the build
+host and an **isolated Ubuntu 20.04 container (older host GLIBC)** with
+the network disabled. Only the disposable container CI test permits
+`--no-sandbox` because it runs as root; that flag is never used in
+WordPress screenshots. A target hosting kernel may still deny Chromium
+sandbox/user namespaces or impose memory/process quotas. Such failures
+are reported accurately, not bypassed.
+
 ## Portable on-host dependencies since 1.4.0-beta.6
 
 The officially published GitHub ZIP includes both the pinned Chrome for Testing
@@ -10,8 +33,9 @@ and available copyright notices. The PHP renderer passes `LD_LIBRARY_PATH`
 to **only the local Chromium child process**. There is no runtime download,
 package installation, SSH setup, external renderer, or browser sharing.
 
-The package intentionally **does not** replace the host's glibc or dynamic
-loader; attempting to do so inside a PHP process is unsafe. The Chromium
+The beta6 package did not include glibc or the dynamic loader; since
+beta7, those two components are included and **isolated in the Chromium
+child process**, without changing the loader/libc used by PHP. The Chromium
 sandbox remains enabled. Therefore older glibc, user namespace restrictions,
 or kernel resource policies can still prevent Chromium starting on some
 hosting platforms. The plugin reports explicit failures rather than faking
