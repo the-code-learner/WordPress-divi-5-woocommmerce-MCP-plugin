@@ -17,7 +17,7 @@ case "$PLATFORM" in
   *) echo "Unsupported local Chrome platform: $PLATFORM" >&2; exit 1 ;;
 esac
 
-for executable in curl unzip sha256sum; do
+for executable in curl unzip sha256sum patchelf; do
   command -v "$executable" >/dev/null || {
     echo "$executable is required for the release browser bundler." >&2
     exit 1
@@ -77,6 +77,27 @@ test -s "${STAGE_DIR}/browser/chrome-headless-shell-${PLATFORM}/runtime-libs/man
 test -s "${STAGE_DIR}/browser/chrome-headless-shell-${PLATFORM}/runtime-libs/libnss3.so"
 test -s "${STAGE_DIR}/browser/chrome-headless-shell-${PLATFORM}/runtime-libs/libc.so.6"
 test -x "${STAGE_DIR}/browser/chrome-headless-shell-${PLATFORM}/runtime-libs/ld-linux-x86-64.so.2"
+
+# Reserve a fixed-length ELF PT_INTERP slot BEFORE the release ZIP is
+# published. The actual loader path is only known AFTER the ZIP is extracted
+# inside WordPress, so LocalElfInterpreter safely replaces this exact slot
+# with the absolute path of the included, trusted private ELF interpreter.
+# The kernel then executes CHROMIUM (not ld-linux as a standalone program):
+# /proc/self/exe, ICU data, crashpad and spawned renderers retain the correct
+# executable identity. Never set the interpreter to a host library.
+PLACEHOLDER='/__mcp_bridge_private_chromium_elf_interpreter__'
+PLACEHOLDER+="$(printf '_%.0s' {1..360})"
+patchelf --set-interpreter "$PLACEHOLDER" "$BIN"
+test "$(patchelf --print-interpreter "$BIN")" = "$PLACEHOLDER"
+
+# Chrome's crash reporter is another executable, not a loaded library.
+# When present, it must be able to launch using the same private glibc.
+HELPER="$(dirname "$BIN")/chrome_crashpad_handler"
+if test -f "$HELPER"; then
+  chmod 0755 "$HELPER"
+  patchelf --set-interpreter "$PLACEHOLDER" "$HELPER"
+  test "$(patchelf --print-interpreter "$HELPER")" = "$PLACEHOLDER"
+fi
 
 # Supply-chain provenance is recorded in CI's build log.
 echo "Google Chrome for Testing SHA256 ($PLATFORM):"
