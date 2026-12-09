@@ -254,6 +254,8 @@ The WordPress.org deployment workflow remains guarded and disabled unless the re
 
 ## Documentation
 
+- [Scope completo M0–M6 (decisioni approvate)](docs/full-wordpress-control-mcp-scope.md): WordPress, Divi 5, WooCommerce e filesystem; permessi solo per utente WordPress, senza approvazioni aggiuntive per azione.
+
 - [`docs/clean-break-runtime-document-foundation.md`](docs/clean-break-runtime-document-foundation.md) — clean-break runtime/document architecture.
 - [`docs/divi-screenshot.md`](docs/divi-screenshot.md) — real-pixel screenshot renderer contract and security model.
 - [`CHANGELOG.md`](CHANGELOG.md) — release history.
