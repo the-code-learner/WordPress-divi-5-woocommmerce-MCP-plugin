@@ -15,9 +15,9 @@ use PHPUnit\Framework\TestCase;
 
 final class PersonalPermissionPolicyTest extends TestCase {
 	public function test_installed_beta_number_is_distinct_from_selected_update_channel(): void {
-		self::assertSame( '1.4.0-beta.90', Version::NUMBER );
+		self::assertSame( '1.4.0-beta.91', Version::NUMBER );
 		self::assertSame( 'beta', Version::release_type() );
-		self::assertSame( 90, Version::beta_number() );
+		self::assertSame( 91, Version::beta_number() );
 		self::assertSame( 'stable', Version::release_type( '1.3.0' ) );
 		self::assertNull( Version::beta_number( '1.3.0' ) );
 		self::assertSame( 'beta', Version::release_type( '2.0.0-beta.23' ) );
