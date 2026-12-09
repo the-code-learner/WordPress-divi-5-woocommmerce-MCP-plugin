@@ -89,6 +89,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 		if ( is_executable( $binary ) ) {
 			return true;
 		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Checking installed plugin file mode before restoring the trusted executable bit.
 		if ( ! function_exists( 'chmod' ) || ! is_writable( $binary ) ) {
 			return false;
 		}
@@ -160,11 +161,11 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			return self::failure( 'render_failed', 'Unable to create an isolated browser working directory.' );
 		}
 
-		$png     = $dir . '/shot.png';
-		$profile = $dir . '/profile';
-		$stdout  = $dir . '/stdout.log';
-		$stderr  = $dir . '/stderr.log';
-		$argv    = array(
+		$png         = $dir . '/shot.png';
+		$profile     = $dir . '/profile';
+		$stdout      = $dir . '/stdout.log';
+		$stderr      = $dir . '/stderr.log';
+		$argv        = array(
 			$this->binary,
 			'--headless',
 			'--disable-gpu',
