@@ -1,11 +1,12 @@
 # Published plugin releases — chronological history
 
-This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **9 December 2026**. It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
+This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **10 December 2026**. It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
 
 A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asset is a **Divi test fixture**, not a release of MCP Bridge, and is intentionally excluded from the plugin count.
 
 | Published (UTC) | Plugin release | Type | Main change |
 | --- | --- | --- | --- |
+| 2026-12-09 23:34:17 | [`v1.4.0-beta.95`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.95) | Beta | Bound and wrap native Divi PHP approximation headlines to responsive column widths; Hostinger PHP PNG QA at 390/768/1440 passed, Chromium remains SIGTRAP. |
 | 2026-12-09 23:20:18 | [`v1.4.0-beta.94`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.94) | Beta | Fix native top-level Divi content/button attr paths; verified real copy in on-host PHP visual approximation. |
 | 2026-12-09 23:08:04 | [`v1.4.0-beta.93`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.93) | Beta | Native Divi PHP visual approximation and on-host PHP worker security hints; real-host visual QA found text attribute path regression. |
 | 2026-12-09 22:20:25 | [`v1.4.0-beta.92`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.92) | Beta | Base64/JSON-safe PHP structural PNG transport for MCP; verified mobile and desktop on Hostinger; Chromium still SIGTRAP. |
