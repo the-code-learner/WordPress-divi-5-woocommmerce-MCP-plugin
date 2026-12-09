@@ -32,6 +32,15 @@ does not store source IP addresses or User-Agent in D1.
 - **Manual test** from WordPress Settings → MCP Bridge. A success banner
   requires HTTP acknowledgement from the event receiver for **that**
   test; sending a request is not sufficient.
+- **Admin-only MCP diagnostics and synthetic test**:
+  `divi5-woocommerce-mcp/telemetry-diagnostics` and
+  `divi5-woocommerce-mcp/telemetry-test` require live WordPress
+  `manage_options` as limited by the user's personal MCP permissions,
+  plus the exact currently installed `expected_plugin_version`.
+  They return only bounded status/confirmation, never installation IDs
+  or raw payloads. The test is an explicit outbound write, not
+  annotated as read-only. This enables Hostinger end-to-end testing
+  without adding arbitrary remote HTTP or code execution.
 
 ## Consent and limits
 
