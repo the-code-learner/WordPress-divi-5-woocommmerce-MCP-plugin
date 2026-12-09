@@ -1,0 +1,198 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
+import { ingest, CONTRACT } from "./worker.mjs";
+
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
+
+class FakeD1 {
+  constructor() {
+    this.events = new Map();
+    this.quotas = new Map();
+    this.created = [];
+  }
+  prepare(sql) {
+    const db = this;
+    return {
+      bind(...params) {
+        return {
+          async first() {
+            if (sql.includes("FROM telemetry_events WHERE event_id")) {
+              return db.events.has(params[0]) ? { event_id: params[0] } : null;
+            }
+            throw new Error("Unexpected D1 SELECT");
+          },
+          async run() {
+            if (sql.includes("INSERT INTO telemetry_event_rate_limits")) {
+              const [hash, day, max] = params;
+              const old = db.quotas.get(hash);
+              if (old && old.day === day && old.count >= max) {
+                return { success: true, meta: { changes: 0 } };
+              }
+              db.quotas.set(hash, { day, count: old && old.day === day ? old.count + 1 : 1 });
+              return { success: true, meta: { changes: 1 } };
+            }
+            if (sql.includes("INSERT OR IGNORE INTO telemetry_events")) {
+              if (!db.events.has(params[0])) {
+                db.events.set(params[0], {
+                  event_id: params[0], install_hash: params[1],
+                  event_type: params[2], event_count: params[13],
+                  operation: params[11], failure_category: params[12]
+                });
+                db.created.push([...params]);
+              }
+              return { success: true, meta: { changes: 1 } };
+            }
+            if (sql.startsWith("DELETE FROM")) {
+              return { success: true, meta: { changes: 0 } };
+            }
+            throw new Error("Unexpected D1 INSERT");
+          }
+        };
+      },
+      async run() {
+        if (sql.startsWith("DELETE FROM")) {
+          return { success: true, meta: { changes: 0 } };
+        }
+        throw new Error("Unexpected D1 statement");
+      }
+    };
+  }
+}
+
+function event() {
+  return {
+    event_id: "a".repeat(32),
+    install_id: "b".repeat(32),
+    event_type: "operation_failed",
+    plugin_version: "1.4.0-beta.2",
+    wp_version: "7.2",
+    php_version: "8.3",
+    divi_detected: true,
+    woocommerce_detected: false,
+    operation: "wordpress",
+    failure_category: "validation",
+    count: 3
+  };
+}
+
+function request(body, options = {}) {
+  const { method = "POST", contentType = "application/json" } = options;
+  return new Request("https://divi-mcp-telemetry-events.example/v1/event", {
+    method,
+    headers: { "content-type": contentType },
+    body: method === "POST" ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined
+  });
+}
+
+test("accepted records contain only bounded categories and hashed installation identity", async () => {
+  const db = new FakeD1();
+  const data = event();
+  const response = await ingest(request(data), { DB: db });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { accepted: true });
+  assert.equal(db.events.size, 1);
+  const stored = [...db.events.values()][0];
+  assert.match(stored.install_hash, /^[a-f0-9]{64}$/);
+  assert.notEqual(stored.install_hash, data.install_id);
+  assert.equal(stored.event_count, 3);
+  assert.equal(stored.operation, "wordpress");
+  assert.equal(stored.failure_category, "validation");
+  assert.equal(JSON.stringify(stored).includes(data.install_id), false);
+});
+
+test("idempotent retry does not increase counters", async () => {
+  const db = new FakeD1();
+  assert.equal((await ingest(request(event()), { DB: db })).status, 200);
+  assert.equal((await ingest(request(event()), { DB: db })).status, 200);
+  assert.equal(db.events.size, 1);
+  assert.deepEqual([...db.quotas.values()].map(x => x.count), [1, 1]);
+});
+
+test("untrusted fields, payload content, URLs, credentials, IDs and arbitrary error text are denied", async () => {
+  const bad = [
+    { site_url: "https://private.example" },
+    { user_id: 1 },
+    { product_id: 91 },
+    { token: "secret" },
+    { message: "private Woo customer data" },
+    { operation: "delete_order" },
+    { failure_category: "customer private info" },
+    { from_version: "https://site.test" },
+    { plugin_version: "1.0;DROP TABLE" },
+    { count: 9999 },
+    { install_id: "not-an-install-id" },
+    { event_id: "invalid" },
+    { divi_detected: "true" }
+  ];
+  for (const extra of bad) {
+    const db = new FakeD1();
+    const res = await ingest(request({ ...event(), ...extra }), { DB: db });
+    assert.equal(res.status, 400, JSON.stringify(extra));
+    assert.equal(db.events.size, 0);
+  }
+  assert.equal(CONTRACT.validate({ ...event(), error_code: "user specified" }), null);
+});
+
+test("event-specific required combinations are validated", () => {
+  const sample = event();
+  assert.equal(CONTRACT.validate({ ...sample, event_type: "plugin_updated" }), null);
+  assert.equal(CONTRACT.validate({
+    ...sample, event_type: "plugin_updated", from_version: "1.4.0", to_version: "1.4.0"
+  }), null);
+  assert.ok(CONTRACT.validate({
+    ...sample, event_type: "plugin_updated", from_version: "1.4.0", to_version: "1.4.0-beta.2"
+  }));
+  assert.equal(CONTRACT.validate({ ...sample, event_type: "component_changed" }), null);
+  assert.equal(CONTRACT.validate({ ...sample, event_type: "operation_succeeded", operation: "invalid" }), null);
+});
+
+test("HTTP path, method, media type and request size are bounded", async () => {
+  const db = new FakeD1();
+  assert.equal((await ingest(request(event(), { method: "GET" }), { DB: db })).status, 405);
+  assert.equal((await ingest(request(event(), { contentType: "text/plain" }), { DB: db })).status, 415);
+  assert.equal((await ingest(request("x".repeat(3000)), { DB: db })).status, 413);
+  assert.equal((await ingest(new Request("https://example.test/other", { method: "POST" }), { DB: db })).status, 404);
+  assert.equal((await ingest(request("{not json"), { DB: db })).status, 400);
+});
+
+test("daily per-installation ceiling rejects novel events but permits idempotent retry", async () => {
+  const db = new FakeD1();
+  for (let i = 0; i < CONTRACT.MAX_REQUESTS_PER_DAY; i++) {
+    const e = { ...event(), event_id: i.toString(16).padStart(32, "0") };
+    assert.equal((await ingest(request(e), { DB: db })).status, 200);
+  }
+  assert.equal(db.events.size, CONTRACT.MAX_REQUESTS_PER_DAY);
+  const beyond = { ...event(), event_id: "f".repeat(32) };
+  assert.equal((await ingest(request(beyond), { DB: db })).status, 429);
+  assert.equal(db.events.size, CONTRACT.MAX_REQUESTS_PER_DAY);
+  const first = { ...event(), event_id: "0".repeat(32) };
+  assert.equal((await ingest(request(first), { DB: db })).status, 200);
+});
+
+test("global daily cap prevents generating unlimited fresh installation IDs", async () => {
+  const db = new FakeD1();
+  db.quotas.set("global_daily", {
+    day: Math.floor(Date.now() / 86400000),
+    count: CONTRACT.MAX_GLOBAL_REQUESTS_PER_DAY
+  });
+  const result = await ingest(request(event()), { DB: db });
+  assert.equal(result.status, 429);
+  assert.deepEqual(await result.json(), {
+    accepted: false,
+    error: "global_rate_limited"
+  });
+  assert.equal(db.events.size, 0);
+});
+
+test("missing D1 binding and unexpected database failures do not expose internals", async () => {
+  assert.equal((await ingest(request(event()), {})).status, 503);
+  const db = {
+    prepare() {
+      throw new Error("private database connection info");
+    }
+  };
+  const res = await ingest(request(event()), { DB: db });
+  assert.equal(res.status, 503);
+  assert.equal((await res.text()).includes("private database"), false);
+});

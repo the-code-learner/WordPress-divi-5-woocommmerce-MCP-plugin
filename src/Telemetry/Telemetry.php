@@ -10,6 +10,9 @@ declare(strict_types=1);
 namespace CodeLearner\Divi5WooCommerceMCP\Telemetry;
 
 use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
+use CodeLearner\Divi5WooCommerceMCP\Divi\Detector as DiviDetector;
+use CodeLearner\Divi5WooCommerceMCP\Version;
+use CodeLearner\Divi5WooCommerceMCP\WooCommerce\Detector as WooCommerceDetector;
 
 final class Telemetry {
 	public const HEARTBEAT_HOOK = 'mcp_bridge_telemetry_heartbeat';
@@ -22,10 +25,20 @@ final class Telemetry {
 
 	private const WEEKLY_JITTER = 43200;
 
+	private const OPTION_RUNTIME_SNAPSHOT = 'mcp_bridge_telemetry_runtime_snapshot';
+
+	private const OPTION_LAST_HEARTBEAT_ACK = 'mcp_bridge_last_heartbeat_ack';
+
+	private const OPTION_HEARTBEAT_RETRIES = 'mcp_bridge_heartbeat_attempts';
+
 	private static ?Client $client = null;
 
 	public static function boot(): void {
 		self::$client = new Client();
+		EventQueue::hooks();
+		add_action( 'init', array( self::class, 'observe_runtime' ), 20 );
+		add_action( 'divi5_wc_mcp_audit_event', array( self::class, 'record_mcp_outcome' ), 10, 2 );
+		add_action( 'admin_post_mcp_bridge_test_telemetry', array( self::class, 'test_telemetry' ) );
 
 		add_action( 'init', array( self::class, 'ensure_heartbeat_scheduled' ) );
 		add_action( self::HEARTBEAT_HOOK, array( self::class, 'run_heartbeat' ) );
@@ -43,6 +56,7 @@ final class Telemetry {
 	public static function ensure_heartbeat_scheduled(): void {
 		if ( ! Settings::is_usage_telemetry_enabled() ) {
 			wp_clear_scheduled_hook( self::HEARTBEAT_HOOK );
+			EventQueue::clear();
 			return;
 		}
 
@@ -60,12 +74,21 @@ final class Telemetry {
 			return;
 		}
 
-		if ( self::$client instanceof Client ) {
-			self::$client->send_heartbeat( Payload::heartbeat() );
+		$accepted = self::$client instanceof Client &&
+			self::$client->send_heartbeat_confirmed( Payload::heartbeat() );
+
+		if ( $accepted ) {
+			update_option( self::OPTION_LAST_HEARTBEAT_ACK, gmdate( 'c' ), false );
+			delete_option( self::OPTION_HEARTBEAT_RETRIES );
+			delete_option( self::OPTION_LAST_HEARTBEAT_ACK );
+			$random_jitter = wp_rand( 0, self::WEEKLY_JITTER * 2 ) - self::WEEKLY_JITTER;
+			$delay         = self::next_delay_seconds( $random_jitter );
+		} else {
+			$attempt = min( 5, max( 0, (int) get_option( self::OPTION_HEARTBEAT_RETRIES, 0 ) ) + 1 );
+			update_option( self::OPTION_HEARTBEAT_RETRIES, $attempt, false );
+			$delay = EventQueue::retry_seconds( $attempt );
 		}
 
-		$random_jitter = wp_rand( 0, self::WEEKLY_JITTER * 2 ) - self::WEEKLY_JITTER;
-		$delay         = self::next_delay_seconds( $random_jitter );
 		wp_schedule_single_event( time() + $delay, self::HEARTBEAT_HOOK );
 	}
 
@@ -78,6 +101,9 @@ final class Telemetry {
 
 		if ( empty( $new_value ) ) {
 			wp_clear_scheduled_hook( self::HEARTBEAT_HOOK );
+			EventQueue::clear();
+			delete_option( self::OPTION_RUNTIME_SNAPSHOT );
+			delete_option( self::OPTION_HEARTBEAT_RETRIES );
 			return;
 		}
 
@@ -109,7 +135,220 @@ final class Telemetry {
 			return;
 		}
 
-		self::$client->send_error( Payload::fatal_error( $error ) );
+		if ( Settings::is_error_reporting_enabled() ) {
+			self::$client->send_error( Payload::fatal_error( $error ) );
+			EventQueue::enqueue( 'plugin_crash', array( 'failure_category' => 'php_fatal' ) );
+		}
+	}
+
+	/**
+	 * Record installation observations and version changes only when usage
+	 * telemetry is enabled. Never collect site URLs or installed plugin lists.
+	 */
+	public static function observe_runtime(): void {
+		if ( ! Settings::is_usage_telemetry_enabled() ) {
+			return;
+		}
+
+		$runtime = array(
+			'plugin'      => Version::NUMBER,
+			'wordpress'   => (string) get_bloginfo( 'version' ),
+			'divi'        => '',
+			'woocommerce' => '',
+		);
+
+		if ( DiviDetector::is_available() && function_exists( 'wp_get_theme' ) &&
+			function_exists( 'get_template' ) ) {
+			$theme           = wp_get_theme( get_template() );
+			$runtime['divi'] = (string) $theme->get( 'Version' );
+		}
+
+		if ( WooCommerceDetector::is_available() && defined( 'WC_VERSION' ) ) {
+			$runtime['woocommerce'] = (string) WC_VERSION;
+		}
+
+		$previous = get_option( self::OPTION_RUNTIME_SNAPSHOT, array() );
+		if ( ! is_array( $previous ) || ! isset( $previous['plugin'] ) ) {
+			EventQueue::enqueue( 'plugin_first_seen' );
+			update_option( self::OPTION_RUNTIME_SNAPSHOT, $runtime, false );
+			return;
+		}
+
+		if ( $previous === $runtime ) {
+			return;
+		}
+
+		if ( isset( $previous['plugin'] ) && is_string( $previous['plugin'] ) &&
+			$previous['plugin'] !== $runtime['plugin'] ) {
+			EventQueue::enqueue(
+				'plugin_updated',
+				array(
+					'from_version' => $previous['plugin'],
+					'to_version'   => $runtime['plugin'],
+				)
+			);
+		}
+
+		foreach ( array( 'wordpress', 'divi', 'woocommerce' ) as $component ) {
+			$old = isset( $previous[ $component ] ) && is_string( $previous[ $component ] ) ?
+				$previous[ $component ] : '';
+			$new = $runtime[ $component ];
+			if ( $old !== $new ) {
+				EventQueue::enqueue(
+					'component_changed',
+					array(
+						'component'    => $component,
+						'from_version' => '' === $old ? '0' : $old,
+						'to_version'   => '' === $new ? '0' : $new,
+					)
+				);
+			}
+		}
+
+		update_option( self::OPTION_RUNTIME_SNAPSHOT, $runtime, false );
+	}
+
+	/**
+	 * Report aggregated operation outcomes, never raw action arguments,
+	 * WordPress errors, object IDs, or user-generated error messages.
+	 *
+	 * @param mixed $action  Plugin audit event action name.
+	 * @param mixed $context Untrusted context; only success and a broad
+	 *                       error family influence the event.
+	 */
+	public static function record_mcp_outcome( $action, $context ): void {
+		if ( ! Settings::is_usage_telemetry_enabled() ||
+			! is_string( $action ) || ! is_array( $context ) ||
+			0 !== strpos( $action, 'divi5-woocommerce-mcp/' ) ||
+			! isset( $context['success'] ) || ! is_bool( $context['success'] ) ) {
+			return;
+		}
+
+		$operation = self::operation_group( substr( $action, strlen( 'divi5-woocommerce-mcp/' ) ) );
+		if ( $context['success'] ) {
+			EventQueue::enqueue( 'operation_succeeded', array( 'operation' => $operation ) );
+			return;
+		}
+
+		$category = self::failure_category( $context['error_code'] ?? '' );
+		EventQueue::enqueue(
+			'operation_failed',
+			array(
+				'operation'        => $operation,
+				'failure_category' => $category,
+			)
+		);
+	}
+
+	public static function operation_group( string $name ): string {
+		if ( 0 === strpos( $name, 'update-self' ) ) {
+			return 'plugin_update';
+		}
+		if ( 0 === strpos( $name, 'divi-' ) ) {
+			return 'divi';
+		}
+		if ( 0 === strpos( $name, 'woocommerce-' ) || 0 === strpos( $name, 'woo-' ) ) {
+			return 'woocommerce';
+		}
+		if ( 0 === strpos( $name, 'wp-' ) ) {
+			// phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Stable lowercase machine enum.
+			return 'wordpress';
+		}
+		if ( 0 === strpos( $name, 'fs-' ) ) {
+			return 'filesystem';
+		}
+		if ( 0 === strpos( $name, 'get-' ) || 0 === strpos( $name, 'list-' ) ) {
+			return 'read';
+		}
+		return 'other';
+	}
+
+	/**
+	 * @param mixed $code Never disclose the raw WordPress/PHP error.
+	 */
+	public static function failure_category( $code ): string {
+		if ( ! is_string( $code ) ) {
+			return 'runtime';
+		}
+		if ( preg_match( '/forbidden|permission|unauthori|denied/i', $code ) ) {
+			return 'authorization';
+		}
+		if ( preg_match( '/invalid|schema|validation|malformed|unsupported/i', $code ) ) {
+			return 'validation';
+		}
+		if ( preg_match( '/conflict|changed|stale|mismatch|etag/i', $code ) ) {
+			return 'conflict';
+		}
+		if ( preg_match( '/missing|not_found|unavailable|not_installed/i', $code ) ) {
+			return 'not_found';
+		}
+		if ( preg_match( '/update|upgrade|download|github|network/i', $code ) ) {
+			return 'updater';
+		}
+		return 'runtime';
+	}
+
+	/**
+	 * Short WordPress admin action; no credential or raw request data.
+	 */
+	public static function test_telemetry(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You cannot test MCP telemetry.', 'mcp-bridge-for-divi-woocommerce' ) );
+		}
+		check_admin_referer( 'mcp_bridge_test_telemetry' );
+
+		$accepted = EventQueue::send_manual_test();
+
+		wp_safe_redirect(
+			add_query_arg(
+				'mcp_telemetry_test',
+				$accepted ? 'accepted' : 'unconfirmed',
+				admin_url( 'options-general.php?page=mcp-bridge-settings' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	public static function diagnostics(): array {
+		$next = wp_next_scheduled( self::HEARTBEAT_HOOK );
+		return array(
+			'last_confirmed_heartbeat' => get_option( self::OPTION_LAST_HEARTBEAT_ACK, null ),
+			'next_heartbeat'           => false !== $next ? $next : null,
+			'events'                   => EventQueue::diagnostics(),
+		);
+	}
+
+	/**
+	 * The activation event is an accepted opt-in only after the new code is
+	 * in place; a first-ever installation may instead use first_seen.
+	 */
+	public static function plugin_activated(): void {
+		EventQueue::enqueue( 'plugin_activated' );
+	}
+
+	/**
+	 * Disabled plugins cannot run WP-Cron. Attempt one explicitly bounded
+	 * send (up to 4 seconds) when deactivated; best effort, no raw context.
+	 */
+	public static function plugin_deactivated(): void {
+		if ( Settings::is_usage_telemetry_enabled() ) {
+			$meta = EventQueue::normalize( 'plugin_deactivated', array() );
+			if ( null !== $meta ) {
+				$body   = array_merge(
+					Payload::heartbeat(),
+					$meta,
+					array(
+						'event_id' => InstallIdentity::generate(),
+						'count'    => 1,
+					)
+				);
+				$client = new Client();
+				$client->send_event( $body );
+			}
+		}
 	}
 
 	public static function is_plugin_owned_file( string $file, string $plugin_dir ): bool {
@@ -125,7 +364,7 @@ final class Telemetry {
 		}
 
 		$content  = '<p>' . esc_html__( 'In current pre-WordPress.org GitHub builds, anonymous usage telemetry and automatic plugin error reporting are enabled by default and can each be disabled under Settings > MCP Bridge.', 'mcp-bridge-for-divi-woocommerce' ) . '</p>';
-		$content .= '<p>' . esc_html__( 'Usage telemetry sends a random local installation identifier, plugin version, WordPress version, PHP major/minor version, and whether Divi and WooCommerce are detected. Error reports send the same version fields plus a sanitized plugin-owned error class, code, message, up to ten plugin-owned stack frames, and a fingerprint.', 'mcp-bridge-for-divi-woocommerce' ) . '</p>';
+		$content .= '<p>' . esc_html__( 'Usage telemetry sends a weekly heartbeat and bounded lifecycle / aggregate MCP outcome events containing a random installation identifier, plugin and component versions, WordPress and PHP versions, Divi/WooCommerce flags, generic operation family, generic failure class and counts. No post IDs, site URLs or content. Error reporting remains a separate control and sends sanitized plugin-owned fatal diagnostics.', 'mcp-bridge-for-divi-woocommerce' ) . '</p>';
 		$content .= '<p>' . esc_html__( 'The plugin does not intentionally send the site URL or domain, administrator email, usernames or user IDs, post/page/product/order/customer content, database values, cookies, request bodies, secrets, tokens, or arbitrary plugin/theme lists. Telemetry is sent to the project telemetry service hosted on Cloudflare Workers. Before WordPress.org submission these controls must be changed to explicit opt-in.', 'mcp-bridge-for-divi-woocommerce' ) . '</p>';
 
 		wp_add_privacy_policy_content(

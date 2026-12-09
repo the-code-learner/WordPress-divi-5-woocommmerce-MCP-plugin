@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace CodeLearner\Divi5WooCommerceMCP\Admin;
 
 use CodeLearner\Divi5WooCommerceMCP\Version;
+use CodeLearner\Divi5WooCommerceMCP\Telemetry\Telemetry;
 
 final class Settings {
 	public const OPTION_GITHUB_UPDATES = 'mcp_bridge_github_updates_enabled';
@@ -210,8 +211,8 @@ final class Settings {
 		self::render_checkbox(
 			self::OPTION_USAGE_TELEMETRY,
 			self::is_usage_telemetry_enabled(),
-			__( 'Send a low-frequency anonymous installation heartbeat.', 'mcp-bridge-for-divi-woocommerce' ),
-			__( 'Enabled by default in current GitHub-distributed builds. Disable to stop usage telemetry HTTP requests.', 'mcp-bridge-for-divi-woocommerce' )
+			__( 'Send weekly heartbeat and bounded anonymous development events.', 'mcp-bridge-for-divi-woocommerce' ),
+			__( 'Enabled by default in current GitHub builds. Includes version changes, generic MCP success/failure counts and optional manual test; no user or site content. Disable to stop and discard queued usage events.', 'mcp-bridge-for-divi-woocommerce' )
 		);
 	}
 
@@ -241,7 +242,50 @@ final class Settings {
 				submit_button();
 				?>
 			</form>
+			<?php self::render_telemetry_diagnostics(); ?>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Display acknowledged telemetry rather than equating a queued or
+	 * non-blocking HTTP request with a received Cloudflare event.
+	 */
+	public static function render_telemetry_diagnostics(): void {
+		$data      = Telemetry::diagnostics();
+		$events    = $data['events'];
+		$heartbeat = $data['last_confirmed_heartbeat'];
+		$next      = $data['next_heartbeat'];
+		$status    = '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only status notice after nonce-protected admin-post redirect.
+		if ( isset( $_GET['mcp_telemetry_test'] ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only compare a fixed status string; no state changes.
+			$status = 'accepted' === $_GET['mcp_telemetry_test'] ? 'accepted' : 'unconfirmed';
+		}
+		?>
+		<hr />
+		<h2><?php esc_html_e( 'Telemetry diagnostics', 'mcp-bridge-for-divi-woocommerce' ); ?></h2>
+		<p><?php esc_html_e( 'Weekly heartbeat; additional limited events for plugin/dependency version changes, crashes and aggregate MCP operation outcomes. No site URLs, user identities, content, tokens or raw operation arguments are sent.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
+		<table class="widefat striped" style="max-width: 860px;">
+			<tbody>
+				<tr><th scope="row"><?php esc_html_e( 'Usage telemetry', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php echo esc_html( $events['enabled'] ? __( 'Enabled', 'mcp-bridge-for-divi-woocommerce' ) : __( 'Disabled', 'mcp-bridge-for-divi-woocommerce' ) ); ?></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Last confirmed heartbeat', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php echo esc_html( is_string( $heartbeat ) ? $heartbeat : __( 'Not yet confirmed', 'mcp-bridge-for-divi-woocommerce' ) ); ?></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Next heartbeat (UTC)', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php echo esc_html( is_int( $next ) ? gmdate( 'Y-m-d H:i:s', $next ) : __( 'Not scheduled', 'mcp-bridge-for-divi-woocommerce' ) ); ?></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Pending safe events', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php echo esc_html( (string) $events['pending'] ); ?></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Last confirmed event', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php echo esc_html( is_string( $events['last_accepted_at'] ) ? $events['last_accepted_at'] : __( 'Not yet confirmed', 'mcp-bridge-for-divi-woocommerce' ) ); ?></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Last delivery status', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php echo esc_html( is_string( $events['last_failure_kind'] ) ? $events['last_failure_kind'] : __( 'No current failure', 'mcp-bridge-for-divi-woocommerce' ) ); ?></td></tr>
+			</tbody>
+		</table>
+		<?php if ( 'accepted' === $status ) : ?>
+			<div class="notice notice-success inline"><p><?php esc_html_e( 'Telemetry test received an HTTP success acknowledgement.', 'mcp-bridge-for-divi-woocommerce' ); ?></p></div>
+		<?php elseif ( 'unconfirmed' === $status ) : ?>
+			<div class="notice notice-warning inline"><p><?php esc_html_e( 'The telemetry test was disabled or has not been acknowledged. Check the diagnostics and try later.', 'mcp-bridge-for-divi-woocommerce' ); ?></p></div>
+		<?php endif; ?>
+		<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post">
+			<input type="hidden" name="action" value="mcp_bridge_test_telemetry" />
+			<?php wp_nonce_field( 'mcp_bridge_test_telemetry' ); ?>
+			<?php submit_button( __( 'Send anonymous telemetry test', 'mcp-bridge-for-divi-woocommerce' ), 'secondary', 'submit', false, array( 'disabled' => ! $events['enabled'] ) ); ?>
+		</form>
 		<?php
 	}
 

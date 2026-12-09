@@ -3,7 +3,7 @@
  * Plugin Name: MCP Bridge for Divi 5 and WooCommerce
  * Plugin URI: https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin
  * Description: Secure MCP foundations for WordPress, Divi 5, WooCommerce, preview, and publishing workflows.
- * Version: 1.4.0-beta.1
+ * Version: 1.4.0-beta.2
  * Update URI: https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin
  * Requires at least: 6.9
  * Requires PHP: 7.4
@@ -47,6 +47,17 @@ if ( file_exists( $divi5_wc_mcp_autoloader ) ) {
 
 	return;
 }
+
+// Lifecycle events are best effort and subject to the usage telemetry
+// setting; plugin activation/deactivation must never depend on the Worker.
+register_activation_hook(
+	__FILE__,
+	array( \CodeLearner\Divi5WooCommerceMCP\Telemetry\Telemetry::class, 'plugin_activated' )
+);
+register_deactivation_hook(
+	__FILE__,
+	array( \CodeLearner\Divi5WooCommerceMCP\Telemetry\Telemetry::class, 'plugin_deactivated' )
+);
 
 add_action(
 	'plugins_loaded',

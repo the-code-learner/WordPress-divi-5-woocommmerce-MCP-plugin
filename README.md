@@ -58,6 +58,22 @@ prerelease before installation on the authorized Hostinger test site.
 The existing v1.3.0 already has the stable/latest-including-beta
 update-channel selector. No untested stable is permitted.
 
+## 1.4.0-beta.2 — weekly + event-driven development telemetry
+
+Adds privacy-bounded, opt-out-capable lifecycle and diagnostic telemetry
+without replacing the existing weekly heartbeat: plugin and supported
+component version transitions, crash signals, coarse aggregated MCP
+operation outcomes, and a WordPress dashboard with last acknowledged
+delivery, pending events, next heartbeat and manual test. Events
+are queued locally, HTTP-acknowledged, retried with bounded backoff,
+and received by a separately deployed Cloudflare Worker in D1.
+
+The persistent random installation identifier is **pseudonymous**.
+No user, domain, IP, content, order or credential fields are stored by
+the new D1 event schema. Details, privacy controls, limits and backend
+deployment order: [Telemetry beta design](docs/telemetry-events-beta.md).
+This functionality is **not** a stable release.
+
 ## MCP endpoint and OAuth
 
 The OAuth MCP endpoint is:
