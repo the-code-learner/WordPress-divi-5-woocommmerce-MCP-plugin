@@ -2,8 +2,8 @@
 (function () {
 	'use strict';
 	const toolbar = document.getElementById('mcp-preview-toolbar');
-	const frame = document.getElementById('mcp-preview-frame');
-	if (!toolbar || !frame) return;
+	const image = document.getElementById('mcp-preview-image');
+	if (!toolbar || !image) return;
 
 	let selectedWidth = 1440;
 	let screenshotUrl = null;
@@ -12,7 +12,6 @@
 	const capture = document.getElementById('mcp-preview-capture');
 	const download = document.getElementById('mcp-preview-download');
 	const status = document.getElementById('mcp-preview-result');
-	const image = document.getElementById('mcp-preview-image');
 
 	function clearScreenshot() {
 		if (screenshotUrl) URL.revokeObjectURL(screenshotUrl);
@@ -24,19 +23,19 @@
 	buttons.forEach(function (button) {
 		button.addEventListener('click', function () {
 			selectedWidth = Number(button.getAttribute('data-width'));
-			frame.width = String(selectedWidth);
+			image.style.width = String(selectedWidth) + 'px';
 			buttons.forEach(function (item) {
 				const active = item === button;
 				item.setAttribute('aria-pressed', active ? 'true' : 'false');
 				item.classList.toggle('button-primary', active);
 			});
 			clearScreenshot();
+			if (capture) capture.click();
 		});
 	});
 	if (refresh) refresh.addEventListener('click', function () {
-		// Same-origin WordPress preview; never reuse an old screenshot after a refresh.
 		clearScreenshot();
-		frame.src = frame.src;
+		if (capture) capture.click();
 	});
 
 	if (!capture || typeof McpPreviewStudio === 'undefined') return;
@@ -89,5 +88,8 @@
 			capture.disabled = false;
 		}
 	});
+	// First preview is generated on the WordPress server without any
+	// frontend iframe or user screen-sharing permission.
+	capture.click();
 	window.addEventListener('pagehide', clearScreenshot);
 }());
