@@ -246,7 +246,6 @@ final class Settings {
 			</form>
 			<?php self::render_telemetry_diagnostics(); ?>
 			<?php self::render_screenshot_diagnostics(); ?>
-			<?php BrowserSettings::render(); ?>
 		</div>
 		<?php
 	}
@@ -263,11 +262,11 @@ final class Settings {
 		<hr />
 		<h2><?php esc_html_e( 'Preview screenshots', 'mcp-bridge-for-divi-woocommerce' ); ?></h2>
 		<p><strong><?php echo esc_html( 'supported' === $status ? __( 'Renderer configured', 'mcp-bridge-for-divi-woocommerce' ) : __( 'Renderer not configured', 'mcp-bridge-for-divi-woocommerce' ) ); ?></strong></p>
-		<p><a href="<?php echo esc_url( PreviewStudio::url() ); ?>"><?php esc_html_e( 'Preview Divi drafts in your browser (works without Cloudflare)', 'mcp-bridge-for-divi-woocommerce' ); ?></a></p>
+		<p><a href="<?php echo esc_url( PreviewStudio::url() ); ?>"><?php esc_html_e( 'Preview Divi drafts in the built-in WordPress browser viewer', 'mcp-bridge-for-divi-woocommerce' ); ?></a></p>
 		<?php if ( '' !== $engine ) : ?>
 			<p><?php echo esc_html( sprintf( /* translators: %s is the renderer identifier. */ __( 'Backend: %s', 'mcp-bridge-for-divi-woocommerce' ), $engine ) ); ?></p>
 		<?php endif; ?>
-		<p><?php esc_html_e( 'Connect Cloudflare Browser Rendering using the guided fields below. The API token is stored encrypted with WordPress salts and is never displayed here. Alternatively, hosts can supply credentials through server-side constants. Once enabled, the Cloudflare browser processes the preview page including private drafts.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
+		<p><?php esc_html_e( 'All preview rendering stays in WordPress and in the user’s browser. For local, automatic server-side screenshots, the hosting environment must support a browser engine installed on the SAME server. No third-party screenshot service or external browser is used.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 		<?php
 	}
 
