@@ -50,6 +50,17 @@ and rejects mismatches before update work; new dangerous operations will
 require it. This work has **not** been released or installed on a live site.
 See [M0 site identity](docs/m0-site-identity.md).
 
+## M5 development: unpublished WooCommerce simple-product drafts
+
+Four new MCP Abilities list, read, create and replace name/descriptions
+of **simple WooCommerce products in draft status only**, with exact
+site fingerprint, live WooCommerce/WordPress user permissions and
+last-read ETag preflight on updates. New drafts are hidden and have
+no price or SKU. Publication, pricing, stock, orders, customers and
+financial operations are not offered. ETags are not a transactional lock.
+See [M5 WooCommerce simple drafts](docs/m5-woo-simple-drafts.md).
+Unreleased changes must pass beta acceptance before any stable build.
+
 ## MCP endpoint and OAuth
 
 The OAuth MCP endpoint is:

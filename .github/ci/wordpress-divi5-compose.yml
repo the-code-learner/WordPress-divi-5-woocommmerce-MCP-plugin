@@ -47,6 +47,7 @@ services:
       - ${DIVI_THEME_DIR}:/var/www/html/wp-content/themes/Divi:ro
       - ${GITHUB_WORKSPACE}/tests/Integration/wordpress-divi5-smoke.php:/ci/wordpress-divi5-smoke.php:ro
       - ${GITHUB_WORKSPACE}/tests/Integration/woocommerce-smoke.php:/ci/woocommerce-smoke.php:ro
+      - ${GITHUB_WORKSPACE}/tests/Integration/woo-draft-products-smoke.php:/ci/woo-draft-products-smoke.php:ro
       - ${GITHUB_WORKSPACE}/tests/Integration/delegated-permissions-smoke.php:/ci/delegated-permissions-smoke.php:ro
 
 volumes:

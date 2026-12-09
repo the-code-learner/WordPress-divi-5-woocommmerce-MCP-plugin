@@ -36,7 +36,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: wordpress-divi5-ci
+  # Keep CI isolated per pull request / branch, so independent workstreams
+  # never cancel each other's queued disposable WordPress integration.
+  group: wordpress-divi5-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -193,6 +195,8 @@ jobs:
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
             --user=ci-admin eval-file /ci/woocommerce-smoke.php
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
+            --user=ci-admin eval-file /ci/woo-draft-products-smoke.php
+          docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
             --user=ci-admin eval-file /ci/delegated-permissions-smoke.php
 
       - name: Upgrade disposable WordPress to 7.2 for compatibility testing
@@ -203,6 +207,8 @@ jobs:
             --user=ci-admin eval-file /ci/wordpress-divi5-smoke.php
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
             --user=ci-admin eval-file /ci/woocommerce-smoke.php
+          docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
+            --user=ci-admin eval-file /ci/woo-draft-products-smoke.php
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
             --user=ci-admin eval-file /ci/delegated-permissions-smoke.php
 
