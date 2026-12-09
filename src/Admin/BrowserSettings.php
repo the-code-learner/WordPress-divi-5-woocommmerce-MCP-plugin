@@ -18,9 +18,9 @@ use CodeLearner\Divi5WooCommerceMCP\Divi\CloudflareScreenshotEngine;
 final class BrowserSettings {
 	public const OPTION_CREDENTIALS = 'mcp_bridge_browser_credentials';
 
-	private const SAVE_ACTION = 'mcp_bridge_browser_save';
+	private const SAVE_ACTION  = 'mcp_bridge_browser_save';
 	private const CLEAR_ACTION = 'mcp_bridge_browser_clear';
-	private const TEST_ACTION = 'mcp_bridge_browser_test';
+	private const TEST_ACTION  = 'mcp_bridge_browser_test';
 	private const NONCE_ACTION = 'mcp_bridge_browser_manage';
 
 	public static function hooks(): void {
@@ -86,7 +86,7 @@ final class BrowserSettings {
 		$saved = update_option(
 			self::OPTION_CREDENTIALS,
 			array(
-				'account_id'     => strtolower( $account_id ),
+				'account_id'      => strtolower( $account_id ),
 				'encrypted_token' => $encrypted,
 			),
 			false
@@ -140,7 +140,7 @@ final class BrowserSettings {
 	public static function render(): void {
 		$configured = self::is_configured();
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only status from a nonce-protected admin-post redirect.
-		$status = isset( $_GET['mcp_browser_status'] ) && is_string( $_GET['mcp_browser_status'] ) ? sanitize_key( wp_unslash( $_GET['mcp_browser_status'] ) ) : '';
+		$status     = isset( $_GET['mcp_browser_status'] ) && is_string( $_GET['mcp_browser_status'] ) ? sanitize_key( wp_unslash( $_GET['mcp_browser_status'] ) ) : '';
 		$messages = array(
 			'saved'                        => __( 'Credentials encrypted and saved. Run the connection test.', 'mcp-bridge-for-divi-woocommerce' ),
 			'connected'                    => __( 'Connection tested: Cloudflare returned a valid browser screenshot.', 'mcp-bridge-for-divi-woocommerce' ),
@@ -203,11 +203,12 @@ final class BrowserSettings {
 		} catch ( \Throwable $throwable ) {
 			return null;
 		}
-		$tag = '';
+		$tag        = '';
 		$ciphertext = openssl_encrypt( $token, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag );
 		if ( ! is_string( $ciphertext ) || 16 !== strlen( $tag ) ) {
 			return null;
 		}
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Binary AES-GCM ciphertext is encoded for safe WordPress option storage, not to obfuscate code.
 		return base64_encode( "\x01" . $iv . $tag . $ciphertext );
 	}
 
@@ -216,6 +217,7 @@ final class BrowserSettings {
 		if ( null === $key || ! function_exists( 'openssl_decrypt' ) ) {
 			return null;
 		}
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Decode authenticated encrypted storage bytes, never executable code.
 		$data = base64_decode( $blob, true );
 		if ( ! is_string( $data ) || strlen( $data ) < 49 || "\x01" !== substr( $data, 0, 1 ) ) {
 			return null;
