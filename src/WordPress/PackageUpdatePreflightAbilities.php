@@ -379,7 +379,7 @@ final class PackageUpdatePreflightAbilities {
 				'success'                       => true,
 				'site_id'                       => SiteIdentity::id(),
 				'kind'                          => $kind,
-				'resource_id' => $resource_id,
+				'resource_id'                  => $resource_id,
 				'installed_version'             => $installed,
 				'target_version'                => $target,
 				'cached_update_age_seconds'     => $age,
@@ -426,14 +426,14 @@ final class PackageUpdatePreflightAbilities {
 				'minLength' => 1,
 				'maxLength' => 255,
 			);
-			$required[]               = 'plugin_file';
+			$required[]                = 'plugin_file';
 		} elseif ( 'stylesheet' === $resource_field ) {
 			$properties['stylesheet'] = array(
 				'type'      => 'string',
 				'minLength' => 1,
 				'maxLength' => 128,
 			);
-			$required[]              = 'stylesheet';
+			$required[]               = 'stylesheet';
 		}
 
 		return array(
