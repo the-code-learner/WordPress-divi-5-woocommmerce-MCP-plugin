@@ -93,6 +93,7 @@ final class PreviewStudio {
 				'workingLabel'  => __( 'Generating real browser screenshot…', 'mcp-bridge-for-divi-woocommerce' ),
 				'failureLabel'  => __( 'Screenshot unavailable', 'mcp-bridge-for-divi-woocommerce' ),
 				'fallbackLabel' => __( 'Fallback PHP: structural diagram ONLY; not a visual screenshot or Divi CSS rendering.', 'mcp-bridge-for-divi-woocommerce' ),
+				'layoutLabel'   => __( 'PHP layout approximation ONLY: native content and colors, not computed CSS or a screenshot.', 'mcp-bridge-for-divi-woocommerce' ),
 				'successLabel'  => __( 'Real browser screenshot', 'mcp-bridge-for-divi-woocommerce' ),
 			)
 		);
@@ -217,8 +218,9 @@ final class PreviewStudio {
 						<p><?php esc_html_e( 'The browser binary must be executable on this WordPress server. Check local browser diagnostics under Settings > MCP Bridge; no remote rendering service will be contacted.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 						<a href="<?php echo esc_url( admin_url( 'options-general.php?page=mcp-bridge-settings' ) ); ?>"><?php esc_html_e( 'Renderer configuration status', 'mcp-bridge-for-divi-woocommerce' ); ?></a>
 					<?php endif; ?>
+					<p><button type="button" class="button" id="mcp-preview-layout"><?php esc_html_e( 'PHP native-layout approximation (not a screenshot)', 'mcp-bridge-for-divi-woocommerce' ); ?></button></p>
 					<p><button type="button" class="button" id="mcp-preview-wireframe"><?php esc_html_e( 'PHP schematic fallback (not a screenshot)', 'mcp-bridge-for-divi-woocommerce' ); ?></button></p>
-					<p><?php esc_html_e( 'The PHP option uses the native WordPress block structure only. It cannot verify fonts, spacing, CSS, images, responsive design or JavaScript; use real Chromium PNGs for visual acceptance.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
+					<p><?php esc_html_e( 'The structural PHP mode shows block nesting. The new approximation mode uses native Divi 5 sections, row/column arrangement, selected text and colors, with phone/desktop hints. Neither evaluates Divi CSS, downloads images, runs JavaScript, or counts as visual screenshot QA.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 					<p id="mcp-preview-result" role="status" aria-live="polite"></p>
 					<p><a class="button" id="mcp-preview-download" hidden="hidden" download="divi-draft-preview.png"><?php esc_html_e( 'Download PNG', 'mcp-bridge-for-divi-woocommerce' ); ?></a></p>
 				</div>
@@ -250,12 +252,12 @@ final class PreviewStudio {
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Protected above.
 		$mode = isset( $_POST['mode'] ) && is_string( $_POST['mode'] ) ? sanitize_key( wp_unslash( $_POST['mode'] ) ) : 'browser';
-		if ( ! in_array( $mode, array( 'browser', 'wireframe' ), true ) ) {
+		if ( ! in_array( $mode, array( 'browser', 'wireframe', 'layout' ), true ) ) {
 			wp_send_json_error( array( 'error_code' => 'invalid_preview_mode' ), 400 );
 		}
 		$result = 'wireframe' === $mode
 			? PhpWireframePreview::render( $post_id, $width, 800 )
-			: ScreenshotRenderer::render( $post_id, $width, false, 800, 'png' );
+			: ( 'layout' === $mode ? PhpWireframePreview::render_layout( $post_id, $width, 800 ) : ScreenshotRenderer::render( $post_id, $width, false, 800, 'png' ) );
 		if ( true !== ( $result['success'] ?? false ) || ! isset( $result['results'] ) || ! is_string( $result['results'] ) ) {
 			wp_send_json_error(
 				array(
@@ -268,9 +270,9 @@ final class PreviewStudio {
 
 		nocache_headers();
 		header( 'Content-Type: image/png' );
-		header( 'X-MCP-Preview-Kind: ' . ( 'wireframe' === $mode ? 'structural-wireframe' : 'browser-screenshot' ) );
+		header( 'X-MCP-Preview-Kind: ' . ( 'wireframe' === $mode ? 'structural-wireframe' : ( 'layout' === $mode ? 'layout-approximation' : 'browser-screenshot' ) ) );
 		header( 'X-Content-Type-Options: nosniff' );
-		header( 'Content-Disposition: inline; filename="divi-' . ( 'wireframe' === $mode ? 'wireframe' : 'preview' ) . '-' . $post_id . '-' . $width . '.png"' );
+		header( 'Content-Disposition: inline; filename="divi-' . ( 'wireframe' === $mode ? 'wireframe' : ( 'layout' === $mode ? 'approximation' : 'preview' ) ) . '-' . $post_id . '-' . $width . '.png"' );
 		echo $result['results']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Verified raw PNG bytes, never HTML.
 		wp_die();
 	}
