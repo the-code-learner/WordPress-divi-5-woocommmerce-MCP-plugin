@@ -131,6 +131,76 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 	}
 
 	/**
+	 * Map private Chromium stderr to a small, non-sensitive failure category.
+	 * Raw stderr may contain the signed draft-preview URL, so never return,
+	 * log, persist or echo it. Pattern matches never become output fields.
+	 *
+	 * @param string   $stderr    At most the first 8 KiB of a private log.
+	 * @param int|null $exit_code Browser process exit status, if known.
+	 * @return array{code:string,message:string}
+	 */
+	public static function classify_startup_failure( string $stderr, ?int $exit_code = null ): array {
+		$error = strtolower( substr( $stderr, 0, 8192 ) );
+		if ( false !== strpos( $error, 'no usable sandbox' )
+			|| false !== strpos( $error, 'failed to move to new namespace' )
+			|| false !== strpos( $error, 'failed to enter new namespace' )
+			|| false !== strpos( $error, 'namespace sandbox' )
+			|| false !== strpos( $error, 'sandbox_linux.cc' )
+			|| ( false !== strpos( $error, 'operation not permitted' ) && ( false !== strpos( $error, 'namespace' ) || false !== strpos( $error, 'sandbox' ) || false !== strpos( $error, 'zygote' ) ) )
+		) {
+			return array(
+				'code'    => 'local_sandbox_blocked',
+				'message' => 'The hosting kernel blocked Chromium sandbox or user namespaces. Screenshot capture remains disabled; no unsafe sandbox bypass was attempted.',
+			);
+		}
+		if ( false !== strpos( $error, 'error while loading shared libraries' )
+			|| false !== strpos( $error, 'cannot open shared object file' )
+			|| false !== strpos( $error, 'shared library not found' )
+		) {
+			return array(
+				'code'    => 'local_shared_library_missing',
+				'message' => 'The on-host Chromium executable requires a Linux shared library that this hosting plan does not supply.',
+			);
+		}
+		if ( false !== strpos( $error, 'glibc_' ) && false !== strpos( $error, 'not found' ) ) {
+			return array(
+				'code'    => 'local_libc_incompatible',
+				'message' => 'The hosting operating system provides an older GLIBC runtime than the bundled Chromium binary requires.',
+			);
+		}
+		if ( false !== strpos( $error, 'exec format error' ) || false !== strpos( $error, 'cannot execute binary file' ) ) {
+			return array(
+				'code'    => 'local_binary_incompatible',
+				'message' => 'The bundled Chromium executable is incompatible with the hosting architecture or executable format.',
+			);
+		}
+		if ( false !== strpos( $error, 'permission denied' ) && ( false !== strpos( $error, 'chrome' ) || false !== strpos( $error, 'headless' ) ) ) {
+			return array(
+				'code'    => 'local_execution_denied',
+				'message' => 'The host denied execution of the bundled browser or access to a required local resource.',
+			);
+		}
+		if ( false !== strpos( $error, 'chrome_crashpad_handler' ) || false !== strpos( $error, 'crashpad' ) ) {
+			return array(
+				'code'    => 'local_crashpad_failed',
+				'message' => 'The bundled Chromium crash handler could not initialize on the WordPress host.',
+			);
+		}
+		if ( false !== strpos( $error, 'failed to create a thread' ) || false !== strpos( $error, 'pthread_create' ) ) {
+			return array(
+				'code'    => 'local_process_limit',
+				'message' => 'The hosting account blocked Chromium from creating the processes or threads needed to render.',
+			);
+		}
+		return array(
+			'code'    => 'local_browser_failed',
+			'message' => ( null !== $exit_code && $exit_code > 0 && $exit_code <= 255 )
+				? sprintf( 'The on-host browser exited without a PNG (exit status %d). No external renderer was contacted.', $exit_code )
+				: 'The on-host browser exited without a PNG. Its private diagnostic output did not match a known failure category.',
+		);
+	}
+
+	/**
 	 * Execute local headless Chromium and return real CSS/JS-rendered PNG bytes.
 	 * This first implementation supports fixed viewport PNGs. Unsupported
 	 * JPEG/full-page requests return a truthful machine-readable error.
@@ -208,9 +278,11 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			}
 			$started   = microtime( true );
 			$timed_out = false;
+			$exit_code = null;
 			while ( true ) {
 				$status = proc_get_status( $process );
 				if ( ! $status['running'] ) {
+					$exit_code = isset( $status['exitcode'] ) ? (int) $status['exitcode'] : null;
 					break;
 				}
 				if ( microtime( true ) - $started > $timeout ) {
@@ -227,7 +299,13 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 				return self::failure( 'render_timeout', 'The locally running browser exceeded the screenshot time limit.' );
 			}
 			if ( ! is_file( $png ) || ! is_readable( $png ) ) {
-				return self::failure( 'local_browser_failed', 'The on-host browser did not produce an image; inspect PHP process and sandbox permissions.' );
+				// Chromium stderr contains a signed draft-preview URL and private
+				// file paths. Read only a bounded prefix in memory, classify it
+				// using fixed enums and delete the log in the finally block.
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Private bounded local diagnostic file, never returned as text.
+				$private_stderr = is_file( $stderr ) ? file_get_contents( $stderr, false, null, 0, 8192 ) : '';
+				$diagnostic     = self::classify_startup_failure( is_string( $private_stderr ) ? $private_stderr : '', $exit_code );
+				return self::failure( $diagnostic['code'], $diagnostic['message'] );
 			}
 			$size = filesize( $png );
 			if ( ! is_int( $size ) || $size < 24 || $size > $limit ) {
