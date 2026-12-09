@@ -76,6 +76,14 @@ jobs:
       - name: Unit tests
         run: composer run test
 
+      - name: Setup Node.js for isolated Cloudflare Worker checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test Cloudflare event collector (no Cloudflare credentials)
+        run: node --test cloudflare/telemetry-events/worker.test.mjs
+
       - name: Install production dependencies
         run: composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress
 
