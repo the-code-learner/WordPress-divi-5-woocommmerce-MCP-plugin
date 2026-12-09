@@ -25,7 +25,7 @@ does not store source IP addresses or User-Agent in D1.
   an enumerated failure family reach the queue. Raw action arguments
   and WordPress error codes never leave the site. This is coverage
   of currently *instrumented* actions, not a census of every MCP call.
-- **Plugin-owned PHP fatal**: an optional generic \`plugin_crash\` event
+- **Plugin-owned PHP fatal**: an optional generic `plugin_crash` event
   is added when **both** usage and error reporting are enabled.
   Existing separate, sanitized fatal reporting remains under the error
   reporting switch.
@@ -56,8 +56,11 @@ Both existing switches remain independently controllable.
   total per day (global throttle). Rate limits are not strong device
   authentication: an unauthenticated public endpoint can still receive
   spoofed but valid-shaped traffic.
-- The D1 Worker maintains event rows for up to 90 days via a daily
-  scheduled cleanup. The **existing** \`installations\` and \`errors\`
+- The D1 Worker prunes event rows older than 90 days on each accepted
+  new event. The account's Workers Free plan has already reached its
+  **five Cron-trigger limit**: idle databases can therefore retain old
+  rows beyond 90 days until the next event or an administrative purge.
+  The **existing** `installations` and `errors`
   tables are unaffected by this change; their retention must be managed
   separately.
 
@@ -66,34 +69,39 @@ Both existing switches remain independently controllable.
 WordPress Telemetry\EventQueue (safe local WordPress options)
 → 2xx-acknowledged HTTPS POST
 → independent Cloudflare Worker
-\`divi-mcp-telemetry-events.partnerships-536.workers.dev/v1/event\`
-→ D1 \`divi-mcp-telemetry\`, new \`telemetry_events\` and
-\`telemetry_event_rate_limits\` tables.
+`divi-mcp-telemetry-events.partnerships-536.workers.dev/v1/event`
+→ D1 `divi-mcp-telemetry`, new `telemetry_events` and
+`telemetry_event_rate_limits` tables.
 
-The legacy Worker \`divi-mcp-telemetry\` with \`/v1/heartbeat\` and
-\`/v1/error\` stays in place. There is **no replacement of existing Worker
+The legacy Worker `divi-mcp-telemetry` with `/v1/heartbeat` and
+`/v1/error` stays in place. There is **no replacement of existing Worker
 code**, so the migration can be staged without risking historical data.
 
 Cloudflare stores a one-way SHA-256 hash of the 128-bit random installation
 ID; events cannot be joined to a WordPress domain, customer or person
-through fields intentionally persisted by the new Worker.
+through fields intentionally persisted by the new Worker. The historical
+heartbeat Worker uses a distinct **secret-keyed** hash, so current new-event
+installation hashes **cannot be directly joined** to old `installations`
+rows. Never copy or disclose the historical HASH_KEY to work around this.
 
 ## Safe deployment sequence
 
-1. Run PHP lint/PHPCS/PHPUnit and Node \`node --test
-   cloudflare/telemetry-events/worker.test.mjs\`; complete disposable
+1. Run PHP lint/PHPCS/PHPUnit and Node `node --test
+   cloudflare/telemetry-events/worker.test.mjs`; complete disposable
    WordPress/Divi/WooCommerce before and after WP 7.2.
 2. Apply only the **additive** migration from
-   \`cloudflare/telemetry-events/migration.sql\` to the intended D1.
+   `cloudflare/telemetry-events/migration.sql` to the intended D1.
    Keep the existing tables and Worker untouched.
 3. Deploy the independent Worker module
-   \`cloudflare/telemetry-events/worker.mjs\` with binding
-   \`DB\` → \`divi-mcp-telemetry\` D1, enable its workers.dev URL,
-   and configure \`0 3 * * *\` UTC Cron Trigger to purge old rows.
-4. Send a synthetic \`telemetry_test\` body, confirm 200, no raw
+   `cloudflare/telemetry-events/worker.mjs` with binding
+   `DB` → `divi-mcp-telemetry` D1, enable its workers.dev URL,
+   and use built-in **prune-on-new-event** cleanup. A daily Cron Trigger
+   is optional only after increasing Worker Cron capacity on the account;
+   never disable another Worker's trigger to make room.
+4. Send a synthetic `telemetry_test` body, confirm 200, no raw
    install ID persisted, retry idempotency, and a D1 count increase of
    exactly one. Do not send real customer content.
-5. Publish only verified GitHub prerelease \`v1.4.0-beta.2\`
+5. Publish only verified GitHub prerelease `v1.4.0-beta.2`
    with official ZIP; then install on authorized Hostinger development
    site and verify telemetry consent, admin diagnostics and delivery.
    Never call a CI-green branch "installed" until the plugin list
