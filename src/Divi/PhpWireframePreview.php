@@ -334,7 +334,7 @@ final class PhpWireframePreview {
 						$color      = self::module_color( is_array( $font ) ? ( $font['color'] ?? null ) : null, $ink );
 						$font_size  = is_array( $font ) ? self::pixel_number( $font['size'] ?? null, 12, 72 ) : 12;
 						$text_scale = $font_size >= 24 && $col_width >= 190 ? 2 : 1;
-						$button = 'divi/button' === $name;
+						$button     = 'divi/button' === $name;
 						if ( $button ) {
 							$button_bg  = self::module_color( self::module_value( $item, array( 'button', 'decoration', 'background' ), $device ), "\x20\x35\x4a" );
 							$color      = self::readable_ink( $button_bg );
@@ -348,7 +348,7 @@ final class PhpWireframePreview {
 						// Never let an approximate headline run into the
 						// adjacent column or outside the mobile viewport.
 						// Our fixed 5x7 font advances six pixels per glyph.
-						$max_chars = max( 1, (int) floor( ( $col_width - 20 ) / ( 6 * $text_scale ) ) );
+						$max_chars   = max( 1, (int) floor( ( $col_width - 20 ) / ( 6 * $text_scale ) ) );
 						$layout_text = self::wrap_column_text( $content, $max_chars, $button || 'divi/image' === $name ? 1 : 2 );
 						if ( $layout_text['truncated'] ) {
 							$clipped = true;
