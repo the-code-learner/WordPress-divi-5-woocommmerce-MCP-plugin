@@ -275,7 +275,7 @@ final class PhpWireframePreviewTest extends TestCase {
 			self::assertSame( 'approximate_only', $result['visual_fidelity'] );
 			self::assertSame( $device, $result['device_hint'] );
 			self::assertSame( 'divi5_defaults_only', $result['breakpoint_source'] );
-			self::assertFalse( $result['custom_breakpoints_resolved'] );
+			self::assertFalse( $result['custom_bp_read'] );
 			self::assertFalse( $result['is_browser_screenshot'] );
 			self::assertFalse( $result['css_applied'] );
 			self::assertFalse( $result['javascript_executed'] );
@@ -324,7 +324,7 @@ final class PhpWireframePreviewTest extends TestCase {
 
 
 	public function test_default_responsive_value_inheritance_uses_tablet_before_desktop(): void {
-		$read = new \\ReflectionMethod( PhpWireframePreview::class, 'module_value' );
+		$read = new \ReflectionMethod( PhpWireframePreview::class, 'module_value' );
 		$read->setAccessible( true );
 		$block = array(
 			'attrs' => array(
