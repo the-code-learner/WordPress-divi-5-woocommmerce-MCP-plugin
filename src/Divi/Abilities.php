@@ -29,7 +29,7 @@ final class Abilities {
 				'permission_callback' => array( self::class, 'can_run_browser_diagnostics' ),
 				'input_schema'        => array(
 					'type'                 => 'object',
-					'properties'           => new \stdClass(),
+					'properties'           => array(),
 					'additionalProperties' => false,
 				),
 				'output_schema'       => array(
