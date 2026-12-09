@@ -24,7 +24,7 @@ Version 1.4.0-beta.1 adds WordPress dashboard installed build identification, in
 
 Version 1.3.0 introduces admin-selectable GitHub release channels: stable-only (default) or latest release including beta builds. Both the WordPress updater and MCP update Abilities honor the selected channel, reject unrelated release assets, and require an exact expected version for upgrades. The get-status MCP Ability now reports the connected WordPress site URL, hostname, WordPress installation URL and MCP OAuth endpoint. WooCommerce product catalog read Abilities (list/get) are permission-gated with manage_woocommerce; real Divi 5 and WooCommerce CI runs verify native layouts and product reads before and after the disposable WordPress 7.2 upgrade.
 
-Version 1.2.0 adds a read-only `divi-screenshot` ability for real frontend pixels at arbitrary viewport widths. The plugin does not reconstruct screenshots from server-side HTML, DOM parsing, GD, Imagick, or PDF layout and does not bundle Playwright, Puppeteer, Node.js, Chromium, JavaScript browser automation, or a screenshot SaaS. A successful capture requires a compatible backend renderer implementing `ScreenshotEngineInterface`; otherwise the ability returns `render_engine_unavailable`. Starting with 1.4.0-beta.3, the official GitHub release ZIP includes a Chromium headless-shell binary executed on the SAME WordPress server without contacting third-party screenshot services. Local process execution and browser sandbox support are still hosting-dependent.
+Version 1.2.0 adds a read-only `divi-screenshot` ability for real frontend pixels at arbitrary viewport widths. The plugin does not reconstruct screenshots from server-side HTML, DOM parsing, GD, Imagick, or PDF layout. Version 1.2.0 originally required a host-provided renderer; from beta.3, the official release ZIP bundles an actual Chromium headless-shell running ON the WordPress server without a screenshot SaaS. A successful capture requires a compatible backend renderer implementing `ScreenshotEngineInterface`; otherwise the ability returns `render_engine_unavailable`. Starting with 1.4.0-beta.3, the official GitHub release ZIP includes a Chromium headless-shell binary executed on the SAME WordPress server without contacting third-party screenshot services. Local process execution and browser sandbox support are still hosting-dependent.
 
 Screenshot targets are generated from a WordPress `post_id`; callers cannot supply arbitrary URLs. Targets must remain on the current site's host/port. Non-published previews use short-lived HMAC authorization bound to the post, user, exact target, and expiry. Returned PNG/JPEG bytes, dimensions, format, width, total pixels, byte size, and renderer limits are validated before MCP transport.
 
@@ -62,7 +62,7 @@ The plugin exposes bridge abilities through the WordPress MCP Adapter gateway, i
 * `divi5-woocommerce-mcp/divi-document-native-validate` - dry-run runtime-proven native set/unset, responsive/state, preset, and Custom Attribute operations.
 * `divi5-woocommerce-mcp/divi-document-native-mutate` - persist the same native operations after complete validation.
 * `divi5-woocommerce-mcp/divi-render` - server-side render and inspect HTML metadata, classes, IDs, inline CSS, warnings, and basic selectors.
-* `divi5-woocommerce-mcp/divi-screenshot` - obtain real PNG/JPEG frontend pixels through a compatible hosting-supplied renderer.
+* `divi5-woocommerce-mcp/divi-screenshot` - obtain real PNG frontend pixels from the bundled on-host Chromium engine (fixed viewport, no external browser).
 
 The older v0.4 layout/module abilities remain available as compatibility shims. New integrations should prefer the clean-break runtime/document API.
 
@@ -122,7 +122,7 @@ No. Version 1.2.0 materially expands conservative draft-first runtime authoring 
 
 == Screenshots ==
 
-The MCP `divi-screenshot` ability returns real image content to compatible MCP clients when the hosting environment supplies a real-pixel renderer. This section is not a WordPress.org marketing screenshot gallery.
+The MCP `divi-screenshot` ability returns real viewport PNG image content using the on-host Chromium binary bundled with beta.3, provided the hosting server permits its execution. This section is not a WordPress.org marketing screenshot gallery.
 
 == Changelog ==
 
