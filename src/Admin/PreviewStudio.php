@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace CodeLearner\Divi5WooCommerceMCP\Admin;
 
 use CodeLearner\Divi5WooCommerceMCP\Divi\ScreenshotRenderer;
+use CodeLearner\Divi5WooCommerceMCP\Divi\PhpWireframePreview;
 
 final class PreviewStudio {
 	private const PAGE_SLUG    = 'mcp-bridge-preview';
@@ -91,6 +92,8 @@ final class PreviewStudio {
 				'action'       => self::AJAX_NAME,
 				'workingLabel' => __( 'Generating real browser screenshot…', 'mcp-bridge-for-divi-woocommerce' ),
 				'failureLabel' => __( 'Screenshot unavailable', 'mcp-bridge-for-divi-woocommerce' ),
+				'fallbackLabel' => __( 'Fallback PHP: structural diagram ONLY; not a visual screenshot or Divi CSS rendering.', 'mcp-bridge-for-divi-woocommerce' ),
+				'successLabel'  => __( 'Real browser screenshot', 'mcp-bridge-for-divi-woocommerce' ),
 			)
 		);
 	}
@@ -173,7 +176,7 @@ final class PreviewStudio {
 		?>
 		<div class="wrap mcp-preview-studio">
 			<h1><?php esc_html_e( 'MCP Preview Studio', 'mcp-bridge-for-divi-woocommerce' ); ?></h1>
-			<p><?php esc_html_e( 'View actual server-rendered previews of unpublished Divi 5 layouts. Chromium is bundled into this plugin and runs on the WordPress server, not in your browser or an external screenshot service.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
+			<p><?php esc_html_e( 'Capture actual on-host Chromium screenshots when supported. If Chromium fails, a separate PHP-only structural diagram can show the native block hierarchy, NOT the visual Divi design. No outside browser or screenshot service.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 			<form method="get" action="<?php echo esc_url( admin_url( 'tools.php' ) ); ?>" class="mcp-preview-select">
 				<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE_SLUG ); ?>" />
 				<label for="mcp-preview-post"><?php esc_html_e( 'Select a draft', 'mcp-bridge-for-divi-woocommerce' ); ?></label>
@@ -214,6 +217,8 @@ final class PreviewStudio {
 						<p><?php esc_html_e( 'The browser binary must be executable on this WordPress server. Check local browser diagnostics under Settings > MCP Bridge; no remote rendering service will be contacted.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 						<a href="<?php echo esc_url( admin_url( 'options-general.php?page=mcp-bridge-settings' ) ); ?>"><?php esc_html_e( 'Renderer configuration status', 'mcp-bridge-for-divi-woocommerce' ); ?></a>
 					<?php endif; ?>
+					<p><button type="button" class="button" id="mcp-preview-wireframe"><?php esc_html_e( 'PHP schematic fallback (not a screenshot)', 'mcp-bridge-for-divi-woocommerce' ); ?></button></p>
+					<p><?php esc_html_e( 'The PHP option uses the native WordPress block structure only. It cannot verify fonts, spacing, CSS, images, responsive design or JavaScript; use real Chromium PNGs for visual acceptance.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 					<p id="mcp-preview-result" role="status" aria-live="polite"></p>
 					<p><a class="button" id="mcp-preview-download" hidden="hidden" download="divi-draft-preview.png"><?php esc_html_e( 'Download PNG', 'mcp-bridge-for-divi-woocommerce' ); ?></a></p>
 				</div>
@@ -243,7 +248,14 @@ final class PreviewStudio {
 			wp_send_json_error( array( 'error_code' => 'invalid_viewport_width' ), 400 );
 		}
 
-		$result = ScreenshotRenderer::render( $post_id, $width, false, 800, 'png' );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Protected above.
+		$mode = isset( $_POST['mode'] ) && is_string( $_POST['mode'] ) ? sanitize_key( wp_unslash( $_POST['mode'] ) ) : 'browser';
+		if ( ! in_array( $mode, array( 'browser', 'wireframe' ), true ) ) {
+			wp_send_json_error( array( 'error_code' => 'invalid_preview_mode' ), 400 );
+		}
+		$result = 'wireframe' === $mode
+			? PhpWireframePreview::render( $post_id, $width, 800 )
+			: ScreenshotRenderer::render( $post_id, $width, false, 800, 'png' );
 		if ( true !== ( $result['success'] ?? false ) || ! isset( $result['results'] ) || ! is_string( $result['results'] ) ) {
 			wp_send_json_error(
 				array(
@@ -256,8 +268,9 @@ final class PreviewStudio {
 
 		nocache_headers();
 		header( 'Content-Type: image/png' );
+		header( 'X-MCP-Preview-Kind: ' . ( 'wireframe' === $mode ? 'structural-wireframe' : 'browser-screenshot' ) );
 		header( 'X-Content-Type-Options: nosniff' );
-		header( 'Content-Disposition: inline; filename="divi-preview-' . $post_id . '-' . $width . '.png"' );
+		header( 'Content-Disposition: inline; filename="divi-' . ( 'wireframe' === $mode ? 'wireframe' : 'preview' ) . '-' . $post_id . '-' . $width . '.png"' );
 		echo $result['results']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Verified raw PNG bytes, never HTML.
 		wp_die();
 	}
