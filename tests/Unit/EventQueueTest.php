@@ -125,6 +125,7 @@ final class EventQueueTest extends TestCase {
 		self::assertTrue( $client->send_event( $payload ) );
 		self::assertTrue( $captured[1]['blocking'] );
 		self::assertSame( 4, $captured[1]['timeout'] );
+		self::assertSame( 'MCPBridgeTelemetry', $captured[1]['headers']['User-Agent'] );
 		self::assertStringContainsString( '/v1/event', $captured[0] );
 		self::assertStringNotContainsString( 'api_token', $captured[1]['body'] );
 		self::assertStringNotContainsString( 'site_url', $captured[1]['body'] );
