@@ -238,7 +238,7 @@ final class BrowserSettings {
 	}
 
 	private static function valid_api_token( string $value ): bool {
-		return 1 === preg_match( '/^[\x21-\x7E]{20,512}$/D', $value );
+		return 1 === preg_match( '/^[A-Za-z0-9._~+\/=\-]{20,512}$/D', $value );
 	}
 
 	private static function encryption_key(): ?string {
