@@ -1,0 +1,83 @@
+name: Experimental renderer compatibility (offline fixture)
+
+on:
+  pull_request:
+    paths:
+      - 'tests/RendererBench/**'
+      - '.github/workflows/renderer-evaluation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe ${{ matrix.candidate }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate:
+          - chromium-portable
+          - shotkit
+          - go-webengine
+          - pagecore
+          - dompdf
+          - fagus
+    steps:
+      - uses: actions/checkout@v4
+      - name: Node 22 for ShotKit
+        if: matrix.candidate == 'shotkit'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Go 1.27 for go-webengine
+        if: matrix.candidate == 'go-webengine'
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.4'
+      - name: PHP 8.4 for PHP candidate probes
+        if: matrix.candidate == 'dompdf' || matrix.candidate == 'fagus'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          extensions: dom, gd, mbstring, xml, zlib
+          coverage: none
+      - name: Native build prerequisites for PageCore
+        if: matrix.candidate == 'pagecore'
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y cmake pkg-config ninja-build libuv1-dev libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev libwebp-dev
+      - name: Run pinned candidate against offline HTML
+        id: candidate
+        shell: bash
+        run: |
+          bash tests/RendererBench/probe.sh "${{ matrix.candidate }}" 2>&1 | tee "$RUNNER_TEMP/probe.log"
+          exit "${PIPESTATUS[0]}"
+      - name: Add reproducible summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## ${{ matrix.candidate }}"
+            echo
+            echo "Result: ${{ steps.candidate.outcome }}"
+            echo "Input: synthetic offline Divi-like HTML, no site access or credentials."
+            echo
+            echo '~~~text'
+            test ! -f "$RUNNER_TEMP/mcp-renderer-probe/${{ matrix.candidate }}/status.txt" || cat "$RUNNER_TEMP/mcp-renderer-probe/${{ matrix.candidate }}/status.txt"
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload PNGs, PDF and status for analysis
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: renderer-${{ matrix.candidate }}
+          path: |
+            ${{ runner.temp }}/mcp-renderer-probe/${{ matrix.candidate }}/
+            ${{ runner.temp }}/probe.log
+          if-no-files-found: warn
+          retention-days: 7
