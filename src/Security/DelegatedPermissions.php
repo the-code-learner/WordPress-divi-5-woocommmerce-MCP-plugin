@@ -24,10 +24,10 @@ final class DelegatedPermissions {
 		}
 
 		if ( $object_id > 0 ) {
-			return current_user_can( $capability, $object_id );
+			return current_user_can( $capability, $object_id ) && PermissionPolicy::allows( $capability, $object_id );
 		}
 
-		return current_user_can( $capability );
+		return current_user_can( $capability ) && PermissionPolicy::allows( $capability );
 	}
 
 	/**
@@ -72,7 +72,8 @@ final class DelegatedPermissions {
 			return self::forbidden();
 		}
 
-		$capabilities = array();
+		$capabilities          = array();
+		$wordpress_capabilities = array();
 		foreach ( array(
 			'read',
 			'edit_posts',
@@ -89,14 +90,17 @@ final class DelegatedPermissions {
 			'update_core',
 			'manage_options',
 		) as $capability ) {
-			$capabilities[ $capability ] = self::can( $capability );
+			$capabilities[ $capability ]           = self::can( $capability );
+			$wordpress_capabilities[ $capability ] = current_user_can( $capability );
 		}
 
 		return array(
 			'success'       => true,
 			'user_id'       => get_current_user_id(),
 			'site_url'      => home_url( '/' ),
-			'capabilities'  => $capabilities,
+			'capabilities'             => $capabilities,
+			'wordpress_capabilities' => $wordpress_capabilities,
+			'permission_mode'        => PermissionPolicy::current()['mode'],
 			'error_code'    => null,
 			'error_message' => null,
 		);
