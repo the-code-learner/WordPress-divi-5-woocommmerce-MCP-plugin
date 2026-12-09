@@ -18,13 +18,13 @@ On the development branch after v1.3.0, delegated access permissions are re-eval
 
 Version 1.4.0-beta.2 adds bounded, pseudonymous telemetry events for plugin, WordPress, Divi and WooCommerce version changes, plugin lifecycle/crashes and coarse grouped MCP successes/failures. The existing weekly heartbeat now tracks HTTP acknowledgment and bounded retries. Settings > MCP Bridge shows last confirmed heartbeat, pending events, delivery status and an admin-only test. Usage telemetry opt-out purges queued usage events. No customer/user/site content or credentials are intentionally sent by the new event path. Requires a separate Cloudflare Worker before releasing the beta; see docs/telemetry-events-beta.md.
 
-Version 1.4.0-beta.3 adds an optional Cloudflare Browser Rendering engine for real frontend screenshots when configured in wp-config.php; absent credentials continue to yield a clear unavailable error. Release checks now require matching substantive entries in CHANGELOG.md and readme.txt. See docs/screenshot-cloudflare-and-release-qa.md.
+Version 1.4.0-beta.3 bundles a real local Chromium headless shell inside the official WordPress plugin release ZIP and uses PHP to render screenshots on the SAME hosting server. There are no external browser services, credentials or user-screen-capture fallbacks. If the hosting account forbids process execution or the browser sandbox, capture remains honestly unavailable. Current local implementation supports fixed viewport PNG. Release QA randomly recreates Awwwards designs using only native Divi 5 modules. See docs/local-browser-and-release-qa.md.
 
 Version 1.4.0-beta.1 adds WordPress dashboard installed build identification, including the exact beta number and independent selected update channel, plus Tools > MCP permissions for each WordPress user. Users may inherit all native WordPress rights or restrict MCP Bridge to a selectable subset; current WordPress permissions remain an absolute upper bound and user roles are unchanged. The MCP get-status Ability exposes installed_release_type, installed_beta_number and selected_update_channel. This build is a prerelease, NOT a stable. See docs/beta-dashboard-and-permission-ceiling.md.
 
 Version 1.3.0 introduces admin-selectable GitHub release channels: stable-only (default) or latest release including beta builds. Both the WordPress updater and MCP update Abilities honor the selected channel, reject unrelated release assets, and require an exact expected version for upgrades. The get-status MCP Ability now reports the connected WordPress site URL, hostname, WordPress installation URL and MCP OAuth endpoint. WooCommerce product catalog read Abilities (list/get) are permission-gated with manage_woocommerce; real Divi 5 and WooCommerce CI runs verify native layouts and product reads before and after the disposable WordPress 7.2 upgrade.
 
-Version 1.2.0 adds a read-only `divi-screenshot` ability for real frontend pixels at arbitrary viewport widths. The plugin does not reconstruct screenshots from server-side HTML, DOM parsing, GD, Imagick, or PDF layout and does not bundle Playwright, Puppeteer, Node.js, Chromium, JavaScript browser automation, or a screenshot SaaS. A successful capture requires a compatible backend renderer implementing `ScreenshotEngineInterface`; otherwise the ability returns `render_engine_unavailable`. Starting with 1.4.0-beta.3, a Cloudflare Browser Rendering implementation is bundled but disabled until the administrator configures server-side credentials. In that case the requested preview URL and rendered page content are processed by Cloudflare; treat this as disclosure of draft content to the selected external processor.
+Version 1.2.0 adds a read-only `divi-screenshot` ability for real frontend pixels at arbitrary viewport widths. The plugin does not reconstruct screenshots from server-side HTML, DOM parsing, GD, Imagick, or PDF layout and does not bundle Playwright, Puppeteer, Node.js, Chromium, JavaScript browser automation, or a screenshot SaaS. A successful capture requires a compatible backend renderer implementing `ScreenshotEngineInterface`; otherwise the ability returns `render_engine_unavailable`. Starting with 1.4.0-beta.3, the official GitHub release ZIP includes a Chromium headless-shell binary executed on the SAME WordPress server without contacting third-party screenshot services. Local process execution and browser sandbox support are still hosting-dependent.
 
 Screenshot targets are generated from a WordPress `post_id`; callers cannot supply arbitrary URLs. Targets must remain on the current site's host/port. Non-published previews use short-lived HMAC authorization bound to the post, user, exact target, and expiry. Returned PNG/JPEG bytes, dimensions, format, width, total pixels, byte size, and renderer limits are validated before MCP transport.
 
@@ -86,11 +86,11 @@ Use the clean-break runtime/document abilities plus the generic runtime bridge: 
 
 = Does divi-screenshot always work? =
 
-No. It needs a compatible real-pixel browser backend. A hosting plugin can provide one through `divi5_woocommerce_mcp_screenshot_engine`, or an administrator can opt in to Cloudflare Browser Rendering by configuring wp-config.php. Without one, the ability returns `render_engine_unavailable`; it never simulates browser pixels through GD/Imagick.
+No. The official GitHub beta.3 package bundles a local Chromium browser and attempts to execute it on the WordPress hosting server. Fixed-viewport PNG renders only if PHP can launch a compatible sandboxed process and dependencies are present. JPEG and automatic full-page capture are currently explicitly unsupported. Other modes never fabricate image pixels.
 
 = Does the plugin bundle a browser or send pages to a screenshot SaaS? =
 
-No local browser or browser daemon is bundled. If the optional Cloudflare backend is enabled with wp-config.php credentials, Cloudflare Browser Rendering receives the WordPress-generated same-site preview URL and processes the page, including private draft content authorized by the short-lived preview link. Otherwise only explicitly installed custom hosting renderers can receive the URL. No screenshot is submitted without a configured backend.
+The official beta.3 release ZIP bundles Google Chrome for Testing headless-shell. PHP launches it on the SAME WordPress host. It does not send preview pages to any external browser or screenshot SaaS, need API credentials, or request screen-sharing from the site visitor. If hosting disallows local executable processes, a WordPress plugin cannot override that restriction.
 
 = Can divi-screenshot capture draft/private content? =
 
@@ -127,14 +127,13 @@ The MCP `divi-screenshot` ability returns real image content to compatible MCP c
 == Changelog ==
 
 = 1.4.0-beta.3 =
-* Beta installation on Hostinger uses only the existing official GitHub update-self workflow; mandatory live QA follows installation, with beta marked unverified and stable promotion blocked until desktop/mobile real screenshots pass.
-* Connect a remote Chromium browser from Settings > MCP Bridge without SSH or wp-config edits. WordPress encrypts the Cloudflare API token with site salts, can test real PNG output, and can disconnect at any time.
-* Add Tools > MCP Preview Studio: real logged-in browser previews of editable draft Divi 5, WordPress and WooCommerce pages at desktop, tablet and mobile widths, without Cloudflare. Browser tab screen-sharing allows user-initiated local PNG download with no server upload; optional nonce-protected automatic screenshots use a configured remote browser backend.
-* Every Divi 5 page-creation acceptance now chooses a verified Awwwards winner at random and attempts a native-module-only visual recreation; code modules, custom HTML/CSS/JS and shortcode layouts are forbidden.
-* Check the actual Divi module inventory and compare desktop/mobile captures against the chosen reference, documenting differences and any impossible effects.
-* Add optional Cloudflare Browser Rendering for real-pixel Divi preview screenshots, configured via server-side WordPress constants; without credentials the ability still fails safely.
-* Validate version-specific changelog entries in both readme.txt and CHANGELOG.md for every beta and stable release; fail CI/release publishing when missing.
-* Document required Hostinger draft Divi, draft product, cart/checkout and screenshot acceptance checks before release.
+* Bundle real Chromium headless-shell inside the official GitHub plugin release ZIP and capture viewport PNG on the SAME WordPress server, not from an external service or the end user's browser.
+* Add Tools > MCP Preview Studio for desktop/tablet/mobile draft previews and automatic local-browser screenshot capture. Show on-host binary/process permissions in Settings > MCP Bridge.
+* Remove external browser/Cloudflare Rendering token setup and native user screen-sharing screenshot fallback completely.
+* Choose a verified Awwwards winner randomly for every Divi page-creation QA and replicate it using ONLY native Divi 5 modules/design controls: no Code module, custom HTML/CSS/JS or layout shortcodes.
+* Require matching, substantive entries in readme.txt and CHANGELOG.md before each beta or stable release and require Hostinger draft Divi/WooCommerce verification.
+* Publish the verified beta for installation via the plugin's existing GitHub update-self channel, then perform real Hostinger QA before calling beta validated or promoting stable.
+* Report an explicit unavailable/unsupported result when hosting blocks the local Chromium process, or when JPEG/full-page capture is requested; never simulate browser pixels.
 
 = 1.4.0-beta.2 =
 * Add acknowledged weekly heartbeat with bounded retries, safe lifecycle/version-change telemetry and coarse MCP outcome counters.
