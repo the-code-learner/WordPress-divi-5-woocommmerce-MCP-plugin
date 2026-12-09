@@ -48,6 +48,7 @@
     "validate-oauth-dependency": "php tests/validate-oauth-dependency.php",
     "validate-version": "php tests/validate-version.php",
     "validate-release-acceptance": "php tests/validate-release-acceptance.php",
+    "validate-awwwards-pool": "php tests/validate-awwwards-pool.php",
     "check": [
       "@validate-version",
       "@validate-oauth-dependency",
