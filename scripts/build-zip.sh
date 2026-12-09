@@ -25,6 +25,13 @@ rsync -a \
   "${ROOT_DIR}/" \
   "${STAGE_DIR}/"
 
+# Only official, verified distribution builds package a real local browser.
+# No runtime downloads or third-party screenshot services are involved.
+if [[ "${BUNDLE_LOCAL_BROWSER:-0}" == "1" ]]; then
+  bash "${ROOT_DIR}/scripts/bundle-local-browser.sh" "${STAGE_DIR}"
+  test -x "${STAGE_DIR}/browser/chrome-headless-shell-linux64/chrome-headless-shell"
+fi
+
 (
   cd "${BUILD_DIR}"
   zip -qr "${SLUG}.zip" "${SLUG}"
