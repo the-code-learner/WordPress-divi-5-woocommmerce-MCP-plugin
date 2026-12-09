@@ -239,9 +239,9 @@ final class PhpWireframePreview {
 		}
 		$sections = array();
 		self::collect_sections( $blocks, 0, $sections );
-		$rows       = array_fill( 0, $height, str_repeat( "\xf1\xf2\xf5", $width ) );
 		// The site may customize Divi 5 breakpoints. These are only its
 		// documented default Phone/Tablet/Desktop width hints, not computed CSS.
+		$rows       = array_fill( 0, $height, str_repeat( "\xf1\xf2\xf5", $width ) );
 		$device     = $width <= 767 ? 'phone' : ( $width <= 980 ? 'tablet' : 'desktop' );
 		$margin     = $width < 550 ? 12 : 28;
 		$area_width = $width - 2 * $margin;
