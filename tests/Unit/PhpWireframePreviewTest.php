@@ -268,12 +268,14 @@ final class PhpWireframePreviewTest extends TestCase {
 			self::markTestSkipped( 'PHP zlib extension not installed.' );
 		}
 		$fixture = $this->native_layout_fixture();
-		foreach ( array( 390 => 'phone', 1440 => 'desktop' ) as $width => $device ) {
+		foreach ( array( 390 => 'phone', 767 => 'phone', 768 => 'tablet', 980 => 'tablet', 981 => 'desktop', 1440 => 'desktop' ) as $width => $device ) {
 			$result = PhpWireframePreview::layout_diagram( $fixture, $width, 800, 'Kiss test' );
 			self::assertTrue( $result['success'] );
 			self::assertSame( 'layout_approximation', $result['preview_kind'] );
 			self::assertSame( 'approximate_only', $result['visual_fidelity'] );
 			self::assertSame( $device, $result['device_hint'] );
+			self::assertSame( 'divi5_defaults_only', $result['breakpoint_source'] );
+			self::assertFalse( $result['custom_breakpoints_resolved'] );
 			self::assertFalse( $result['is_browser_screenshot'] );
 			self::assertFalse( $result['css_applied'] );
 			self::assertFalse( $result['javascript_executed'] );
@@ -318,6 +320,33 @@ final class PhpWireframePreviewTest extends TestCase {
 		self::assertSame( array( str_repeat( 'A', 18 ), str_repeat( 'A', 18 ) ), $token['lines'] );
 		self::assertTrue( $token['truncated'] );
 		self::assertSame( array( 'lines' => array(), 'truncated' => false ), $wrap->invoke( null, '', 8, 2 ) );
+	}
+
+
+	public function test_default_responsive_value_inheritance_uses_tablet_before_desktop(): void {
+		$read = new \\ReflectionMethod( PhpWireframePreview::class, 'module_value' );
+		$read->setAccessible( true );
+		$block = array(
+			'attrs' => array(
+				'content' => array(
+					'innerContent' => array(
+						'desktop' => array( 'value' => 'DESKTOP' ),
+						'tablet'  => array( 'value' => 'TABLET' ),
+						'phone'   => array( 'value' => 'PHONE' ),
+					),
+				),
+			),
+		);
+		$path = array( 'content', 'innerContent' );
+		self::assertSame( 'DESKTOP', $read->invoke( null, $block, $path, 'desktop' ) );
+		self::assertSame( 'TABLET', $read->invoke( null, $block, $path, 'tablet' ) );
+		self::assertSame( 'PHONE', $read->invoke( null, $block, $path, 'phone' ) );
+
+		unset( $block['attrs']['content']['innerContent']['phone'] );
+		self::assertSame( 'TABLET', $read->invoke( null, $block, $path, 'phone' ) );
+		unset( $block['attrs']['content']['innerContent']['tablet'] );
+		self::assertSame( 'DESKTOP', $read->invoke( null, $block, $path, 'phone' ) );
+		self::assertSame( 'DESKTOP', $read->invoke( null, $block, $path, 'tablet' ) );
 	}
 
 	public function test_layout_rejects_bad_dimensions_and_never_uses_untrusted_css_or_media(): void {
