@@ -59,6 +59,17 @@ update hints with bounded pagination. Each call requires current WordPress
 activate, update or arbitrary package download is implemented. See
 [M2 WordPress package inventory](docs/m2-wordpress-package-inventory.md).
 
+## M2 development: plugin/theme/Core cached-update preflight
+
+Three new site-bound, read-only MCP Abilities check the current
+WordPress user's native update permissions and exact installed/target
+versions against recent cached WordPress update metadata. A plan
+**never installs packages, performs network requests, or grants approval**;
+even a successful candidate requires independently verified package
+provenance, backup, recheck and an authorized one-time administrator
+confirmation before any future upgrade execution. See
+[M2 safe package-update preflight](docs/m2-package-update-preflight.md).
+
 ## MCP endpoint and OAuth
 
 The OAuth MCP endpoint is:
