@@ -12,39 +12,23 @@ Secure MCP access for WordPress with runtime-driven Divi 5 authoring, OAuth, rep
 
 == Description ==
 
-MCP Bridge for Divi 5 and WooCommerce builds on the WordPress Abilities API and the official WordPress MCP Adapter.
+MCP Bridge for Divi 5 and WooCommerce is a WordPress plugin that exposes carefully permission-gated WordPress, Divi 5 and WooCommerce capabilities to authorized MCP clients. It uses the WordPress Abilities API and official WordPress MCP Adapter.
 
-On the development branch after v1.3.0, delegated access permissions are re-evaluated for the authenticated WordPress user on each MCP Ability call and on direct callbacks. The read-only `get-access-profile` Ability reports that current user's WordPress capabilities without granting privileges. Permissions follow the authorized WordPress user and any optional restrictions they choose under Tools > MCP permissions; no separate per-OAuth-client permission profiles or extra approval gate on each action is required.
+* Divi 5: discover modules and registries from the active runtime, read normalized document snapshots, validate complete change batches, modify native layouts and inspect server-rendered HTML. Normal content writes are restricted to draft, pending and auto-draft posts.
+* WooCommerce: read-only list/get product catalog Abilities, available to users with the required WooCommerce capability. Orders, customer records and WooCommerce write actions are not currently exposed.
+* WordPress access: OAuth authorization binds actions to the authenticated WordPress user. Live WordPress capabilities are rechecked on every call; Tools > MCP permissions lets each user inherit or further restrict those capabilities. There is no separate per-client OAuth permission profile or additional approval gate per action.
+* Updates: Settings > MCP Bridge selects stable-only or latest-including-beta GitHub Releases. The built-in updater and permission-gated update-self Ability accept only this plugin's official versioned ZIP and require the exact expected version. Since 1.4.0-beta.90, candidate selection uses semantic version comparison rather than alphabetic GitHub release ordering.
+* Telemetry: optional, pseudonymous weekly heartbeat and bounded lifecycle/diagnostic events, with acknowledgment, retry limits, settings and opt-out. The event collector is separate from the local browser; it is not a screenshot or rendering service.
 
-Version 1.4.0-beta.2 adds bounded, pseudonymous telemetry events for plugin, WordPress, Divi and WooCommerce version changes, plugin lifecycle/crashes and coarse grouped MCP successes/failures. The existing weekly heartbeat now tracks HTTP acknowledgment and bounded retries. Settings > MCP Bridge shows last confirmed heartbeat, pending events, delivery status and an admin-only test. Usage telemetry opt-out purges queued usage events. No customer/user/site content or credentials are intentionally sent by the new event path. Requires a separate Cloudflare Worker before releasing the beta; see docs/telemetry-events-beta.md.
+Visual previews use a real Chromium headless-shell bundled inside official beta plugin ZIPs and executed on the SAME WordPress hosting server, never in the visitor's browser or a remote screenshot service. The current implementation supports fixed viewport PNG only. Hosting process/sandbox restrictions can prevent execution: on the Hostinger test installation, beta.90 still fails with local_browser_sigtrap before producing pixels. Server-side divi-render is working but must not be presented as a screenshot or browser computed-style inspection. See docs/local-browser-and-release-qa.md.
 
-Version 1.4.0-beta.90 fixes the GitHub updater's lexical beta ordering by selecting the highest validated semantic release. It is the self-update-compatible bridge above beta.9 and includes beta.10's private loader probes. Version 1.4.0-beta.10 introduces extra private ELF loader-stage diagnostics for crashes occurring before Chromium can report its version; the results are privacy-safe and remain entirely on the hosting server. Hostinger visual QA is still required. Version 1.4.0-beta.9 adds an explicit administrator-only local Chromium diagnostic Ability that tests the actual installed binary's --version startup and a fixed inert PNG screenshot on the WordPress host. It differentiates loader/launch failures from sandbox/raster failures without exposing signed preview URLs, temporary files, or Chromium logs and does not disable sandbox. The existing GitHub updater remains unchanged. This beta is unverified until real Hostinger draft screenshots pass.
+Screenshots are derived only from a WordPress post_id. The plugin checks same-site targets, uses time-limited HMAC authorization for non-published previews and validates image bytes and dimensions. MCP callers cannot provide arbitrary page URLs.
 
-Version 1.4.0-beta.4 automatically restores the local Chromium executable bit during the first MCP screenshot request after WordPress updates and adds explicit local-browser diagnostics to get-status, without exposing file paths or leaving the WordPress server. This is a corrective beta following a render_engine_unavailable result on Hostinger after beta.3 installation via update-self. The browser remains entirely on-host; if PHP disables local process creation the plugin cannot bypass that restriction.
+The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured WordPress site. Authorization Code with PKCE S256, user-bound tokens, refresh rotation, revocation and protected-resource discovery are supported. Never place passwords, bearer tokens or authorization codes in the endpoint URL.
 
-Version 1.4.0-beta.3 bundles a real local Chromium headless shell inside the official WordPress plugin release ZIP and uses PHP to render screenshots on the SAME hosting server. There are no external browser services, credentials or user-screen-capture fallbacks. If the hosting account forbids process execution or the browser sandbox, capture remains honestly unavailable. Current local implementation supports fixed viewport PNG. Release QA randomly recreates Awwwards designs using only native Divi 5 modules. See docs/local-browser-and-release-qa.md.
+Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Version 1.4.0-beta.1 adds WordPress dashboard installed build identification, including the exact beta number and independent selected update channel, plus Tools > MCP permissions for each WordPress user. Users may inherit all native WordPress rights or restrict MCP Bridge to a selectable subset; current WordPress permissions remain an absolute upper bound and user roles are unchanged. The MCP get-status Ability exposes installed_release_type, installed_beta_number and selected_update_channel. This build is a prerelease, NOT a stable. See docs/beta-dashboard-and-permission-ceiling.md.
-
-Version 1.3.0 introduces admin-selectable GitHub release channels: stable-only (default) or latest release including beta builds. Both the WordPress updater and MCP update Abilities honor the selected channel, reject unrelated release assets, and require an exact expected version for upgrades. The get-status MCP Ability now reports the connected WordPress site URL, hostname, WordPress installation URL and MCP OAuth endpoint. WooCommerce product catalog read Abilities (list/get) are permission-gated with manage_woocommerce; real Divi 5 and WooCommerce CI runs verify native layouts and product reads before and after the disposable WordPress 7.2 upgrade.
-
-Version 1.2.0 adds a read-only `divi-screenshot` ability for real frontend pixels at arbitrary viewport widths. The plugin does not reconstruct screenshots from server-side HTML, DOM parsing, GD, Imagick, or PDF layout. Version 1.2.0 originally required a host-provided renderer; from beta.3, the official release ZIP bundles an actual Chromium headless-shell running ON the WordPress server without a screenshot SaaS. A successful capture requires a compatible backend renderer implementing `ScreenshotEngineInterface`; otherwise the ability returns `render_engine_unavailable`. Starting with 1.4.0-beta.3, the official GitHub release ZIP includes a Chromium headless-shell binary executed on the SAME WordPress server without contacting third-party screenshot services. Local process execution and browser sandbox support are still hosting-dependent.
-
-Screenshot targets are generated from a WordPress `post_id`; callers cannot supply arbitrary URLs. Targets must remain on the current site's host/port. Non-published previews use short-lived HMAC authorization bound to the post, user, exact target, and expiry. Returned PNG/JPEG bytes, dimensions, format, width, total pixels, byte size, and renderer limits are validated before MCP transport.
-
-Version 1.2.0 also makes Composer installation reproducible. `composer.lock` is the authoritative dependency graph used by CI and release builds. The OAuth integrity check derives the installed `wp-media/mcp-oauth` revision from the lock, validates trusted upstream provenance, and rejects an installed revision that differs from the lock. CI additionally runs `composer audit --locked` and GitHub Dependency Review.
-
-Version 1.1.1 corrected the generic Divi Custom Attribute writer. Wrapper class/id remain in Divi's Advanced HTML Attributes structure, while other safe module-wrapper attributes are stored as native `{name,value,targetElement}` records under `module.decoration.attributes.<breakpoint>.value.attributes`. Responsive writes require exact runtime-discovered persisted paths and state writes fail closed unless the runtime exposes an explicit native state path.
-
-Version 1.1.0 extended the clean-break runtime/document foundation with generic runtime registry discovery, snapshot-bound native validation/mutation, module presets when runtime evidence proves the mapping, semantic Divi Custom Attributes, and server-side render inspection.
-
-Version 1.0.0 introduced the clean-break runtime/document foundation as the primary Divi API: runtime discovery, module introspection, normalized document snapshots, dry-run validation, atomic mutation, and optimistic concurrency through `document_token`.
-
-Normal Divi write abilities remain restricted to draft, pending, or auto-draft content. Complete mutation batches are validated before persistence. Arbitrary nested native paths, guessed responsive/state mappings, unsafe event-handler attributes, generic filesystem writes, arbitrary SQL/PHP execution, and unrestricted publishing are not exposed.
-
-The OAuth MCP endpoint is `/wp-json/mcp/mcp-oauth-server`. It uses Authorization Code with PKCE S256, bearer access tokens, rotating refresh tokens, revocation, issuer/resource binding, and protected-resource discovery. OAuth is enabled only when the canonical WordPress Site Address uses HTTPS.
-
-Divi 5 and WooCommerce remain separate products and are detected at runtime; they are not bundled. WooCommerce product inspection is available as two permission-gated, read-only Abilities. Neither Ability exposes orders, customer records or WooCommerce write actions.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 30 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -130,49 +114,60 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 
 == Changelog ==
 
+All separately published plugin releases, newest first by GitHub publication time (UTC). The dates below are verified publication dates, not dates inferred from tag numbers.
+
 = 1.4.0-beta.90 =
+* Published: 2026-12-09 21:08:55 UTC.
 * Fix the built-in updater choosing the first eligible GitHub release by choosing the highest validated semantic version instead. This handles beta.10 after beta.9 and future beta numbers above 99.
 * Keep exact official GitHub asset URL verification, stable/latest release channels, WordPress permissions, and the original self-update mechanism without custom ZIP uploads or branch/archive fallbacks.
 * Include on-host ELF loader startup and verification diagnostics from beta.10; require actual Hostinger desktop/mobile PNG acceptance before calling browser previews operational.
 
 = 1.4.0-beta.10 =
+* Published: 2026-12-09 20:55:04 UTC.
 * Probe the private GNU loader executable, ELF verification and direct-loader startup of the bundled Chromium when a plain --version command fails; these probes remain completely inside the WordPress plugin.
 * Return only safe stage statuses, failure-scope classifications and private stderr presence flags; never disclose signed preview URLs, raw logs, paths or executable arguments, and do not disable Chromium's sandbox.
 * Retain native WordPress self-updates and require independently validated real mobile and desktop PNG output on Hostinger before confirming screenshot support.
 
 = 1.4.0-beta.9 =
+* Published: 2026-12-09 20:41:47 UTC.
 * Add administrator-only on-host Chromium preflight: first verify the bundled executable with --version, then render a real 390x360 PNG from an inert fixed document using the production sandbox unchanged.
 * Return distinct safe startup/raster result codes without exposing WordPress page URLs, command-line arguments, browser logs, private installation paths, or any captured test pixels; require manage_options and the user's MCP permission ceiling.
 * Preserve the plugin's existing GitHub release updater and treat real Hostinger draft page screenshots as unverified until separately validated on the installed beta.
 
 = 1.4.0-beta.8 =
+* Published: 2026-12-09 18:44:58 UTC.
 * Report precise privacy-safe local Chromium process termination signals (including SIGTRAP, SIGSYS, SIGILL, SIGSEGV, SIGKILL), with no raw logs, preview URLs, credentials or filesystem paths exposed to MCP clients.
 * Recognize specific on-host ICU data, Linux seccomp, namespace sandbox, thread quotas and browser assertion failures; unknown exits indicate only the bounded status number and whether private stderr was present.
 * Keep all browser rendering on the installed WordPress server without Cloudflare Browser Rendering, external screenshot SaaS, visitor screen sharing or unsafe production sandbox bypass.
 * After installing beta8 only with update-self, re-test actual mobile/desktop PNG rendering of the native-only Divi draft 231 on Hostinger; do not mark screenshot QA passed unless valid PNG pixels are returned.
 
 = 1.4.0-beta.7 =
+* Published: 2026-12-09 18:26:06 UTC.
 * Bundle a genuine local Chromium headless shell, matched Ubuntu 22.04 private GNU ELF loader, GLIBC, NSS and GLib files inside the normal WordPress ZIP. No external browser, screen sharing, hosting configuration or screenshot SaaS is involved.
 * Reserve Chromium's executable interpreter during the trusted GitHub build, then bind ONLY that fixed interpreter section to the installed plugin's private loader. This preserves Chromium /proc/self/exe, ICU data and subprocess launches unlike directly invoking ld-linux.
 * Safely bind the bundled crash handler if present, with strict ELF64/x86-64 checks and no arbitrary executable paths. Existing WordPress PHP continues running under the host's unchanged libraries.
 * Require real mobile/desktop PNG screenshots from the native Divi 5 Awwwards draft on Hostinger after installing the official beta with update-self. No beta or stable success claims without real rendered pixels; never disable Chromium sandbox on WordPress.
 
 = 1.4.0-beta.6 =
+* Published: 2026-12-09 16:35:35 UTC.
 * Bundle Chrome for Testing headless-shell with its Linux NSS, GLib, NSPR and other non-glibc dependencies directly inside the verified official GitHub plugin ZIP; these run ON the WordPress server without Cloudflare Browser Rendering or another screenshot service.
 * Build against Ubuntu 22.04 for a conservative GLIBC compatibility baseline, include SHA-256 library manifest and license notices, and set LD_LIBRARY_PATH only on the short-lived local Chromium child process.
 * Return only sanitized missing library SONAME diagnostics without disclosing signed preview URLs or private host paths. Do not bypass the Chromium sandbox; verify real native Divi 5 PNG screenshots on Hostinger after installation using the built-in self-updater.
 
 = 1.4.0-beta.5 =
+* Published: 2026-12-09 16:18:30 UTC.
 * Classify on-host Chromium failures by sandbox restriction, missing shared library, incompatible GLIBC, binary format, execution denial, crash handler or process limits; return bounded machine-readable errors for Hostinger diagnosis.
 * Never reveal browser stderr, signed draft preview URLs or private host paths to MCP clients. Do not disable Chromium sandbox or use any external screenshot provider.
 * Re-run desktop/mobile real PNG tests on a native-only Awwwards draft after installing the official beta through the plugin's own GitHub updater.
 
 = 1.4.0-beta.4 =
+* Published: 2026-12-09 14:37:21 UTC.
 * Automatically repair Chromium executable permissions when an MCP screenshot is requested; no manual WordPress Settings visit or shell access is needed.
 * Add local_browser diagnostics to get-status showing OS architecture, PHP process availability, binary presence/executability and a concise reason code, without leaking any internal paths or credentials.
 * Reject symlink executables and keep the browser strictly inside the plugin installation on the WordPress server. Never fall back to external browser services or end-user browser screenshots.
 
 = 1.4.0-beta.3 =
+* Published: 2026-12-09 14:22:58 UTC.
 * Bundle real Chromium headless-shell inside the official GitHub plugin release ZIP and capture viewport PNG on the SAME WordPress server, not from an external service or the end user's browser.
 * Add Tools > MCP Preview Studio for desktop/tablet/mobile draft PNG captures rendered by the local WordPress-server Chromium, not in an iframe or the visitor's browser. Show on-host binary/process permissions in Settings > MCP Bridge.
 * Remove external browser/Cloudflare Rendering token setup and native user screen-sharing screenshot fallback completely.
@@ -182,21 +177,25 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 * Report an explicit unavailable/unsupported result when hosting blocks the local Chromium process, or when JPEG/full-page capture is requested; never simulate browser pixels.
 
 = 1.4.0-beta.2 =
+* Published: 2026-12-09 13:06:25 UTC.
 * Add acknowledged weekly heartbeat with bounded retries, safe lifecycle/version-change telemetry and coarse MCP outcome counters.
 * Add diagnostic delivery status and manual test in Settings > MCP Bridge, opt-out queue purge and Cloudflare D1 collector support.
 
 = 1.4.0-beta.1 =
+* Published: 2026-12-09 11:16:34 UTC.
 * Identify the actual installed beta number or stable version in the WordPress dashboard, independently of the selected update channel.
 * Let each WordPress user inherit or restrict personal MCP delegation from Tools > MCP permissions without granting extra WordPress permissions.
 * Recheck live delegated user permission limits on each MCP Ability call.
 
 = 1.3.0 =
+* Published: 2026-12-08 20:40:01 UTC.
 * Support stable-only and beta-inclusive GitHub release channels for WordPress and MCP self-updates.
 * Report connected WordPress site URL, host and MCP OAuth endpoint through get-status.
 * Add permission-gated, read-only WooCommerce product list/get Abilities.
 * Add real Divi 5 and WooCommerce CI smoke tests with WordPress version upgrade coverage and runtime module discovery fixes.
 
 = 1.2.0 =
+* Published: 2026-08-31 23:07:56 UTC.
 * Add the read-only `divi-screenshot` MCP ability and hosting-supplied `ScreenshotEngineInterface` for real frontend pixel rendering.
 * Keep server-side `divi-render` separate from real raster capture and fail explicitly with `render_engine_unavailable` when no compatible engine exists.
 * Restrict screenshot targets to WordPress-generated same-site URLs, add short-lived signed preview authorization, and validate returned image bytes/dimensions/limits.
@@ -206,18 +205,77 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 * Add `Dependency Integrity`, `composer audit --locked`, lock immutability verification, and GitHub Dependency Review.
 
 = 1.1.1 =
+* Published: 2026-08-31 18:24:44 UTC.
 * Fix generic Divi Custom Attributes to use native `module.decoration.attributes.<breakpoint>.value.attributes` record lists.
 * Preserve unrelated records while merging/updating/removing by `(name,targetElement)`.
 * Require exact runtime-discovered responsive paths and explicit runtime-proven state paths.
 
 = 1.1.0 =
+* Published: 2026-08-31 02:16:50 UTC.
 * Add generic runtime registry discovery and capability fingerprints.
 * Add snapshot-bound generic native validation/mutation for runtime-proven paths, responsive/state values, presets, and semantic Custom Attributes.
 * Add server-side Divi render and basic markup inspection.
 
 = 1.0.0 =
+* Published: 2026-08-30 23:52:42 UTC.
 * Add the clean-break runtime/document API with runtime/module describe, document get, validate, and mutate abilities.
 * Add normalized snapshot handles and stale-token rejection for atomic mutation batches.
 * Discover compatible Divi modules from the active runtime without a static vendor catalog.
 
-For older release history see `CHANGELOG.md` in the GitHub repository.
+= 0.4.0 =
+* Published: 2026-08-30 21:33:57 UTC.
+* Add recursive native Divi 5 module insertion with runtime-validated parent/child relationships.
+
+= 0.3.2 =
+* Published: 2026-08-30 21:00:30 UTC.
+* Correct parameterless Divi module catalog Ability registration.
+
+= 0.3.1 =
+* Published: 2026-08-30 20:48:47 UTC.
+* Accept null input for parameterless Divi module catalog callbacks.
+
+= 0.3.0 =
+* Published: 2026-08-30 20:38:04 UTC.
+* Add native Divi module discovery, insert/delete/move/duplicate and guarded block-tree editing.
+
+= 0.2.2 =
+* Published: 2026-08-30 15:39:31 UTC.
+* Preserve site or multisite plugin activation state during MCP self-updates.
+
+= 0.2.1 =
+* Published: 2026-08-30 15:02:11 UTC.
+* Reject unsupported Divi shortcode conversion fallback when authoring native layouts.
+
+= 0.2.0 =
+* Published: 2026-08-30 13:57:50 UTC.
+* Introduce native Divi 5 authoring over MCP.
+
+= 0.1.9 =
+* Published: 2026-08-30 12:25:17 UTC.
+* Fix RFC 9728 live-status discovery and OAuth metadata caching.
+
+= 0.1.8 =
+* Published: 2026-08-30 11:00:27 UTC.
+* Correct ChatGPT OAuth token exchange and exact protected-resource validation.
+
+= 0.1.7 =
+* Published: 2026-08-30 10:41:33 UTC.
+* Repair WordPress MCP tools/list discovery registration timing.
+
+= 0.1.6 =
+* Published: 2026-08-30 10:12:53 UTC.
+* Add OAuth private_key_jwt support and discovery metadata (later revised).
+
+= 0.1.5 =
+* Published: 2026-08-30 02:20:14 UTC.
+* Fix ChatGPT Client ID Metadata Document authentication compatibility.
+
+= 0.1.4 =
+* Published: 2026-08-30 01:40:27 UTC.
+* Introduce OAuth MCP endpoint, PKCE S256, refresh-token rotation and revocation.
+
+= 0.1.3 =
+* Published: 2026-08-29 23:40:46 UTC.
+* First separately published GitHub plugin release: WordPress Abilities/MCP bootstrap, GitHub updater, telemetry controls and MCP self-update.
+
+Versions 0.1.0, 0.1.1 and 0.1.2 were development milestones included in 0.1.3, not separate published GitHub plugin releases. See CHANGELOG.md for their implementation notes and docs/release-history.md for the complete timestamped GitHub release inventory.
