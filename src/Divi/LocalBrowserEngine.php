@@ -213,18 +213,36 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 	 * @param int|null $exit_code Browser process exit status, if known.
 	 * @return array{code:string,message:string}
 	 */
-	public static function classify_startup_failure( string $stderr, ?int $exit_code = null ): array {
+	/**
+	 * Classify locally observed browser startup failures using only fixed,
+	 * privacy-safe enums. Never return stdout, stderr, URL, paths or filenames.
+	 *
+	 * @param string   $stderr    Private bounded browser stderr prefix.
+	 * @param int|null $exit_code Browser child process exit code.
+	 * @param int|null $signal    Kernel signal from proc_get_status, if any.
+	 * @return array{code:string,message:string}
+	 */
+	public static function classify_startup_failure( string $stderr, ?int $exit_code = null, ?int $signal = null ): array {
 		$error = strtolower( substr( $stderr, 0, 8192 ) );
 		if ( false !== strpos( $error, 'no usable sandbox' )
 			|| false !== strpos( $error, 'failed to move to new namespace' )
 			|| false !== strpos( $error, 'failed to enter new namespace' )
 			|| false !== strpos( $error, 'namespace sandbox' )
 			|| false !== strpos( $error, 'sandbox_linux.cc' )
+			|| false !== strpos( $error, 'running as root without --no-sandbox' )
 			|| ( false !== strpos( $error, 'operation not permitted' ) && ( false !== strpos( $error, 'namespace' ) || false !== strpos( $error, 'sandbox' ) || false !== strpos( $error, 'zygote' ) ) )
 		) {
 			return array(
 				'code'    => 'local_sandbox_blocked',
 				'message' => 'The hosting kernel blocked Chromium sandbox or user namespaces. Screenshot capture remains disabled; no unsafe sandbox bypass was attempted.',
+			);
+		}
+		if ( false !== strpos( $error, 'seccomp' ) && ( false !== strpos( $error, 'denied' ) || false !== strpos( $error, 'blocked' ) || false !== strpos( $error, 'operation not permitted' ) )
+			|| false !== strpos( $error, 'bad system call' )
+			|| false !== strpos( $error, 'sigsys' ) ) {
+			return array(
+				'code'    => 'local_seccomp_blocked',
+				'message' => 'The Chromium process encountered a system-call restriction on this host. Its sandbox was not disabled.',
 			);
 		}
 		if ( false !== strpos( $error, 'error while loading shared libraries' )
@@ -240,6 +258,12 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			return array(
 				'code'    => 'local_libc_incompatible',
 				'message' => 'The hosting operating system provides an older GLIBC runtime than the bundled Chromium binary requires.',
+			);
+		}
+		if ( false !== strpos( $error, 'invalid file descriptor to icu data' ) || false !== strpos( $error, 'icudtl.dat' ) ) {
+			return array(
+				'code'    => 'local_icu_initialization_failed',
+				'message' => 'Chromium could not initialize its bundled ICU data in the local server process.',
 			);
 		}
 		if ( false !== strpos( $error, 'exec format error' ) || false !== strpos( $error, 'cannot execute binary file' ) ) {
@@ -260,17 +284,60 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 				'message' => 'The bundled Chromium crash handler could not initialize on the WordPress host.',
 			);
 		}
-		if ( false !== strpos( $error, 'failed to create a thread' ) || false !== strpos( $error, 'pthread_create' ) ) {
+		if ( false !== strpos( $error, 'failed to create a thread' ) || false !== strpos( $error, 'pthread_create' ) || false !== strpos( $error, 'resource temporarily unavailable' ) ) {
 			return array(
 				'code'    => 'local_process_limit',
 				'message' => 'The hosting account blocked Chromium from creating the processes or threads needed to render.',
 			);
 		}
+		if ( false !== strpos( $error, 'check failed:' ) || false !== strpos( $error, 'fatal:') ) {
+			return array(
+				'code'    => 'local_browser_assertion_failed',
+				'message' => 'The local Chromium program reported a fatal internal assertion before producing an image.',
+			);
+		}
+
+		// Prefer the actual process signal to an encoded exit status. These
+		// numbers are POSIX/Linux signal identifiers, never user-controlled.
+		// A signal alone does not establish a definitive root cause.
+		if ( null !== $signal && $signal >= 1 && $signal <= 64 ) {
+			$signals = array(
+				4  => array( 'local_browser_sigill', 'Chromium terminated with SIGILL (illegal CPU instruction); check processor compatibility.' ),
+				5  => array( 'local_browser_sigtrap', 'Chromium terminated with SIGTRAP (trace/breakpoint trap); the precise internal cause is not available.' ),
+				6  => array( 'local_browser_sigabrt', 'Chromium terminated with SIGABRT after a process abort.' ),
+				7  => array( 'local_browser_sigbus', 'Chromium terminated with SIGBUS (memory access failure).' ),
+				9  => array( 'local_browser_sigkill', 'Chromium was terminated by SIGKILL; host resource or process limits may be involved.' ),
+				11 => array( 'local_browser_sigsegv', 'Chromium terminated with SIGSEGV (memory access failure).' ),
+				31 => array( 'local_seccomp_blocked', 'Chromium received SIGSYS; this can indicate a system-call sandbox or seccomp restriction.' ),
+			);
+			if ( isset( $signals[ $signal ] ) ) {
+				return array(
+					'code'    => $signals[ $signal ][0],
+					'message' => $signals[ $signal ][1],
+				);
+			}
+			return array(
+				'code'    => 'local_browser_signaled',
+				'message' => sprintf( 'The on-host Chromium process terminated with POSIX signal %d; no raw private logs were exposed.', $signal ),
+			);
+		}
+
+		// Exit status 128+signal is a useful diagnostic only when PHP did
+		// not provide a direct signal. Do not interpret an arbitrary status
+		// outside this narrowly defined set as a kernel signal.
+		if ( null !== $exit_code && $exit_code >= 132 && $exit_code <= 159 ) {
+			$encoded_signal = $exit_code - 128;
+			if ( in_array( $encoded_signal, array( 4, 5, 6, 7, 9, 11, 31 ), true ) ) {
+				return self::classify_startup_failure( '', null, $encoded_signal );
+			}
+		}
+
+		$stderr_state = '' === trim( $error ) ? 'empty' : 'present';
 		return array(
 			'code'    => 'local_browser_failed',
-			'message' => ( null !== $exit_code && $exit_code > 0 && $exit_code <= 255 )
-				? sprintf( 'The on-host browser exited without a PNG (exit status %d). No external renderer was contacted.', $exit_code )
-				: 'The on-host browser exited without a PNG. Its private diagnostic output did not match a known failure category.',
+			'message' => ( null !== $exit_code && $exit_code >= 0 && $exit_code <= 255 )
+				? sprintf( 'The on-host browser exited without a PNG (exit status %d; private stderr: %s but unclassified).', $exit_code, $stderr_state )
+				: sprintf( 'The on-host browser exited without a PNG (exit status unavailable; private stderr: %s but unclassified).', $stderr_state ),
 		);
 	}
 
@@ -374,10 +441,12 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			$started   = microtime( true );
 			$timed_out = false;
 			$exit_code = null;
+			$signal    = null;
 			while ( true ) {
 				$status = proc_get_status( $process );
 				if ( ! $status['running'] ) {
 					$exit_code = isset( $status['exitcode'] ) ? (int) $status['exitcode'] : null;
+					$signal    = ! empty( $status['signaled'] ) && isset( $status['termsig'] ) ? (int) $status['termsig'] : null;
 					break;
 				}
 				if ( microtime( true ) - $started > $timeout ) {
@@ -399,7 +468,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 				// using fixed enums and delete the log in the finally block.
 				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Private bounded local diagnostic file, never returned as text.
 				$private_stderr = is_file( $stderr ) ? file_get_contents( $stderr, false, null, 0, 8192 ) : '';
-				$diagnostic     = self::classify_startup_failure( is_string( $private_stderr ) ? $private_stderr : '', $exit_code );
+				$diagnostic     = self::classify_startup_failure( is_string( $private_stderr ) ? $private_stderr : '', $exit_code, $signal );
 				return self::failure( $diagnostic['code'], $diagnostic['message'] );
 			}
 			$size = filesize( $png );
