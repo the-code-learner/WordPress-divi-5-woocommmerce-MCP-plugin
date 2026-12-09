@@ -8,6 +8,8 @@
 
 use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
 use CodeLearner\Divi5WooCommerceMCP\Telemetry\EventQueue;
+use CodeLearner\Divi5WooCommerceMCP\Telemetry\Abilities as TelemetryAbilities;
+use CodeLearner\Divi5WooCommerceMCP\Version;
 use CodeLearner\Divi5WooCommerceMCP\Telemetry\Telemetry;
 
 function mcp_events_assert( bool $okay, string $reason ): void {
@@ -83,6 +85,51 @@ mcp_events_assert(
 	'telemetry_test' === EventQueue::diagnostics()['last_accepted_type'],
 	'Manual test was not independently identified'
 );
+
+// Confirm the actual MCP Adapter tools expose only role-guarded,
+// version-bound diagnostics and one benign synthetic test.
+$read_ability = wp_get_ability( 'divi5-woocommerce-mcp/telemetry-diagnostics' );
+$test_ability = wp_get_ability( 'divi5-woocommerce-mcp/telemetry-test' );
+mcp_events_assert( $read_ability && $test_ability, 'Telemetry MCP abilities were not registered' );
+$guard = array( 'expected_plugin_version' => Version::NUMBER );
+$diagnostics = $read_ability->execute( $guard );
+mcp_events_assert(
+	true === ( $diagnostics['success'] ?? false ) &&
+	Version::NUMBER === $diagnostics['plugin_version'],
+	'Admin telemetry diagnostics were not readable by MCP'
+);
+$ack = $test_ability->execute( $guard );
+mcp_events_assert(
+	true === ( $ack['success'] ?? false ) && true === $ack['http_acknowledged'],
+	'Explicit MCP telemetry test did not require a successful HTTP response'
+);
+$wrong_version = TelemetryAbilities::test( array( 'expected_plugin_version' => '0.0.0' ) );
+mcp_events_assert(
+	'forbidden_or_version_mismatch' === ( $wrong_version['error_code'] ?? '' ),
+	'A stale plugin version incorrectly authorized the synthetic event'
+);
+$subscriber = get_user_by( 'login', 'mcp-telemetry-ci-subscriber' );
+if ( ! $subscriber ) {
+	$new_id = wp_create_user( 'mcp-telemetry-ci-subscriber', 'ephemeral-ci-only', 'mcp-telemetry-ci@example.invalid' );
+	mcp_events_assert( ! is_wp_error( $new_id ), 'Could not create disposable telemetry subscriber' );
+	$subscriber = get_user_by( 'id', (int) $new_id );
+}
+mcp_events_assert( $subscriber instanceof WP_User, 'Missing subscriber identity' );
+$subscriber->set_role( 'subscriber' );
+wp_set_current_user( (int) $subscriber->ID );
+mcp_events_assert(
+	false === TelemetryAbilities::can_manage( $guard ),
+	'Subscriber incorrectly received MCP telemetry admin access'
+);
+mcp_events_assert(
+	'forbidden_or_version_mismatch' === TelemetryAbilities::diagnostics( $guard )['error_code'],
+	'Direct admin-only telemetry diagnostics were accessible by subscriber'
+);
+mcp_events_assert(
+	'forbidden_or_version_mismatch' === TelemetryAbilities::test( $guard )['error_code'],
+	'Direct synthetic telemetry send was accessible by subscriber'
+);
+wp_set_current_user( $administrator );
 
 EventQueue::clear();
 Telemetry::record_mcp_outcome(
