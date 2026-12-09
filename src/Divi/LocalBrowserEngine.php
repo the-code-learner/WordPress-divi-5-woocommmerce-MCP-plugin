@@ -322,11 +322,11 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			return self::failure( 'render_failed', 'Unable to create an isolated browser working directory.' );
 		}
 
-		$png         = $dir . '/shot.png';
-		$profile     = $dir . '/profile';
-		$stdout      = $dir . '/stdout.log';
-		$stderr      = $dir . '/stderr.log';
-		$argv        = array(
+		$png     = $dir . '/shot.png';
+		$profile = $dir . '/profile';
+		$stdout  = $dir . '/stdout.log';
+		$stderr  = $dir . '/stderr.log';
+		$argv    = array(
 			$this->binary,
 			'--headless',
 			'--disable-gpu',
