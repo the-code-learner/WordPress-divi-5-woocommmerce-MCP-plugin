@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 
+use CodeLearner\Divi5WooCommerceMCP\Admin\BrowserSettings;
+
 final class CloudflareScreenshotEngine implements ScreenshotEngineInterface {
 	/** @var string */
 	private $account_id;
@@ -29,8 +31,9 @@ final class CloudflareScreenshotEngine implements ScreenshotEngineInterface {
 	 * @param callable|null $transport  Injectable HTTP client for isolated tests.
 	 */
 	public function __construct( ?string $account_id = null, ?string $api_token = null, ?callable $transport = null ) {
-		$this->account_id = null !== $account_id ? $account_id : ( defined( 'DIVI5_WC_MCP_CF_ACCOUNT_ID' ) ? (string) constant( 'DIVI5_WC_MCP_CF_ACCOUNT_ID' ) : '' );
-		$this->api_token  = null !== $api_token ? $api_token : ( defined( 'DIVI5_WC_MCP_CF_API_TOKEN' ) ? (string) constant( 'DIVI5_WC_MCP_CF_API_TOKEN' ) : '' );
+		$saved           = null === $account_id || null === $api_token ? BrowserSettings::credentials() : null;
+		$this->account_id = null !== $account_id ? $account_id : ( defined( 'DIVI5_WC_MCP_CF_ACCOUNT_ID' ) ? (string) constant( 'DIVI5_WC_MCP_CF_ACCOUNT_ID' ) : ( $saved['account_id'] ?? '' ) );
+		$this->api_token  = null !== $api_token ? $api_token : ( defined( 'DIVI5_WC_MCP_CF_API_TOKEN' ) ? (string) constant( 'DIVI5_WC_MCP_CF_API_TOKEN' ) : ( $saved['api_token'] ?? '' ) );
 		$this->transport  = $transport ?? static function ( string $url, array $args ) {
 			return wp_remote_post( $url, $args );
 		};
