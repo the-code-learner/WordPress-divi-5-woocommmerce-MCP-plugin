@@ -405,7 +405,7 @@ final class PhpWireframePreview {
 			'image_height'          => $height,
 			'device_hint'           => $device,
 			'breakpoint_source'     => 'divi5_defaults_only',
-			'custom_bp_read'      => false,
+			'custom_bp_read'        => false,
 			'sections_shown'        => $shown,
 			'sections_found'        => count( $sections ),
 			'columns_processed'     => $columns,
@@ -473,7 +473,12 @@ final class PhpWireframePreview {
 		}
 		// Divi's default responsive values inherit towards narrower devices.
 		// Never discard an explicit Tablet value when Phone is unspecified.
-		$levels = 'phone' === $device ? array( 'phone', 'tablet', 'desktop' ) : ( 'tablet' === $device ? array( 'tablet', 'desktop' ) : array( 'desktop' ) );
+		$levels = array( 'desktop' );
+		if ( 'tablet' === $device ) {
+			$levels = array( 'tablet', 'desktop' );
+		} elseif ( 'phone' === $device ) {
+			$levels = array( 'phone', 'tablet', 'desktop' );
+		}
 		foreach ( $levels as $level ) {
 			if ( isset( $node[ $level ] ) && is_array( $node[ $level ] ) && array_key_exists( 'value', $node[ $level ] ) ) {
 				return $node[ $level ]['value'];
