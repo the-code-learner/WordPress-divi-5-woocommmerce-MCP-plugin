@@ -155,6 +155,7 @@ final class LocalBrowserProbe {
 					'direct_loader_probe'  => self::public_result( $direct_loader ),
 					'raster_probe'         => array( 'status' => 'not_run' ),
 					'failure_scope'        => $scope,
+					'hosting_constraints'  => self::hosting_constraints(),
 					'error_code'           => $version['error_code'],
 				);
 			}
@@ -207,6 +208,59 @@ final class LocalBrowserProbe {
 		} finally {
 			self::remove_private_tree( $dir );
 		}
+	}
+
+	/**
+	 * Read only fixed, local kernel capability indicators; never raw files.
+	 * These describe the PHP worker, not necessarily Chromium's child sandbox,
+	 * so they are observational hints and never interpreted as root cause.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function hosting_constraints(): array {
+		$result = array(
+			'php_process_functions'  => function_exists( 'proc_open' ) && function_exists( 'proc_get_status' ) && function_exists( 'proc_terminate' ),
+			'php_scratch_writable'   => is_writable( sys_get_temp_dir() ),
+			'php_seccomp_mode'       => null,
+			'php_no_new_privs'       => null,
+			'kernel_userns_enabled'  => null,
+			'interpretation'         => 'Observed PHP worker indicators only, not a Chromium child diagnosis or evidence of any specific SIGTRAP root cause.',
+		);
+		if ( 'Linux' !== php_uname( 's' ) ) {
+			return $result;
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded, fixed local Linux procfs path only; no request-controlled path or raw output.
+		$status = is_readable( '/proc/self/status' ) ? @file_get_contents( '/proc/self/status', false, null, 0, 8192 ) : false;
+		if ( is_string( $status ) ) {
+			$parsed                       = self::parse_proc_status( $status );
+			$result['php_seccomp_mode']   = $parsed['seccomp'];
+			$result['php_no_new_privs']   = $parsed['no_new_privs'];
+		}
+		// Linux optionally exposes this sysctl; no request data, writes, URL
+		// access or process launch. Treat missing/unreadable as unknown.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Read only fixed kernel user-namespace toggle; never return contents.
+		$userns = is_readable( '/proc/sys/kernel/unprivileged_userns_clone' ) ? @file_get_contents( '/proc/sys/kernel/unprivileged_userns_clone', false, null, 0, 16 ) : false;
+		if ( is_string( $userns ) && in_array( trim( $userns ), array( '0', '1' ), true ) ) {
+			$result['kernel_userns_enabled'] = '1' === trim( $userns );
+		}
+		return $result;
+	}
+
+	/**
+	 * @return array{seccomp:?int,no_new_privs:?bool}
+	 */
+	private static function parse_proc_status( string $status ): array {
+		$out = array(
+			'seccomp'      => null,
+			'no_new_privs' => null,
+		);
+		if ( 1 === preg_match( '/^Seccomp:\s*([012])\s*$/m', $status, $matches ) ) {
+			$out['seccomp'] = (int) $matches[1];
+		}
+		if ( 1 === preg_match( '/^NoNewPrivs:\s*([01])\s*$/m', $status, $matches ) ) {
+			$out['no_new_privs'] = '1' === $matches[1];
+		}
+		return $out;
 	}
 
 	/**
