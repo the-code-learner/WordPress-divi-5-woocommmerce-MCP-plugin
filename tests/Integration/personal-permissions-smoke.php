@@ -106,7 +106,7 @@ mcp_personal_assert( DelegatedPermissions::can( 'update_plugins' ), 'Inherited m
 // independent, both in the admin HTML and the MCP get-status response.
 $meta = Abilities::get_status();
 mcp_personal_assert( '1.4.0-beta.8' === $meta['plugin_version'], 'MCP status misreported installed beta' );
-mcp_personal_assert( 'beta' === $meta['installed_release_type'] && 7 === $meta['installed_beta_number'], 'MCP status did not identify specific beta number' );
+mcp_personal_assert( 'beta' === $meta['installed_release_type'] && 8 === $meta['installed_beta_number'], 'MCP status did not identify specific beta number' );
 mcp_personal_assert( Settings::get_release_channel() === $meta['selected_update_channel'], 'Future update channel was confused with installed version' );
 
 ob_start();
