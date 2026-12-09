@@ -183,9 +183,6 @@ final class Abilities {
 			return DelegatedPermissions::forbidden();
 		}
 
-		// Repair only the signed-release binary inside this WordPress plugin.
-		LocalBrowserEngine::prepare_bundled_binary();
-
 		return array(
 			'plugin_version'          => Version::NUMBER,
 			'installed_release_type'  => Version::release_type(),
