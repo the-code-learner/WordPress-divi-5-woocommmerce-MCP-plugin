@@ -39,8 +39,14 @@ $draft = wp_insert_post(
 );
 mcp_personal_assert( is_int( $draft ) && $draft > 0, 'Unable to create disposable admin page' );
 
-$other_id = wp_create_user( 'mcp-personal-ci-other', 'ci-disposable-only', 'mcp-personal-ci-other@example.invalid' );
-mcp_personal_assert( ! is_wp_error( $other_id ), 'Missing disposable comparison user' );
+$other_user = get_user_by( 'login', 'mcp-personal-ci-other' );
+if ( ! $other_user ) {
+	$other_id = wp_create_user( 'mcp-personal-ci-other', 'ci-disposable-only', 'mcp-personal-ci-other@example.invalid' );
+	mcp_personal_assert( ! is_wp_error( $other_id ), 'Missing disposable comparison user' );
+	$other_user = get_user_by( 'id', (int) $other_id );
+}
+mcp_personal_assert( $other_user instanceof WP_User, 'Missing other user fixture' );
+$other_id = (int) $other_user->ID;
 $foreign = wp_insert_post(
 	array(
 		'post_type'   => 'page',
@@ -70,9 +76,13 @@ mcp_personal_assert( 'forbidden' === ( $blocked['error_code'] ?? '' ), 'Direct s
 
 // Even if submitted, a capability not possessed by the user at save time
 // must not grant an extra WordPress capability.
-$editor_id = wp_create_user( 'mcp-personal-ci-editor', 'ci-disposable-only', 'mcp-personal-ci-editor@example.invalid' );
-mcp_personal_assert( ! is_wp_error( $editor_id ), 'Missing CI editor' );
-$editor = get_user_by( 'id', (int) $editor_id );
+$editor = get_user_by( 'login', 'mcp-personal-ci-editor' );
+if ( ! $editor ) {
+	$editor_id = wp_create_user( 'mcp-personal-ci-editor', 'ci-disposable-only', 'mcp-personal-ci-editor@example.invalid' );
+	mcp_personal_assert( ! is_wp_error( $editor_id ), 'Missing CI editor' );
+	$editor = get_user_by( 'id', (int) $editor_id );
+}
+$editor_id = (int) $editor->ID;
 mcp_personal_assert( $editor instanceof WP_User, 'Missing newly created editor account' );
 $editor->set_role( 'editor' );
 wp_set_current_user( (int) $editor_id );
