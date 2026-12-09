@@ -127,6 +127,8 @@ The MCP `divi-screenshot` ability returns real image content to compatible MCP c
 == Changelog ==
 
 = 1.4.0-beta.3 =
+* Every Divi 5 page-creation acceptance now chooses a verified Awwwards winner at random and attempts a native-module-only visual recreation; code modules, custom HTML/CSS/JS and shortcode layouts are forbidden.
+* Check the actual Divi module inventory and compare desktop/mobile captures against the chosen reference, documenting differences and any impossible effects.
 * Add optional Cloudflare Browser Rendering for real-pixel Divi preview screenshots, configured via server-side WordPress constants; without credentials the ability still fails safely.
 * Validate version-specific changelog entries in both readme.txt and CHANGELOG.md for every beta and stable release; fail CI/release publishing when missing.
 * Document required Hostinger draft Divi, draft product, cart/checkout and screenshot acceptance checks before release.
