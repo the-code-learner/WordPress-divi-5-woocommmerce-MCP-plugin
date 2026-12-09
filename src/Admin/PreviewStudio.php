@@ -87,14 +87,15 @@ final class PreviewStudio {
 			'mcp-preview-studio',
 			'McpPreviewStudio',
 			array(
-				'ajaxUrl'       => admin_url( 'admin-ajax.php' ),
-				'nonce'         => wp_create_nonce( self::NONCE_ACTION ),
-				'action'        => self::AJAX_NAME,
-				'workingLabel'  => __( 'Generating real browser screenshot…', 'mcp-bridge-for-divi-woocommerce' ),
-				'failureLabel'  => __( 'Screenshot unavailable', 'mcp-bridge-for-divi-woocommerce' ),
-				'fallbackLabel' => __( 'Fallback PHP: structural diagram ONLY; not a visual screenshot or Divi CSS rendering.', 'mcp-bridge-for-divi-woocommerce' ),
-				'layoutLabel'   => __( 'PHP layout approximation ONLY: native content and colors, not computed CSS or a screenshot.', 'mcp-bridge-for-divi-woocommerce' ),
-				'successLabel'  => __( 'Real browser screenshot', 'mcp-bridge-for-divi-woocommerce' ),
+				'ajaxUrl'         => admin_url( 'admin-ajax.php' ),
+				'nonce'           => wp_create_nonce( self::NONCE_ACTION ),
+				'action'          => self::AJAX_NAME,
+				'workingLabel'    => __( 'Generating real browser screenshot…', 'mcp-bridge-for-divi-woocommerce' ),
+				'failureLabel'    => __( 'Screenshot unavailable', 'mcp-bridge-for-divi-woocommerce' ),
+				'fallbackLabel'   => __( 'PHP structural diagram ONLY; not a visual screenshot or Divi CSS rendering.', 'mcp-bridge-for-divi-woocommerce' ),
+				'layoutLabel'     => __( 'PHP approximate geometry ONLY: this is not a faithful page preview, computed CSS or a screenshot.', 'mcp-bridge-for-divi-woocommerce' ),
+				'successLabel'    => __( 'Real browser screenshot', 'mcp-bridge-for-divi-woocommerce' ),
+				'unavailableHint' => __( 'No visually faithful PNG is available. The optional PHP diagram buttons show only simplified structure and colors, not the actual Divi design.', 'mcp-bridge-for-divi-woocommerce' ),
 			)
 		);
 	}
@@ -177,7 +178,7 @@ final class PreviewStudio {
 		?>
 		<div class="wrap mcp-preview-studio">
 			<h1><?php esc_html_e( 'MCP Preview Studio', 'mcp-bridge-for-divi-woocommerce' ); ?></h1>
-			<p><?php esc_html_e( 'Capture actual on-host Chromium screenshots when supported. If Chromium fails, a separate PHP-only structural diagram can show the native block hierarchy, NOT the visual Divi design. No outside browser or screenshot service.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
+			<p><?php esc_html_e( 'Capture actual on-host Chromium screenshots when supported. If Chromium fails, no screenshot can be produced; optional PHP diagrams remain manual and are NOT faithful previews of the visual Divi design. No outside browser or screenshot service.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 			<form method="get" action="<?php echo esc_url( admin_url( 'tools.php' ) ); ?>" class="mcp-preview-select">
 				<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE_SLUG ); ?>" />
 				<label for="mcp-preview-post"><?php esc_html_e( 'Select a draft', 'mcp-bridge-for-divi-woocommerce' ); ?></label>
@@ -218,9 +219,9 @@ final class PreviewStudio {
 						<p><?php esc_html_e( 'The browser binary must be executable on this WordPress server. Check local browser diagnostics under Settings > MCP Bridge; no remote rendering service will be contacted.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 						<a href="<?php echo esc_url( admin_url( 'options-general.php?page=mcp-bridge-settings' ) ); ?>"><?php esc_html_e( 'Renderer configuration status', 'mcp-bridge-for-divi-woocommerce' ); ?></a>
 					<?php endif; ?>
-					<p><button type="button" class="button" id="mcp-preview-layout"><?php esc_html_e( 'PHP native-layout approximation (not a screenshot)', 'mcp-bridge-for-divi-woocommerce' ); ?></button></p>
+					<p><button type="button" class="button" id="mcp-preview-layout"><?php esc_html_e( 'PHP geometric sketch (not faithful to the page)', 'mcp-bridge-for-divi-woocommerce' ); ?></button></p>
 					<p><button type="button" class="button" id="mcp-preview-wireframe"><?php esc_html_e( 'PHP schematic fallback (not a screenshot)', 'mcp-bridge-for-divi-woocommerce' ); ?></button></p>
-					<p><?php esc_html_e( 'The structural PHP mode shows block nesting. The new approximation mode uses native Divi 5 sections, row/column arrangement, selected text and colors, with phone/desktop hints. Neither evaluates Divi CSS, downloads images, runs JavaScript, or counts as visual screenshot QA.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
+					<p><?php esc_html_e( 'PHP modes are diagnostic diagrams only, selected manually. They do not reproduce the page visual design, typography, spacing, CSS, images, JavaScript, or responsive appearance. A failed Chromium capture is never replaced automatically by a PHP image.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 					<p id="mcp-preview-result" role="status" aria-live="polite"></p>
 					<p><a class="button" id="mcp-preview-download" hidden="hidden" download="divi-draft-preview.png"><?php esc_html_e( 'Download PNG', 'mcp-bridge-for-divi-woocommerce' ); ?></a></p>
 				</div>

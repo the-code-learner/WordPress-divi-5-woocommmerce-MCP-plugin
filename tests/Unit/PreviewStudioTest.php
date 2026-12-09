@@ -50,6 +50,17 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			}
 		}
 
+		public function test_failed_browser_capture_never_auto_substitutes_a_php_diagram(): void {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a trusted repository JS fixture.
+			$script = file_get_contents( dirname( __DIR__, 2 ) . '/assets/preview-studio.js' );
+			self::assertIsString( $script );
+			self::assertStringContainsString( "let lastMode = 'browser';", $script );
+			self::assertStringContainsString( "if (browserButton) {", $script );
+			self::assertStringContainsString( 'McpPreviewStudio.unavailableHint', $script );
+			self::assertStringNotContainsString( "await requestPng('layout',", $script );
+			self::assertStringNotContainsString( "captureMode(lastMode);\n\twindow.addEventListener", $script );
+		}
+
 		public function test_default_port_is_the_only_implicit_port(): void {
 			self::assertTrue( PreviewStudio::is_same_origin_preview( 'http://example.test:80/?preview=true', 'http://example.test/' ) );
 			self::assertFalse( PreviewStudio::is_same_origin_preview( 'https://example.test/?preview=true', 'http://example.test/' ) );
