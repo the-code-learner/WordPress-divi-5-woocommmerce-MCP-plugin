@@ -2,9 +2,9 @@
 /**
  * Browser preview studio for editable Divi 5 and WooCommerce drafts.
  *
- * The iframe uses WordPress's ordinary authenticated previews. Automatic
- * screenshots render with the Chromium engine running ON THIS WordPress
- * host. No third-party screenshot providers or user screen sharing.
+ * WordPress checks the user's authorization, then the on-host Chromium
+ * browser renders pixels. The user's browser only DISPLAYS an already
+ * rendered PNG. No frontend iframe, external provider or screen sharing.
  *
  * @package Divi5WooCommerceMCP
  */
@@ -61,8 +61,8 @@ final class PreviewStudio {
 	}
 
 	/**
-	 * The admin-only JavaScript changes iframe viewport sizes and invokes
-	 * the nonce-verified, local screenshot AJAX endpoint.
+	 * The admin-only JavaScript requests server-rendered PNG viewports over a
+	 * nonce-verified authenticated WordPress AJAX endpoint.
 	 */
 	public static function enqueue_assets( string $hook_suffix ): void {
 		if ( 'tools_page_' . self::PAGE_SLUG !== $hook_suffix || ! current_user_can( 'read' ) ) {
@@ -173,7 +173,7 @@ final class PreviewStudio {
 		?>
 		<div class="wrap mcp-preview-studio">
 			<h1><?php esc_html_e( 'MCP Preview Studio', 'mcp-bridge-for-divi-woocommerce' ); ?></h1>
-			<p><?php esc_html_e( 'View unpublished Divi 5 layouts in your own browser. The preview stays a WordPress draft; no Code modules, custom CSS or external screenshot service are required.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
+			<p><?php esc_html_e( 'View actual server-rendered previews of unpublished Divi 5 layouts. Chromium is bundled into this plugin and runs on the WordPress server, not in your browser or an external screenshot service.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
 			<form method="get" action="<?php echo esc_url( admin_url( 'tools.php' ) ); ?>" class="mcp-preview-select">
 				<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE_SLUG ); ?>" />
 				<label for="mcp-preview-post"><?php esc_html_e( 'Select a draft', 'mcp-bridge-for-divi-woocommerce' ); ?></label>
@@ -200,11 +200,10 @@ final class PreviewStudio {
 						<?php endforeach; ?>
 					</div>
 					<button type="button" class="button" id="mcp-preview-refresh"><?php esc_html_e( 'Refresh', 'mcp-bridge-for-divi-woocommerce' ); ?></button>
-					<a class="button" href="<?php echo esc_url( $preview_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Open full browser preview', 'mcp-bridge-for-divi-woocommerce' ); ?></a>
 					<a class="button" href="<?php echo esc_url( get_edit_post_link( $post->ID, '' ) ); ?>"><?php esc_html_e( 'Edit in WordPress / Divi', 'mcp-bridge-for-divi-woocommerce' ); ?></a>
 				</div>
 				<div class="mcp-preview-frame-shell">
-					<iframe id="mcp-preview-frame" title="<?php esc_attr_e( 'Authenticated WordPress draft browser preview', 'mcp-bridge-for-divi-woocommerce' ); ?>" src="<?php echo esc_url( $preview_url ); ?>" loading="eager" referrerpolicy="same-origin" width="1440" height="800"></iframe>
+					<img id="mcp-preview-image" alt="<?php esc_attr_e( 'Real PNG rendered by Chromium on the WordPress hosting server', 'mcp-bridge-for-divi-woocommerce' ); ?>" hidden="hidden" />
 				</div>
 				<div class="mcp-preview-capture">
 					<h2><?php esc_html_e( 'Real browser screenshot for MCP', 'mcp-bridge-for-divi-woocommerce' ); ?></h2>
@@ -217,7 +216,6 @@ final class PreviewStudio {
 					<?php endif; ?>
 					<p id="mcp-preview-result" role="status" aria-live="polite"></p>
 					<p><a class="button" id="mcp-preview-download" hidden="hidden" download="divi-draft-preview.png"><?php esc_html_e( 'Download PNG', 'mcp-bridge-for-divi-woocommerce' ); ?></a></p>
-					<img id="mcp-preview-image" alt="<?php esc_attr_e( 'Captured screenshot of the WordPress draft', 'mcp-bridge-for-divi-woocommerce' ); ?>" hidden="hidden" />
 				</div>
 			<?php endif; ?>
 		</div>
