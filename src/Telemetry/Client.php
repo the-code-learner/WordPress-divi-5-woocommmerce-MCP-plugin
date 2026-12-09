@@ -16,6 +16,8 @@ final class Client {
 
 	private const ERROR_ENDPOINT = 'https://divi-mcp-telemetry.partnerships-536.workers.dev/v1/error';
 
+	private const EVENT_ENDPOINT = 'https://divi-mcp-telemetry-events.partnerships-536.workers.dev/v1/event';
+
 	private const HEARTBEAT_KEYS = array(
 		'install_id'           => true,
 		'plugin_version'       => true,
@@ -23,6 +25,23 @@ final class Client {
 		'php_version'          => true,
 		'divi_detected'        => true,
 		'woocommerce_detected' => true,
+	);
+
+	private const EVENT_KEYS = array(
+		'event_id'             => true,
+		'event_type'           => true,
+		'install_id'           => true,
+		'plugin_version'       => true,
+		'wp_version'           => true,
+		'php_version'          => true,
+		'divi_detected'        => true,
+		'woocommerce_detected' => true,
+		'from_version'         => true,
+		'to_version'           => true,
+		'component'            => true,
+		'operation'            => true,
+		'failure_category'     => true,
+		'count'                => true,
 	);
 
 	private const ERROR_KEYS = array(
@@ -92,6 +111,41 @@ final class Client {
 	}
 
 	/**
+	 * Send a heartbeat in WP-Cron and verify a 2xx acknowledgement. Unlike
+	 * non-blocking legacy sends, this truthfully records server acceptance.
+	 *
+	 * @param array<string, mixed> $payload Heartbeat fields.
+	 */
+	public function send_heartbeat_confirmed( array $payload ): bool {
+		if ( ! (bool) call_user_func( $this->usage_enabled ) ) {
+			return false;
+		}
+
+		return $this->post_json( self::HEARTBEAT_ENDPOINT, self::filter_heartbeat_payload( $payload ), true );
+	}
+
+	/**
+	 * Bounded event delivery with acknowledgement. No arbitrary client URL.
+	 *
+	 * @param array<string, mixed> $payload Locally allowlisted event fields.
+	 */
+	public function send_event( array $payload ): bool {
+		if ( ! (bool) call_user_func( $this->usage_enabled ) ) {
+			return false;
+		}
+
+		return $this->post_json( self::EVENT_ENDPOINT, self::filter_event_payload( $payload ), true );
+	}
+
+	/**
+	 * @param array<string, mixed> $payload Untrusted event payload.
+	 * @return array<string, mixed>
+	 */
+	public static function filter_event_payload( array $payload ): array {
+		return array_intersect_key( $payload, self::EVENT_KEYS );
+	}
+
+	/**
 	 * @param array<string, mixed> $payload Untrusted heartbeat payload.
 	 * @return array<string, mixed>
 	 */
@@ -110,7 +164,7 @@ final class Client {
 	/**
 	 * @param array<string, mixed> $payload JSON payload.
 	 */
-	private function post_json( string $url, array $payload ): bool {
+	private function post_json( string $url, array $payload, bool $blocking = false ): bool {
 		$body = call_user_func( $this->encoder, $payload );
 
 		if ( ! is_string( $body ) || '' === $body ) {
@@ -118,12 +172,12 @@ final class Client {
 		}
 
 		try {
-			call_user_func(
+			$response = call_user_func(
 				$this->transport,
 				$url,
 				array(
-					'timeout'     => 2,
-					'blocking'    => false,
+					'timeout'     => $blocking ? 4 : 2,
+					'blocking'    => $blocking,
 					'redirection' => 0,
 					'headers'     => array(
 						'Content-Type' => 'application/json',
@@ -133,6 +187,16 @@ final class Client {
 			);
 		} catch ( \Throwable $throwable ) {
 			return false;
+		}
+
+		if ( $blocking ) {
+			// WordPress-free PHPUnit transports may return WP_Error stand-ins;
+			// do not claim a request was delivered without an HTTP 2xx reply.
+			if ( ! is_array( $response ) || ! isset( $response['response']['code'] ) ) {
+				return false;
+			}
+			$code = (int) $response['response']['code'];
+			return $code >= 200 && $code < 300;
 		}
 
 		return true;
