@@ -252,12 +252,16 @@ final class Settings {
 	 * non-blocking HTTP request with a received Cloudflare event.
 	 */
 	public static function render_telemetry_diagnostics(): void {
-		$data     = Telemetry::diagnostics();
-		$events   = $data['events'];
+		$data      = Telemetry::diagnostics();
+		$events    = $data['events'];
 		$heartbeat = $data['last_confirmed_heartbeat'];
-		$next     = $data['next_heartbeat'];
-		$status   = isset( $_GET['mcp_telemetry_test'] ) && is_string( $_GET['mcp_telemetry_test'] ) ?
-			sanitize_key( wp_unslash( $_GET['mcp_telemetry_test'] ) ) : '';
+		$next      = $data['next_heartbeat'];
+		$status    = '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only status notice after nonce-protected admin-post redirect.
+		if ( isset( $_GET['mcp_telemetry_test'] ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only compare a fixed status string; no state changes.
+			$status = 'accepted' === $_GET['mcp_telemetry_test'] ? 'accepted' : 'unconfirmed';
+		}
 		?>
 		<hr />
 		<h2><?php esc_html_e( 'Telemetry diagnostics', 'mcp-bridge-for-divi-woocommerce' ); ?></h2>
