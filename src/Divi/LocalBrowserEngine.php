@@ -559,10 +559,12 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			}
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Private bounded stderr is only classified in memory, never disclosed or stored.
 			$private_stderr = is_file( $stderr ) ? @file_get_contents( $stderr, false, null, 0, 8192 ) : '';
-			$failure        = self::classify_startup_failure( is_string( $private_stderr ) ? $private_stderr : '', $exit_code, $signal );
+			$safe_stderr    = is_string( $private_stderr ) ? $private_stderr : '';
+			$failure        = self::classify_startup_failure( $safe_stderr, $exit_code, $signal );
 			return array(
-				'success'    => false,
-				'error_code' => $failure['code'],
+				'success'        => false,
+				'error_code'     => $failure['code'],
+				'stderr_present' => '' !== trim( $safe_stderr ),
 			);
 		} catch ( \Throwable $throwable ) {
 			return array(
