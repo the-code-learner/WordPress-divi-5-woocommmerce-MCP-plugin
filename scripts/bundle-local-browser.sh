@@ -69,6 +69,13 @@ BIN="$STAGE_DIR/browser/chrome-headless-shell-$PLATFORM/chrome-headless-shell"
 chmod 0755 "$BIN"
 test -x "$BIN"
 
+# Assemble the browser's non-glibc runtime library closure from the
+# pinned Ubuntu 22.04 release builder. Libraries are copied into this plugin
+# package BEFORE GitHub publishes it; WordPress does not download libraries.
+python3 "${ROOT_DIR}/scripts/package-browser-libs.py" "${BIN}"
+test -s "${STAGE_DIR}/browser/chrome-headless-shell-${PLATFORM}/runtime-libs/manifest.json"
+test -s "${STAGE_DIR}/browser/chrome-headless-shell-${PLATFORM}/runtime-libs/libnss3.so"
+
 # Supply-chain provenance is recorded in CI's build log.
 echo "Google Chrome for Testing SHA256 ($PLATFORM):"
 sha256sum "$TMP_DIR/$ARCHIVE"
