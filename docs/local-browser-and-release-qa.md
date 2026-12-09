@@ -1,5 +1,13 @@
 # Local WordPress browser rendering and release acceptance
 
+## 1.4.0-beta.95 — keep PHP approximate text inside column and mobile viewport
+
+Visual inspection of Hostinger's real beta94 `divi-layout-approximation` PNG for post 231 (390×800 and 768×800) confirmed native Divi content and button labels are now present, and red/black section colors are correct. However, the long native section headline `WE MAKE BRANDS IMPOSSIBLE TO IGNORE.` was drawn beyond the bounding column, particularly on the phone-width image, because the tiny PHP font renderer clipped only at the whole image edge, not within the assigned module card.
+
+Beta95 calculates safe line lengths from the **actual column width and the fixed six-pixel glyph advance**. It wraps words into at most two lines, truncates when necessary, and signals `content_clipped`; button text and image placeholders remain one line and bounded. These are geometric safety measures in an **approximate-only PHP preview**, not CSS font wrapping or browser layout. Do not mark visual fidelity accepted until a real beta95 PNG confirms titles no longer overdraw column edges on Hostinger mobile/tablet/desktop.
+
+The real Chromium on-host sandbox, browser process, `divi-screenshot` contract and Hostinger `local_browser_sigtrap` diagnostic are unchanged. Strict on-host-only processing and updater-only deployments still apply.
+
 ## 1.4.0-beta.94 — correct real Divi content mapping after Hostinger image inspection
 
 Hostinger beta93 returned valid layout approximation PNGs at 390×800, 768×800 and 1440×800; the raw images showed red/black section backgrounds and column geometry, but **generic text/button placeholders** instead of the real Divi copy. This is a genuine beta93 defect missed by tests whose fixture mistakenly nested `content` and `button` under `module`.

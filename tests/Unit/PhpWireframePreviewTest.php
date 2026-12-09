@@ -293,6 +293,33 @@ final class PhpWireframePreviewTest extends TestCase {
 		}
 	}
 
+	public function test_approximation_wraps_long_native_headlines_without_column_overflow(): void {
+		$wrap = new \ReflectionMethod( PhpWireframePreview::class, 'wrap_column_text' );
+		$wrap->setAccessible( true );
+
+		// In the actual Hostinger beta94 mobile 390px PNG, this headline
+		// previously overpainted the neighboring column/right viewport.
+		$result = $wrap->invoke( null, 'WE MAKE BRANDS IMPOSSIBLE TO IGNORE.', 21, 2 );
+		self::assertSame( array( 'WE MAKE BRANDS', 'IMPOSSIBLE TO IGNORE.' ), $result['lines'] );
+		self::assertFalse( $result['truncated'] );
+		foreach ( $result['lines'] as $line ) {
+			self::assertLessThanOrEqual( 21, strlen( $line ) );
+		}
+
+		// Single-line buttons must be clipped and never draw untrusted long
+		// labels past their actual column/card boundaries.
+		$button = $wrap->invoke( null, 'EXTREMELY LONG CALL TO ACTION LABEL', 10, 1 );
+		self::assertCount( 1, $button['lines'] );
+		self::assertLessThanOrEqual( 10, strlen( $button['lines'][0] ) );
+		self::assertTrue( $button['truncated'] );
+
+		// Overlong tokens without whitespace must also be bounded.
+		$token = $wrap->invoke( null, str_repeat( 'A', 180 ), 18, 2 );
+		self::assertSame( array( str_repeat( 'A', 18 ), str_repeat( 'A', 18 ) ), $token['lines'] );
+		self::assertTrue( $token['truncated'] );
+		self::assertSame( array( 'lines' => array(), 'truncated' => false ), $wrap->invoke( null, '', 8, 2 ) );
+	}
+
 	public function test_layout_rejects_bad_dimensions_and_never_uses_untrusted_css_or_media(): void {
 		self::assertSame( 'invalid_wireframe_dimensions', PhpWireframePreview::layout_diagram( array(), 3000, 800 )['error_code'] );
 		if ( ! function_exists( 'gzcompress' ) ) {

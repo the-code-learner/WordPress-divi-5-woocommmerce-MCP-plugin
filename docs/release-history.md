@@ -6,6 +6,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 
 | Published (UTC) | Plugin release | Type | Main change |
 | --- | --- | --- | --- |
+| 2026-12-09 23:20:18 | [`v1.4.0-beta.94`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.94) | Beta | Fix native top-level Divi content/button attr paths; verified real copy in on-host PHP visual approximation. |
 | 2026-12-09 23:08:04 | [`v1.4.0-beta.93`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.93) | Beta | Native Divi PHP visual approximation and on-host PHP worker security hints; real-host visual QA found text attribute path regression. |
 | 2026-12-09 22:20:25 | [`v1.4.0-beta.92`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.92) | Beta | Base64/JSON-safe PHP structural PNG transport for MCP; verified mobile and desktop on Hostinger; Chromium still SIGTRAP. |
 | 2026-12-09 22:03:14 | [`v1.4.0-beta.91`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.91) | Beta | On-host Chromium ELF/libc diagnostics plus a separately labelled pure-PHP structural preview (initial MCP image transport required follow-up). |
@@ -40,7 +41,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 | 2026-08-30 01:40:27 | [`v0.1.4`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.4) | Stable | Add OAuth MCP endpoint with PKCE S256 and token rotation. |
 | 2026-08-29 23:40:46 | [`v0.1.3`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.3) | Stable | Initial published plugin release; MCP-scoped updater and early platform bootstrap. |
 
-**Total: 33 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
+**Total: 34 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
 
 ## Chronology versus version numbers
 
