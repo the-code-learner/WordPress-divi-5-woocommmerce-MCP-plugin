@@ -334,22 +334,35 @@ final class PhpWireframePreview {
 						$color      = self::module_color( is_array( $font ) ? ( $font['color'] ?? null ) : null, $ink );
 						$font_size  = is_array( $font ) ? self::pixel_number( $font['size'] ?? null, 12, 72 ) : 12;
 						$text_scale = $font_size >= 24 && $col_width >= 190 ? 2 : 1;
-						$line_chars = max( 4, (int) floor( ( $col_width - 20 ) / ( 6 * $text_scale ) ) );
-						$content    = self::clean_label( $content, $line_chars * 2 );
-						$button     = 'divi/button' === $name;
+						$button = 'divi/button' === $name;
 						if ( $button ) {
-							$button_bg = self::module_color( self::module_value( $item, array( 'button', 'decoration', 'background' ), $device ), "\x20\x35\x4a" );
-							self::rect( $rows, $width, $height, $x + 6, $y, min( $col_width - 12, max( 72, strlen( $content ) * 6 + 16 ) ), 23, $button_bg );
+							$button_bg  = self::module_color( self::module_value( $item, array( 'button', 'decoration', 'background' ), $device ), "\x20\x35\x4a" );
 							$color      = self::readable_ink( $button_bg );
 							$text_scale = 1;
 						}
 						if ( 'divi/image' === $name ) {
-							self::rect( $rows, $width, $height, $x + 6, $y, $col_width - 12, 24, "\xbf\xce\xd9" );
 							$content    = 'IMAGE PLACEHOLDER - MEDIA NOT LOADED';
 							$color      = "\x1d\x34\x47";
 							$text_scale = 1;
 						}
-						self::text( $rows, $width, $height, $x + 10, $y + 5, $content, $color, $text_scale );
+						// Never let an approximate headline run into the
+						// adjacent column or outside the mobile viewport.
+						// Our fixed 5x7 font advances six pixels per glyph.
+						$max_chars = max( 1, (int) floor( ( $col_width - 20 ) / ( 6 * $text_scale ) ) );
+						$layout_text = self::wrap_column_text( $content, $max_chars, $button || 'divi/image' === $name ? 1 : 2 );
+						if ( $layout_text['truncated'] ) {
+							$clipped = true;
+						}
+						if ( $button ) {
+							$button_width = min( $col_width - 12, max( 26, strlen( $layout_text['lines'][0] ?? '' ) * 6 + 16 ) );
+							self::rect( $rows, $width, $height, $x + 6, $y, $button_width, 23, $button_bg );
+						}
+						if ( 'divi/image' === $name ) {
+							self::rect( $rows, $width, $height, $x + 6, $y, $col_width - 12, 24, "\xbf\xce\xd9" );
+						}
+						foreach ( $layout_text['lines'] as $line_num => $line ) {
+							self::text( $rows, $width, $height, $x + 10, $y + 5 + $line_num * ( 7 * $text_scale + 5 ), $line, $color, $text_scale );
+						}
 						$y += $text_scale > 1 ? 41 : 31;
 					}
 					$row_bottom = max( $row_bottom, $y + 7 );
@@ -530,6 +543,43 @@ final class PhpWireframePreview {
 			$ratio = max( 0.40, min( 1.0, (int) $matches[1] / 100 ) );
 		}
 		return max( 65, min( $available, (int) floor( $available * $ratio ) ) );
+	}
+
+	/**
+	 * Split sanitized ASCII labels by word boundaries into at most two lines,
+	 * guaranteeing every line fits inside its assigned module column.
+	 *
+	 * This only avoids overpainting in an approximation. It is not font
+	 * shaping, CSS text wrapping or a browser text layout engine.
+	 *
+	 * @return array{lines:array<int,string>,truncated:bool}
+	 */
+	private static function wrap_column_text( string $value, int $max_chars, int $max_lines ): array {
+		$remaining = trim( self::clean_label( $value, 160 ) );
+		$max_chars = max( 1, min( 150, $max_chars ) );
+		$max_lines = max( 1, min( 2, $max_lines ) );
+		$lines     = array();
+
+		for ( $n = 0; $n < $max_lines && '' !== $remaining; $n++ ) {
+			if ( strlen( $remaining ) <= $max_chars ) {
+				$lines[]   = $remaining;
+				$remaining = '';
+				break;
+			}
+			$segment = substr( $remaining, 0, $max_chars );
+			$space   = strrpos( $segment, ' ' );
+			if ( false !== $space && $space >= (int) floor( $max_chars / 2 ) ) {
+				$segment   = rtrim( substr( $remaining, 0, $space ) );
+				$remaining = ltrim( substr( $remaining, $space + 1 ) );
+			} else {
+				$remaining = ltrim( substr( $remaining, $max_chars ) );
+			}
+			$lines[] = $segment;
+		}
+		return array(
+			'lines'     => $lines,
+			'truncated' => '' !== $remaining,
+		);
 	}
 
 	/**
