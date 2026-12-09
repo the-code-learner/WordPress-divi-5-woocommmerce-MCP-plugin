@@ -131,7 +131,12 @@ jobs:
           composer run validate-version
 
       - name: Require Hostinger acceptance before WordPress.org deployment
-        run: composer run validate-release-acceptance
+        run: |
+          if [[ "${GITHUB_REF_NAME}" == *-beta.* ]]; then
+            echo 'Beta release allows mandatory post-install Hostinger QA.'
+          else
+            composer run validate-release-acceptance
+          fi
 
       - name: Build WordPress.org package
         run: ./scripts/build-zip.sh
