@@ -146,14 +146,14 @@ jobs:
           test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/manifest.json
           test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/libnss3.so
           test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/libglib-2.0.so.0
-          test ! -e build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/libc.so.6
-          test ! -e build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/ld-linux-x86-64.so.2
+          test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/libc.so.6
+          test -x build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/ld-linux-x86-64.so.2
 
       - name: Verify local browser executable starts on CI host
         run: |
           browser=build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/chrome-headless-shell
           libdir="$(dirname "$browser")/runtime-libs"
-          env -i PATH=/usr/bin:/bin LANG=C LD_LIBRARY_PATH="$libdir" "$browser" --version
+          env -i PATH=/usr/bin:/bin LANG=C LD_LIBRARY_PATH="$libdir" "$libdir/ld-linux-x86-64.so.2" --library-path "$libdir" "$browser" --version
           python3 -c 'import json,pathlib,hashlib,sys; d=pathlib.Path(sys.argv[1]); x=json.loads((d/"manifest.json").read_text()); assert len(x["libraries"])>=12; assert all((d/k).is_file() and hashlib.sha256((d/k).read_bytes()).hexdigest()==v["sha256"] for k,v in x["libraries"].items()); print("Verified portable Chromium library closure", len(x["libraries"]))' "$libdir"
 
       - name: Verify that bundled Chromium actually renders real PNG pixels in CI
@@ -166,11 +166,35 @@ jobs:
           libdir="$(dirname "$browser")/runtime-libs"
           # CI-only: the disposable GitHub runner may not expose Linux sandbox.
           # The installed WordPress plugin NEVER uses --no-sandbox.
-          timeout 30 env LD_LIBRARY_PATH="$libdir" "$browser" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage \
+          timeout 30 env LD_LIBRARY_PATH="$libdir" "$libdir/ld-linux-x86-64.so.2" --library-path "$libdir" "$browser" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage \
             --window-size=390,720 --force-device-scale-factor=1 \
             --screenshot="$tempdir/sample.png" --virtual-time-budget=1500 \
             'data:text/html,<html><body style="background:rgb(200,20,20)"><h1>Local Chromium smoke</h1></body></html>'
           python3 -c 'import pathlib,struct,sys; p=pathlib.Path(sys.argv[1]).read_bytes(); assert p[:8]==b"\x89PNG\r\n\x1a\n"; w,h=struct.unpack(">II",p[16:24]); assert (w,h)==(390,720), (w,h); print("Verified actual Chromium PNG",w,h,len(p),"bytes")' "$tempdir/sample.png"
+
+      - name: Verify isolated private glibc on older Linux without system browser libraries
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          bundle="$PWD/build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64"
+          # This disposable CI-only Ubuntu 20.04 image has GLIBC 2.31 and no
+          # browser dependencies installed. No network is available in it.
+          # Root containers need --no-sandbox; WordPress runtime NEVER sets it.
+          docker run --rm --network none \
+            --mount "type=bind,src=$bundle,dst=/browser,readonly" \
+            --mount "type=bind,src=$scratch,dst=/out" \
+            ubuntu:20.04 \
+            /browser/runtime-libs/ld-linux-x86-64.so.2 \
+              --library-path /browser/runtime-libs \
+              /browser/chrome-headless-shell --headless --no-sandbox \
+              --disable-gpu --disable-dev-shm-usage \
+              --window-size=390,720 --force-device-scale-factor=1 \
+              --virtual-time-budget=1500 \
+              --screenshot=/out/older-linux.png \
+              'data:text/html,<html><body><h1>Isolated Chromium GLIBC smoke</h1></body></html>'
+          python3 -c 'import pathlib,struct,sys; p=pathlib.Path(sys.argv[1]).read_bytes(); assert p[:8]==b"\x89PNG\r\n\x1a\n"; w,h=struct.unpack(">II",p[16:24]); assert (w,h)==(390,720), (w,h); print("Verified isolated GLIBC Chromium PNG on older Ubuntu Linux",w,h,len(p),"bytes")' "$scratch/older-linux.png"
 
       - name: Upload distributable
         uses: actions/upload-artifact@v4
