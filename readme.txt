@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.4
+Stable tag: 1.4.0-beta.5
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -14,7 +14,7 @@ Secure MCP access for WordPress with runtime-driven Divi 5 authoring, OAuth, rep
 
 MCP Bridge for Divi 5 and WooCommerce builds on the WordPress Abilities API and the official WordPress MCP Adapter.
 
-On the development branch after v1.3.0, delegated access permissions are re-evaluated for the authenticated WordPress user on each MCP Ability call and on direct callbacks. The read-only `get-access-profile` Ability reports that current user's WordPress capabilities without granting privileges. Per-client fine-grained OAuth scopes and approval workflows are future work (see `docs/delegated-wordpress-authorization.md`).
+On the development branch after v1.3.0, delegated access permissions are re-evaluated for the authenticated WordPress user on each MCP Ability call and on direct callbacks. The read-only `get-access-profile` Ability reports that current user's WordPress capabilities without granting privileges. Permissions follow the authorized WordPress user and any optional restrictions they choose under Tools > MCP permissions; no separate per-OAuth-client permission profiles or extra approval gate on each action is required.
 
 Version 1.4.0-beta.2 adds bounded, pseudonymous telemetry events for plugin, WordPress, Divi and WooCommerce version changes, plugin lifecycle/crashes and coarse grouped MCP successes/failures. The existing weekly heartbeat now tracks HTTP acknowledgment and bounded retries. Settings > MCP Bridge shows last confirmed heartbeat, pending events, delivery status and an admin-only test. Usage telemetry opt-out purges queued usage events. No customer/user/site content or credentials are intentionally sent by the new event path. Requires a separate Cloudflare Worker before releasing the beta; see docs/telemetry-events-beta.md.
 
@@ -127,6 +127,11 @@ No. Version 1.2.0 materially expands conservative draft-first runtime authoring 
 The MCP `divi-screenshot` ability returns real viewport PNG image content using the on-host Chromium binary bundled with beta.3, provided the hosting server permits its execution. This section is not a WordPress.org marketing screenshot gallery.
 
 == Changelog ==
+
+= 1.4.0-beta.5 =
+* Classify on-host Chromium failures by sandbox restriction, missing shared library, incompatible GLIBC, binary format, execution denial, crash handler or process limits; return bounded machine-readable errors for Hostinger diagnosis.
+* Never reveal browser stderr, signed draft preview URLs or private host paths to MCP clients. Do not disable Chromium sandbox or use any external screenshot provider.
+* Re-run desktop/mobile real PNG tests on a native-only Awwwards draft after installing the official beta through the plugin's own GitHub updater.
 
 = 1.4.0-beta.4 =
 * Automatically repair Chromium executable permissions when an MCP screenshot is requested; no manual WordPress Settings visit or shell access is needed.
