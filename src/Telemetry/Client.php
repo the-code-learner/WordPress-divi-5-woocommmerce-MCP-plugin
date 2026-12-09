@@ -181,6 +181,7 @@ final class Client {
 					'redirection' => 0,
 					'headers'     => array(
 						'Content-Type' => 'application/json',
+						'User-Agent'   => 'MCPBridgeTelemetry',
 					),
 					'body'        => $body,
 				)
