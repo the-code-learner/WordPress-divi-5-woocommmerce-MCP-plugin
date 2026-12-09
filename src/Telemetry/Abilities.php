@@ -138,10 +138,10 @@ final class Abilities {
 
 		$accepted = EventQueue::send_manual_test();
 		return array(
-			'success'         => $accepted,
-			'plugin_version'  => Version::NUMBER,
+			'success'           => $accepted,
+			'plugin_version'    => Version::NUMBER,
 			'http_acknowledged' => $accepted,
-			'usage_enabled'   => Telemetry::diagnostics()['events']['enabled'],
+			'usage_enabled'     => Telemetry::diagnostics()['events']['enabled'],
 		);
 	}
 
