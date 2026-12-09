@@ -106,7 +106,7 @@ test("idempotent retry does not increase counters", async () => {
   assert.equal((await ingest(request(event()), { DB: db })).status, 200);
   assert.equal((await ingest(request(event()), { DB: db })).status, 200);
   assert.equal(db.events.size, 1);
-  assert.deepEqual([...db.quotas.values()].map(x => x.count), [1]);
+  assert.deepEqual([...db.quotas.values()].map(x => x.count), [1, 1]);
 });
 
 test("untrusted fields, payload content, URLs, credentials, IDs and arbitrary error text are denied", async () => {
@@ -168,6 +168,21 @@ test("daily per-installation ceiling rejects novel events but permits idempotent
   assert.equal(db.events.size, CONTRACT.MAX_REQUESTS_PER_DAY);
   const first = { ...event(), event_id: "0".repeat(32) };
   assert.equal((await ingest(request(first), { DB: db })).status, 200);
+});
+
+test("global daily cap prevents generating unlimited fresh installation IDs", async () => {
+  const db = new FakeD1();
+  db.quotas.set("global_daily", {
+    day: Math.floor(Date.now() / 86400000),
+    count: CONTRACT.MAX_GLOBAL_REQUESTS_PER_DAY
+  });
+  const result = await ingest(request(event()), { DB: db });
+  assert.equal(result.status, 429);
+  assert.deepEqual(await result.json(), {
+    accepted: false,
+    error: "global_rate_limited"
+  });
+  assert.equal(db.events.size, 0);
 });
 
 test("missing D1 binding and unexpected database failures do not expose internals", async () => {
