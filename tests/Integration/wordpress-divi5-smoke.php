@@ -223,7 +223,7 @@ mcp_ci_assert(false !== strpos($preview_markup, 'preview=true'), 'Authenticated 
 mcp_ci_assert(false !== strpos($preview_markup, 'data-width="390"'), 'Mobile preview preset missing');
 mcp_ci_assert(false !== strpos($preview_markup, 'data-width="768"'), 'Tablet preview preset missing');
 mcp_ci_assert(false !== strpos($preview_markup, 'data-width="1440"'), 'Desktop preview preset missing');
-mcp_ci_assert(false !== strpos($preview_markup, 'id="mcp-preview-local-capture"'), 'Local browser screenshot fallback missing');
+mcp_ci_assert(false === strpos($preview_markup, 'mcp-preview-local-capture'), 'Screen-sharing capture must never be shown');
 mcp_ci_assert('draft' === get_post_status($post_id), 'Preview page must not publish the Awwwards draft');
 echo 'PASS Authenticated same-origin live draft preview UI, desktop/tablet/mobile and local tab capture' . PHP_EOL;
 
