@@ -16,6 +16,18 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.95] - 2026-12-09
+
+### Fixed
+
+- Fit native Divi 5 approximate-preview headlines and labels strictly inside their assigned column widths. Word-wrap into at most two lines using the fixed PHP glyph advance, truncate when necessary and set the existing `content_clipped` hint. Single-line buttons and image placeholders no longer overpaint neighboring columns or viewport edges.
+- Preserve the native root-level Divi `content`/`button` paths fixed in beta94, PHP-only zlib output, permission checks, Base64 MCP transport and distinct non-browser `visual_fidelity: approximate_only` metadata.
+- Add PHPUnit regression tests for the actual mobile long headline, long buttons and unbroken tokens. The bug was observed by visually examining a real Hostinger-generated beta94 PNG, so beta95 requires the same on-host image review after official installation.
+
+### QA status
+
+- Actual browser screenshots still fail with `local_browser_sigtrap` on Hostinger; no remote browser, sandbox bypass or false real-pixel claim.
+
 ## [1.4.0-beta.94] - 2026-12-09
 
 ### Fixed
