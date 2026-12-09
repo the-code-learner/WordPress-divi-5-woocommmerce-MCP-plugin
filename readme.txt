@@ -128,7 +128,7 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 
 = 1.4.0-beta.3 =
 * Bundle real Chromium headless-shell inside the official GitHub plugin release ZIP and capture viewport PNG on the SAME WordPress server, not from an external service or the end user's browser.
-* Add Tools > MCP Preview Studio for desktop/tablet/mobile draft previews and automatic local-browser screenshot capture. Show on-host binary/process permissions in Settings > MCP Bridge.
+* Add Tools > MCP Preview Studio for desktop/tablet/mobile draft PNG captures rendered by the local WordPress-server Chromium, not in an iframe or the visitor's browser. Show on-host binary/process permissions in Settings > MCP Bridge.
 * Remove external browser/Cloudflare Rendering token setup and native user screen-sharing screenshot fallback completely.
 * Choose a verified Awwwards winner randomly for every Divi page-creation QA and replicate it using ONLY native Divi 5 modules/design controls: no Code module, custom HTML/CSS/JS or layout shortcodes.
 * Require matching, substantive entries in readme.txt and CHANGELOG.md before each beta or stable release and require Hostinger draft Divi/WooCommerce verification.
