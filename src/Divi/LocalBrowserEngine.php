@@ -53,7 +53,8 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			&& function_exists( 'proc_terminate' )
 			&& '' !== $this->binary
 			&& is_file( $this->binary )
-			&& is_executable( $this->binary );
+			&& is_executable( $this->binary )
+			&& ( self::bundled_binary_path() !== $this->binary || LocalElfInterpreter::matches( $this->binary, self::bundled_loader_path() ) );
 	}
 
 	/**
@@ -132,8 +133,15 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 	public static function prepare_bundled_binary(): bool {
 		$binary = self::bundled_binary_path();
 		$loader = self::bundled_loader_path();
-		return self::ensure_bundled_executable( $binary )
-			&& self::ensure_bundled_executable( $loader );
+		if ( ! self::ensure_bundled_executable( $binary ) || ! self::ensure_bundled_executable( $loader )
+			|| ! LocalElfInterpreter::bind( $binary, $loader )
+		) {
+			return false;
+		}
+		// Crashpad (if bundled) is its own ELF executable. Patch only its
+		// trusted interpreter slot, never paths provided by an MCP request.
+		$helper = dirname( $binary ) . '/chrome_crashpad_handler';
+		return ! is_file( $helper ) || ( self::ensure_bundled_executable( $helper ) && LocalElfInterpreter::bind( $helper, $loader ) );
 	}
 
 	/**
@@ -173,7 +181,8 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 		$private_loader  = '' !== $loader && ! is_link( $loader ) && is_file( $loader );
 		$loader_runnable = $private_loader && is_executable( $loader );
 		$private_glibc   = $portable && is_file( $libdir . '/libc.so.6' ) && is_file( $libdir . '/libm.so.6' );
-		$reason          = ! $process_allowed ? 'php_process_disabled' : ( ! $binary_bundled ? 'bundled_binary_missing' : ( ! $binary_runnable ? 'executable_permission_denied' : ( ! $private_loader ? 'private_glibc_loader_missing' : ( ! $loader_runnable ? 'private_glibc_loader_not_executable' : ( ! $private_glibc ? 'private_glibc_missing' : 'ready_for_render_test' ) ) ) ) );
+		$interpreter_set = $binary_bundled && $loader_runnable && LocalElfInterpreter::matches( $binary, $loader );
+		$reason          = ! $process_allowed ? 'php_process_disabled' : ( ! $binary_bundled ? 'bundled_binary_missing' : ( ! $binary_runnable ? 'executable_permission_denied' : ( ! $private_loader ? 'private_glibc_loader_missing' : ( ! $loader_runnable ? 'private_glibc_loader_not_executable' : ( ! $private_glibc ? 'private_glibc_missing' : ( ! $interpreter_set ? 'elf_interpreter_unbound' : 'ready_for_render_test' ) ) ) ) ) );
 		return array(
 			'local_only'         => true,
 			'reason'             => $reason,
@@ -185,6 +194,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			'portable_libraries' => $portable,
 			'private_glibc'      => $private_glibc,
 			'private_loader'     => $private_loader,
+			'interpreter_bound'  => $interpreter_set,
 			'loader_runnable'    => $loader_runnable,
 			'supports_png'       => true,
 			'supports_jpeg'      => false,
@@ -343,18 +353,9 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			'--screenshot=' . $png,
 			$url,
 		);
-		// Force the short-lived Chromium child to use the exact bundled GNU
-		// loader matching its private glibc. This does not affect the PHP
-		// interpreter's already loaded libc or disable Chromium's sandbox.
-		$loader = self::bundled_loader_path();
-		if ( self::bundled_binary_path() === $this->binary
-			&& '' !== $loader
-			&& ! is_link( $loader )
-			&& is_executable( $loader )
-			&& is_file( dirname( $loader ) . '/libc.so.6' )
-		) {
-			array_unshift( $argv, $loader, '--library-path', dirname( $loader ) );
-		}
+		// The ELF PT_INTERP was safely bound to our private loader at plugin
+		// installation/startup. Launch the REAL Chromium program so all
+		// child processes, ICU data and /proc/self/exe resolve correctly.
 		$descriptors = array(
 			0 => array( 'file', '/dev/null', 'r' ),
 			1 => array( 'file', $stdout, 'w' ),
