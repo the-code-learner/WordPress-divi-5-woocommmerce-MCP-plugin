@@ -1,5 +1,27 @@
 # Local WordPress browser rendering and release acceptance
 
+## 1.4.0-beta.93 — portable native-layout approximation and PHP hosting indicators
+
+### Independent PHP approximation (not browser pixels)
+
+The separate `divi-layout-approximation` read-only MCP Ability uses the actual WordPress `parse_blocks()` native Divi 5 attributes. It samples section background colors, selected text and button content, text colors and sizes, basic percentage row widths and **phone/desktop column arrangement** into a bounded server-side RGB PNG using only core PHP and zlib. It returns JSON-safe `image_base64`, `preview_kind: layout_approximation`, `visual_fidelity: approximate_only` and `is_browser_screenshot: false`. There are **zero remote requests, CSS executions, JavaScript calls, GD/Imagick dependencies or subprocesses**. Unsupported CSS, fonts, media and interactive visual states are never approximated as exact.
+
+In Tools → MCP Preview Studio the new distinct PHP layout mode is available alongside the old block-hierarchy wireframe and real Chromium screenshot. When Chromium fails, the page displays the **original browser failure plus a labelled PHP approximation**, never a real screenshot. Actual `divi-screenshot` remains unchanged, the PHP approximation never implements `ScreenshotEngineInterface`, and stable promotion continues to require real responsive browser PNGs.
+
+Performance and security boundaries: 1 MiB source post limit, authenticated `edit_post` and per-user permission ceilings, size 240–1600×320–1200, at most 12 sections, eight rows per section, four columns per row and seven direct children per column, 4 MiB compressed PNG and finite render height. White-listed RGB hex literals and numeric pixels/percentages only; no arbitrary CSS declarations or URL parsing.
+
+### Chromium SIGTRAP hypothesis investigation
+
+Beta92 Hostinger already proved private GNU loader starts, verifies ELF and lists all dependencies, and matched private glibc self-test passes; actual Chromium `--version` and fixed raster still fail `local_browser_sigtrap` before any browser pixels. Beta93 additionally records only fixed, sanitized PHP worker indicators in `hosting_constraints`: `php_seccomp_mode` (0/1/2 or null), `php_no_new_privs`, `kernel_userns_enabled`, process-functions availability and scratch writeability. These indicators describe **the PHP process and optional kernel toggle**, not the Chromium child, and do **not** establish SIGTRAP root cause. The production Chromium sandbox stays enabled; no external browser, root setup, network request, arbitrary command or private process logs are involved.
+
+### QA checklist
+
+- Run PHPUnit exact PNG CRC/base64 JSON, responsive column selection, safe attribute parsing and no-media-fetch tests.
+- Run the pinned WordPress/Divi/WooCommerce integration and CI on the same merged commit.
+- Install official beta93 release ZIP through `update-self(expected_version:1.4.0-beta.93)` only.
+- On actual Hostinger site, request `divi-layout-approximation` for post 231 at 390×800, 768×800 and 1440×800; verify `success=true`, PNG signature, explicit non-screenshot metadata and no transport error.
+- Repeat `divi-browser-diagnostics` and actual `divi-screenshot` on phone and desktop. If SIGTRAP persists, record sanitized indicators in issue #78 and leave stable visual acceptance blocked.
+
 ## 1.4.0-beta.92 — corrected PHP wireframe MCP image transport
 
 Real Hostinger beta.91 diagnostic results: local Chromium version startup and explicit private-loader Chromium startup both fail with `local_browser_sigtrap` and no stderr; loader version, ELF `--verify`, private shared-library dependency listing (`--list`) and matched private glibc self-test **all pass**. This narrows the failure to Chromium initialization after dependency resolution; it does not prove a specific kernel restriction or justify removing sandbox protection.
