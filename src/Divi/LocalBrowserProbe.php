@@ -97,6 +97,35 @@ final class LocalBrowserProbe {
 						'success'    => false,
 						'error_code' => 'probe_not_run',
 					);
+				// Loading dependency records stops BEFORE Chromium's own entry
+				// point. This separates missing/invalid shared libraries from
+				// crashes occurring during Chromium static initialization.
+				$loader_deps = $loader_elf['success']
+					? LocalBrowserEngine::run_probe_process(
+						array( $loader, '--library-path', $libdir, '--list', $binary ),
+						$dir,
+						$env,
+						6,
+						'loader-deps'
+					)
+					: array(
+						'success'    => false,
+						'error_code' => 'probe_not_run',
+					);
+				// Run matched bundled glibc via its bundled loader. This is
+				// a fixed, executable-free libc self-report, not page capture.
+				$libc_probe = $loader_version['success'] && is_file( $libdir . '/libc.so.6' )
+					? LocalBrowserEngine::run_probe_process(
+						array( $loader, '--library-path', $libdir, $libdir . '/libc.so.6' ),
+						$dir,
+						$env,
+						6,
+						'libc'
+					)
+					: array(
+						'success'    => false,
+						'error_code' => 'probe_not_run',
+					);
 				$direct_loader  = $loader_version['success']
 					? LocalBrowserEngine::run_probe_process(
 						array( $loader, '--library-path', $libdir, $binary, '--version' ),
@@ -110,14 +139,19 @@ final class LocalBrowserProbe {
 						'error_code' => 'probe_not_run',
 					);
 				$scope          = ! $loader_version['success'] ? 'private_loader_startup_failed'
-					: ( $direct_loader['success'] ? 'kernel_interpreter_launch_differs'
-						: ( ! $loader_elf['success'] ? 'elf_verification_failed' : 'chromium_startup_failed_with_private_loader' ) );
+					: ( ! $loader_elf['success'] ? 'elf_verification_failed'
+						: ( ! $loader_deps['success'] ? 'elf_dependency_resolution_failed'
+							: ( ! $libc_probe['success'] ? 'private_glibc_self_test_failed'
+								: ( $direct_loader['success'] ? 'kernel_interpreter_launch_differs'
+									: 'chromium_startup_after_loader_resolution' ) ) ) );
 				return array(
 					'success'              => false,
 					'local_only'           => true,
 					'version_probe'        => self::public_result( $version ),
 					'loader_version_probe' => self::public_result( $loader_version ),
 					'loader_elf_probe'     => self::public_result( $loader_elf ),
+					'loader_deps_probe'    => self::public_result( $loader_deps ),
+					'libc_probe'           => self::public_result( $libc_probe ),
 					'direct_loader_probe'  => self::public_result( $direct_loader ),
 					'raster_probe'         => array( 'status' => 'not_run' ),
 					'failure_scope'        => $scope,
