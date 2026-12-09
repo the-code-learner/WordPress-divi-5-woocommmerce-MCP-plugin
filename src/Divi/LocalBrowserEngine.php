@@ -77,6 +77,28 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 	}
 
 	/**
+	 * WordPress archive extraction can clear executable bits. Restore only the
+	 * fixed, trusted browser binary bundled inside this plugin; never chmod a
+	 * path supplied by a user, an MCP request, or a plugin filter.
+	 */
+	public static function prepare_bundled_binary(): bool {
+		$binary = self::bundled_binary_path();
+		if ( '' === $binary || ! is_file( $binary ) ) {
+			return false;
+		}
+		if ( is_executable( $binary ) ) {
+			return true;
+		}
+		if ( ! function_exists( 'chmod' ) || ! is_writable( $binary ) ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Only restores the executable bit of a fixed path inside this trusted distribution.
+		@chmod( $binary, 0755 );
+		clearstatcache( true, $binary );
+		return is_executable( $binary );
+	}
+
+	/**
 	 * Diagnostics are data-only; never reveal filesystem paths or page URLs.
 	 *
 	 * @return array<string, mixed>
