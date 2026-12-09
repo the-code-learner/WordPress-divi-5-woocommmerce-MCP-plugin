@@ -240,7 +240,9 @@ final class PhpWireframePreview {
 		$sections = array();
 		self::collect_sections( $blocks, 0, $sections );
 		$rows       = array_fill( 0, $height, str_repeat( "\xf1\xf2\xf5", $width ) );
-		$device     = $width <= 600 ? 'phone' : 'desktop';
+		// The site may customize Divi 5 breakpoints. These are only its
+		// documented default Phone/Tablet/Desktop width hints, not computed CSS.
+		$device     = $width <= 767 ? 'phone' : ( $width <= 980 ? 'tablet' : 'desktop' );
 		$margin     = $width < 550 ? 12 : 28;
 		$area_width = $width - 2 * $margin;
 		$limit      = $height - 43;
@@ -402,12 +404,14 @@ final class PhpWireframePreview {
 			'image_width'           => $width,
 			'image_height'          => $height,
 			'device_hint'           => $device,
+			'breakpoint_source'     => 'divi5_defaults_only',
+			'custom_breakpoints_resolved' => false,
 			'sections_shown'        => $shown,
 			'sections_found'        => count( $sections ),
 			'columns_processed'     => $columns,
 			'modules_processed'     => $modules,
 			'content_clipped'       => $clipped,
-			'warning'               => 'Native Divi sections, columns, limited text and colors are approximated only. No CSS layout engine, actual font metrics, images, JS, interactions or real screenshot pixels.',
+			'warning'               => 'Default Divi 5 width breakpoints only; custom site breakpoints are not inspected. Native sections, columns, limited text and colors are approximated without CSS, media, fonts, JavaScript or real screenshot pixels.',
 		);
 		return array_merge(
 			$meta,
@@ -453,7 +457,7 @@ final class PhpWireframePreview {
 	 *
 	 * @param array<string,mixed> $block  Parsed native block.
 	 * @param array<int,string>    $path   Nested allowlisted attribute names.
-	 * @param string               $device desktop|phone.
+	 * @param string               $device desktop|tablet|phone.
 	 * @return mixed
 	 */
 	private static function module_value( array $block, array $path, string $device ) {
@@ -467,10 +471,15 @@ final class PhpWireframePreview {
 		if ( ! is_array( $node ) ) {
 			return null;
 		}
-		if ( isset( $node[ $device ]['value'] ) ) {
-			return $node[ $device ]['value'];
+		// Divi's default responsive values inherit towards narrower devices.
+		// Never discard an explicit Tablet value when Phone is unspecified.
+		$levels = 'phone' === $device ? array( 'phone', 'tablet', 'desktop' ) : ( 'tablet' === $device ? array( 'tablet', 'desktop' ) : array( 'desktop' ) );
+		foreach ( $levels as $level ) {
+			if ( isset( $node[ $level ] ) && is_array( $node[ $level ] ) && array_key_exists( 'value', $node[ $level ] ) ) {
+				return $node[ $level ]['value'];
+			}
 		}
-		return $node['desktop']['value'] ?? null;
+		return null;
 	}
 
 	/**
