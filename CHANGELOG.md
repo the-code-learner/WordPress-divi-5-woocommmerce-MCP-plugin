@@ -18,6 +18,7 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 ### Added
 
+- WordPress Tools > MCP Preview Studio displays authenticated editable draft previews in a real browser iframe at desktop/tablet/mobile widths, without depending on an external screenshot service. Admin-only nonce-verified PNG capture and direct Divi editor link are available with a configured browser renderer.
 - Require every Divi 5 page-creation release acceptance to randomly select a verified Awwwards winner and attempt a native-module-only reproduction, recording visual comparisons and limitations; reject Code modules, custom HTML/CSS/JS and layout shortcodes.
 - Added a cryptographically auditable Awwwards reference selector and randomly styled Divi 5 integration test fixtures.
 - Built-in optional Cloudflare Browser Rendering screenshot engine using real Chromium pixels, configured via WordPress server constants; screenshot requests remain constrained to WordPress-generated same-site URLs and validated output.
