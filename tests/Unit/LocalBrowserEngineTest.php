@@ -162,6 +162,9 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			self::assertArrayHasKey( 'binary_bundled', $diagnostics );
 			self::assertArrayHasKey( 'binary_runnable', $diagnostics );
 			self::assertArrayHasKey( 'portable_libraries', $diagnostics );
+			self::assertArrayHasKey( 'private_glibc', $diagnostics );
+			self::assertArrayHasKey( 'private_loader', $diagnostics );
+			self::assertArrayHasKey( 'loader_runnable', $diagnostics );
 			self::assertArrayNotHasKey( 'browser_path', $diagnostics );
 			self::assertArrayNotHasKey( 'api_token', $diagnostics );
 			self::assertFalse( $diagnostics['supports_full_page'] );
