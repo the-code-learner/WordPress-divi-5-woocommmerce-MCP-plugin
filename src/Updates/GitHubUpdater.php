@@ -12,6 +12,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Updates;
 use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
 use YahnisElsts\PluginUpdateChecker\v5\PucFactory;
 use YahnisElsts\PluginUpdateChecker\v5p7\Vcs\Api;
+use YahnisElsts\PluginUpdateChecker\v5p7\Vcs\Reference;
 
 final class GitHubUpdater {
 	private const REPOSITORY_URL = 'https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/';
@@ -24,7 +25,9 @@ final class GitHubUpdater {
 
 	private const REQUIRE_RELEASE_ASSETS = 2;
 
-	private const RELEASES_TO_SCAN = 30;
+	private const RELEASES_TO_SCAN = 100;
+
+	private const RELEASES_API_ENDPOINT = 'https://api.github.com/repos/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases?per_page=100';
 
 	/**
 	 * Keep the checker alive for the full request.
@@ -144,6 +147,92 @@ final class GitHubUpdater {
 		return false;
 	}
 
+	/**
+	 * Sort eligible official GitHub releases by semantic version, not GitHub's
+	 * list order. In some responses beta.10 appears after beta.2, so simply
+	 * taking the first release can prevent all two-digit beta upgrades.
+	 *
+	 * @param array<int,mixed> $releases Release API entries.
+	 * @param string           $channel  Stable-only or latest-including-beta.
+	 * @return object|null
+	 */
+	public static function select_highest_eligible_release( array $releases, string $channel ): ?object {
+		$best         = null;
+		$best_version = '';
+		foreach ( $releases as $release ) {
+			if ( ! is_object( $release ) || ! isset( $release->tag_name ) || ! is_string( $release->tag_name ) ) {
+				continue;
+			}
+			$tag = $release->tag_name;
+			if ( 0 !== strpos( $tag, 'v' ) ) {
+				continue;
+			}
+			$version = substr( $tag, 1 );
+			if ( Settings::RELEASE_CHANNEL_LATEST !== $channel && false !== strpos( $version, '-beta.' ) ) {
+				continue;
+			}
+			if ( ! self::is_eligible_release( $version, $release ) ) {
+				continue;
+			}
+			if ( null === $best || version_compare( $version, $best_version, '>' ) ) {
+				$best         = $release;
+				$best_version = $version;
+			}
+		}
+		return $best;
+	}
+
+	/**
+	 * PUC-compatible release strategy that selects the greatest allowed SemVer
+	 * instead of the first GitHub list item. The only remote URL is the fixed
+	 * official GitHub API endpoint; return null on errors, without tag fallback.
+	 *
+	 * @return Reference|null
+	 */
+	public static function get_highest_version_release(): ?Reference {
+		if ( ! function_exists( 'wp_remote_get' ) ) {
+			return null;
+		}
+		$response = wp_remote_get(
+			self::RELEASES_API_ENDPOINT,
+			array(
+				'timeout' => 8,
+				'headers' => array( 'Accept' => 'application/vnd.github+json' ),
+			)
+		);
+		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
+			return null;
+		}
+		$releases = json_decode( (string) wp_remote_retrieve_body( $response ) );
+		if ( ! is_array( $releases ) ) {
+			return null;
+		}
+		$release = self::select_highest_eligible_release( $releases, Settings::get_release_channel() );
+		if ( null === $release ) {
+			return null;
+		}
+		$version = substr( (string) $release->tag_name, 1 );
+		foreach ( $release->assets as $asset ) {
+			if ( ! is_object( $asset ) || ! isset( $asset->name, $asset->browser_download_url )
+				|| self::DISTRIBUTION_SLUG . '.zip' !== $asset->name
+				|| ! is_string( $asset->browser_download_url )
+				|| ! self::is_release_asset_url( $asset->browser_download_url, $version )
+			) {
+				continue;
+			}
+			return new Reference(
+				array(
+					'name'        => $release->tag_name,
+					'version'     => $version,
+					'downloadUrl' => $asset->browser_download_url,
+					'updated'     => isset( $release->published_at ) ? (string) $release->published_at : (string) ( $release->created_at ?? '' ),
+					'apiResponse' => $release,
+				)
+			);
+		}
+		return null;
+	}
+
 	public static function is_supported_version( string $version ): bool {
 		return 1 === preg_match( '/^\d+\.\d+\.\d+(?:-beta\.[1-9]\d*)?$/D', $version );
 	}
@@ -186,7 +275,7 @@ final class GitHubUpdater {
 		}
 
 		return array(
-			self::LATEST_RELEASE_STRATEGY => $strategies[ self::LATEST_RELEASE_STRATEGY ],
+			self::LATEST_RELEASE_STRATEGY => array( self::class, 'get_highest_version_release' ),
 		);
 	}
 
