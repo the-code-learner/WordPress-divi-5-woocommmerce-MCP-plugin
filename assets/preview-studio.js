@@ -6,7 +6,7 @@
 	if (!toolbar || !image || typeof McpPreviewStudio === 'undefined') return;
 
 	let selectedWidth = 1440;
-	let lastMode = document.getElementById('mcp-preview-capture') ? 'browser' : 'layout';
+	let lastMode = 'browser';
 	let previewUrl = null;
 	let requestSequence = 0;
 	const buttons = toolbar.querySelectorAll('.mcp-preview-size');
@@ -99,17 +99,12 @@
 			await requestPng(mode, '', sequence);
 		} catch (error) {
 			const message = error && error.message ? error.message : McpPreviewStudio.failureLabel;
-			if (mode === 'browser') {
-				// Preserve the real Chromium failure in the visible status:
-				// an approximate diagram is NEVER labelled a screenshot.
-				try {
-					await requestPng('layout', message + '.', sequence);
-					lastMode = 'layout';
-				} catch (fallbackError) {
-					if (status) status.textContent = message + ' · PHP fallback: ' + fallbackError.message;
-				}
-			} else if (status) {
-				status.textContent = message;
+			if (status) {
+				// A failed browser capture must remain a failure. Never replace
+				// it with non-browser PNG pixels, even with a warning label.
+				status.textContent = mode === 'browser'
+					? message + ' · ' + McpPreviewStudio.unavailableHint
+					: message;
 			}
 		} finally {
 			if (sequence === requestSequence) setBusy(false);
@@ -134,6 +129,12 @@
 	if (layoutButton) layoutButton.addEventListener('click', function () { captureMode('layout'); });
 	// The visitor's browser ONLY displays server-generated PNG bytes: never
 	// an iframe, client-side Divi rendering or a user-screen capture.
-	captureMode(lastMode);
+	// A site that cannot run Chromium must not auto-load the approximate
+	// PHP layout as if it were the main preview.
+	if (browserButton) {
+		captureMode('browser');
+	} else if (status) {
+		status.textContent = McpPreviewStudio.unavailableHint;
+	}
 	window.addEventListener('pagehide', clearPreview);
 }());
