@@ -244,8 +244,8 @@ final class PackageUpdatePreflightAbilities {
 			$age,
 			array(
 				'currently_active' => get_stylesheet() === $stylesheet,
-				'is_parent_theme'   => get_template() === $stylesheet,
-				'route'             => 'future_wordpress_theme_upgrader',
+				'is_parent_theme'  => get_template() === $stylesheet,
+				'route'            => 'future_wordpress_theme_upgrader',
 			)
 		);
 	}
@@ -368,7 +368,7 @@ final class PackageUpdatePreflightAbilities {
 	 */
 	private static function plan_result(
 		string $kind,
-		string $resource,
+		string $resource_id,
 		string $installed,
 		string $target,
 		int $age,
@@ -376,23 +376,23 @@ final class PackageUpdatePreflightAbilities {
 	): array {
 		return array_merge(
 			array(
-				'success'                     => true,
-				'site_id'                     => SiteIdentity::id(),
-				'kind'                        => $kind,
-				'resource_id'                 => $resource,
-				'installed_version'           => $installed,
-				'target_version'              => $target,
-				'cached_update_age_seconds'   => $age,
-				'update_source'               => 'wordpress_cached_update_transient',
-				'candidate_matched'           => true,
-				'performed_network_request'   => false,
-				'downloaded_package'          => false,
-				'modified_wordpress'          => false,
-				'can_execute_from_this_ability'=> false,
-				'requires_backup'             => true,
-				'requires_separate_approval'  => true,
-				'requires_source_validation'  => true,
-				'requires_live_recheck'       => true,
+				'success'                       => true,
+				'site_id'                       => SiteIdentity::id(),
+				'kind'                          => $kind,
+				'resource_id' => $resource_id,
+				'installed_version'             => $installed,
+				'target_version'                => $target,
+				'cached_update_age_seconds'     => $age,
+				'update_source'                 => 'wordpress_cached_update_transient',
+				'candidate_matched'             => true,
+				'performed_network_request'     => false,
+				'downloaded_package'            => false,
+				'modified_wordpress'            => false,
+				'can_execute_from_this_ability' => false,
+				'requires_backup'               => true,
+				'requires_separate_approval'    => true,
+				'requires_source_validation'    => true,
+				'requires_live_recheck'         => true,
 			),
 			$context
 		);
@@ -403,7 +403,7 @@ final class PackageUpdatePreflightAbilities {
 	 */
 	private static function schema( string $resource_field ): array {
 		$properties = array(
-			'expected_site_id' => array(
+			'expected_site_id'           => array(
 				'type'    => 'string',
 				'pattern' => '^[a-f0-9]{64}$',
 			),
@@ -412,7 +412,7 @@ final class PackageUpdatePreflightAbilities {
 				'minLength' => 1,
 				'maxLength' => self::MAX_VERSION_BYTES,
 			),
-			'expected_target_version' => array(
+			'expected_target_version'    => array(
 				'type'      => 'string',
 				'minLength' => 1,
 				'maxLength' => self::MAX_VERSION_BYTES,
@@ -426,14 +426,14 @@ final class PackageUpdatePreflightAbilities {
 				'minLength' => 1,
 				'maxLength' => 255,
 			);
-			$required[] = 'plugin_file';
+			$required[]               = 'plugin_file';
 		} elseif ( 'stylesheet' === $resource_field ) {
 			$properties['stylesheet'] = array(
 				'type'      => 'string',
 				'minLength' => 1,
 				'maxLength' => 128,
 			);
-			$required[] = 'stylesheet';
+			$required[]              = 'stylesheet';
 		}
 
 		return array(
