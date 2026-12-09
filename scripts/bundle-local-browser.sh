@@ -35,6 +35,13 @@ curl --fail --location --retry 3 --connect-timeout 15 --max-time 180 \
   --output "$TMP_DIR/$ARCHIVE" "$URL"
 
 test -s "$TMP_DIR/$ARCHIVE"
+# Pinned hash from successful official GitHub CI verification, not only TLS.
+EXPECTED_SHA256="a471489f6d63a8bf235009d2a74f4465e9adff3c79eb8620602775a284b999af"
+printf '%s  %s\n' "$EXPECTED_SHA256" "$TMP_DIR/$ARCHIVE" | sha256sum --check --status || {
+  echo "Browser archive SHA256 mismatch; refusing to package an unverified executable." >&2
+  exit 1
+}
+
 BYTES="$(stat -c '%s' "$TMP_DIR/$ARCHIVE")"
 if (( BYTES < 10000000 || BYTES > 240000000 )); then
   echo "Chrome release archive size invalid: $BYTES" >&2
