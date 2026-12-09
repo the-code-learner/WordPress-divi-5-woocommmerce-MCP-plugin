@@ -112,7 +112,13 @@ def main():
             # The cache includes architecture info before the arrow.
             special = re.match(r"^\s*(lib\w[\w.+~-]*\.so(?:\.\d+)*)\s+\(.*\)\s+=>\s+(/\S+)$", line)
             if special and special.group(1) in OPTIONAL_NSS:
-                libraries.setdefault(special.group(1), verified_system_file(special.group(2)))
+                soname, soname_path = special.groups()
+                # ldconfig on CI also lists 32-bit multilib variants.
+                # Never attempt to package an i386 ELF in an x86_64 browser.
+                if "/x86_64-linux-gnu/" not in soname_path and not soname_path.startswith("/lib64/"):
+                    continue
+                if soname not in libraries:
+                    libraries[soname] = verified_system_file(soname_path)
 
     # The binary's ELF .interp normally points at the HOST loader even if
     # LD_LIBRARY_PATH supplies a private libc. Therefore ship and explicitly
