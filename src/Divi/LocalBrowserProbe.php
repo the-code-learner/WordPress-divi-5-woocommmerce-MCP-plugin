@@ -219,12 +219,13 @@ final class LocalBrowserProbe {
 	 */
 	public static function hosting_constraints(): array {
 		$result = array(
-			'php_process_functions'  => function_exists( 'proc_open' ) && function_exists( 'proc_get_status' ) && function_exists( 'proc_terminate' ),
-			'php_scratch_writable'   => is_writable( sys_get_temp_dir() ),
-			'php_seccomp_mode'       => null,
-			'php_no_new_privs'       => null,
-			'kernel_userns_enabled'  => null,
-			'interpretation'         => 'Observed PHP worker indicators only, not a Chromium child diagnosis or evidence of any specific SIGTRAP root cause.',
+			'php_process_functions' => function_exists( 'proc_open' ) && function_exists( 'proc_get_status' ) && function_exists( 'proc_terminate' ),
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Only checks the fixed PHP system scratch directory, never a user path.
+			'php_scratch_writable'  => is_writable( sys_get_temp_dir() ),
+			'php_seccomp_mode'      => null,
+			'php_no_new_privs'      => null,
+			'kernel_userns_enabled' => null,
+			'interpretation'        => 'Observed PHP worker indicators only, not a Chromium child diagnosis or evidence of any specific SIGTRAP root cause.',
 		);
 		if ( 'Linux' !== php_uname( 's' ) ) {
 			return $result;
@@ -232,9 +233,9 @@ final class LocalBrowserProbe {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded, fixed local Linux procfs path only; no request-controlled path or raw output.
 		$status = is_readable( '/proc/self/status' ) ? @file_get_contents( '/proc/self/status', false, null, 0, 8192 ) : false;
 		if ( is_string( $status ) ) {
-			$parsed                       = self::parse_proc_status( $status );
-			$result['php_seccomp_mode']   = $parsed['seccomp'];
-			$result['php_no_new_privs']   = $parsed['no_new_privs'];
+			$parsed                     = self::parse_proc_status( $status );
+			$result['php_seccomp_mode'] = $parsed['seccomp'];
+			$result['php_no_new_privs'] = $parsed['no_new_privs'];
 		}
 		// Linux optionally exposes this sysctl; no request data, writes, URL
 		// access or process launch. Treat missing/unreadable as unknown.
