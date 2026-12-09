@@ -97,7 +97,7 @@ A GitHub Actions ephemeral WordPress integration run is necessary but **not** eq
 
 For each candidate, store a dated QA report identifying: version, Git commit SHA/ZIP hash, site (hostname only), plugin/Divi/WooCommerce versions, test IDs, result per check, screenshot pixel dimensions and any blocking errors. No secrets, signed preview URLs, customer data or access tokens should appear in the report.
 
-**Publication rule:** if the required checks fail or their evidence cannot be verified, do not publish a stable/beta release. Fix and rerun validation. It is not acceptable to label a server-side \`divi-render\` response as a screenshot or a normal draft page as a verified Theme Builder template.
+**Two-phase publication rule:** Beta packages are published only after CI and independent ephemeral Divi/WooCommerce checks, with explicit **Hostinger QA pending** release notes. The connected Hostinger QA installation must then update that exact beta **using only its built-in MCP `update-self(expected_version)` ability**, not a manually uploaded ZIP. Run all live draft, screenshot, Theme Builder availability, WooCommerce and Awwwards checks immediately after installing; a missing/failed image keeps the beta **unverified**, prohibits stable promotion, and must be reported. Stable production releases continue to require full version-matched Hostinger acceptance before publishing. It is not acceptable to label a server-side \`divi-render\` response as a screenshot or a normal draft page as a verified Theme Builder template.
 
 ## Hostinger acceptance on 2026-12-09
 
