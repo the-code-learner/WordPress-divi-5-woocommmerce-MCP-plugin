@@ -14,6 +14,19 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.6] - 2026-12-09
+
+### Added
+
+- Official GitHub release ZIP now bundles a Linux x86_64 dependency closure for the pinned local Chrome for Testing headless-shell browser, including NSS, NSPR, GLib and other detected native shared libraries; WordPress renders on its OWN hosting server without an external screenshot service or library installation by the user.
+- Library packaging runs on a pinned Ubuntu 22.04 builder with GLIBC 2.35 baseline, records per-library SHA-256 checksums and available Debian/Ubuntu licensing notices, and deliberately avoids bundling glibc or the ELF loader. The WordPress plugin supplies LD_LIBRARY_PATH only to the browser child process, never globally.
+- Site diagnostics report whether portable runtime libraries are bundled. On failure, return only a validated missing library SONAME (such as libnss3.so), not private filesystem paths, raw stderr, signed draft URLs, or user content.
+
+### Tests
+
+- GitHub CI verifies bundled NSS/GLib dependencies, SHA-256 manifest, no copied glibc, launches Chromium with the isolated runtime, and checks real PNG pixels. PHPUnit covers safe missing-SONAME extraction and private URL redaction.
+- After self-updating the connected Hostinger QA site through update-self, separately test real screenshots desktop/mobile for the native-only Awwwards draft. If the kernel prohibits Chromium sandbox/user namespaces or the host GLIBC remains incompatible, explicitly report the restriction; never add --no-sandbox to WordPress runtime.
+
 ## [1.4.0-beta.5] - 2026-12-09
 
 ### Fixed

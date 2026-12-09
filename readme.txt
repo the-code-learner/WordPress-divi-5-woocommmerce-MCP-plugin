@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.5
+Stable tag: 1.4.0-beta.6
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -127,6 +127,11 @@ No. Version 1.2.0 materially expands conservative draft-first runtime authoring 
 The MCP `divi-screenshot` ability returns real viewport PNG image content using the on-host Chromium binary bundled with beta.3, provided the hosting server permits its execution. This section is not a WordPress.org marketing screenshot gallery.
 
 == Changelog ==
+
+= 1.4.0-beta.6 =
+* Bundle Chrome for Testing headless-shell with its Linux NSS, GLib, NSPR and other non-glibc dependencies directly inside the verified official GitHub plugin ZIP; these run ON the WordPress server without Cloudflare Browser Rendering or another screenshot service.
+* Build against Ubuntu 22.04 for a conservative GLIBC compatibility baseline, include SHA-256 library manifest and license notices, and set LD_LIBRARY_PATH only on the short-lived local Chromium child process.
+* Return only sanitized missing library SONAME diagnostics without disclosing signed preview URLs or private host paths. Do not bypass the Chromium sandbox; verify real native Divi 5 PNG screenshots on Hostinger after installation using the built-in self-updater.
 
 = 1.4.0-beta.5 =
 * Classify on-host Chromium failures by sandbox restriction, missing shared library, incompatible GLIBC, binary format, execution denial, crash handler or process limits; return bounded machine-readable errors for Hostinger diagnosis.

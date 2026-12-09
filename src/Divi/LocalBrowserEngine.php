@@ -80,6 +80,41 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 	}
 
 	/**
+	 * Absolute on-host directory containing the build-time-packaged libraries.
+	 * The path is derived exclusively from the trusted bundled executable.
+	 */
+	public static function bundled_library_path(): string {
+		$binary = self::bundled_binary_path();
+		return '' !== $binary ? dirname( $binary ) . '/runtime-libs' : '';
+	}
+
+	/**
+	 * Supply the ELF loader with trusted bundled system libraries for Chromium
+	 * only. Do not change the PHP/WordPress process environment using putenv().
+	 * Without the directory, return the native host environment (beta5
+	 * compatibility) so the engine still classifies startup failures.
+	 *
+	 * @return array<string,string>|null
+	 */
+	private function runtime_environment( string $scratch_dir ): ?array {
+		$library_dir = dirname( $this->binary ) . '/runtime-libs';
+		if ( self::bundled_binary_path() !== $this->binary
+			|| ! is_dir( $library_dir )
+			|| is_link( $library_dir )
+			|| ! is_file( $library_dir . '/manifest.json' )
+		) {
+			return null;
+		}
+		return array(
+			'LD_LIBRARY_PATH' => $library_dir,
+			'PATH'            => '/usr/bin:/bin',
+			'HOME'            => $scratch_dir,
+			'TMPDIR'          => $scratch_dir,
+			'LANG'            => 'C',
+		);
+	}
+
+	/**
 	 * WordPress archive extraction can clear executable bits. Restore only the
 	 * fixed, trusted browser binary bundled inside this plugin; never chmod a
 	 * path supplied by a user, an MCP request, or a plugin filter.
@@ -115,6 +150,8 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 		$process_allowed = function_exists( 'proc_open' ) && function_exists( 'proc_get_status' ) && function_exists( 'proc_terminate' );
 		$binary_bundled  = '' !== $binary && is_file( $binary ) && ! is_link( $binary );
 		$binary_runnable = $binary_bundled && is_executable( $binary );
+		$libdir          = self::bundled_library_path();
+		$portable        = '' !== $libdir && ! is_link( $libdir ) && is_file( $libdir . '/manifest.json' ) && is_file( $libdir . '/libnss3.so' );
 		$reason          = ! $process_allowed ? 'php_process_disabled' : ( ! $binary_bundled ? 'bundled_binary_missing' : ( ! $binary_runnable ? 'executable_permission_denied' : 'ready_for_render_test' ) );
 		return array(
 			'local_only'         => true,
@@ -124,6 +161,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			'process_allowed'    => $process_allowed,
 			'binary_bundled'     => $binary_bundled,
 			'binary_runnable'    => $binary_runnable,
+			'portable_libraries' => $portable,
 			'supports_png'       => true,
 			'supports_jpeg'      => false,
 			'supports_full_page' => false,
@@ -159,7 +197,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 		) {
 			return array(
 				'code'    => 'local_shared_library_missing',
-				'message' => 'The on-host Chromium executable requires a Linux shared library that this hosting plan does not supply.',
+				'message' => self::missing_library_message( $stderr ),
 			);
 		}
 		if ( false !== strpos( $error, 'glibc_' ) && false !== strpos( $error, 'not found' ) ) {
@@ -198,6 +236,24 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 				? sprintf( 'The on-host browser exited without a PNG (exit status %d). No external renderer was contacted.', $exit_code )
 				: 'The on-host browser exited without a PNG. Its private diagnostic output did not match a known failure category.',
 		);
+	}
+
+	/**
+	 * Expose a safe SONAME from the ELF loader (e.g. libnss3.so), never a
+	 * filesystem path or the raw stderr, which can include a signed preview.
+	 */
+	public static function missing_library_message( string $stderr ): string {
+		$default = 'The local Chromium browser could not load a required Linux shared library; bundled dependency compatibility needs inspection.';
+		if ( 1 !== preg_match(
+			'/error while loading shared libraries:\s*(lib[A-Za-z0-9._+~-]{1,60}\.so(?:\.[0-9]{1,3}){0,3}):/i',
+			substr( $stderr, 0, 8192 ),
+			$matches
+		) ) {
+			return $default;
+		}
+		// Defense in depth: a legitimate ELF SONAME never contains an URL,
+		// query string, directory separator, whitespace or control characters.
+		return sprintf( 'The on-host browser needs %s; the bundled runtime or host does not provide it.', $matches[1] );
 	}
 
 	/**
@@ -272,7 +328,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 		$process = false;
 		try {
 			// PHP 7.4+ array argv: never invoke the shell or interpolate a URL.
-			$process = @proc_open( $argv, $descriptors, $pipes, $dir, null, array( 'bypass_shell' => true ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- Required only to run bundled on-host Chromium with safe argv.
+			$process = @proc_open( $argv, $descriptors, $pipes, $dir, $this->runtime_environment( $dir ), array( 'bypass_shell' => true ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- Required only to run bundled on-host Chromium with safe argv.
 			if ( ! is_resource( $process ) ) {
 				return self::failure( 'local_process_blocked', 'This hosting account does not allow the bundled browser to start.' );
 			}
