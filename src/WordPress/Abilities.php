@@ -174,9 +174,9 @@ final class Abilities {
 	}
 
 	/**
-	 * Return current integration status.
+	 * Return current integration status, including safe on-host browser diagnostics.
 	 *
-	 * @return array<string, bool|string>
+	 * @return array<string, mixed>
 	 */
 	public static function get_status(): array {
 		if ( ! self::can_get_status() ) {
