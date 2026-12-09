@@ -346,6 +346,7 @@ final class Settings {
 			$links[] = '<a href="' . esc_url( admin_url( 'options-general.php?page=' . self::PAGE_SLUG ) ) . '">' . esc_html__( 'Settings', 'mcp-bridge-for-divi-woocommerce' ) . '</a>';
 		}
 		if ( current_user_can( 'read' ) ) {
+			$links[] = '<a href="' . esc_url( PreviewStudio::url() ) . '">' . esc_html__( 'Preview Studio', 'mcp-bridge-for-divi-woocommerce' ) . '</a>';
 			$links[] = '<a href="' . esc_url( AccessSettings::url() ) . '">' . esc_html__( 'My MCP permissions', 'mcp-bridge-for-divi-woocommerce' ) . '</a>';
 		}
 		return $links;
