@@ -21,7 +21,7 @@ final class LocalBrowserProbeTest extends TestCase {
 	}
 
 	public function test_privacy_safe_stage_response_never_discloses_stderr_or_paths(): void {
-		$formatter = new \\ReflectionMethod( LocalBrowserProbe::class, 'public_result' );
+		$formatter = new \ReflectionMethod( LocalBrowserProbe::class, 'public_result' );
 		$formatter->setAccessible( true );
 		$failure = $formatter->invoke(
 			null,
