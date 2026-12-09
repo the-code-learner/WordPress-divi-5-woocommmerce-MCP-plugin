@@ -4,6 +4,7 @@
  *
  * No product publication, financial data, SKU, stock, price, shipping,
  * order/customer operation, arbitrary metadata or variation write surface.
+ * New drafts set WooCommerce's hidden catalog visibility term.
  *
  * @package Divi5WooCommerceMCP
  */
@@ -183,7 +184,7 @@ final class DraftProductAbilities {
 					'type'    => 'simple',
 					'status'  => 'draft',
 					'limit'   => $limit + 1,
-					'page'    => $page,
+					'offset'  => ( $page - 1 ) * $limit,
 					'orderby' => 'ID',
 					'order'   => 'ASC',
 					'return'  => 'objects',
@@ -425,7 +426,7 @@ final class DraftProductAbilities {
 			'name'              => (string) $product->get_name(),
 			'description'       => (string) $product->get_description(),
 			'short_description' => (string) $product->get_short_description(),
-			'catalog_visibility'=> (string) $product->get_catalog_visibility(),
+			'catalog_visibility' => (string) $product->get_catalog_visibility(),
 			'etag'              => self::etag( $product ),
 		);
 	}
@@ -512,7 +513,7 @@ final class DraftProductAbilities {
 
 		$required = array( 'name', 'description', 'short_description' );
 		if ( $is_update ) {
-			$props['product_id'] = array(
+			$props['product_id']   = array(
 				'type'    => 'integer',
 				'minimum' => 1,
 			);
