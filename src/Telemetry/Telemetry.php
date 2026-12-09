@@ -56,6 +56,7 @@ final class Telemetry {
 	public static function ensure_heartbeat_scheduled(): void {
 		if ( ! Settings::is_usage_telemetry_enabled() ) {
 			wp_clear_scheduled_hook( self::HEARTBEAT_HOOK );
+			EventQueue::clear();
 			return;
 		}
 
@@ -79,6 +80,7 @@ final class Telemetry {
 		if ( $accepted ) {
 			update_option( self::OPTION_LAST_HEARTBEAT_ACK, gmdate( 'c' ), false );
 			delete_option( self::OPTION_HEARTBEAT_RETRIES );
+			delete_option( self::OPTION_LAST_HEARTBEAT_ACK );
 			$random_jitter = wp_rand( 0, self::WEEKLY_JITTER * 2 ) - self::WEEKLY_JITTER;
 			$delay         = self::next_delay_seconds( $random_jitter );
 		} else {
@@ -133,8 +135,10 @@ final class Telemetry {
 			return;
 		}
 
-		self::$client->send_error( Payload::fatal_error( $error ) );
-		EventQueue::enqueue( 'plugin_crash', array( 'failure_category' => 'php_fatal' ) );
+		if ( Settings::is_error_reporting_enabled() ) {
+			self::$client->send_error( Payload::fatal_error( $error ) );
+			EventQueue::enqueue( 'plugin_crash', array( 'failure_category' => 'php_fatal' ) );
+		}
 	}
 
 	/**
@@ -292,11 +296,7 @@ final class Telemetry {
 		}
 		check_admin_referer( 'mcp_bridge_test_telemetry' );
 
-		$accepted = false;
-		if ( Settings::is_usage_telemetry_enabled() &&
-			EventQueue::enqueue( 'telemetry_test' ) ) {
-			$accepted = EventQueue::deliver() > 0;
-		}
+		$accepted = EventQueue::send_manual_test();
 
 		wp_safe_redirect(
 			add_query_arg(
@@ -328,8 +328,8 @@ final class Telemetry {
 	}
 
 	/**
-	 * Disabled plugins cannot rely on WP-Cron. Attempt a single bounded,
-	 * acknowledged send on manual deactivation; never block site shutdown.
+	 * Disabled plugins cannot run WP-Cron. Attempt one explicitly bounded
+	 * send (up to 4 seconds) when deactivated; best effort, no raw context.
 	 */
 	public static function plugin_deactivated(): void {
 		if ( Settings::is_usage_telemetry_enabled() ) {
@@ -339,7 +339,7 @@ final class Telemetry {
 					Payload::heartbeat(),
 					$meta,
 					array(
-						'event_id' => bin2hex( random_bytes( 16 ) ),
+						'event_id' => InstallIdentity::generate(),
 						'count'    => 1,
 					)
 				);
