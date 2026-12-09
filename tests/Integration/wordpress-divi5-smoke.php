@@ -1,6 +1,10 @@
 <?php
 /**
  * WP-CLI integration smoke test for disposable GitHub Actions WordPress only.
+ * Product policy: delegate native WordPress user permissions, optionally reduced
+ * per user in MCP; no per-client OAuth privilege profiles or mandatory second
+ * administrator approval for every mutation. Test the real abilities, not a
+ * supplemental client authorization or one-time confirmation layer.
  * Never run on an existing, shared, or published site.
  */
 // WP-CLI eval-file executes this script inside eval(); strict_types cannot be declared here.
