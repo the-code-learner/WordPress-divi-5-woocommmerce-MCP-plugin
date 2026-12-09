@@ -32,7 +32,7 @@ final class GitHubUpdaterTest extends TestCase {
 			)
 		);
 
-		self::assertSame( array( 'latest_release' => $release ), $filtered );
+		self::assertSame( array( 'latest_release' => array( GitHubUpdater::class, 'get_highest_version_release' ) ), $filtered );
 	}
 
 	public function test_update_detection_has_no_fallback_without_release_strategy(): void {
@@ -75,6 +75,38 @@ final class GitHubUpdaterTest extends TestCase {
 		$release->tag_name = 'v1.3.0';
 		$release->assets = array( (object) array( 'name' => 'mcp-bridge-for-divi-woocommerce.zip', 'browser_download_url' => 'https://evil.example/plugin.zip' ) );
 		self::assertFalse( GitHubUpdater::is_eligible_release( '1.3.0', $release ) );
+	}
+
+	public function test_release_selection_uses_semantic_versions_not_lexical_tag_order(): void {
+		$base = 'https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/download/';
+		$make = static function ( string $version ) use ( $base ): object {
+			return (object) array(
+				'tag_name'   => 'v' . $version,
+				'prerelease' => false !== strpos( $version, '-beta.' ),
+				'draft'      => false,
+				'assets'     => array(
+					(object) array(
+						'name'                 => 'mcp-bridge-for-divi-woocommerce.zip',
+						'browser_download_url' => $base . 'v' . $version . '/mcp-bridge-for-divi-woocommerce.zip',
+					),
+				),
+			);
+		};
+		$beta9  = $make( '1.4.0-beta.9' );
+		$beta2  = $make( '1.4.0-beta.2' );
+		$beta10 = $make( '1.4.0-beta.10' );
+		$stable = $make( '1.3.0' );
+		$releases = array( $beta9, $beta2, $beta10, $stable );
+		self::assertSame( $beta10, GitHubUpdater::select_highest_eligible_release( $releases, 'latest' ) );
+		self::assertSame( $stable, GitHubUpdater::select_highest_eligible_release( $releases, 'stable' ) );
+
+		$beta90 = $make( '1.4.0-beta.90' );
+		$bad    = $make( '1.4.0-beta.999' );
+		$bad->assets[0]->browser_download_url = 'https://evil.example/unsafe.zip';
+		$releases = array( $beta9, $bad, $beta90, $beta2, $beta10, $stable );
+		self::assertSame( $beta90, GitHubUpdater::select_highest_eligible_release( $releases, 'latest' ) );
+		self::assertSame( $stable, GitHubUpdater::select_highest_eligible_release( $releases, 'stable' ) );
+		self::assertNull( GitHubUpdater::select_highest_eligible_release( array( $bad ), 'latest' ) );
 	}
 
 	public function test_versions_are_strict_stable_or_numbered_beta(): void {
