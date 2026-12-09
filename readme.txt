@@ -18,6 +18,8 @@ On the development branch, `site-describe` returns a persistent site fingerprint
 
 On the development branch after v1.3.0, delegated access permissions are re-evaluated for the authenticated WordPress user on each MCP Ability call and on direct callbacks. The read-only `get-access-profile` Ability reports that current user's WordPress capabilities without granting privileges. Per-client fine-grained OAuth scopes and approval workflows are future work (see `docs/delegated-wordpress-authorization.md`).
 
+M5 development: WooCommerce simple-product draft-only Abilities for list/read/create/update of names and descriptions, with exact site identity, live WooCommerce user/edit_post permissions and last-read ETag preflight. New drafts are hidden and unpriced; this API cannot publish, change prices/stock/SKU, or modify orders/customers. Requires beta testing before a future stable release; no live deployment. See docs/m5-woo-simple-drafts.md.
+
 Version 1.3.0 introduces admin-selectable GitHub release channels: stable-only (default) or latest release including beta builds. Both the WordPress updater and MCP update Abilities honor the selected channel, reject unrelated release assets, and require an exact expected version for upgrades. The get-status MCP Ability now reports the connected WordPress site URL, hostname, WordPress installation URL and MCP OAuth endpoint. WooCommerce product catalog read Abilities (list/get) are permission-gated with manage_woocommerce; real Divi 5 and WooCommerce CI runs verify native layouts and product reads before and after the disposable WordPress 7.2 upgrade.
 
 Version 1.2.0 adds a read-only `divi-screenshot` ability for real frontend pixels at arbitrary viewport widths. The plugin does not reconstruct screenshots from server-side HTML, DOM parsing, GD, Imagick, or PDF layout and does not bundle Playwright, Puppeteer, Node.js, Chromium, JavaScript browser automation, or a screenshot SaaS. A successful capture requires a hosting-specific renderer implementing `ScreenshotEngineInterface`; otherwise the ability returns `render_engine_unavailable`.
@@ -42,6 +44,8 @@ Divi 5 and WooCommerce remain separate products and are detected at runtime; the
 
 The plugin exposes bridge abilities through the WordPress MCP Adapter gateway, including:
 
+* `divi5-woocommerce-mcp/woo-list-draft-products` / `woo-read-draft-product` - inspect authorized simple draft products.
+* `divi5-woocommerce-mcp/woo-create-draft-product` / `woo-update-draft-product` - create/update only unpublished hidden simple products' text.
 * `divi5-woocommerce-mcp/site-describe` - discover the current WordPress site fingerprint and configured hosts without claiming unverified domain aliases.
 * `divi5-woocommerce-mcp/get-status` - connected site URL/host and MCP endpoint, plugin version, Divi, native authoring, and WooCommerce status.
 * `divi5-woocommerce-mcp/get-access-profile` - read-only inventory of the currently authorized WordPress user's actual capabilities, refreshed on each call.
