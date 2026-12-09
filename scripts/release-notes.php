@@ -25,4 +25,8 @@ if ( strlen( $notes ) < 80 || preg_match( '/\b(?:TBD|TODO|PLACEHOLDER)\b/i', $no
 	exit( 1 );
 }
 
-echo "## " . Version::NUMBER . "\n\n" . $notes . "\n";
+echo "## " . Version::NUMBER . "\n\n";
+if ( 'beta' === Version::release_type() ) {
+	echo "> **Beta / Hostinger visual QA pending.** Install this official beta only through the plugin's built-in updater and verify real previews and WooCommerce drafts on Hostinger. Do not treat this beta as stable or fully accepted until the version-matched QA report passes.\n\n";
+}
+echo $notes . "\n";
