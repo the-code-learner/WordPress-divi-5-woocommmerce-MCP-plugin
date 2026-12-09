@@ -16,6 +16,18 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.92] - 2026-12-09
+
+### Fixed
+
+- Make `divi-wireframe-preview` JSON-safe under the official WordPress MCP Adapter's generic `mcp-adapter/execute-ability` tool. Base64-encode PNG bytes into `image_base64`, set `encoding: base64` and preserve MIME/size plus `visual_fidelity: schematic_only` metadata. The previous nested raw PNG could not be represented in UTF-8 JSON.
+- Keep the WordPress Preview Studio AJAX response as a validated direct binary PNG for image display and download. Do not silently substitute the PHP diagram for a browser screenshot.
+- Preserve full user/post permissions and use the exact same bounded renderer; no new native binaries, browser restrictions, external services or sandbox changes.
+
+### Tests
+
+- Add lossless PNG/Base64 round-trip and strict JSON encode/decode regression tests for the generic MCP wrapper. The real Hostinger browser still reports `local_browser_sigtrap` after the ELF loader/library/glibc probes pass.
+
 ## [1.4.0-beta.91] - 2026-12-09
 
 ### Added

@@ -6,6 +6,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 
 | Published (UTC) | Plugin release | Type | Main change |
 | --- | --- | --- | --- |
+| 2026-12-09 22:03:14 | [`v1.4.0-beta.91`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.91) | Beta | On-host Chromium ELF/libc diagnostics plus a separately labelled pure-PHP structural preview (initial MCP image transport required follow-up). |
 | 2026-12-09 21:08:55 | [`v1.4.0-beta.90`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.90) | Beta | Semantic GitHub release selection; legacy self-update bridge for two-digit beta versions. |
 | 2026-12-09 20:55:04 | [`v1.4.0-beta.10`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.10) | Beta | Private GNU loader, ELF verification and direct-loader startup diagnostics. |
 | 2026-12-09 20:41:47 | [`v1.4.0-beta.9`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.9) | Beta | Administrator-only on-host Chromium version and inert PNG preflight. |
@@ -37,7 +38,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 | 2026-08-30 01:40:27 | [`v0.1.4`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.4) | Stable | Add OAuth MCP endpoint with PKCE S256 and token rotation. |
 | 2026-08-29 23:40:46 | [`v0.1.3`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.3) | Stable | Initial published plugin release; MCP-scoped updater and early platform bootstrap. |
 
-**Total: 30 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
+**Total: 31 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
 
 ## Chronology versus version numbers
 
