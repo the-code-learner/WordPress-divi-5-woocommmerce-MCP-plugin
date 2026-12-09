@@ -79,12 +79,49 @@ final class LocalBrowserProbe {
 		try {
 			$version = LocalBrowserEngine::run_probe_process( array( $binary, '--version' ), $dir, $env, 8, 'version' );
 			if ( ! $version['success'] ) {
+				// The production binary already failed before entering the page
+				// renderer. Distinguish execution of the packaged GNU loader
+				// itself, basic ELF verification, and direct loader invocation.
+				// This branch never disables a Chromium sandbox or contacts a URL.
+				$loader         = LocalBrowserEngine::bundled_loader_path();
+				$loader_version = LocalBrowserEngine::run_probe_process(
+					array( $loader, '--version' ),
+					$dir,
+					$env,
+					5,
+					'loader-version'
+				);
+				$loader_elf     = $loader_version['success']
+					? LocalBrowserEngine::run_probe_process( array( $loader, '--verify', $binary ), $dir, $env, 5, 'loader-elf' )
+					: array(
+						'success'    => false,
+						'error_code' => 'probe_not_run',
+					);
+				$direct_loader  = $loader_version['success']
+					? LocalBrowserEngine::run_probe_process(
+						array( $loader, '--library-path', $libdir, $binary, '--version' ),
+						$dir,
+						$env,
+						8,
+						'direct-loader'
+					)
+					: array(
+						'success'    => false,
+						'error_code' => 'probe_not_run',
+					);
+				$scope          = ! $loader_version['success'] ? 'private_loader_startup_failed'
+					: ( $direct_loader['success'] ? 'kernel_interpreter_launch_differs'
+						: ( ! $loader_elf['success'] ? 'elf_verification_failed' : 'chromium_startup_failed_with_private_loader' ) );
 				return array(
-					'success'       => false,
-					'local_only'    => true,
-					'version_probe' => self::public_result( $version ),
-					'raster_probe'  => array( 'status' => 'not_run' ),
-					'error_code'    => $version['error_code'],
+					'success'              => false,
+					'local_only'           => true,
+					'version_probe'        => self::public_result( $version ),
+					'loader_version_probe' => self::public_result( $loader_version ),
+					'loader_elf_probe'     => self::public_result( $loader_elf ),
+					'direct_loader_probe'  => self::public_result( $direct_loader ),
+					'raster_probe'         => array( 'status' => 'not_run' ),
+					'failure_scope'        => $scope,
+					'error_code'           => $version['error_code'],
 				);
 			}
 
@@ -144,8 +181,9 @@ final class LocalBrowserProbe {
 	 */
 	private static function public_result( array $result ): array {
 		return array(
-			'status'     => $result['success'] ? 'passed' : 'failed',
-			'error_code' => $result['error_code'],
+			'status'         => $result['success'] ? 'passed' : ( 'probe_not_run' === ( $result['error_code'] ?? null ) ? 'not_run' : 'failed' ),
+			'error_code'     => $result['error_code'],
+			'stderr_present' => isset( $result['stderr_present'] ) ? (bool) $result['stderr_present'] : null,
 		);
 	}
 

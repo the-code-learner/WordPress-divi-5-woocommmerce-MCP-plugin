@@ -14,6 +14,17 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.10] - 2026-12-09
+
+### Added
+
+- When the installed Chromium binary fails even for `--version`, run fixed on-host private GNU loader preflight probes for loader startup, ELF `--verify`, and direct loader-to-Chromium invocation; all use the same verified bundled binaries without a runtime download, external browser or sandbox bypass.
+- Return only independently classified stage statuses, a boolean for presence of private stderr, and a conservative failure-scope enum. No raw logs, signed draft URLs, local paths, command arguments, or user content are exposed; the original stable error code is preserved.
+
+### Tests
+
+- Add explicit unit coverage for redaction of probe stderr and skipped stages. Hostinger real image acceptance remains blocked until both the inert raster and actual Divi draft screenshots return validated pixels.
+
 ## [1.4.0-beta.9] - 2026-12-09
 
 ### Added
