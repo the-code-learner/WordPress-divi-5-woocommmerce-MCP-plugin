@@ -128,6 +128,11 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 
 == Changelog ==
 
+= 1.4.0-beta.9 =
+* Add administrator-only on-host Chromium preflight: first verify the bundled executable with --version, then render a real 390x360 PNG from an inert fixed document using the production sandbox unchanged.
+* Return distinct safe startup/raster result codes without exposing WordPress page URLs, command-line arguments, browser logs, private installation paths, or any captured test pixels; require manage_options and the user's MCP permission ceiling.
+* Preserve the plugin's existing GitHub release updater and treat real Hostinger draft page screenshots as unverified until separately validated on the installed beta.
+
 = 1.4.0-beta.8 =
 * Report precise privacy-safe local Chromium process termination signals (including SIGTRAP, SIGSYS, SIGILL, SIGSEGV, SIGKILL), with no raw logs, preview URLs, credentials or filesystem paths exposed to MCP clients.
 * Recognize specific on-host ICU data, Linux seccomp, namespace sandbox, thread quotas and browser assertion failures; unknown exits indicate only the bounded status number and whether private stderr was present.
