@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 38-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 39-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -18,11 +18,11 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 ## [1.4.0-beta.99] - 2026-12-10
 
-### Added (unpublished diagnostic candidate)
+### Added (published 2026-12-10 12:32:37 UTC; tested on Hostinger)
 
 - Narrow Hostinger pre-entrypoint Chromium SIGTRAP analysis by extracting the last GNU shared-library initializer from a private 32KiB LD_DEBUG trace, allowing only manifest-listed SONAMEs in public administrator diagnostics. Independently flag whether the library came from the packaged runtime or the host and verify the included library SHA-256 against its trusted manifest.
 - Mark truncated traces and the last observed loader event explicitly; **a last-initialized library is a clue, not definitive proof it caused the crash**. No raw stderr, paths, URLs, credentials or sensitive contents are exposed.
-- Preserve the Chromium sandbox and production rendering behavior, and leave the working Go and Dompdf/GD offline CSS subset fallback engines unchanged.
+- On Hostinger, this diagnostic reports `libgpg-error.so.0` as the last bundled library initialized before SIGTRAP with SHA-256 verified against the package manifest. This is not a confirmed root cause. Chromium's sandbox and production rendering behavior are unchanged; the working Go and Dompdf/GD offline CSS subset fallback engines remain unchanged.
 
 ## [1.4.0-beta.98] - 2026-12-10
 
