@@ -16,6 +16,14 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.105] - 2026-12-10
+
+### Added (candidate; actual Hostinger result not yet verified)
+
+- Fix the GNU `LD_AUDIT` blind spot in the beta104 SIGTRAP diagnostics: the primary PIE executable's `link_map::l_name` can be empty under an explicitly invoked private glibc loader. Record that specific ELF PT_LOAD image with a fixed, non-user-controlled `main-program` marker, so its program-counter range is no longer silently discarded.
+- Compare the audit module's loader-observed `main-program` mapping with a second, independent, bounded Linux `/proc/self/maps` identification of the fixed `chrome-headless-shell` basename. Only agreement emits a post-trap ELF VMA and file-relative offset, labelled **runtime candidate, not cryptographic proof**. A basename match alone never exposes an instruction address.
+- Maintain bounded 24-event ring, fixed subprocess, hash-pinned audit module, strict privacy and independent Go/Dompdf fallback. Add native INT3 tests of a main PIE image after preinit, and PHP unit tests of both matching and mismatched map inputs. No sandbox bypass, network, debug attach or runtime compilation.
+
 ## [1.4.0-beta.104] - 2026-12-10
 
 ### Added (published 2026-12-10 15:52:49 UTC; Hostinger diagnostics executed)

@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.104
+Stable tag: 1.4.0-beta.105
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -121,6 +121,11 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 == Changelog ==
 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
+
+= 1.4.0-beta.105 =
+* Candidate: fix a GNU LD_AUDIT main-executable blind spot: the fixed bundled Chromium PIE can appear with an empty link_map name when invoked through its private loader, so register its PT_LOAD mappings under the non-user-supplied main-program role instead of dropping them.
+* Correlate that loader-observed main-program role with the exact chrome-headless-shell basename found in the process's own /proc/self/maps before reporting an ELF virtual address or file offset. Neither individual signal alone is enough.
+* New explicit before-main and after-main synthetic SIGTRAP smoke tests, privacy-gated PHP unit tests; do not change production screenshot launch, kernel restrictions, browser sandbox or independent Go/PHP renderers.
 
 = 1.4.0-beta.104 =
 * Published: 2026-12-10 15:52:49 UTC. Installed and tested on Hostinger; Chromium still SIGTRAP, but the bounded loader chronology shows libmd.so.0 registration and activity consistent before SIGTRAP, without reaching program preinit. Signal-time maps identify a file mapping whose module is not yet verified. Neither libmd nor libgpg-error is proven responsible. Previously candidate: capture an ordered, strictly bounded last-24-event ring of GNU loader audit callback milestones (object opens, loader add/consistent, preinit) immediately before Chromium SIGTRAP, without storing persistent raw logs or running a debugger.
