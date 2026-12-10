@@ -82,6 +82,9 @@ jobs:
       - name: Bounded virtual address mmap reservation diagnostics smoke
         run: bash tests/RendererBench/chromium-address-space-probe-smoke.sh
 
+      - name: Offline Chromium low-virtual-address matrix test
+        run: bash tests/RendererBench/chromium-low-va-smoke.sh
+
       - name: Diagnostic-only mmap/mmap64 interposer redaction smoke
         run: bash tests/RendererBench/chromium-mmap-probe-smoke.sh
 
