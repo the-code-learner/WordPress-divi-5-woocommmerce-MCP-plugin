@@ -30,8 +30,18 @@ cp "$TMP/engine/LICENSE" "$OUT/LICENSE-go-webengine.txt"
 (cd "$TMP/engine" && go list -m -f '{{.Path}}@{{.Version}}' all) > "$OUT/GO-MODULES.txt"
 test -s "$OUT/GO-MODULES.txt"
 test "$(wc -c < "$OUT/sha256.txt")" -eq 65
-"$OUT/render" -help >/dev/null 2>&1 || {
-  echo 'Bundled Go CSS engine failed its CLI startup preflight.' >&2
+# The CLI uses Go's default flag parser, so -help intentionally returns
+# status 2. Verify a real PNG instead of treating usage output as startup.
+"$OUT/render" -file "$PWD/tests/RendererBench/offline-divi-like.html" -w 390 -h 800 -out "$TMP/preflight.png" || {
+  echo 'Bundled Go CSS engine failed its offline PNG preflight.' >&2
   exit 1
 }
+python3 - "$TMP/preflight.png" <<'PY'
+import pathlib,struct,sys
+p=pathlib.Path(sys.argv[1]).read_bytes()
+assert p[:8]==b'\x89PNG\r\n\x1a\n', 'missing PNG signature'
+w,h=struct.unpack('>II',p[16:24])
+assert w==390 and 800<=h<=12000,(w,h)
+print('Go CSS engine real PNG preflight:',w,h,len(p),'bytes')
+PY
 echo "Bundled Go CSS renderer commit $SHA, digest $(cat "$OUT/sha256.txt")"
