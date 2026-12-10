@@ -74,6 +74,8 @@ overriding the current-status pages.
 - [Beta dashboard and permission-ceiling milestone](beta-dashboard-and-permission-ceiling.md)
 - [Awwwards QA fixture selection pool](awwwards-qa-reference-pool.json)
 
+For an evidence-based inventory of corrections and remaining work, see the [11 December documentation audit](documentation-audit-2026-12-11.md).
+
 ## Documentation maintenance checklist
 
 For every new *published* plugin release (not a PR or research build):
