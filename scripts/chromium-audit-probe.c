@@ -20,6 +20,7 @@
 #include <string.h>
 #include <sys/ucontext.h>
 #include <unistd.h>
+#include "chromium-audit-milestones.h"
 
 #if !defined(__linux__) || !defined(__x86_64__)
 #error "GNU audit RIP diagnostics require Linux x86_64"
@@ -87,7 +88,32 @@ static void record_trap(int signum, siginfo_t *signal_info, void *context) {
     if (image_count > 0 && image_count <= 128) {
         last_registered = images[image_count - 1].name;
     }
-    end = append_text(end, "MCPAUDIT2 trap ");
+    /* Last 24 in-memory audit events, emitted only if SIGTRAP occurs. */
+    {
+        unsigned total = (unsigned)mcp_audit_event_count;
+        unsigned start = total > MCP_AUDIT_EVENT_LIMIT
+            ? total - MCP_AUDIT_EVENT_LIMIT : 0;
+        unsigned event;
+        for (event = start; event < total; ++event) {
+            unsigned index = event % MCP_AUDIT_EVENT_LIMIT;
+            char entry[180], *finish = entry;
+            ssize_t written;
+            finish = append_text(finish, "MCPSTEP4 ");
+            finish = append_hex(finish, event);
+            *finish++ = ' ';
+            finish = append_text(finish, mcp_audit_events[index].phase);
+            *finish++ = ' ';
+            finish = append_text(finish, mcp_audit_events[index].image);
+            *finish++ = '\n';
+            written = write(STDERR_FILENO, entry, (size_t)(finish - entry));
+            if (written < 0) { _exit(80); }
+        }
+    }
+    const char *map_kind = "unmatched";
+    char map_image[96] = "unknown";
+    unsigned long map_offset = 0;
+    mcp_audit_lookup_map(ip, &map_kind, map_image, &map_offset);
+    end = append_text(end, "MCPFAULT4 trap ");
     end = append_text(end, name);
     *end++ = ' ';
     end = append_hex(end, vma);
@@ -97,6 +123,14 @@ static void record_trap(int signum, siginfo_t *signal_info, void *context) {
     end = append_hex(end, (unsigned long)image_count);
     *end++ = ' ';
     end = append_text(end, last_registered);
+    *end++ = ' ';
+    end = append_text(end, map_kind);
+    *end++ = ' ';
+    end = append_text(end, map_image);
+    *end++ = ' ';
+    end = append_hex(end, map_offset);
+    *end++ = ' ';
+    end = append_text(end, mcp_audit_preinit_seen ? "preinit" : "before_preinit");
     *end++ = '\n';
     /* write and _exit are async-signal-safe; no malloc/dlopen/stdio here. */
     ssize_t written = write(STDERR_FILENO, message, (size_t)(end - message));
@@ -114,6 +148,7 @@ unsigned int la_version(unsigned int version) {
     action.sa_flags = SA_SIGINFO | SA_RESETHAND;
     sigemptyset(&action.sa_mask);
     (void)sigaction(SIGTRAP, &action, NULL);
+    mcp_audit_remember("handler", "installed");
     return LAV_CURRENT;
 }
 
@@ -169,5 +204,23 @@ unsigned int la_objopen(struct link_map *map, Lmid_t namespace_id, uintptr_t *co
     images[image_count].load_bias = bias;
     memcpy(images[image_count].name, base_name, length + 1);
     ++image_count;
+    mcp_audit_remember("objopen", base_name);
     return 0;
+}
+
+/* Loader activity milestones are not constructor execution proofs. */
+void la_activity(uintptr_t *cookie, unsigned int flag) {
+    (void)cookie;
+    if (flag == LA_ACT_ADD) {
+        mcp_audit_remember("activity", "add");
+    } else if (flag == LA_ACT_CONSISTENT) {
+        mcp_audit_remember("activity", "consistent");
+    } else if (flag == LA_ACT_DELETE) {
+        mcp_audit_remember("activity", "delete");
+    }
+}
+void la_preinit(uintptr_t *cookie) {
+    (void)cookie;
+    mcp_audit_preinit_seen = 1;
+    mcp_audit_remember("preinit", "reached");
 }
