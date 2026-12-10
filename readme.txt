@@ -127,7 +127,6 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 * This release provides more precise evidence for Chromium startup limitations; it does not yet resolve Chromium's SIGTRAP on restricted hosting.
 
 = 1.4.0-beta.107 =
-
 * Published: 2026-12-10 17:51:10 UTC. Hostinger test confirms two intercepted 32 GiB mmap64 reservations returning ENOMEM and Chromium SIGTRAP before constructor completion. This is diagnostic evidence, not proof of the exact call site.
 * Add verified, single-process diagnostic GNU loader --preload instrumentation for exported mmap/mmap64 requests in a separate bundled Chromium --version subprocess, after regular startup fails.
 * Show only privacy-safe size/outcome enums and explicit instrumented-process status; never collect pointers, private paths, raw logs or user page data, and never preload a real screenshot.
