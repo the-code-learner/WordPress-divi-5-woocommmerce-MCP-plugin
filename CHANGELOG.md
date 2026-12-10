@@ -16,6 +16,15 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.101] - 2026-12-10
+
+### Added (candidate; Hostinger outcome unverified)
+
+- Package a build-time-compiled, SHA-256-pinned Linux x86_64 ptrace helper which traces **only its own fresh** Chromium `--version` subprocess, traps SIGTRAP and reports a relative ELF file offset, not a raw RIP or any filesystem paths. Enforce an internal five-second deadline, single child and automatic traced-child cleanup. No host debugger, shell, sandbox bypass, arbitrary PID or network operation.
+- Add explicitly enumerable `ptrace_denied` and `captured_unmapped` outcomes when kernel policy or missing trusted mapping prevent source attribution. Never claim that ptrace instrumentation is identical to normal startup behavior.
+- Probe `libsystemd.so.0` and `libdbus-1.so.3` constructors independently using the existing hash-verified packaged dlopen helper, alongside gpg-error, gcrypt and GLib. Add strict privacy and fixed INT3 offset tests in CI.
+- Preserve the existing Chromium, Go and in-process Dompdf/GD renderer behavior; only administrator-initiated diagnostics launch the ptrace probe.
+
 ## [1.4.0-beta.100] - 2026-12-10
 
 ### Added (published 2026-12-10 13:31:40 UTC; Hostinger diagnostics executed)
