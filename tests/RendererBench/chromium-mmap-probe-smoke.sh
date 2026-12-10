@@ -9,6 +9,7 @@ cc -O2 -Wall -Wextra -Werror -fPIC -shared -fstack-protector-strong \
 cat > "$tmp/fixture.c" <<'C'
 #define _GNU_SOURCE
 #include <errno.h>
+#include <stddef.h>
 #include <sys/mman.h>
 int main(void) {
     void *p = mmap64(NULL, 0x10000000ULL, PROT_NONE,
