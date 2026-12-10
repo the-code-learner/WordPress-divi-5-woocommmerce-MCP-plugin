@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.106
+Stable tag: 1.4.0-beta.107
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -119,6 +119,13 @@ No. Version 1.2.0 materially expands conservative draft-first runtime authoring 
 The MCP `divi-screenshot` ability returns real viewport PNG image content using the on-host Chromium binary bundled with beta.3, provided the hosting server permits its execution. This section is not a WordPress.org marketing screenshot gallery.
 
 == Changelog ==
+
+= 1.4.0-beta.107 =
+
+* Add verified, single-process diagnostic GNU loader --preload instrumentation for exported mmap/mmap64 requests in a separate bundled Chromium --version subprocess, after regular startup fails.
+* Show only privacy-safe size/outcome enums and explicit instrumented-process status; never collect pointers, private paths, raw logs or user page data, and never preload a real screenshot.
+* CI now compiles and validates the sealed diagnostic module and checks redacted probe output; retain independent Go/PHP fallback renderers.
+
 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
 
