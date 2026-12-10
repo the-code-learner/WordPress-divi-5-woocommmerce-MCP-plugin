@@ -332,8 +332,8 @@ final class LocalBrowserProbe {
 			'direct_requesters'     => array(),
 			'chromium_static_chain' => array(),
 		);
-		$graph = $manifest['diagnostic_linkage'] ?? null;
-		$libs  = $manifest['libraries'] ?? null;
+		$graph   = $manifest['diagnostic_linkage'] ?? null;
+		$libs    = $manifest['libraries'] ?? null;
 		if ( ! is_array( $graph ) || ! is_array( $libs )
 			|| 'elf-dt-needed-v1' !== ( $graph['format'] ?? null )
 			|| 'libgpg-error.so.0' !== ( $graph['target'] ?? null )
@@ -341,7 +341,9 @@ final class LocalBrowserProbe {
 			return $default;
 		}
 		$allowed = array_fill_keys( array_keys( $libs ), true );
+
 		$allowed['chrome-headless-shell'] = true;
+
 		$result = array(
 			'source'                => 'elf_dt_needed',
 			'direct_requesters'     => array(),
