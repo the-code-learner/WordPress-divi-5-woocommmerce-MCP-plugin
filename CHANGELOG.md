@@ -16,6 +16,14 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.100] - 2026-12-10
+
+### Added (candidate; publication and Hostinger verification pending)
+
+- Add strictly bounded, administrator-only isolated `dlopen` probes for the packaged `libgpg-error.so.0`, `libgcrypt.so.20` and `libglib-2.0.so.0`, using a separately fingerprinted diagnostic executable and the existing private GNU loader/glibc, only after Chromium startup fails.
+- Record the static ELF `DT_NEEDED` origin of `libgpg-error.so.0` at official build time and expose only a sanitized direct-requester list and bounded Chromium-to-library dependency chain. Static linkage is normal initialization metadata, **not** a runtime error stack or proof that this library caused SIGTRAP.
+- Preserve on-host Chromium sandbox, fixed process arguments, short-lived private diagnostics, and unchanged independent Go/Dompdf renderer behavior.
+
 ## [1.4.0-beta.99] - 2026-12-10
 
 ### Added (published 2026-12-10 12:32:37 UTC; tested on Hostinger)
