@@ -33,6 +33,6 @@ exit_code=$?
 set -e
 printf '%s\n' "$output"
 test "$exit_code" = 79
-[[ "$output" =~ ^MCPAUDIT1[[:space:]]trap[[:space:]]libcrash\.so[[:space:]][a-f0-9]+$ ]]
+[[ "$output" =~ ^MCPAUDIT2[[:space:]]trap[[:space:]]libcrash\.so[[:space:]][a-f0-9]+[[:space:]](kernel|breakpoint|single_step|user|other)[[:space:]][a-f0-9]+[[:space:]][a-zA-Z0-9._+~-]+$ ]]
 [[ "$output" != *"$scratch"* ]]
 echo 'Verified no-ptrace LD_AUDIT SIGTRAP interception before DSO constructor completes.'
