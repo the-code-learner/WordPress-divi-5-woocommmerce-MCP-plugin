@@ -343,7 +343,7 @@ final class LocalBrowserProbe {
 	 * @return array<string,mixed>
 	 */
 	private static function capture_sigtrap_offset( string $libdir, string $loader, string $scratch, array $env ): array {
-		$result = array(
+		$result        = array(
 			'status'           => 'not_available',
 			'helper_integrity' => 'not_available',
 		);
@@ -445,9 +445,9 @@ final class LocalBrowserProbe {
 		$result['status']        = 'captured_unmapped';
 		$result['signal_code']   = max( -65535, min( 65535, (int) $parts[3] ) );
 		$result['int3_adjusted'] = '1' === $parts[4];
-		$module                 = $parts[1];
-		$offset                 = $parts[2];
-		$libraries              = $manifest['libraries'] ?? array();
+		$module                  = $parts[1];
+		$offset                  = $parts[2];
+		$libraries               = $manifest['libraries'] ?? array();
 		if ( 'unknown' === $offset || ! is_array( $libraries ) ) {
 			return $result;
 		}
