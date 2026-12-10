@@ -58,7 +58,7 @@ jobs:
           printf 'version_exit=%s\n' "$status" >> "$GITHUB_STEP_SUMMARY"
           test "$status" -eq 0
       - name: Reproduce Chromium startup at fixed RLIMIT_AS limits (no sandbox bypass)
-        if: steps.startup.outcome == 'success' && matrix.version == '159.0.8154.59' && matrix.os == 'ubuntu-22.04'
+        if: steps.startup.outcome == 'success' && matrix.os == 'ubuntu-22.04'
         shell: bash
         run: |
           set -Eeuo pipefail
