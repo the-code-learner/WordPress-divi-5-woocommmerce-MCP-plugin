@@ -166,7 +166,7 @@ final class LocalBrowserProbe {
 				// Trace ONLY a second fresh Chromium --version subprocess
 				// that belongs to our fixed, bundled helper. An unsupported
 				// ptrace policy is an honest "denied", never a bypass.
-				$rip   = $loader_deps['success']
+				$rip = $loader_deps['success']
 					? self::capture_sigtrap_offset( $libdir, $loader, $dir, $env )
 					: array( 'status' => 'not_run' );
 				// Unlike ptrace, GNU loader audit can run on restricted hosts,
@@ -538,6 +538,7 @@ final class LocalBrowserProbe {
 		}
 
 		$result['audit_integrity'] = 'verified';
+
 		$run = LocalBrowserEngine::run_probe_process(
 			array( $loader, '--audit', $module_file, '--library-path', $libdir, $binary, '--version' ),
 			$scratch,
@@ -545,6 +546,7 @@ final class LocalBrowserProbe {
 			8,
 			'audit-trace'
 		);
+
 		$stderr = $scratch . '/audit-trace.stderr';
 		if ( ! is_file( $stderr ) || is_link( $stderr ) ) {
 			$result['status'] = 'not_captured';
@@ -559,6 +561,7 @@ final class LocalBrowserProbe {
 			return $result;
 		}
 		$classified = self::public_audit_trap( $tail, $manifest, $libdir );
+
 		$classified['audit_integrity'] = 'verified';
 		$classified['instrumented']    = true;
 		$classified['probe_completed'] = (bool) $run['success'];
