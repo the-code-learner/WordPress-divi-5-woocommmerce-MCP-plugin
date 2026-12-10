@@ -515,4 +515,27 @@ final class LocalBrowserProbeTest extends TestCase {
 		self::assertArrayNotHasKey( 'url', $result );
 		self::assertArrayNotHasKey( 'binary', $result );
 	}
+
+	/**
+	 * Parsed mmap output must expose only bounded enum events, never stderr.
+	 */
+	public function test_mmap_interposition_parser_discloses_only_bounded_enums(): void {
+		$parser = new \ReflectionMethod( LocalBrowserProbe::class, 'public_mmap_trace' );
+		$parser->setAccessible( true );
+		$raw = "MCPMMAP1 mmap64 exact32g enomem\nMCPMMAP1 ready\n"
+			. "MCPMMAP1 mmap exact256m ok\n"
+			. "MCPMMAP1 mmap /home/private/wp-config.php 0x1234\n";
+		$out = $parser->invoke( null, $raw );
+		self::assertSame( 'captured', $out['status'] );
+		self::assertSame( 2, $out['intercepted_count'] );
+		self::assertSame( 'mmap64', $out['events'][0]['call'] );
+		self::assertSame( 'exact32g', $out['events'][0]['size'] );
+		self::assertSame( 'enomem', $out['events'][0]['outcome'] );
+		self::assertSame( 'exported_libc_symbols_only', $out['limitation'] );
+		self::assertStringNotContainsString( '/home/', json_encode( $out ) );
+		self::assertStringNotContainsString( '0x1234', json_encode( $out ) );
+		self::assertSame( 'no_calls_observed', $parser->invoke( null, "MCPMMAP1 ready\n" )['status'] );
+		self::assertSame( 'hook_not_loaded', $parser->invoke( null, "raw exception https://secrets.invalid\n" )['status'] );
+	}
+
 }
