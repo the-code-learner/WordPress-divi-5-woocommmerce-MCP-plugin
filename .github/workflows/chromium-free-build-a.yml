@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/chromium-free-build-a.yml'
       - 'scripts/chromium-low-va-build.sh'
+      - 'scripts/chromium-depot-tools-bootstrap.sh'
+      - 'tests/RendererBench/chromium-depot-tools-bootstrap-smoke.sh'
   workflow_dispatch:
 
 permissions:
@@ -23,6 +25,8 @@ jobs:
     timeout-minutes: 345
     steps:
       - uses: actions/checkout@v4
+      - name: Validate depot_tools recovery without network
+        run: bash tests/RendererBench/chromium-depot-tools-bootstrap-smoke.sh
       - name: Python 3.11 for depot_tools
         uses: actions/setup-python@v5
         with:
@@ -71,7 +75,9 @@ jobs:
           sudo ./build/install-build-deps.sh --no-prompt
           cd ..
           gclient runhooks
-          command -v gn
+          cd "$RUNNER_TEMP/chromium159/src"
+          bash "$GITHUB_WORKSPACE/scripts/chromium-depot-tools-bootstrap.sh" \
+            "$RUNNER_TEMP/depot_tools" --check-gn
           command -v autoninja
           df -h /
       - name: Compile headless_shell with V8 sandbox disabled in an isolated CI experiment
@@ -82,6 +88,9 @@ jobs:
           GCLIENT_PY3: '1'
         run: |
           set -Eeuo pipefail
+          ( cd "$RUNNER_TEMP/chromium159/src" && \
+            bash "$GITHUB_WORKSPACE/scripts/chromium-depot-tools-bootstrap.sh" \
+              "$RUNNER_TEMP/depot_tools" --check-gn )
           bash scripts/chromium-low-va-build.sh A "$RUNNER_TEMP/chromium159/src" \
             > "$RUNNER_TEMP/low-va-results.txt"
           # No binary is made available or installed in WordPress.
