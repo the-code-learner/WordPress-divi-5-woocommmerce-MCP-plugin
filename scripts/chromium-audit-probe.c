@@ -1,0 +1,152 @@
+/*
+ * Minimal GNU ld.so audit module for a single, diagnostic-only Chromium
+ * --version launch after a normal startup failure. LD_AUDIT / --audit is
+ * NEVER set for WordPress, production page raster or other executables.
+ *
+ * The module installs a SIGTRAP handler before dependent ELF constructors,
+ * tracks the mapped PT_LOAD intervals via GNU la_objopen, and writes only
+ * a bounded ELF basename and post-trap virtual offset to private stderr.
+ * No ptrace, network, external processes, stack dumps, absolute addresses,
+ * filesystem traversal or browser sandbox switches.
+ *
+ * GNU loader audit may change startup behavior: results are diagnostic,
+ * NOT definitive proof of the uninstrumented process's fault instruction.
+ */
+#define _GNU_SOURCE
+#include <elf.h>
+#include <link.h>
+#include <signal.h>
+#include <stdint.h>
+#include <string.h>
+#include <sys/ucontext.h>
+#include <unistd.h>
+
+#if !defined(__linux__) || !defined(__x86_64__)
+#error "GNU audit RIP diagnostics require Linux x86_64"
+#endif
+
+struct mapped_image {
+    uintptr_t begin;
+    uintptr_t end;
+    uintptr_t load_bias;
+    char name[96];
+};
+
+static struct mapped_image images[128];
+static volatile sig_atomic_t image_count;
+
+static char *append_text(char *dst, const char *text) {
+    while (*text) {
+        *dst++ = *text++;
+    }
+    return dst;
+}
+
+static char *append_hex(char *dst, unsigned long value) {
+    static const char digits[] = "0123456789abcdef";
+    int n, emitted = 0;
+    for (n = (int)(sizeof(value) * 2) - 1; n >= 0; --n) {
+        unsigned nibble = (unsigned)((value >> (n * 4)) & 15ul);
+        if (nibble || emitted || !n) {
+            *dst++ = digits[nibble];
+            emitted = 1;
+        }
+    }
+    return dst;
+}
+
+static void record_trap(int signum, siginfo_t *signal_info, void *context) {
+    char message[256];
+    char *end = message;
+    const char *name = "unknown";
+    unsigned long vma = 0;
+    unsigned i;
+    uintptr_t ip = (uintptr_t)((ucontext_t *)context)->uc_mcontext.gregs[REG_RIP];
+    (void)signum;
+    (void)signal_info;
+
+    for (i = 0; i < (unsigned)image_count && i < 128; ++i) {
+        if (ip >= images[i].begin && ip < images[i].end) {
+            name = images[i].name;
+            vma = (unsigned long)(ip - images[i].load_bias);
+            break;
+        }
+    }
+    end = append_text(end, "MCPAUDIT1 trap ");
+    end = append_text(end, name);
+    *end++ = ' ';
+    end = append_hex(end, vma);
+    *end++ = '\n';
+    /* write and _exit are async-signal-safe; no malloc/dlopen/stdio here. */
+    ssize_t written = write(STDERR_FILENO, message, (size_t)(end - message));
+    if (written < 0) {
+        _exit(80);
+    }
+    _exit(79);
+}
+
+unsigned int la_version(unsigned int version) {
+    struct sigaction action;
+    (void)version;
+    memset(&action, 0, sizeof(action));
+    action.sa_sigaction = record_trap;
+    action.sa_flags = SA_SIGINFO | SA_RESETHAND;
+    sigemptyset(&action.sa_mask);
+    (void)sigaction(SIGTRAP, &action, NULL);
+    return LAV_CURRENT;
+}
+
+/* Called by GNU ld.so while objects are loaded, before the constructors.
+ * We return zero: no PLT/interposition auditing, no symbol rewriting. */
+unsigned int la_objopen(struct link_map *map, Lmid_t namespace_id, uintptr_t *cookie) {
+    uintptr_t bias = (uintptr_t)map->l_addr;
+    uintptr_t first = (uintptr_t)-1, last = 0;
+    const unsigned char *header = (const unsigned char *)bias;
+    const Elf64_Ehdr *elf;
+    const Elf64_Phdr *ph;
+    const char *base_name;
+    size_t length;
+    unsigned n;
+    (void)namespace_id;
+    (void)cookie;
+
+    if (image_count >= 128 || bias < 4096 ||
+        memcmp(header, ELFMAG, SELFMAG) != 0 ||
+        header[EI_CLASS] != ELFCLASS64) {
+        return 0;
+    }
+    elf = (const Elf64_Ehdr *)header;
+    if (elf->e_phnum > 128 || elf->e_phentsize != sizeof(Elf64_Phdr)) {
+        return 0;
+    }
+    ph = (const Elf64_Phdr *)(bias + elf->e_phoff);
+    for (n = 0; n < elf->e_phnum; ++n) {
+        uintptr_t segment_begin, segment_end;
+        if (ph[n].p_type != PT_LOAD) {
+            continue;
+        }
+        segment_begin = bias + (uintptr_t)ph[n].p_vaddr;
+        segment_end = segment_begin + (uintptr_t)ph[n].p_memsz;
+        if (segment_begin < first) {
+            first = segment_begin;
+        }
+        if (segment_end > last) {
+            last = segment_end;
+        }
+    }
+    if (first >= last || !map->l_name || !*map->l_name) {
+        return 0;
+    }
+    base_name = strrchr(map->l_name, '/');
+    base_name = base_name ? base_name + 1 : map->l_name;
+    length = strlen(base_name);
+    if (!length || length >= sizeof(images[0].name)) {
+        return 0;
+    }
+    images[image_count].begin = first;
+    images[image_count].end = last;
+    images[image_count].load_bias = bias;
+    memcpy(images[image_count].name, base_name, length + 1);
+    ++image_count;
+    return 0;
+}
