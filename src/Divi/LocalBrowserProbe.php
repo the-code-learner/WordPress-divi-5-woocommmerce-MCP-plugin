@@ -151,8 +151,11 @@ final class LocalBrowserProbe {
 						'loader-trace',
 						true
 					)
-					: array( 'success' => false, 'error_code' => 'probe_not_run' );
-				$scope         = ! $loader_version['success'] ? 'private_loader_startup_failed'
+					: array(
+						'success'    => false,
+						'error_code' => 'probe_not_run',
+					);
+				$scope        = ! $loader_version['success'] ? 'private_loader_startup_failed'
 					: ( ! $loader_elf['success'] ? 'elf_verification_failed'
 						: ( ! $loader_deps['success'] ? 'elf_dependency_resolution_failed'
 							: ( ! $libc_probe['success'] ? 'private_glibc_self_test_failed'
@@ -292,7 +295,7 @@ final class LocalBrowserProbe {
 		if ( isset( $result['loader_stage'] ) ) {
 			// Defense in depth: no dynamically generated values leave the
 			// private probe, even if a future trace parser changes behavior.
-			$allowed = array(
+			$allowed                = array(
 				'entrypoint_reached',
 				'program_initialization',
 				'shared_library_initialization',
