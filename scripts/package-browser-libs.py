@@ -232,6 +232,32 @@ def main():
         "sha256": sha256(probe_output),
         "bytes": size,
     }
+    # A second fixed-scope helper traces ONLY its own freshly execve'd
+    # Chromium --version child with ptrace; it cannot attach to any other PID.
+    # Hostinger never compiles a binary, downloads tools, disables sandbox
+    # settings, accepts runtime paths, or stores a raw crash dump.
+    rip_source = pathlib.Path(__file__).with_name("chromium-rip-probe.c")
+    rip_output = output / "mcp-chromium-rip-probe"
+    if not rip_source.is_file():
+        fail("Missing fixed on-host SIGTRAP diagnostic source")
+    subprocess.run(
+        [
+            "cc", "-O2", "-Wall", "-Wextra", "-Werror",
+            "-fPIE", "-pie", "-fstack-protector-strong",
+            "-Wl,-z,relro,-z,now", "-o", str(rip_output),
+            str(rip_source), "-ldl",
+        ],
+        check=True,
+    )
+    os.chmod(rip_output, 0o755)
+    size = rip_output.stat().st_size
+    if size < 4096 or size > 262144:
+        fail("Unexpected SIGTRAP diagnostic helper size")
+    manifest["diagnostic_tracer"] = {
+        "name": rip_output.name,
+        "sha256": sha256(rip_output),
+        "bytes": size,
+    }
     (output / "manifest.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
