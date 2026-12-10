@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.98
+Stable tag: 1.4.0-beta.99
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -121,6 +121,12 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 == Changelog ==
 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
+
+= 1.4.0-beta.99 =
+* Release candidate. NOT a Chromium fix; Hostinger acceptance remains pending.
+* Administrator-only Chromium SIGTRAP diagnostic now identifies the last trusted library-initialization marker from a bounded GNU LD_DEBUG trace and verifies the relevant bundled library's SHA-256 against its release manifest. A constructor marker is not proof of the crash cause.
+* Return only allowlisted library basenames and fixed status enums (bundled or external, hash verified or mismatch, trace truncation). No original paths, logs, signed preview URLs, browser arguments or external services.
+* Keep Chromium's normal sandbox and on-host execution. Go and Dompdf/GD renderers remain unchanged.
 
 = 1.4.0-beta.98 =
 * Published: 2026-12-10 11:37:52 UTC. Installed on Hostinger using the built-in update-self Ability. Chromium 159 still SIGTRAPs before raster; the new redacted loader probe reaches shared-library initialization. Go and Dompdf/GD PNG previews remain available.

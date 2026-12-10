@@ -303,6 +303,23 @@ final class LocalBrowserProbe {
 			);
 			$public['loader_stage'] = in_array( $result['loader_stage'], $allowed, true ) ? $result['loader_stage'] : 'no_loader_milestone';
 		}
+		if ( isset( $result['loader_details'] ) && is_array( $result['loader_details'] ) ) {
+			$details = $result['loader_details'];
+			$events  = array( 'none', 'library_init', 'program_init', 'handoff' );
+			$origins = array( 'unknown', 'bundled', 'system_or_external' );
+			$checks  = array( 'not_checked', 'verified', 'mismatch' );
+			$name    = $details['last_library'] ?? 'unidentified';
+			$name    = is_string( $name ) && ( 'unidentified' === $name || 1 === preg_match( '/^(?:lib|ld-linux-)[A-Za-z0-9._+~-]{1,95}\\.so(?:\\.[0-9]{1,4}){0,4}$/D', $name ) )
+				? $name : 'unidentified';
+
+			$public['loader_details'] = array(
+				'last_event'         => in_array( $details['last_event'] ?? null, $events, true ) ? $details['last_event'] : 'none',
+				'last_library'       => $name,
+				'library_origin'     => in_array( $details['library_origin'] ?? null, $origins, true ) ? $details['library_origin'] : 'unknown',
+				'library_integrity'  => in_array( $details['library_integrity'] ?? null, $checks, true ) ? $details['library_integrity'] : 'not_checked',
+				'trace_tail_cropped' => true === ( $details['trace_tail_cropped'] ?? false ),
+			);
+		}
 		return $public;
 	}
 

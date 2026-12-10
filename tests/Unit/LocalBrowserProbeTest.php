@@ -81,6 +81,38 @@ final class LocalBrowserProbeTest extends TestCase {
 		self::assertSame( 'no_loader_milestone', $unexpected['loader_stage'] );
 	}
 
+	public function test_loader_library_name_is_bounded_and_other_trace_fields_are_whitelisted(): void {
+		$method = new \ReflectionMethod( LocalBrowserProbe::class, 'public_result' );
+		$method->setAccessible( true );
+		$result = $method->invoke(
+			null,
+			array(
+				'success'        => false,
+				'error_code'     => 'local_browser_sigtrap',
+				'loader_details' => array(
+					'last_event'         => 'library_init',
+					'last_library'       => '/home/private/wp-config.php?secret=1',
+					'library_origin'     => 'some path',
+					'library_integrity'  => 'undefined',
+					'trace_tail_cropped' => true,
+					'private_stderr'     => 'https://secret.example/?token=foo',
+				),
+			)
+		);
+		self::assertSame(
+			array(
+				'last_event'         => 'library_init',
+				'last_library'       => 'unidentified',
+				'library_origin'     => 'unknown',
+				'library_integrity'  => 'not_checked',
+				'trace_tail_cropped' => true,
+			),
+			$result['loader_details']
+		);
+		self::assertStringNotContainsString( '/home/', (string) json_encode( $result ) );
+		self::assertStringNotContainsString( 'https://', (string) json_encode( $result ) );
+	}
+
 	public function test_kernel_indicators_are_only_safe_enums_and_not_raw_procfs_data(): void {
 		$parser = new \ReflectionMethod( LocalBrowserProbe::class, 'parse_proc_status' );
 		$parser->setAccessible( true );

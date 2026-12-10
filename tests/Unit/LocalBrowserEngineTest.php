@@ -223,6 +223,25 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			}
 		}
 
+		public function test_private_loader_trace_never_returns_untrusted_library_paths_or_names(): void {
+			$private = "  101: calling init: /home/private/wp-config.php?token=keep-hidden\n";
+			$details = LocalBrowserEngine::inspect_trusted_loader_trace( $private, true );
+			self::assertSame( 'library_init', $details['last_event'] );
+			self::assertSame( 'unidentified', $details['last_library'] );
+			self::assertSame( 'unknown', $details['library_origin'] );
+			self::assertSame( 'not_checked', $details['library_integrity'] );
+			self::assertTrue( $details['trace_tail_cropped'] );
+			self::assertStringNotContainsString( 'wp-config', (string) json_encode( $details ) );
+			self::assertStringNotContainsString( 'token=', (string) json_encode( $details ) );
+			$several = LocalBrowserEngine::inspect_trusted_loader_trace(
+				"  1: calling init: /wrong/first.so\n  1: calling init: /wrong/second.so\n  1: transferring control: /untrusted/chrome\n",
+				false
+			);
+			self::assertSame( 'handoff', $several['last_event'] );
+			self::assertSame( 'unidentified', $several['last_library'] );
+			self::assertFalse( $several['trace_tail_cropped'] );
+		}
+
 		public function test_diagnostics_do_not_reveal_local_paths_or_credentials(): void {
 			$diagnostics = LocalBrowserEngine::diagnostics();
 			self::assertTrue( $diagnostics['local_only'] );
