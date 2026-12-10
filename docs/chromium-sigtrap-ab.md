@@ -17,3 +17,39 @@ Next stage is to package one vetted alternative *diagnostic-only* into a candida
 Never patch the production executable in place for experiments. Never use `--no-sandbox`, `--disable-setuid-sandbox`, arbitrary binary paths, user supplied flags or unsanitized stderr. Do not retain native crash dumps or disclose raw logs, signed post-preview URLs, filesystem paths, or credentials.
 
 Even if both versions fail, the independent Go and in-process Dompdf/GD CSS-subset renderers are unaffected.
+
+## Isolated library constructor experiment (diagnostic-only branch)
+
+The on-host beta99 trace reports `libgpg-error.so.0` as the **last GNU
+`calling init:` marker**, from a hashed library in the official bundle. It
+does **not** locate the faulting instruction, prove that the constructor
+returned, or establish that the named library itself caused SIGTRAP.
+
+The proposed isolated constructor probe is a tiny, compile-time fixed C
+program shipped with the official Chromium bundle. It is built on the same
+Ubuntu 22.04 runner as the browser's private GNU loader/glibc and SHA-256
+fingerprinted in `runtime-libs/manifest.json`. WordPress checks the complete
+helper fingerprint and the individual library fingerprints before launching
+any diagnostic. It tries three fixed `dlopen(RTLD_NOW | RTLD_LOCAL)` cases,
+each in its **own** short-lived process:
+
+- `libgpg-error.so.0` by itself.
+- `libgcrypt.so.20` with its dependencies, only if bundled.
+- `libglib-2.0.so.0` with its dependencies, only if bundled.
+
+Results are only `passed`/`failed`/`not_run`, a small error-code enum,
+and helper verification status. All output and errors remain inside the
+existing short-lived private WordPress scratch directory. The helper has no
+network code, does not render a page, has no path or URL options, and is
+never compiled or fetched on the hosting server. The real browser executable,
+its sandbox, screenshot contract, and Go/PHP fallbacks are unchanged.
+
+**Interpretation:** If a dependency fails alone under the private loader,
+the problem is already reproducible without Chromium's entry point. If all
+three pass, the dependency itself has not been exonerated in combination;
+continue analyzing initialization order, ABI closure, and the Chromium
+startup code. Even an isolated failure still requires confirming the fault,
+not blindly removing a library required by the runtime. CI passing on Ubuntu
+does not establish Hostinger compatibility. This branch is not a new
+published beta and is not installed on Hostinger until CI and the normal
+release/updater gates pass.
