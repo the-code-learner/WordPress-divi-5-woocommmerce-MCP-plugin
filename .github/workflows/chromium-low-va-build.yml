@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   source-build:
-    if: ${{ github.ref }} == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     runs-on: [self-hosted, linux, x64, chromium-builder]
     timeout-minutes: 360
     steps:
