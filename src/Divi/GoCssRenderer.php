@@ -58,6 +58,7 @@ final class GoCssRenderer {
 		if ( ! is_executable( $binary ) ) {
 			// WordPress ZIP extraction can strip executable bits. Repair only
 			// the fixed, hash-pinned plugin binary, never a request-supplied path.
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Only checks trusted installed plugin executable.
 			if ( ! function_exists( 'chmod' ) || ! is_writable( $binary ) ) {
 				return array(
 					'available'  => false,
@@ -138,6 +139,7 @@ final class GoCssRenderer {
 				2 => array( 'pipe', 'w' ),
 			);
 			$pipes       = array();
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- Bounded, trusted on-host Go renderer; never on hosts without process permission.
 			$process     = proc_open(
 				$command,
 				$descriptors,
@@ -154,7 +156,7 @@ final class GoCssRenderer {
 			if ( ! is_resource( $process ) ) {
 				return self::failure( 'go_start_failed' );
 			}
-			fclose( $pipes[0] );
+			fclose( $pipes[0] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes private Go subprocess pipe.
 			stream_set_blocking( $pipes[1], false );
 			stream_set_blocking( $pipes[2], false );
 			$started = microtime( true );
@@ -176,8 +178,8 @@ final class GoCssRenderer {
 				}
 				usleep( 50000 );
 			}
-			fclose( $pipes[1] );
-			fclose( $pipes[2] );
+			fclose( $pipes[1] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes private Go subprocess pipe.
+			fclose( $pipes[2] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes private Go subprocess pipe.
 			proc_close( $process );
 			if ( 0 !== $code || ! is_file( $output ) || filesize( $output ) > 16777216 ) {
 				return self::failure( 'go_render_failed' );
