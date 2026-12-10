@@ -114,7 +114,7 @@ final class NativePreviewDocumentTest extends TestCase {
 		self::assertStringNotContainsString( '<img', $html );
 		self::assertStringNotContainsString( 'file:///etc/passwd', $html );
 		self::assertStringNotContainsString( 'attacker.example', $html );
-		self::assertStringContainsString( '&lt;/style&gt;', $html );
+		self::assertStringNotContainsString( 'alert(1)', $html );
 	}
 
 	public function test_enforces_viewport_and_block_count_limits(): void {
