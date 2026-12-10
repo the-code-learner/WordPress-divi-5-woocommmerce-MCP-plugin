@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 45-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 47-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -26,7 +26,7 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 ## [1.4.0-beta.107] - 2026-12-10
 
-### Added (candidate; Hostinger execution not yet verified)
+### Added (published 2026-12-10 17:51:10 UTC; Hostinger tested)
 
 - Ship a SHA-256 manifest-pinned, single-process diagnostic GNU loader --preload interposer for exported mmap and mmap64 calls in a separate fixed Chromium --version subprocess. Only allowlisted request size buckets (32 GiB, 16 GiB, 256 MiB or bounded ranges) and outcome enums (ok, enomem, denied, einval, other) are returned; no pointer addresses or raw stderr survive.
 - Add an offline C interposition smoke test, CI release fingerprint/runtime checks, and safe WordPress parser tests. No preloads for real screenshots; Go/PHP fallback engines unchanged.
