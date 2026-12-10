@@ -166,10 +166,10 @@ final class LocalBrowserProbe {
 				// Trace ONLY a second fresh Chromium --version subprocess
 				// that belongs to our fixed, bundled helper. An unsupported
 				// ptrace policy is an honest "denied", never a bypass.
-				$rip = $loader_deps['success']
+				$rip   = $loader_deps['success']
 					? self::capture_sigtrap_offset( $libdir, $loader, $dir, $env )
 					: array( 'status' => 'not_run' );
-				$scope    = ! $loader_version['success'] ? 'private_loader_startup_failed'
+				$scope = ! $loader_version['success'] ? 'private_loader_startup_failed'
 					: ( ! $loader_elf['success'] ? 'elf_verification_failed'
 						: ( ! $loader_deps['success'] ? 'elf_dependency_resolution_failed'
 							: ( ! $libc_probe['success'] ? 'private_glibc_self_test_failed'
@@ -347,7 +347,7 @@ final class LocalBrowserProbe {
 			'status'           => 'not_available',
 			'helper_integrity' => 'not_available',
 		);
-		$helper = $libdir . '/mcp-chromium-rip-probe';
+		$helper        = $libdir . '/mcp-chromium-rip-probe';
 		$manifest_file = $libdir . '/manifest.json';
 		if ( ! is_file( $helper ) || is_link( $helper )
 			|| ! is_file( $manifest_file ) || is_link( $manifest_file )
@@ -355,15 +355,15 @@ final class LocalBrowserProbe {
 			return $result;
 		}
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded release-time manifest only.
-		$raw = @file_get_contents( $manifest_file, false, null, 0, 262144 );
+		$raw      = @file_get_contents( $manifest_file, false, null, 0, 262144 );
 		$manifest = is_string( $raw ) ? json_decode( $raw, true ) : null;
-		$meta = is_array( $manifest ) ? ( $manifest['diagnostic_tracer'] ?? null ) : null;
+		$meta     = is_array( $manifest ) ? ( $manifest['diagnostic_tracer'] ?? null ) : null;
 		if ( ! is_array( $meta ) || ! isset( $manifest['libraries'] )
 			|| ! is_array( $manifest['libraries'] )
 		) {
 			return $result;
 		}
-		$sha = $meta['sha256'] ?? null;
+		$sha   = $meta['sha256'] ?? null;
 		$bytes = $meta['bytes'] ?? null;
 		if ( 'mcp-chromium-rip-probe' !== ( $meta['name'] ?? null )
 			|| ! is_string( $sha ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $sha )
@@ -380,6 +380,7 @@ final class LocalBrowserProbe {
 			return $result;
 		}
 		$result['helper_integrity'] = 'verified';
+
 		$run = LocalBrowserEngine::run_probe_process(
 			array( $loader, '--library-path', $libdir, $helper ),
 			$scratch,
@@ -388,7 +389,7 @@ final class LocalBrowserProbe {
 			'rip-trace'
 		);
 		if ( ! $run['success'] ) {
-			$result['status'] = 'probe_failed';
+			$result['status']     = 'probe_failed';
 			$result['error_code'] = (string) ( $run['error_code'] ?? 'local_probe_failed' );
 			return $result;
 		}
@@ -401,7 +402,10 @@ final class LocalBrowserProbe {
 		$line = @file_get_contents( $output, false, null, 0, 256 );
 		return is_string( $line )
 			? self::public_sigtrap_offset( trim( $line ), $manifest, $libdir )
-			: array( 'status' => 'invalid_output', 'helper_integrity' => 'verified' );
+			: array(
+				'status'           => 'invalid_output',
+				'helper_integrity' => 'verified',
+			);
 	}
 
 	/**
@@ -414,7 +418,10 @@ final class LocalBrowserProbe {
 	 * @return array<string,mixed>
 	 */
 	private static function public_sigtrap_offset( string $line, array $manifest, string $libdir ): array {
-		$result = array( 'status' => 'invalid_output', 'helper_integrity' => 'verified' );
+		$result  = array(
+			'status'           => 'invalid_output',
+			'helper_integrity' => 'verified',
+		);
 		$allowed = array(
 			'fork_failed',
 			'ptrace_denied',
@@ -435,24 +442,24 @@ final class LocalBrowserProbe {
 		if ( 1 !== preg_match( '/^MCPTRAP1 trap ([a-zA-Z0-9._+~-]{1,95}) (unknown|[a-f0-9]{1,16}) (-?[0-9]{1,6}) ([01])$/D', $line, $parts ) ) {
 			return $result;
 		}
-		$result['status'] = 'captured_unmapped';
-		$result['signal_code'] = max( -65535, min( 65535, (int) $parts[3] ) );
+		$result['status']        = 'captured_unmapped';
+		$result['signal_code']   = max( -65535, min( 65535, (int) $parts[3] ) );
 		$result['int3_adjusted'] = '1' === $parts[4];
-		$module = $parts[1];
-		$offset = $parts[2];
-		$libraries = $manifest['libraries'] ?? array();
+		$module                 = $parts[1];
+		$offset                 = $parts[2];
+		$libraries              = $manifest['libraries'] ?? array();
 		if ( 'unknown' === $offset || ! is_array( $libraries ) ) {
 			return $result;
 		}
 		if ( 'chrome-headless-shell' === $module ) {
-			$result['status'] = 'captured';
-			$result['module'] = $module;
-			$result['file_offset'] = '0x' . $offset;
+			$result['status']           = 'captured';
+			$result['module']           = $module;
+			$result['file_offset']      = '0x' . $offset;
 			$result['module_integrity'] = 'runtime_binary';
 			return $result;
 		}
 		$expected = $libraries[ $module ]['sha256'] ?? null;
-		$target = $libdir . '/' . $module;
+		$target   = $libdir . '/' . $module;
 		if ( ! is_string( $expected ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $expected )
 			|| ! is_file( $target ) || is_link( $target )
 		) {
@@ -464,9 +471,9 @@ final class LocalBrowserProbe {
 			$result['module_integrity'] = 'mismatch';
 			return $result;
 		}
-		$result['status'] = 'captured';
-		$result['module'] = $module;
-		$result['file_offset'] = '0x' . $offset;
+		$result['status']           = 'captured';
+		$result['module']           = $module;
+		$result['file_offset']      = '0x' . $offset;
 		$result['module_integrity'] = 'verified';
 		return $result;
 	}
