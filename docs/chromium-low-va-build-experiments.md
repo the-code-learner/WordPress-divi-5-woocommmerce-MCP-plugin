@@ -24,6 +24,34 @@ of passed, timeout, sigtrap, sigabrt, killed, failed. No sandbox
 bypass, arbitrary URLs or real WordPress pages. This tests CI hosting,
 not the full Hostinger environment.
 
+## Observed official Chromium 159 behavior in isolated GitHub CI
+
+The first automated A/B workflow (run 48612423434, pinned Chrome for
+Testing 159.0.8154.59 on Ubuntu 22.04) completed successfully.
+The original headless-shell --version, without any sandbox bypass,
+was classified as follows:
+
+| RLIMIT_AS (MiB) | Result |
+| ---: | --- |
+| 512 | SIGTRAP |
+| 1024 | SIGTRAP |
+| 2048 | SIGTRAP |
+| 4096 | SIGTRAP |
+| 8192 | SIGTRAP |
+| 16384 | SIGTRAP |
+| 32768 | SIGTRAP |
+| 65536 | passed |
+
+This proves an address-space ceiling of 32 GiB is sufficient to trigger
+the trap in a different Linux environment. It does NOT prove the exact
+same failing call, security context or program counter as Hostinger.
+It also does NOT establish that 64 GiB will work for all rendering tasks.
+Therefore experiment B may be particularly important if a global
+allocator reserves memory before V8 initialization.
+
+Reference run:
+https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/actions/runs/48612423434
+
 ## Phase 2 — manually provisioned source builder
 
 Compiling Chromium requires >=100 GiB of free disk according to
