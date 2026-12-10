@@ -6,6 +6,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 
 | Published (UTC) | Plugin release | Type | Main change |
 | --- | --- | --- | --- |
+| 2026-12-10 12:32:37 | [`v1.4.0-beta.99`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.99) | Beta | Admin-only Chromium startup diagnostics identify verified bundled `libgpg-error.so.0` as the last initialized library before SIGTRAP on Hostinger; not yet confirmed as root cause. Go and Dompdf/GD previews remain functional. |
 | 2026-12-10 11:37:52 | [`v1.4.0-beta.98`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.98) | Beta | Verified official Chromium 159 headless shell and safer redacted ELF loader diagnostics. Installed on Hostinger via plugin updater; SIGTRAP still occurs during shared-library initialization, while Go and Dompdf/GD PNG previews remain functional. |
 | 2026-12-10 02:43:24 | [`v1.4.0-beta.97`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.97) | Beta | Fix Georgia serif in the Go CSS subset and first-fold headline pagination in PHP Dompdf/GD. Released by verified CI and installed on Hostinger via the plugin updater; on-host native Divi PNG comparisons passed, Chromium remains SIGTRAP. |
 | 2026-12-10 02:28:00 | [`v1.4.0-beta.96`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.96) | Beta | Three explicit on-host engines: Chromium real screenshots, pinned Go CSS subset and Dompdf/GD pure-PHP subset. Hostinger updated via built-in updater and Go/PHP native Divi PNG tests passed; Chromium SIGTRAP remains. |
@@ -45,7 +46,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 | 2026-08-30 01:40:27 | [`v0.1.4`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.4) | Stable | Add OAuth MCP endpoint with PKCE S256 and token rotation. |
 | 2026-08-29 23:40:46 | [`v0.1.3`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.3) | Stable | Initial published plugin release; MCP-scoped updater and early platform bootstrap. |
 
-**Total: 38 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
+**Total: 39 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
 
 ## Chronology versus version numbers
 

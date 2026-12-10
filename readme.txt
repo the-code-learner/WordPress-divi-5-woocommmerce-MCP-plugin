@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 38 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 39 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -123,7 +123,7 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
 
 = 1.4.0-beta.99 =
-* Release candidate. NOT a Chromium fix; Hostinger acceptance remains pending.
+* Published: 2026-12-10 12:32:37 UTC. Installed on Hostinger via update-self. Last Chromium startup event: bundled `libgpg-error.so.0` init with verified hash, then SIGTRAP; root cause remains unproven. Go and Dompdf/GD PNG previews remain functional.
 * Administrator-only Chromium SIGTRAP diagnostic now identifies the last trusted library-initialization marker from a bounded GNU LD_DEBUG trace and verifies the relevant bundled library's SHA-256 against its release manifest. A constructor marker is not proof of the crash cause.
 * Return only allowlisted library basenames and fixed status enums (bundled or external, hash verified or mismatch, trace truncation). No original paths, logs, signed preview URLs, browser arguments or external services.
 * Keep Chromium's normal sandbox and on-host execution. Go and Dompdf/GD renderers remain unchanged.
