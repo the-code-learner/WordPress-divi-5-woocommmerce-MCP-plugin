@@ -15,6 +15,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  no-native-process:
+    name: PHP-only PNG with process functions blocked (PHP ${{ matrix.php-version }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['7.4', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP ${{ matrix.php-version }} and zlib
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          coverage: none
+          extensions: zlib
+      - name: Generate PNG without native process calls
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/process-free"
+          php -d disable_functions=exec,shell_exec,proc_open,proc_close,proc_get_status,system,passthru,popen tests/RendererBench/php-noexec-check.php "$RUNNER_TEMP/process-free"
+      - name: Upload process-free diagnostic PNG
+        uses: actions/upload-artifact@v4
+        with:
+          name: renderer-php-process-free-${{ matrix.php-version }}
+          path: ${{ runner.temp }}/process-free/
+          retention-days: 7
+
   probe:
     name: Probe ${{ matrix.candidate }}
     runs-on: ubuntu-24.04
