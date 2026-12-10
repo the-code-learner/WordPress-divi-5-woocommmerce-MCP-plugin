@@ -1,0 +1,125 @@
+# Chromium 159 low virtual address space: experimental A/B/C
+
+## Evidence and risk
+
+Hostinger on plugin beta107 has hard RLIMIT_AS below 8 GiB. During a
+separate instrumented Chromium 159.0.8154.59 --version, two mmap64
+reservations of exactly 32 GiB and one 256 MiB–16 GiB request return
+ENOMEM before the interposer constructor. Both unmodified and
+instrumented Chromium --version runs terminate with SIGTRAP.
+
+This demonstrates virtual-address allocation failures inside Chromium.
+It is not proof of the specific caller or that any one allocation
+caused the SIGTRAP. Physical RAM usage is a different quantity.
+Current upstream V8 has configurations with an 8 GiB minimum sandbox
+reservation; therefore attributing all 32 GiB calls to V8 is premature.
+
+## Phase 1 — hosted CI experiment
+
+The existing experimental Chromium startup A/B workflow now tests
+the stock, pinned Chrome 157 and 159 headless-shell binaries on Ubuntu 22.04 at these
+fixed per-child RLIMIT_AS ceilings (MiB): 512, 1024, 2048, 4096,
+8192, 16384, 32768, 65536. A bounded private log is reduced to one
+of passed, timeout, sigtrap, sigabrt, killed, failed. No sandbox
+bypass, arbitrary URLs or real WordPress pages. This tests CI hosting,
+not the full Hostinger environment.
+
+## Observed official Chromium 159 behavior in isolated GitHub CI
+
+The first automated A/B workflow (run 48612423434, pinned Chrome for
+Testing 159.0.8154.59 on Ubuntu 22.04) completed successfully.
+The original headless-shell --version, without any sandbox bypass,
+was classified as follows:
+
+| RLIMIT_AS (MiB) | Result |
+| ---: | --- |
+| 512 | SIGTRAP |
+| 1024 | SIGTRAP |
+| 2048 | SIGTRAP |
+| 4096 | SIGTRAP |
+| 8192 | SIGTRAP |
+| 16384 | SIGTRAP |
+| 32768 | SIGTRAP |
+| 65536 | passed |
+
+This proves an address-space ceiling of 32 GiB is sufficient to trigger
+the trap in a different Linux environment. It does NOT prove the exact
+same failing call, security context or program counter as Hostinger.
+It also does NOT establish that 64 GiB will work for all rendering tasks.
+Therefore experiment B may be particularly important if a global
+allocator reserves memory before V8 initialization.
+
+Reference run:
+https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/actions/runs/48612423434
+
+## Comparison with Chromium 157
+
+A second pinned test of the official 157.0.8103.78 headless-shell
+on Ubuntu 22.04 returned exactly the same startup classifications:
+SIGTRAP at every tested limit from 512 MiB through 32768 MiB;
+passed at 65536 MiB. This rules out simply reverting to Chromium
+157 as a low-VA solution and also avoids distributing an older,
+less secure browser. The identical thresholds in versions 157 and
+159 do not identify which source component initiated the failure.
+
+Run: https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/actions/runs/48612889517
+
+## Phase 2 — manually provisioned source builder
+
+Compiling Chromium requires >=100 GiB of free disk according to
+official Chromium Linux documentation, so a standard GitHub-hosted
+runner cannot be assumed sufficient. The optional GitHub workflow
+chromium-low-va-build.yml uses only a pre-provisioned Linux x64 runner
+labelled chromium-builder, with Chromium source at /opt/chromium-159/src,
+depot_tools, GN and autoninja already installed.
+
+Prepare source on that runner following official Chromium checkout
+instructions, then select and synchronize the fixed tag:
+
+    cd /opt/chromium-159/src
+    git fetch origin refs/tags/159.0.8154.59
+    git checkout --detach FETCH_HEAD
+    cd ..
+    gclient sync -D
+
+Before build, the script requires that HEAD equals tag 159.0.8154.59,
+source paths are present, tools are installed, and >=100 GiB is free.
+It invokes GN with --fail-on-unused-args, builds the actual
+headless_shell target and tests the resulting binary. It prints only
+fixed states and SHA256 hashes; NO binary artifact or production
+WordPress release is created.
+
+The workflow_dispatch input permits exactly one variant per run:
+
+- A: v8_enable_sandbox = false. Tests removing the V8 heap sandbox
+  reservation, with Chromium process sandbox switches unchanged.
+- B: A plus use_partition_alloc_as_malloc = false and
+  enable_backup_ref_ptr_support = false. Tests CEF-like allocator
+  configuration, reducing additional allocator hardening.
+- C: A plus v8_enable_pointer_compression = false. Compatibility
+  experiment only; may fail GN checks or compile.
+
+These variants intentionally weaken or alter protections.
+They MUST NOT automatically replace official Chromium. No variant
+may be enabled for untrusted websites without a separate security
+review, process sandbox verification and strict same-site constraints.
+
+## Acceptance
+
+1. GN arg validation, complete compile and normal --version.
+2. Version probe under bounded RLIMIT_AS, with no SIGTRAP.
+3. PNG screenshot of an inert local HTML/CSS/JS fixture with pixel check.
+4. Pixel-by-pixel comparison of real Divi draft screenshots with
+   official Chromium, on an authorized hosting installation.
+5. Separate security review before any opt-in exposure to website
+   content or any release asset.
+
+The current WordPress release remains official Chromium with existing
+Go and Dompdf/GD fallback renderers. No Cloud browser or remote page
+rendering is added.
+
+References:
+- https://chromium.googlesource.com/chromium/src/+/main/docs/linux/build_instructions.md
+- https://v8.dev/blog/sandbox
+- https://github.com/chromiumembedded/cef/blob/master/tools/gn_args.py
+- https://gn.googlesource.com/gn/+/main/docs/reference.md

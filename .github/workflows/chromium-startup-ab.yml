@@ -5,6 +5,9 @@ on:
     paths:
       - '.github/workflows/chromium-startup-ab.yml'
       - 'docs/chromium-sigtrap-ab.md'
+      - 'scripts/chromium-low-va-matrix.sh'
+      - 'scripts/chromium-low-va-build.sh'
+      - '.github/workflows/chromium-low-va-build.yml'
   workflow_dispatch:
 
 permissions:
@@ -54,6 +57,15 @@ jobs:
           printf 'version_exit=%s\n' "$status" > "$RUNNER_TEMP/chrome-ab/probe-status.txt"
           printf 'version_exit=%s\n' "$status" >> "$GITHUB_STEP_SUMMARY"
           test "$status" -eq 0
+      - name: Reproduce Chromium startup at fixed RLIMIT_AS limits (no sandbox bypass)
+        if: steps.startup.outcome == 'success' && matrix.os == 'ubuntu-22.04'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          binary="$RUNNER_TEMP/chrome-ab/chrome-headless-shell-linux64/chrome-headless-shell"
+          bash scripts/chromium-low-va-matrix.sh "$binary" "$RUNNER_TEMP/chrome-ab/address-limit-matrix.csv"
+          echo '### Chrome 159 startup under fixed virtual-address ceilings (MiB)' >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/chrome-ab/address-limit-matrix.csv" >> "$GITHUB_STEP_SUMMARY"
       - name: Test inert local raster using normal Chromium sandbox
         if: steps.startup.outcome == 'success'
         shell: bash
@@ -76,5 +88,6 @@ jobs:
           path: |
             ${{ runner.temp }}/chrome-ab/*sha256.txt
             ${{ runner.temp }}/chrome-ab/probe-status.txt
+            ${{ runner.temp }}/chrome-ab/address-limit-matrix.csv
           retention-days: 7
           if-no-files-found: warn

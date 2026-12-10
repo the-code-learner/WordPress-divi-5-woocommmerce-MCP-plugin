@@ -1,0 +1,52 @@
+name: Manual Chromium 159 low-virtual-address source builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: 'Offline source build A / B / C; NO automatic WordPress distribution'
+        type: choice
+        required: true
+        options: [A, B, C]
+
+permissions:
+  contents: read
+
+jobs:
+  source-build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, x64, chromium-builder]
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm builder resources and exact-tag checkout
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test -d /opt/chromium-159/src
+          test "$(df -Pk /opt/chromium-159/src | awk 'END {print $4}')" -ge 104857600
+          test -x "$(command -v gn)"
+          test -x "$(command -v autoninja)"
+      - name: Build only the selected low-VA experiment
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash scripts/chromium-low-va-build.sh '${{ inputs.variant }}' /opt/chromium-159/src > "$RUNNER_TEMP/low-va-results.txt"
+          cat "$RUNNER_TEMP/low-va-results.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check normal startup at bounded virtual-memory limits
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash scripts/chromium-low-va-matrix.sh \
+            "/opt/chromium-159/src/out/mcp-low-va-${{ inputs.variant }}/headless_shell" \
+            "$RUNNER_TEMP/low-va-matrix.csv"
+          cat "$RUNNER_TEMP/low-va-matrix.csv" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload diagnostics only, no browser binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium-159-low-va-${{ inputs.variant }}-diagnostics
+          path: |
+            ${{ runner.temp }}/low-va-results.txt
+            ${{ runner.temp }}/low-va-matrix.csv
+          retention-days: 7
+          if-no-files-found: error
