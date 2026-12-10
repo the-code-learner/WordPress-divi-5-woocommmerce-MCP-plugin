@@ -23,6 +23,8 @@ The primary Divi surface is the **clean-break Runtime + Document API**: runtime-
 
 ## Installation
 
+For initial WordPress setup, OAuth connection, permission ceilings and renderer troubleshooting, follow the [installation and first connection guide](docs/installation-and-first-connection.md).
+
 Install the production asset from a tagged GitHub Release:
 
 ```text
