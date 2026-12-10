@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 43-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 44-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -18,11 +18,18 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 ## [1.4.0-beta.104] - 2026-12-10
 
-### Added (candidate; Hostinger outcome unverified)
+### Added (published 2026-12-10 15:52:49 UTC; Hostinger diagnostics executed)
 
 - Introduce a fixed-size 24-event ring inside the build-time-packaged, hash-verified GNU `LD_AUDIT` diagnostic module. At `SIGTRAP`, emit only nearby callback milestones (`la_version`, `la_objopen`, `la_activity`, `la_preinit`) to private scratch stderr, not an unbounded live log.
 - During the same signal, inspect a bounded 128 KiB of this diagnostic Chromium child's `/proc/self/maps` to classify the fault instruction's mapping (loader, audit helper, ordinary ELF file, anonymous/pseudomapping, or inaccessible). Return only sanitized metadata; offset and module candidates require release-manifest hash validation. Loader callbacks do not prove which constructor was running.
 - Add native synthetic ELF-constructor and program-main INT3 tests of early and late signal stages, mapping classification, event limits and the absence of leaked paths; add unit tests for chronological event redaction and result gating. No ptrace, external executable or browser sandbox modification.
+
+### Hostinger results and interpretation
+
+- Installed beta.104 on Hostinger using the WordPress `update-self` Ability and executed `divi-browser-diagnostics`: Chromium 159 still returns `local_browser_sigtrap` before raster acceptance and `ptrace_denied` remains.
+- Instrumented `LD_AUDIT` reported `signal_kind=kernel`, `registered_elves=55`, `loader_milestone=before_program_preinit`, and `fault_map_type=file` with `fault_map_status=not_verified`. The loader event ring ended after registering `libgpg-error.so.0`, `libmd.so.0`, then `activity consistent` at serial 57. Registration order is **not constructor execution order**; neither library is proven to cause the crash.
+- Hash-verified isolated tests for gpg-error, gcrypt, GLib, systemd, and D-Bus all pass. Go CSS-subset PNG still works at 390×1588 / 63,162 bytes, and PHP-only Dompdf/GD at 390×800 / 20,869 bytes for native Divi post 231 (0 network requests).
+- Next focused diagnostic: distinguish a bundled Chromium executable mapping from an unverified core system DSO without disclosing arbitrary host filenames or raw addresses; map-name matching is not sufficient proof of fault provenance.
 
 ## [1.4.0-beta.103] - 2026-12-10
 

@@ -123,7 +123,7 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
 
 = 1.4.0-beta.104 =
-* Candidate: capture an ordered, strictly bounded last-24-event ring of GNU loader audit callback milestones (object opens, loader add/consistent, preinit) immediately before Chromium SIGTRAP, without storing persistent raw logs or running a debugger.
+* Published: 2026-12-10 15:52:49 UTC. Installed and tested on Hostinger; Chromium still SIGTRAP, but the bounded loader chronology shows libmd.so.0 registration and activity consistent before SIGTRAP, without reaching program preinit. Signal-time maps identify a file mapping whose module is not yet verified. Neither libmd nor libgpg-error is proven responsible. Previously candidate: capture an ordered, strictly bounded last-24-event ring of GNU loader audit callback milestones (object opens, loader add/consistent, preinit) immediately before Chromium SIGTRAP, without storing persistent raw logs or running a debugger.
 * At signal time, inspect only /proc/self/maps of that same fixed diagnostic subprocess to classify whether RIP belongs to the private loader, a verified bundled ELF candidate, an anonymous executable region or another mapping. Never expose raw RIP, host paths or unverified file offsets.
 * Keep all probes administrator-only and bounded, with no arbitrary PID, URL, network, sandbox bypass or changes to browser screenshot launch. Go and Dompdf/GD alternatives remain unchanged.
 
