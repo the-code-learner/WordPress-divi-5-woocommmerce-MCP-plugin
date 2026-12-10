@@ -1,5 +1,13 @@
 # Chromium 159 low virtual address space: experimental A/B/C
 
+> **Historical A/B/C design and fixed runner observations.** This report
+> predates the complete A/B/C/D runtime-archive workflow and the
+> source-matched Hostinger `PartitionAlloc` diagnosis. Current build
+> status, package handling and production restrictions are documented in
+> [Chromium compatibility status](chromium-compatibility-status.md).
+> Unmerged PR experiments are **not installed plugin releases**.
+
+
 ## Evidence and risk
 
 Hostinger on plugin beta107 has hard RLIMIT_AS below 8 GiB. During a
