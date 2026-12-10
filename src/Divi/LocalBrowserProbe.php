@@ -561,6 +561,7 @@ final class LocalBrowserProbe {
 			return $result;
 		}
 		$classified = self::public_audit_trap( $tail, $manifest, $libdir );
+		$classified['loader_timeline'] = self::public_audit_timeline( $tail, $manifest );
 
 		$classified['audit_integrity'] = 'verified';
 		$classified['instrumented']    = true;
@@ -580,7 +581,12 @@ final class LocalBrowserProbe {
 	 */
 	private static function public_audit_trap( string $private_log, array $manifest, string $libdir ): array {
 		$result = array( 'status' => 'not_captured' );
-		$modern = 1 === preg_match(
+		$detail = 1 === preg_match(
+			'/(?:^|\n)MCPFAULT4 trap ([a-zA-Z0-9._+~-]{1,95}) ([a-f0-9]{1,16}) (kernel|breakpoint|single_step|user|other) ([a-f0-9]{1,3}) ([a-zA-Z0-9._+~-]{1,95}) (loader|audit|file|vdso|stack|pseudo|anonymous|other|unmatched|denied) ([a-zA-Z0-9._+~-]{1,95}) ([a-f0-9]{1,16}) (preinit|before_preinit)(?:\r?\n|$)/',
+			$private_log,
+			$found
+		);
+		$modern = $detail || 1 === preg_match(
 			'/(?:^|\n)MCPAUDIT2 trap ([a-zA-Z0-9._+~-]{1,95}) ([a-f0-9]{1,16}) (kernel|breakpoint|single_step|user|other) ([a-f0-9]{1,3}) ([a-zA-Z0-9._+~-]{1,95})(?:\r?\n|$)/',
 			$private_log,
 			$found
@@ -604,9 +610,34 @@ final class LocalBrowserProbe {
 
 			$last = $found[5];
 			if ( isset( $libraries[ $last ] ) && is_array( $libraries[ $last ] ) ) {
-				// Last *registered*, not necessarily last *executed*.
-				// Membership is checked, but this is not a hash assertion.
+				// Loader registration order does NOT prove execution order.
 				$result['last_registered_elf'] = $last;
+			}
+		}
+
+		if ( $detail ) {
+			$result['loader_milestone']  = 'preinit' === $found[9] ? 'program_preinit_reached' : 'before_program_preinit';
+			$result['fault_map_type']    = $found[6];
+			$result['fault_map_status']  = 'not_verified';
+			$mapped_name                 = $found[7];
+			$mapped_offset               = $found[8];
+			$mapped_meta                 = $libraries[ $mapped_name ]['sha256'] ?? null;
+			$mapped_file                 = $libdir . '/' . $mapped_name;
+			if ( in_array( $found[6], array( 'file', 'loader' ), true )
+				&& is_string( $mapped_meta ) && 1 === preg_match( '/^[a-f0-9]{64}$/D', $mapped_meta )
+				&& is_file( $mapped_file ) && ! is_link( $mapped_file )
+			) {
+				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Verify only trusted packaged ELF, never paths from the signal or caller.
+				$actual = @hash_file( 'sha256', $mapped_file );
+				if ( is_string( $actual ) && hash_equals( $mapped_meta, $actual ) ) {
+					$result['fault_map_status']      = 'packaged_candidate';
+					$result['fault_map_module']      = $mapped_name;
+					$result['fault_map_file_offset'] = '0x' . $mapped_offset;
+					// Matching basename + manifest hash of the packaged file
+					// does not prove the mapped image came from that path.
+				} else {
+					$result['fault_map_status'] = 'mismatch';
+				}
 			}
 		}
 
@@ -642,6 +673,54 @@ final class LocalBrowserProbe {
 		if ( $modern ) {
 			$result['capture_source'] = 'bundled_verified';
 		}
+		return $result;
+	}
+
+	/**
+	 * Bounded, ordered loader milestones immediately before the audited trap.
+	 * Never return raw logs, paths, arguments or untrusted image names.
+	 *
+	 * @param string              $private_log Private capped stderr tail.
+	 * @param array<string,mixed> $manifest Trusted package manifest.
+	 * @return array<string,mixed>
+	 */
+	private static function public_audit_timeline( string $private_log, array $manifest ): array {
+		$result = array(
+			'events'        => array(),
+			'events_capped' => false,
+		);
+		$libraries = $manifest['libraries'] ?? array();
+		if ( ! is_array( $libraries ) ) {
+			return $result;
+		}
+		$count = preg_match_all(
+			'/(?:^|\n)MCPSTEP4 ([a-f0-9]{1,8}) (handler|objopen|activity|preinit) ([a-zA-Z0-9._+~-]{1,95})(?:\r?\n|$)/',
+			$private_log,
+			$matches,
+			PREG_SET_ORDER
+		);
+		if ( ! is_int( $count ) || 0 === $count ) {
+			return $result;
+		}
+		foreach ( array_slice( $matches, -24 ) as $match ) {
+			$phase = $match[2];
+			$name  = $match[3];
+			if ( 'handler' === $phase && 'installed' !== $name
+				|| 'preinit' === $phase && 'reached' !== $name
+				|| 'activity' === $phase && ! in_array( $name, array( 'add', 'consistent', 'delete' ), true )
+			) {
+				continue;
+			}
+			if ( 'objopen' === $phase && ! isset( $libraries[ $name ] ) && 'chrome-headless-shell' !== $name ) {
+				$name = 'unverified';
+			}
+			$result['events'][] = array(
+				'stage'  => $phase,
+				'image'  => $name,
+				'serial' => (int) hexdec( $match[1] ),
+			);
+		}
+		$result['events_capped'] = 24 <= count( $result['events'] );
 		return $result;
 	}
 
