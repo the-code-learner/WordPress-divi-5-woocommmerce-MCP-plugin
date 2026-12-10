@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 39-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 40-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -18,11 +18,17 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 ## [1.4.0-beta.100] - 2026-12-10
 
-### Added (candidate; publication and Hostinger verification pending)
+### Added (published 2026-12-10 13:31:40 UTC; Hostinger diagnostics executed)
 
 - Add strictly bounded, administrator-only isolated `dlopen` probes for the packaged `libgpg-error.so.0`, `libgcrypt.so.20` and `libglib-2.0.so.0`, using a separately fingerprinted diagnostic executable and the existing private GNU loader/glibc, only after Chromium startup fails.
 - Record the static ELF `DT_NEEDED` origin of `libgpg-error.so.0` at official build time and expose only a sanitized direct-requester list and bounded Chromium-to-library dependency chain. Static linkage is normal initialization metadata, **not** a runtime error stack or proof that this library caused SIGTRAP.
 - Preserve on-host Chromium sandbox, fixed process arguments, short-lived private diagnostics, and unchanged independent Go/Dompdf renderer behavior.
+
+### Hostinger results and interpretation
+
+- Installed beta.100 through the plugin's `update-self` Ability; confirmed reported installed version and normal bundled executable readiness after browser diagnostics initialized on-host permissions. Chromium's `--version` and direct private-loader invocation continue to exit `local_browser_sigtrap`; no raster preflight is attempted.
+- All three fingerprinted isolated constructor probes return `passed` on Hostinger. The static ELF chain is `chrome-headless-shell → libdbus-1.so.3 → libsystemd.so.0 → libgcrypt.so.20 → libgpg-error.so.0`. Thus normal startup linkage to `libgpg-error` is confirmed; the exact full-process crash instruction and cause remain unknown.
+- Both browserless Divi test post 231 PNG modes still return success on Hostinger: Go 390×1588 (63,162 bytes), process-free Dompdf/GD 390×800 (20,869 bytes). They are CSS-subset projections, not full frontend screenshots.
 
 ## [1.4.0-beta.99] - 2026-12-10
 
