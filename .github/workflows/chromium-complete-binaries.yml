@@ -1,0 +1,175 @@
+name: Full Chromium 159 A B C D binaries and bundled runtime (free runners)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/chromium-complete-binaries.yml'
+      - 'scripts/chromium-complete-artifact-gn.sh'
+      - 'scripts/chromium-complete-artifact-package.py'
+      - 'tests/RendererBench/chromium-complete-artifact-smoke.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Unique workflow/group: existing multi-hour A/B/C/D research jobs are untouched.
+# Never cancel a compilation in progress to replace it with a newer commit.
+concurrency:
+  group: chromium159-complete-runtime-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  offline-archive-tests:
+    name: Verify complete-runtime packaging before source checkout
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/RendererBench/chromium-complete-artifact-smoke.sh
+
+  package-binary:
+    needs: offline-archive-tests
+    name: Chromium 159 / ${{ matrix.variant }} / full portable runtime archive
+    runs-on: ubuntu-22.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [A, B, C, D]
+    env:
+      DEPOT_TOOLS_UPDATE: '0'
+      GCLIENT_PY3: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python 3.11 for Chromium depot_tools
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Recover at least 100 GiB on a standard FREE Ubuntu runner
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash scripts/chromium-free-runner-capacity.sh
+          test "$(df -Pk / | awk 'END {print $4}')" -ge 104857600 || {
+            echo "::error::Fewer than 100GiB free on this GitHub runner."
+            exit 1
+          }
+      - name: Obtain official depot_tools and bootstrap it
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -Eeuo pipefail
+          git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$RUNNER_TEMP/depot_tools"
+          export PATH="$RUNNER_TEMP/depot_tools:$PATH"
+          "$RUNNER_TEMP/depot_tools/ensure_bootstrap"
+          test -s "$RUNNER_TEMP/depot_tools/python3_bin_reldir.txt"
+          echo "$RUNNER_TEMP/depot_tools" >> "$GITHUB_PATH"
+      - name: Checkout exact Chromium 159.0.8154.59 plus pinned build dependencies
+        shell: bash
+        timeout-minutes: 90
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/chromium159"
+          cd "$RUNNER_TEMP/chromium159"
+          gclient config --name src https://chromium.googlesource.com/chromium/src.git
+          gclient sync --no-history --nohooks --jobs 4 \
+            --revision src@feb46ee808abee961e9321277b70b55697d3f8ad
+          test "$(git -C src rev-parse HEAD)" = feb46ee808abee961e9321277b70b55697d3f8ad
+          echo 'Pinned Chromium 159.0.8154.59 exact commit verified.'
+      - name: Install system build prerequisites and initialize GN wrappers
+        shell: bash
+        timeout-minutes: 60
+        run: |
+          set -Eeuo pipefail
+          cd "$RUNNER_TEMP/chromium159/src"
+          sudo ./build/install-build-deps.sh --no-prompt
+          if ! command -v patchelf >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq patchelf
+          fi
+          cd ..
+          gclient runhooks
+          cd src
+          bash "$GITHUB_WORKSPACE/scripts/chromium-depot-tools-bootstrap.sh" \
+            "$RUNNER_TEMP/depot_tools" --check-gn
+          command -v autoninja
+          command -v patchelf
+      - name: Compile real, unchanged A/B/C settings or compact-pool D
+        shell: bash
+        timeout-minutes: 295
+        run: |
+          set -Eeuo pipefail
+          src="$RUNNER_TEMP/chromium159/src"
+          cd "$src"
+          bash "$GITHUB_WORKSPACE/scripts/chromium-depot-tools-bootstrap.sh" \
+            "$RUNNER_TEMP/depot_tools" --check-gn
+          if test '${{ matrix.variant }}' = D; then
+            python3 "$GITHUB_WORKSPACE/scripts/chromium-compact-pa-patch.py" "$src"
+            git diff --numstat -- \
+              base/allocator/partition_allocator/src/partition_alloc/partition_alloc_public_constants.h
+          fi
+          bash "$GITHUB_WORKSPACE/scripts/chromium-complete-artifact-gn.sh" \
+            '${{ matrix.variant }}' "$src"
+          out="out/mcp-complete-${{ matrix.variant }}"
+          gn gen "$out" --fail-on-unused-args
+          # Never make successful version startup a condition of preserving
+          # a compiled executable; it is the very bug we are investigating.
+          autoninja -j 2 -C "$out" headless_shell
+          test -x "$out/headless_shell"
+          test -s "$out/icudtl.dat"
+          echo "full_chromium_compilation=passed" >> "$GITHUB_STEP_SUMMARY"
+      - name: Record actual RLIMIT_AS version test results, even if they fail
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/complete-output"
+          binary="$RUNNER_TEMP/chromium159/src/out/mcp-complete-${{ matrix.variant }}/headless_shell"
+          bash scripts/chromium-low-va-matrix.sh \
+            "$binary" "$RUNNER_TEMP/complete-output/rlimit-as-${{ matrix.variant }}.csv"
+          echo "### Real Chromium ${{ matrix.variant }} --version RLIMIT_AS, MiB" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/complete-output/rlimit-as-${{ matrix.variant }}.csv" >> "$GITHUB_STEP_SUMMARY"
+      - name: Package complete ELF, runtime data, matching private glibc and loader
+        shell: bash
+        timeout-minutes: 25
+        run: |
+          set -Eeuo pipefail
+          src="$RUNNER_TEMP/chromium159/src"
+          # The packager writes its own isolated workspace and manifest.
+          mkdir -p "$RUNNER_TEMP/complete-output"
+          python3 scripts/chromium-complete-artifact-package.py \
+            --variant '${{ matrix.variant }}' \
+            --src "$src" \
+            --destination "$RUNNER_TEMP/complete-output/package-work" \
+            > "$RUNNER_TEMP/complete-output/package-${{ matrix.variant }}.txt"
+          archive="$RUNNER_TEMP/complete-output/package-work/chromium159-${{ matrix.variant }}-complete-runtime.tar.gz"
+          sha256sum --check \
+            "$RUNNER_TEMP/complete-output/package-work/chromium159-${{ matrix.variant }}-complete-runtime.tar.gz.sha256" \
+            || (cd "$RUNNER_TEMP/complete-output/package-work" && sha256sum --check "chromium159-${{ matrix.variant }}-complete-runtime.tar.gz.sha256")
+          test -s "$archive"
+          tar -tzf "$archive" | grep -q '^chromium159-${{ matrix.variant }}-complete-runtime/browser/chrome-headless-shell-linux64/chrome-headless-shell$'
+          echo "### Reproducible research-only Chromium ${{ matrix.variant }} full binary" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/complete-output/package-${{ matrix.variant }}.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload FULL executable + runtime packages and SHA256
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium159-${{ matrix.variant }}-complete-binary-runtime-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/complete-output/package-work/chromium159-${{ matrix.variant }}-complete-runtime.tar.gz
+            ${{ runner.temp }}/complete-output/package-work/chromium159-${{ matrix.variant }}-complete-runtime.tar.gz.sha256
+            ${{ runner.temp }}/complete-output/rlimit-as-${{ matrix.variant }}.csv
+            ${{ runner.temp }}/complete-output/package-${{ matrix.variant }}.txt
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+      - name: Preserve bounded status on compile/packaging failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium159-${{ matrix.variant }}-full-build-status-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/complete-output/rlimit-as-${{ matrix.variant }}.csv
+            ${{ runner.temp }}/complete-output/package-${{ matrix.variant }}.txt
+          retention-days: 14
+          if-no-files-found: ignore
