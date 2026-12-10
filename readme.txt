@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 37 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 38 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -123,7 +123,7 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
 
 = 1.4.0-beta.98 =
-* Pre-release candidate; do not claim installed or Chromium repaired until official GitHub publication and Hostinger verification.
+* Published 2026-12-10 11:37:52 UTC and installed on Hostinger using the built-in update-self Ability. Chromium 159 still SIGTRAPs before raster; the new redacted loader probe reaches shared-library initialization. Go and Dompdf/GD PNG previews remain available.
 * Update embedded Chromium headless-shell from 158.0.8127.107 to official stable 159.0.8154.59, with ZIP SHA-256 verified independently in clean GitHub CI. No native browser download occurs from WordPress.
 * Add private, administrator-only GNU ld.so startup-trace classification after SIGTRAP, reporting only whether library initialization or browser entrypoint was reached. Raw stderr, URLs, paths and tokens never leave the temporary probe.
 * Keep Chromium's sandbox enabled. Do not modify the working Go CSS renderer or Dompdf/GD no-child-process fallback; no silent substitution of browser screenshots.
