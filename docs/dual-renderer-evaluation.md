@@ -1,5 +1,15 @@
 # Divi 5 dual-renderer evaluation — 10 December 2026
 
+> **Historical assessment.** The candidate comparison below predates the
+> release of the three on-host renderer modes in **1.4.0-beta.96**. The
+> statement that no candidate had passed a live Hostinger draft applied
+> **at the time of this evaluation**. On installed beta.108, verified Go
+> WebEngine (390×1588) and Dompdf/GD (390×800) CSS-subset PNGs were returned
+> for Divi 5 draft #231. Neither is browser-faithful, and Chromium still
+> fails to start on that host. For current information use
+> [host compatibility](chromium-compatibility-status.md) and
+> [three renderer modes](three-renderer-architecture.md).
+
 This document records **executed** tests, not the upstream projects' claimed compatibility. See GitHub Actions **Experimental renderer compatibility (offline fixture)** and `tests/RendererBench`. Experimental runners use only synthetic, offline HTML and no WordPress credentials or private drafts.
 
 ## The requirement is three technical categories, not just two product labels
