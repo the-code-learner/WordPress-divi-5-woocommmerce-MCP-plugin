@@ -110,16 +110,24 @@ PHP
   php render.php "$fixture" "$out/fagus-pdf-only.pdf"
   say 'png_capability=not_tested; subprocess_required=true'
 }
+# Run the candidate within an errexit-protected subshell: a failed download,
+# build or PNG render must never be reported as a successful test.
 status=0
-case "$candidate" in
-  go-webengine) try_go || status=$? ;;
-  shotkit) try_shotkit || status=$? ;;
-  pagecore) try_pagecore || status=$? ;;
-  chromium-portable) try_portable_chromium || status=$? ;;
-  dompdf) try_dompdf || status=$? ;;
-  fagus) try_fagus || status=$? ;;
-  *) say "Unknown candidate $candidate"; exit 2 ;;
-esac
+set +e
+(
+  set -Eeuo pipefail
+  case "$candidate" in
+    go-webengine) try_go ;;
+    shotkit) try_shotkit ;;
+    pagecore) try_pagecore ;;
+    chromium-portable) try_portable_chromium ;;
+    dompdf) try_dompdf ;;
+    fagus) try_fagus ;;
+    *) say "Unknown candidate $candidate"; exit 2 ;;
+  esac
+)
+status=$?
+set -e
 say "exit_status=$status"
 say "seconds_elapsed=$(( $(date +%s) - start ))"
 python3 - "$out" <<'PY'
