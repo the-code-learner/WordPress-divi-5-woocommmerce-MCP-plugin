@@ -16,6 +16,14 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.108] - 2026-12-10
+
+### Added (candidate; Hostinger verification pending)
+
+- Refine the manifest-pinned on-host Chromium address-space helper to report five finite RLIMIT_AS buckets between 256 MiB and 8 GiB. This distinguishes a 2–4 GiB account limit from a 4–8 GiB limit without revealing exact values, paths, PIDs, resource dumps or WordPress content.
+- Keep the PHP diagnostic parser compatible with preexisting beta107 helper output. Add a no-RAM, no-network smoke test with six fixed per-child RLIMIT_AS ceilings plus PHP parser allowlist tests.
+- This is diagnostic only: official Chromium process sandbox, Go renderer and PHP fallback remain unchanged; no experimental build with the V8 heap sandbox disabled is installed or bundled.
+
 ## [1.4.0-beta.107] - 2026-12-10
 
 ### Added (candidate; Hostinger execution not yet verified)

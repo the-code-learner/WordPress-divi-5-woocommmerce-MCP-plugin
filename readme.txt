@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.107
+Stable tag: 1.4.0-beta.108
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -119,6 +119,12 @@ No. Version 1.2.0 materially expands conservative draft-first runtime authoring 
 The MCP `divi-screenshot` ability returns real viewport PNG image content using the on-host Chromium binary bundled with beta.3, provided the hosting server permits its execution. This section is not a WordPress.org marketing screenshot gallery.
 
 == Changelog ==
+
+= 1.4.0-beta.108 =
+
+* Improve the bounded, privacy-safe Chromium diagnostic for restricted hosting. Report RLIMIT_AS in 256–512 MiB, 512 MiB–1 GiB, 1–2 GiB, 2–4 GiB, or 4–8 GiB categories instead of the previous broad 256 MiB–8 GiB category.
+* Preserve backwards-compatible parsing of older probe output and add CI tests of six fixed virtual-address limit boundaries. The diagnostic remains local to WordPress, maps no physical memory, and never changes the Chromium sandbox or the Go/PHP fallback renderers.
+* This release provides more precise evidence for Chromium startup limitations; it does not yet resolve Chromium's SIGTRAP on restricted hosting.
 
 = 1.4.0-beta.107 =
 
