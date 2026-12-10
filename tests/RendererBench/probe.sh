@@ -31,10 +31,10 @@ try_go(){
   render3 bash -c '"$1" -file "$2" -w "$3" -h 800 -out "$4"' _ "$work/render-go" "$fixture"
 }
 try_shotkit(){
-  say 'package=@pixel.js/shotkit@0.3.1 (native WebCore, no JS)'
+  say 'package=@pixel.js/shotkit@0.4.1 (native WebCore, no JS)'
   cd "$work"
   npm init --yes >/dev/null
-  npm install --no-audit --no-fund --ignore-scripts --save-exact @pixel.js/shotkit@0.3.1
+  npm install --no-audit --no-fund --ignore-scripts --save-exact @pixel.js/shotkit@0.4.1
   cat > render.mjs <<'JS'
 import * as packageModule from '@pixel.js/shotkit';
 const [source, width, target] = process.argv.slice(2);
