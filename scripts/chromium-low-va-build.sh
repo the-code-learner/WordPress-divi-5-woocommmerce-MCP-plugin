@@ -48,6 +48,7 @@ symbol_level = 0
 v8_enable_sandbox = false
 use_partition_alloc_as_malloc = false
 enable_backup_ref_ptr_support = false
+use_alloc_token = false
 GN
   ;;
  C)
