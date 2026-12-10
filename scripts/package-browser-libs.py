@@ -157,6 +157,31 @@ def main():
     for expected in ("libnss3.so", "libnspr4.so", "libglib-2.0.so.0"):
         if expected not in libraries:
             fail("Essential browser dependency absent from bundle: " + expected)
+    # Build the *diagnostic-only* loader probe using the same build-host
+    # toolchain and matched glibc as the packaged libraries. WordPress never
+    # compiles or downloads this helper. It is not a screenshot engine.
+    probe_source = pathlib.Path(__file__).with_name("loader-dlopen-probe.c")
+    probe_output = output / "mcp-loader-dlopen-probe"
+    if not probe_source.is_file() or shutil.which("cc") is None:
+        fail("Missing local diagnostic helper source or compiler")
+    subprocess.run(
+        [
+            "cc", "-O2", "-Wall", "-Wextra", "-Werror",
+            "-fPIE", "-pie", "-fstack-protector-strong",
+            "-Wl,-z,relro,-z,now", "-o", str(probe_output),
+            str(probe_source), "-ldl",
+        ],
+        check=True,
+    )
+    os.chmod(probe_output, 0o755)
+    size = probe_output.stat().st_size
+    if size < 4096 or size > 262144:
+        fail("Unexpected diagnostic helper size")
+    manifest["diagnostic_probe"] = {
+        "name": probe_output.name,
+        "sha256": sha256(probe_output),
+        "bytes": size,
+    }
     (output / "manifest.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
