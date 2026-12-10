@@ -545,7 +545,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 				usleep( 100000 );
 			}
 			proc_close( $process );
-			$process = false;
+			$process      = false;
 			$loader_stage = null;
 			if ( $trace_loader && is_file( $stderr ) ) {
 				// ld.so LD_DEBUG logs can contain local paths. Inspect only the
@@ -580,7 +580,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			$private_stderr = is_file( $stderr ) ? @file_get_contents( $stderr, false, null, 0, 8192 ) : '';
 			$safe_stderr    = is_string( $private_stderr ) ? $private_stderr : '';
 			$failure        = self::classify_startup_failure( $safe_stderr, $exit_code, $signal );
-			$result = array(
+			$result         = array(
 				'success'        => false,
 				'error_code'     => $failure['code'],
 				'stderr_present' => '' !== trim( $safe_stderr ),
