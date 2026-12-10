@@ -163,7 +163,6 @@ unsigned int la_objopen(struct link_map *map, Lmid_t namespace_id, uintptr_t *co
     const char *base_name;
     size_t length;
     unsigned n;
-    (void)namespace_id;
     (void)cookie;
 
     if (image_count >= 128 || bias < 4096 ||
@@ -202,7 +201,7 @@ unsigned int la_objopen(struct link_map *map, Lmid_t namespace_id, uintptr_t *co
      * Require PIE ET_DYN: base address must point to a mapped ELF header.
      */
     if (!*map->l_name) {
-        if (elf->e_type != ET_DYN) {
+        if (namespace_id != LM_ID_BASE || elf->e_type != ET_DYN) {
             return 0;
         }
         base_name = "main-program";
