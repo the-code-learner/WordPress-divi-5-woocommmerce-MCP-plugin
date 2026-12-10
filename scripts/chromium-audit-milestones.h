@@ -123,6 +123,10 @@ static void mcp_match_map_line(const char *line, uintptr_t ip, const char **kind
         *kind = "loader";
     } else if (mcp_matches(name, "mcp-chromium-audit-probe.so")) {
         *kind = "audit";
+    } else if (mcp_matches(name, "chrome-headless-shell")) {
+        /* Only the official fixed Chromium binary is given this role;
+         * provenance still requires an independent loader role match. */
+        *kind = "browser";
     } else {
         *kind = "file";
     }
