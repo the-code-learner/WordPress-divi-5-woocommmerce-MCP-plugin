@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.106
+Stable tag: 1.4.0-beta.107
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -120,10 +120,17 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 
 == Changelog ==
 
+= 1.4.0-beta.107 =
+
+* Add verified, single-process diagnostic GNU loader --preload instrumentation for exported mmap/mmap64 requests in a separate bundled Chromium --version subprocess, after regular startup fails.
+* Show only privacy-safe size/outcome enums and explicit instrumented-process status; never collect pointers, private paths, raw logs or user page data, and never preload a real screenshot.
+* CI now compiles and validates the sealed diagnostic module and checks redacted probe output; retain independent Go/PHP fallback renderers.
+
+
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
 
 = 1.4.0-beta.106 =
-* Candidate: add a fixed, hash-pinned on-host virtual address-space test to the official Chromium library diagnostic helper. Report only bucketed RLIMIT_AS/RLIMIT_DATA and outcomes of three anonymous PROT_NONE mmap reservations of 32 GiB, 16 GiB and 256 MiB, each immediately unmapped; no physical pages accessed.
+* Published: 2026-12-10 16:56:43 UTC. Hostinger test confirmed restricted virtual address space: fixed 32 GiB/16 GiB anonymous PROT_NONE requests return ENOMEM while 256 MiB succeeds. This identifies a real hosting limit but not Chromium's specific failed mmap. Previously candidate: add a fixed, hash-pinned on-host virtual address-space test to the official Chromium library diagnostic helper. Report only bucketed RLIMIT_AS/RLIMIT_DATA and outcomes of three anonymous PROT_NONE mmap reservations of 32 GiB, 16 GiB and 256 MiB, each immediately unmapped; no physical pages accessed.
 * Compare Hostinger's limits with the exact Chromium beta105 disassembly, where deliberate INT3 (offset 0x84057f5) follows a fatal allocation path that includes large address-space mmap reservations. A denied test supports an address-space restriction, but a successful test does not rule out alignment or later resource failures.
 * Preserve sandbox, production Chromium raster behavior, separate Go and pure-PHP rendering, and diagnostic-only, allowlisted responses. No arbitrary sizes, processes, URLs or downloads.
 

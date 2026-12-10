@@ -13,16 +13,16 @@
 #include <sys/mman.h>
 #include <sys/resource.h>
 
-static const char *limit_bucket(int resource) {
+static const char *limit_bucket(int resource, int hard) {
     struct rlimit limits;
     uint64_t value;
     if (getrlimit(resource, &limits) != 0) {
         return "error";
     }
-    if (limits.rlim_cur == RLIM_INFINITY) {
+    if ((hard ? limits.rlim_max : limits.rlim_cur) == RLIM_INFINITY) {
         return "unlimited";
     }
-    value = (uint64_t)limits.rlim_cur;
+    value = (uint64_t)(hard ? limits.rlim_max : limits.rlim_cur);
     if (value < 0x10000000ULL) {
         return "under_256m";
     }
@@ -68,16 +68,16 @@ static const char *reserve_probe(size_t bytes) {
 
 static int address_space_probe(void) {
 #if defined(__linux__) && defined(__x86_64__)
-    const char *as_limit = limit_bucket(RLIMIT_AS);
-    const char *data_limit = limit_bucket(RLIMIT_DATA);
+    const char *as_limit = limit_bucket(RLIMIT_AS, 0);
+    const char *data_limit = limit_bucket(RLIMIT_DATA, 0);
     const char *r32 = reserve_probe((size_t)0x800000000ULL);
     const char *r16 = reserve_probe((size_t)0x400000000ULL);
     const char *r256 = reserve_probe((size_t)0x10000000ULL);
 
     /* Each reservation is no more than one kernel VMA and is immediately
      * unmapped before the next request. No raw limit, path or errno text. */
-    printf("MCPMEM1 as %s data %s r32 %s r16 %s r256 %s\n",
-           as_limit, data_limit, r32, r16, r256);
+    printf("MCPMEM1 as %s data %s r32 %s r16 %s r256 %s rhard %s\n",
+           as_limit, data_limit, r32, r16, r256, limit_bucket(RLIMIT_AS, 1));
     return 0;
 #else
     puts("MCPMEM1 unsupported");
