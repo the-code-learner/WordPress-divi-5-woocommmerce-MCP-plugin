@@ -311,6 +311,7 @@ final class LocalBrowserProbe {
 			$name    = $details['last_library'] ?? 'unidentified';
 			$name    = is_string( $name ) && ( 'unidentified' === $name || 1 === preg_match( '/^(?:lib|ld-linux-)[A-Za-z0-9._+~-]{1,95}\\.so(?:\\.[0-9]{1,4}){0,4}$/D', $name ) )
 				? $name : 'unidentified';
+
 			$public['loader_details'] = array(
 				'last_event'         => in_array( $details['last_event'] ?? null, $events, true ) ? $details['last_event'] : 'none',
 				'last_library'       => $name,
