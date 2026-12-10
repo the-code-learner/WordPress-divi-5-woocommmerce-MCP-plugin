@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 36-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 37-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -18,7 +18,7 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 ## [1.4.0-beta.97] - 2026-12-10
 
-### Fixed (release candidate; Hostinger acceptance pending)
+### Fixed (published 2026-12-10 02:43:24 UTC; tested on Hostinger)
 
 - Preserve native Divi Georgia display typography in browserless Go by using browser-recognized Georgia/Times/serif stacks rather than an unavailable DejaVu family, and use Arial/Helvetica/sans-serif for default button text.
 - Avoid Dompdf GD dropping the hero headline beyond the first 800px paper page: rasterize a strictly bounded taller PHP-only canvas, crop the requested viewport using GD, retain zero subprocess/network access, and cap PNG image bytes.
@@ -30,7 +30,7 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 ## [1.4.0-beta.96] - 2026-12-10
 
-### Added (prerelease candidate, on-host QA pending)
+### Added (published 2026-12-10 02:28:00 UTC; tested on Hostinger)
 
 - Add explicit `divi-php-css-preview` and `divi-go-css-preview` Abilities and manual Preview Studio modes, separate from the real `divi-screenshot` Chromium Ability. Each returns a bounded PNG and reports its CSS-subset fidelity without pretending to reproduce the true frontend.
 - Integrate locked Dompdf 3.1.6/GD PNG rendering in the PHP process without subprocesses, using a strictly bounded offline HTML/CSS projection of safe native Divi attributes. Preserve PHP/zlib wireframes for hosting without GD or DOM.
