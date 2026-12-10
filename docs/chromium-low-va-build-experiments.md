@@ -17,7 +17,7 @@ reservation; therefore attributing all 32 GiB calls to V8 is premature.
 ## Phase 1 — hosted CI experiment
 
 The existing experimental Chromium startup A/B workflow now tests
-the stock, pinned Chrome 159 headless-shell on Ubuntu 22.04 at these
+the stock, pinned Chrome 157 and 159 headless-shell binaries on Ubuntu 22.04 at these
 fixed per-child RLIMIT_AS ceilings (MiB): 512, 1024, 2048, 4096,
 8192, 16384, 32768, 65536. A bounded private log is reduced to one
 of passed, timeout, sigtrap, sigabrt, killed, failed. No sandbox
