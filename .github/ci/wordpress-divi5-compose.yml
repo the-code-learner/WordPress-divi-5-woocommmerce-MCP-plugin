@@ -40,6 +40,7 @@ services:
       <<: *wp-env
       TEST_DIVI: ${TEST_DIVI:-0}
       TEST_WOOCOMMERCE: ${TEST_WOOCOMMERCE:-0}
+      TEST_GO_RENDERER: '1'
     volumes:
       - wp-data:/var/www/html
       - ${GITHUB_WORKSPACE}/.github/ci/php-memory.ini:/usr/local/etc/php/conf.d/zz-mcp-integration-memory.ini:ro
