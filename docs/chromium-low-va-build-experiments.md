@@ -52,6 +52,18 @@ allocator reserves memory before V8 initialization.
 Reference run:
 https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/actions/runs/48612423434
 
+## Comparison with Chromium 157
+
+A second pinned test of the official 157.0.8103.78 headless-shell
+on Ubuntu 22.04 returned exactly the same startup classifications:
+SIGTRAP at every tested limit from 512 MiB through 32768 MiB;
+passed at 65536 MiB. This rules out simply reverting to Chromium
+157 as a low-VA solution and also avoids distributing an older,
+less secure browser. The identical thresholds in versions 157 and
+159 do not identify which source component initiated the failure.
+
+Run: https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/actions/runs/48612889517
+
 ## Phase 2 — manually provisioned source builder
 
 Compiling Chromium requires >=100 GiB of free disk according to
