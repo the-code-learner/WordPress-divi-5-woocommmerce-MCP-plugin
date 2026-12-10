@@ -265,6 +265,7 @@ final class LocalBrowserProbe {
 	private static function isolated_dlopen_probes( string $libdir, string $loader, string $scratch, array $env ): array {
 		$result        = array(
 			'helper_integrity' => 'not_available',
+			'address_space'    => array( 'status' => 'not_run' ),
 			'gpg_error'        => array( 'status' => 'not_run' ),
 			'gcrypt'           => array( 'status' => 'not_run' ),
 			'glib'             => array( 'status' => 'not_run' ),
@@ -333,7 +334,60 @@ final class LocalBrowserProbe {
 			);
 			$result[ $name ] = self::public_result( $probe );
 		}
+
+		// Diagnostic-only: fixed, anonymous PROT_NONE mmap reservations.
+		// No physical pages are touched, and each mapping is immediately
+		// removed. Run exclusively after the helper SHA-256 was verified.
+		$mem_run = LocalBrowserEngine::run_probe_process(
+			array( $loader, '--library-path', $libdir, $helper, 'address-space' ),
+			$scratch,
+			$env,
+			5,
+			'isolated-address-space'
+		);
+		if ( $mem_run['success'] ) {
+			$file = $scratch . '/isolated-address-space.stdout';
+			if ( is_file( $file ) && ! is_link( $file ) && filesize( $file ) <= 512 ) {
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded private output of release-pinned fixed helper.
+				$line = @file_get_contents( $file, false, null, 0, 512 );
+
+				$result['address_space'] = is_string( $line )
+					? self::public_address_space_probe( trim( $line ) )
+					: array( 'status' => 'invalid_output' );
+			}
+		} else {
+			$result['address_space'] = array(
+				'status'     => 'probe_failed',
+				'error_code' => (string) ( $mem_run['error_code'] ?? 'local_probe_failed' ),
+			);
+		}
 		return $result;
+	}
+
+	/**
+	 * Parse only an allowlisted, bounded output from the fixed-address-size
+	 * helper; never expose raw host limits, paths, errno text or memory data.
+	 *
+	 * @param string $line Private helper output.
+	 * @return array<string,string>
+	 */
+	private static function public_address_space_probe( string $line ): array {
+		$limit   = '(unlimited|error|under_256m|256m_to_8g|8g_to_16g|16g_to_32g|32g_to_64g|64g_plus)';
+		$state   = '(ok|enomem|denied|einval|other|unmap_error)';
+		$pattern = '/^MCPMEM1 as ' . $limit . ' data ' . $limit
+			. ' r32 ' . $state . ' r16 ' . $state . ' r256 ' . $state . '$/D';
+		if ( 1 !== preg_match( $pattern, $line, $match ) ) {
+			return array( 'status' => 'invalid_output' );
+		}
+		return array(
+			'status'             => 'completed',
+			'rlimit_as_bucket'   => $match[1],
+			'rlimit_data_bucket' => $match[2],
+			'reserve_32g'        => $match[3],
+			'reserve_16g'        => $match[4],
+			'reserve_256m'       => $match[5],
+			'method'             => 'mmap_prot_none_immediate_munmap',
+		);
 	}
 
 	/**

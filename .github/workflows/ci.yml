@@ -79,6 +79,9 @@ jobs:
       - name: Offline own-child Chromium SIGTRAP RIP tracer smoke
         run: bash tests/RendererBench/chromium-rip-probe-smoke.sh
 
+      - name: Bounded virtual address mmap reservation diagnostics smoke
+        run: bash tests/RendererBench/chromium-address-space-probe-smoke.sh
+
       - name: Offline no-ptrace GNU loader audit SIGTRAP constructor smoke
         run: bash tests/RendererBench/chromium-audit-probe-smoke.sh
 

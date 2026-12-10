@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.105
+Stable tag: 1.4.0-beta.106
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -122,8 +122,13 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
 
+= 1.4.0-beta.106 =
+* Candidate: add a fixed, hash-pinned on-host virtual address-space test to the official Chromium library diagnostic helper. Report only bucketed RLIMIT_AS/RLIMIT_DATA and outcomes of three anonymous PROT_NONE mmap reservations of 32 GiB, 16 GiB and 256 MiB, each immediately unmapped; no physical pages accessed.
+* Compare Hostinger's limits with the exact Chromium beta105 disassembly, where deliberate INT3 (offset 0x84057f5) follows a fatal allocation path that includes large address-space mmap reservations. A denied test supports an address-space restriction, but a successful test does not rule out alignment or later resource failures.
+* Preserve sandbox, production Chromium raster behavior, separate Go and pure-PHP rendering, and diagnostic-only, allowlisted responses. No arbitrary sizes, processes, URLs or downloads.
+
 = 1.4.0-beta.105 =
-* Candidate: fix a GNU LD_AUDIT main-executable blind spot: the fixed bundled Chromium PIE can appear with an empty link_map name when invoked through its private loader, so register its PT_LOAD mappings under the non-user-supplied main-program role instead of dropping them.
+* Published: 2026-12-10 16:31:09 UTC. Installed and tested on Hostinger; instrumented SIGTRAP PC belongs to Chromium main PIE at ELF 0x84067f6/file 0x84057f6. Disassembly finds an intentional INT3 at ELF 0x84067f5, one byte before the recorded PC; actual failing condition not yet proven. Previously candidate: fix a GNU LD_AUDIT main-executable blind spot: the fixed bundled Chromium PIE can appear with an empty link_map name when invoked through its private loader, so register its PT_LOAD mappings under the non-user-supplied main-program role instead of dropping them.
 * Correlate that loader-observed main-program role with the exact chrome-headless-shell basename found in the process's own /proc/self/maps before reporting an ELF virtual address or file offset. Neither individual signal alone is enough.
 * New explicit before-main and after-main synthetic SIGTRAP smoke tests, privacy-gated PHP unit tests; do not change production screenshot launch, kernel restrictions, browser sandbox or independent Go/PHP renderers.
 

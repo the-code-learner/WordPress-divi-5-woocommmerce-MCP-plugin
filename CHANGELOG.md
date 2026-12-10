@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 44-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 45-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,13 +16,27 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.106] - 2026-12-10
+
+### Added (candidate; Hostinger execution not yet verified)
+
+- Add a fixed-selector `address-space` test to the build-time-packaged and SHA-256-pinned diagnostic helper. Under the bundled private ELF loader, read only bucketed `RLIMIT_AS`/`RLIMIT_DATA` and attempt three `PROT_NONE`, anonymous `mmap` virtual reservations (32 GiB, 16 GiB, 256 MiB), immediately `munmap` each before the next request. No physical RAM pages are written; each result is a short status enum.
+- Restrict returned diagnostics to fixed-size parser values and no path/raw rlimit exposure. Add a no-RAM, no-network smoke test and unit tests that reject malformed stdout. The test is admin-only and triggers only after the normal Chromium startup fails.
+- **Hypothesis under investigation:** disassembly of the beta105 official Chromium executable shows a deliberate `INT3` just before the captured post-trap RIP. Control-flow inspection identifies callers linked to anonymous virtual-address `mmap64` reservation failures, including paths involving 32 GiB and 16 GiB requested space. A failed fixed-size reservation supports a hosting limit; success would leave other alignment/allocator causes open. This does not yet prove the failing condition in the uninstrumented process.
+
 ## [1.4.0-beta.105] - 2026-12-10
 
-### Added (candidate; actual Hostinger result not yet verified)
+### Added (published 2026-12-10 16:31:09 UTC; Hostinger diagnostics executed)
 
 - Fix the GNU `LD_AUDIT` blind spot in the beta104 SIGTRAP diagnostics: the primary PIE executable's `link_map::l_name` can be empty under an explicitly invoked private glibc loader. Record that specific ELF PT_LOAD image with a fixed, non-user-controlled `main-program` marker, so its program-counter range is no longer silently discarded.
 - Compare the audit module's loader-observed `main-program` mapping with a second, independent, bounded Linux `/proc/self/maps` identification of the fixed `chrome-headless-shell` basename. Only agreement emits a post-trap ELF VMA and file-relative offset, labelled **runtime candidate, not cryptographic proof**. A basename match alone never exposes an instruction address.
 - Maintain bounded 24-event ring, fixed subprocess, hash-pinned audit module, strict privacy and independent Go/Dompdf fallback. Add native INT3 tests of a main PIE image after preinit, and PHP unit tests of both matching and mismatched map inputs. No sandbox bypass, network, debug attach or runtime compilation.
+
+### Hostinger results and interpretation
+
+- Installed beta105 via official WordPress `update-self`. Instrumented GNU `LD_AUDIT` and signal-time `/proc/self/maps` now agree that the intercepted `SIGTRAP` PC falls in main `chrome-headless-shell` (ELF VMA `0x84067f6`, file offset `0x84057f6`), before `la_preinit`. This is a runtime candidate mapping, not independently signed address provenance.
+- Exact CI-built beta105 Chromium disassembly identifies `INT3` immediately before that VMA at `0x84067f5`, followed by `UD2` at `0x84067f6`. The trigger is deliberate code, but which failure path reached it on Hostinger remains unknown.
+- The standalone five native DSO probes all still pass; Chromium remains blocked on Hostinger. The independent Go and Dompdf/GD CSS-subset renderers have not been changed.
 
 ## [1.4.0-beta.104] - 2026-12-10
 

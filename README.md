@@ -8,7 +8,7 @@ A WordPress plugin that exposes controlled WordPress and Divi 5 capabilities to 
 
 The primary Divi surface is the **clean-break Runtime + Document API**: runtime-driven discovery, normalized document reads, dry-run validation, atomic semantic/native mutation, server-side render inspection, and an optional real-pixel screenshot ability.
 
-> **Plugin development version:** `1.4.0-beta.105` (the site may run an older published beta)  
+> **Plugin development version:** `1.4.0-beta.106` (the site may run an older published beta)  
 > **Clean-break API generation:** `clean-break-1`  
 > **Clean-break API version:** `1.2.0-alpha.1`  
 > **Primary API:** `clean-break-runtime-document+generic-runtime-bridge`
@@ -41,7 +41,10 @@ A source checkout is not the distributable package. Production builds are create
 
 ## Current beta capabilities and release status
 
-**Beta.105 candidate (not released):** test whether the signal-time file mapping is Chromium itself. The GNU private loader may expose the main PIE with an empty ELF name, which beta.104 skipped. Capture its fixed `main-program` mapping and independently cross-check the actual `chrome-headless-shell` name in the kernel maps before exposing a relative instruction offset. A matched result is a diagnostic runtime correlation, not an assertion that the uninstrumented process has the same fault.
+**Beta.106 candidate (not published):** run a fixed, no-physical-RAM on-host virtual address-space diagnostic (bucketed resource limits plus 32/16 GiB and 256 MiB transient `PROT_NONE` reservations) to test whether shared-hosting address-space restrictions explain the deliberate `INT3` reached in Chromium beta105. A successful transient mmap test cannot exclude Chromium-specific alignment or initialization failure.
+
+
+**Beta.105 (published 2026-12-10 16:31:09 UTC; installed and tested on Hostinger):** test whether the signal-time file mapping is Chromium itself. The GNU private loader may expose the main PIE with an empty ELF name, which beta.104 skipped. Capture its fixed `main-program` mapping and independently cross-check the actual `chrome-headless-shell` name in the kernel maps before exposing a relative instruction offset. A matched result is a diagnostic runtime correlation, not an assertion that the uninstrumented process has the same fault.
 
 
 **Beta.104 verified on Hostinger:** released 10 December 2026 at 15:52:49 UTC and installed through the WordPress updater. Administrator-only, private GNU `LD_AUDIT` diagnostics returned a bounded 24-event ring, ending at `activity consistent` following `libmd.so.0` registration; `la_preinit` was not reached. Signal-time `/proc/self/maps` found a file mapping, but no verified module/offset was exposed. This is **not proof** that `libmd` or `libgpg-error` caused SIGTRAP. Chromium remains unusable for real browser previews on Hostinger; independent Go and Dompdf/GD CSS-subset fallbacks continue working.
