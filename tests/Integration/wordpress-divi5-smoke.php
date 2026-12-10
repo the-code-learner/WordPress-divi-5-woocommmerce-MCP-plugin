@@ -29,6 +29,8 @@ foreach (array(
     'divi5-woocommerce-mcp/divi-document-get',
     'divi5-woocommerce-mcp/divi-document-validate',
     'divi5-woocommerce-mcp/divi-document-mutate',
+    'divi5-woocommerce-mcp/divi-php-css-preview',
+    'divi5-woocommerce-mcp/divi-go-css-preview',
 ) as $ability) {
     mcp_ci_assert(null !== wp_get_ability($ability), 'Missing WordPress ability: ' . $ability);
 }
@@ -175,6 +177,33 @@ $second_patched = LayoutManager::update_module_attributes($post_id, '0.1', array
     ),
 ));
 mcp_ci_assert(!empty($second_patched['success']), 'Native Divi second section design attributes failed to persist');
+
+// Real offline HTML projection is generated from authorized native blocks only.
+// The PHP/GD engine never launches a process; this smoke runs in disposable CI.
+$native_html = \CodeLearner\Divi5WooCommerceMCP\Divi\NativePreviewDocument::from_blocks(parse_blocks((string) get_post_field('post_content', $post_id)), 390, 800);
+mcp_ci_assert('' !== $native_html, 'Bounded offline Divi CSS document generation failed');
+mcp_ci_assert(false === strpos($native_html, '<script'), 'Offline CSS projection must not execute page JS');
+mcp_ci_assert(false === strpos($native_html, 'https://'), 'Offline CSS projection must not fetch external assets');
+$php_css_capability = \CodeLearner\Divi5WooCommerceMCP\Divi\PhpCssRenderer::capability();
+if (true === $php_css_capability['available']) {
+    $php_css_image = \CodeLearner\Divi5WooCommerceMCP\Divi\PhpCssRenderer::render($post_id, 390, 800);
+    mcp_ci_assert(true === ($php_css_image['success'] ?? false), 'PHP GD subset raster failed: ' . ($php_css_image['error_code'] ?? 'unknown'));
+    mcp_ci_assert(false === $php_css_image['is_browser_screenshot'], 'Dompdf must never impersonate a browser screenshot');
+    mcp_ci_assert(false === $php_css_image['requires_native_process'], 'Dompdf must be process-free');
+    mcp_ci_assert('css_subset_only' === $php_css_image['visual_fidelity'], 'Dompdf visual fidelity label missing');
+    mcp_ci_assert("\x89PNG\r\n\x1a\n" === substr($php_css_image['results'], 0, 8), 'Dompdf output is not valid PNG');
+    echo 'PASS PHP/GD in-process actual native Divi PNG (390x800)' . PHP_EOL;
+} else {
+    echo 'SKIP PHP/GD raster: GD/DOM/Dompdf not available in disposable container, as declared' . PHP_EOL;
+}
+$go_css_capability = \CodeLearner\Divi5WooCommerceMCP\Divi\GoCssRenderer::capability();
+mcp_ci_assert(is_bool($go_css_capability['available']), 'Go CSS availability report must be explicit');
+if (false === $go_css_capability['available']) {
+    $no_go = \CodeLearner\Divi5WooCommerceMCP\Divi\GoCssRenderer::render($post_id, 390, 800);
+    mcp_ci_assert(false === ($no_go['success'] ?? true), 'Missing Go binary must fail closed');
+    mcp_ci_assert(false === $no_go['is_browser_screenshot'], 'Unavailable Go mode must not pretend to be browser screenshot');
+}
+echo 'PASS explicit offline Go and PHP CSS capability, no silent Chromium downgrade' . PHP_EOL;
 
 $content = (string) get_post_field('post_content', $post_id);
 $found = array();
