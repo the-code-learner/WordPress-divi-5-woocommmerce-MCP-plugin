@@ -43,9 +43,10 @@ jobs:
         run: |
           set -Eeuo pipefail
           git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$RUNNER_TEMP/depot_tools"
+          # Same-step PATH: GitHub PATH updates apply only to later steps.
+          export PATH="$RUNNER_TEMP/depot_tools:$PATH"
           "$RUNNER_TEMP/depot_tools/ensure_bootstrap"
           test -s "$RUNNER_TEMP/depot_tools/python3_bin_reldir.txt"
-          "$RUNNER_TEMP/depot_tools/gn" --version
           echo "$RUNNER_TEMP/depot_tools" >> "$GITHUB_PATH"
       - name: Download exact V8 dependency revision from Chromium 159
         shell: bash
