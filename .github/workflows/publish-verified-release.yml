@@ -83,6 +83,12 @@ jobs:
           coverage: none
           tools: composer:v2
 
+      - name: Setup pinned Go toolchain for independent CSS renderer
+        if: steps.gate.outputs.publish == 'true'
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.4'
+
       - name: Install trusted ELF interpreter patcher (build-time only)
         if: steps.gate.outputs.publish == 'true'
         run: |
@@ -94,6 +100,7 @@ jobs:
         env:
           TAG_VERSION: ${{ steps.gate.outputs.version }}
           BUNDLE_LOCAL_BROWSER: '1'
+          BUNDLE_GO_RENDERER: '1'
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -107,6 +114,8 @@ jobs:
           fi
           composer run validate-oauth-dependency
           ./scripts/build-zip.sh
+          test -x build/mcp-bridge-for-divi-woocommerce/browser/go-webengine-linux-amd64/render
+          test -s build/mcp-bridge-for-divi-woocommerce/browser/go-webengine-linux-amd64/sha256.txt
           test -s build/mcp-bridge-for-divi-woocommerce.zip
           php scripts/release-notes.php > build/release-notes.md
           test -s build/release-notes.md
