@@ -1,6 +1,6 @@
 # Telemetry v2 — bounded lifecycle events for development
 
-**Target: 1.4.0-beta.2.** This is a new beta, not a stable release.
+**Historical implementation target: 1.4.0-beta.2; status checked 11 December 2026:** this telemetry design was delivered in the numbered beta series and remains applicable to the installed **1.4.0-beta.108**. The current published beta is not a stable release. Review its settings and consent/disclosure before WordPress.org submission.
 No customer, purchase, post, page, order, credential or request payload
 is ever intentionally sent. The random per-installation ID is a persistent
 **pseudonym**, not a guarantee of absolute anonymity. Cloudflare may process
