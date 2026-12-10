@@ -47,7 +47,7 @@ DEBUG_LABEL_LENGTH = 5
 
 
 def read_readonly_elf_bytes(blob, vma, length):
-    if blob[:4] != b"\\x7fELF" or blob[4] != 2 or blob[5] != 1:
+    if blob[:4] != bytes((0x7f, 0x45, 0x4c, 0x46)) or blob[4] != 2 or blob[5] != 1:
         raise ValueError("Not ELF64 little-endian")
     phoff = struct.unpack_from("<Q", blob, 32)[0]
     phentsize = struct.unpack_from("<H", blob, 54)[0]
