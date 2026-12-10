@@ -62,7 +62,11 @@ final class NativePreviewDocument {
 			$name     = isset( $block['blockName'] ) ? (string) $block['blockName'] : '';
 			$attrs    = isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : array();
 			$nested   = isset( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ? $block['innerBlocks'] : array();
-			$children = self::children( $nested, $width, $height, $depth + 1, $count );
+			$is_table_row = 'divi/row' === $name && $width > 980
+				&& count( array_filter( $nested, static function ( $node ): bool {
+					return is_array( $node ) && 'divi/column' === ( $node['blockName'] ?? '' );
+				} ) ) > 1;
+			$children     = $is_table_row ? '' : self::children( $nested, $width, $height, $depth + 1, $count );
 			$style    = self::decoration_style( $attrs, $width, $height );
 			switch ( $name ) {
 				case 'divi/placeholder':
@@ -125,6 +129,7 @@ final class NativePreviewDocument {
 			if ( is_array( $column ) && 'divi/column' === ( $column['blockName'] ?? '' ) ) {
 				$attrs    = isset( $column['attrs'] ) && is_array( $column['attrs'] ) ? $column['attrs'] : array();
 				$nested   = isset( $column['innerBlocks'] ) && is_array( $column['innerBlocks'] ) ? $column['innerBlocks'] : array();
+				$count   += 1;
 				$parts[]  = '<div class="mcp-cell" style="' . self::attr( 'display:table-cell;width:' . round( 100 / max( 1, count( $columns ) ), 2 ) . '%;' . self::decoration_style( $attrs, $width, $height ) ) . '">'
 					. self::children( $nested, $width, $height, $depth + 1, $count ) . '</div>';
 			}
@@ -280,6 +285,7 @@ final class NativePreviewDocument {
 
 	private static function text( string $content ): string {
 		$content = preg_replace( '/<br\s*\/?>/i', "\n", $content );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- Pure-PHP offline text isolation, safe without WP bootstrap in tests.
 		$content = strip_tags( (string) $content );
 		return self::attr( substr( $content, 0, 10000 ) );
 	}
