@@ -57,7 +57,7 @@ static char *append_hex(char *dst, unsigned long value) {
 }
 
 static void record_trap(int signum, siginfo_t *signal_info, void *context) {
-    char message[256];
+    char message[768];
     char *end = message;
     const char *name = "unknown";
     unsigned long vma = 0;
