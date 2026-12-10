@@ -43,6 +43,32 @@ jobs:
           path: ${{ runner.temp }}/process-free/
           retention-days: 7
 
+
+  dompdf-gd-php74:
+    name: Dompdf direct PNG PHP 7.4 with no process launchers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP 7.4, GD, DOM and Composer
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          tools: composer:v2
+          extensions: gd, dom, mbstring, xml, zlib
+          coverage: none
+      - name: Render offline direct GD PNG under a 128MiB process-free PHP runtime
+        run: bash tests/RendererBench/probe.sh dompdf
+      - name: Upload PNG evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: renderer-dompdf-php74
+          path: ${{ runner.temp }}/mcp-renderer-probe/dompdf/
+          if-no-files-found: warn
+          retention-days: 7
+
   probe:
     name: Probe ${{ matrix.candidate }}
     runs-on: ubuntu-24.04
