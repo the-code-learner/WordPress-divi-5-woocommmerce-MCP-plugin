@@ -207,6 +207,22 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			self::assertStringNotContainsString( '-1', $unknown['message'] );
 		}
 
+		public function test_gnu_loader_trace_classification_is_path_and_secret_free(): void {
+			$secret = '/home/hosting/private/wp-config.php?preview_sig=never-leak';
+			$events = array(
+				"\tcalling init: {$secret}\n"                 => 'shared_library_initialization',
+				"\tinitialize program: {$secret}\n"          => 'program_initialization',
+				"\ttransferring control: {$secret}\n"         => 'entrypoint_reached',
+				"\tunknown local trace line {$secret}\n"     => 'no_loader_milestone',
+			);
+			foreach ( $events as $trace => $expected ) {
+				$result = LocalBrowserEngine::classify_loader_trace( $trace );
+				self::assertSame( $expected, $result );
+				self::assertStringNotContainsString( 'wp-config', $result );
+				self::assertStringNotContainsString( 'preview_sig', $result );
+			}
+		}
+
 		public function test_diagnostics_do_not_reveal_local_paths_or_credentials(): void {
 			$diagnostics = LocalBrowserEngine::diagnostics();
 			self::assertTrue( $diagnostics['local_only'] );
