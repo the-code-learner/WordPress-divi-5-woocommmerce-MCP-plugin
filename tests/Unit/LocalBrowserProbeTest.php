@@ -272,6 +272,49 @@ final class LocalBrowserProbeTest extends TestCase {
 		self::assertStringNotContainsString( 'https://', (string) json_encode( $url ) );
 	}
 
+	/**
+	 * GNU ld.so audit output never leaks raw stderr, host paths or addresses.
+	 */
+	public function test_audit_sigtrap_emits_only_manifest_verified_elf_virtual_address(): void {
+		$probe = new \ReflectionMethod( LocalBrowserProbe::class, 'public_audit_trap' );
+		$probe->setAccessible( true );
+		$dir = sys_get_temp_dir() . '/mcp-audit-unit-' . bin2hex( random_bytes( 8 ) );
+		self::assertTrue( mkdir( $dir, 0700 ) );
+		$module = $dir . '/libgpg-error.so.0';
+		try {
+			$bytes = 'bounded-trusted-elf-test-file';
+			file_put_contents( $module, $bytes );
+			$manifest = array(
+				'libraries' => array(
+					'libgpg-error.so.0' => array( 'sha256' => hash( 'sha256', $bytes ) ),
+				),
+			);
+			$private = "private path /home/secret/wp-config.php\nMCPAUDIT1 trap libgpg-error.so.0 10fe\n";
+			$result = $probe->invoke( null, $private, $manifest, $dir );
+			self::assertSame( 'captured', $result['status'] );
+			self::assertSame( 'libgpg-error.so.0', $result['module'] );
+			self::assertSame( '0x10fe', $result['posttrap_elf_vma'] );
+			self::assertSame( 'verified', $result['module_integrity'] );
+			self::assertStringNotContainsString( '/home/', (string) json_encode( $result ) );
+
+			$outside = $probe->invoke( null, "MCPAUDIT1 trap /home/secret/wp-config.php 10fe\n", $manifest, $dir );
+			self::assertSame( 'not_captured', $outside['status'] );
+			$unknown = $probe->invoke( null, "MCPAUDIT1 trap libunknown.so.1 2000\n", $manifest, $dir );
+			self::assertSame( 'captured_unmapped', $unknown['status'] );
+			self::assertArrayNotHasKey( 'posttrap_elf_vma', $unknown );
+
+			file_put_contents( $module, 'tampered-content' );
+			$tampered = $probe->invoke( null, "MCPAUDIT1 trap libgpg-error.so.0 10fe\n", $manifest, $dir );
+			self::assertSame( 'captured_unmapped', $tampered['status'] );
+			self::assertSame( 'mismatch', $tampered['module_integrity'] );
+		} finally {
+			if ( is_file( $module ) ) {
+				unlink( $module );
+			}
+			rmdir( $dir );
+		}
+	}
+
 	public function test_probe_reports_missing_browser_without_exposing_private_details(): void {
 		$result = LocalBrowserProbe::run();
 		// In the unit-test checkout there is no binary release asset yet.
