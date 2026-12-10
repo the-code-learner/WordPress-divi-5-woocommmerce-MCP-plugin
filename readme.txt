@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.107
+Stable tag: 1.4.0-beta.108
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -120,8 +120,14 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 
 == Changelog ==
 
-= 1.4.0-beta.107 =
+= 1.4.0-beta.108 =
 
+* Improve the bounded, privacy-safe Chromium diagnostic for restricted hosting. Report RLIMIT_AS in 256–512 MiB, 512 MiB–1 GiB, 1–2 GiB, 2–4 GiB, or 4–8 GiB categories instead of the previous broad 256 MiB–8 GiB category.
+* Preserve backwards-compatible parsing of older probe output and add CI tests of six fixed virtual-address limit boundaries. The diagnostic remains local to WordPress, maps no physical memory, and never changes the Chromium sandbox or the Go/PHP fallback renderers.
+* This release provides more precise evidence for Chromium startup limitations; it does not yet resolve Chromium's SIGTRAP on restricted hosting.
+
+= 1.4.0-beta.107 =
+* Published: 2026-12-10 17:51:10 UTC. Hostinger test confirms two intercepted 32 GiB mmap64 reservations returning ENOMEM and Chromium SIGTRAP before constructor completion. This is diagnostic evidence, not proof of the exact call site.
 * Add verified, single-process diagnostic GNU loader --preload instrumentation for exported mmap/mmap64 requests in a separate bundled Chromium --version subprocess, after regular startup fails.
 * Show only privacy-safe size/outcome enums and explicit instrumented-process status; never collect pointers, private paths, raw logs or user page data, and never preload a real screenshot.
 * CI now compiles and validates the sealed diagnostic module and checks redacted probe output; retain independent Go/PHP fallback renderers.

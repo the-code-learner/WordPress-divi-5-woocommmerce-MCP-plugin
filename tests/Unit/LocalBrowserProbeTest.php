@@ -483,6 +483,32 @@ final class LocalBrowserProbeTest extends TestCase {
 		self::assertSame( 'ok', $good['reserve_16g'] );
 		self::assertSame( 'ok', $good['reserve_256m'] );
 		self::assertSame( 'mmap_prot_none_immediate_munmap', $good['method'] );
+		// Fine-grained host virtual-address budgets distinguish 2/4/8GiB
+		// without exposing the exact RLIMIT_AS value or the host's address.
+		foreach ( array(
+			'under_256m',
+			'256m_to_512m',
+			'512m_to_1g',
+			'1g_to_2g',
+			'2g_to_4g',
+			'4g_to_8g',
+			'8g_to_16g',
+		) as $bucket ) {
+			$synthetic = 'MCPMEM1 as ' . $bucket
+				. ' data unlimited r32 enomem r16 enomem r256 ok rhard ' . $bucket;
+			$parsed = $probe->invoke( null, $synthetic );
+			self::assertSame( 'completed', $parsed['status'] );
+			self::assertSame( $bucket, $parsed['rlimit_as_bucket'] );
+			self::assertSame( $bucket, $parsed['rlimit_as_hard_bucket'] );
+			self::assertArrayNotHasKey( 'raw_rlimit', $parsed );
+		}
+		// Backward compatibility with previously packaged beta107 helpers.
+		$legacy = $probe->invoke(
+			null,
+			'MCPMEM1 as 256m_to_8g data unlimited r32 enomem r16 enomem r256 ok rhard 256m_to_8g'
+		);
+		self::assertSame( '256m_to_8g', $legacy['rlimit_as_bucket'] );
+
 		self::assertArrayNotHasKey( 'stdout', $good );
 		self::assertArrayNotHasKey( 'stderr', $good );
 

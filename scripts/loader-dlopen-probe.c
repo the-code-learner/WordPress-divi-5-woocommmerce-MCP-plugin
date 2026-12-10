@@ -26,8 +26,20 @@ static const char *limit_bucket(int resource, int hard) {
     if (value < 0x10000000ULL) {
         return "under_256m";
     }
+    if (value < 0x20000000ULL) {
+        return "256m_to_512m";
+    }
+    if (value < 0x40000000ULL) {
+        return "512m_to_1g";
+    }
+    if (value < 0x80000000ULL) {
+        return "1g_to_2g";
+    }
+    if (value < 0x100000000ULL) {
+        return "2g_to_4g";
+    }
     if (value < 0x200000000ULL) {
-        return "256m_to_8g";
+        return "4g_to_8g";
     }
     if (value < 0x400000000ULL) {
         return "8g_to_16g";

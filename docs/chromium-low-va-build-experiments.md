@@ -14,6 +14,24 @@ caused the SIGTRAP. Physical RAM usage is a different quantity.
 Current upstream V8 has configurations with an 8 GiB minimum sandbox
 reservation; therefore attributing all 32 GiB calls to V8 is premature.
 
+## Host-specific address-space budget: finer bounded buckets
+
+The initial Hostinger run only classified the soft and hard `RLIMIT_AS`
+as somewhere between 256 MiB and 8 GiB. Without knowing which side of
+4 GiB the host allows, a V8 build experiment cannot be accepted for
+on-host use. The standalone, manifest-verified local probe now uses
+fixed, privacy-bounded ranges: 256–512 MiB, 512 MiB–1 GiB, 1–2 GiB,
+2–4 GiB, and 4–8 GiB (with the prior larger buckets unchanged).
+There is no exact byte count, path, process identifier, browser URL,
+or memory dump exposed through the WordPress Ability. The parser
+recognizes the previous 256 MiB–8 GiB enum for older bundled probes.
+
+A runner smoke test sets exactly six `RLIMIT_AS` boundaries for its
+OWN child only, checks the returned enumeration, and exits. All
+anonymous allocations are PROT_NONE and immediately unmapped; this
+is NOT a test of physical RAM consumption. Hostinger results will
+require a separately tested and installed WordPress diagnostic release.
+
 ## Phase 1 — hosted CI experiment
 
 The existing experimental Chromium startup A/B workflow now tests
