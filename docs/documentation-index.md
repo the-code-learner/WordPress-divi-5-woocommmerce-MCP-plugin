@@ -53,6 +53,7 @@ before promising browser screenshot support on shared hosting.
 
 ## Release and verification references
 
+- [Installing and first MCP OAuth connection](installation-and-first-connection.md)
 - [GitHub updater and beta channel](github-update-channels.md)
 - [Hostinger/local browser QA](local-browser-and-release-qa.md)
 - [Current Chromium research and package gates](chromium-compatibility-status.md)
