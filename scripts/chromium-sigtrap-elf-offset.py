@@ -38,6 +38,38 @@ def map_offset(blob, offset):
     raise ValueError("Fault offset does not fall in an executable PT_LOAD")
 
 
+# Read a *fixed* read-only ELF address referenced by the verified disassembly.
+# The preceding instructions load this five-character label immediately before
+# the intentional INT3. On the exact Chromium 159 source,
+# HandlePoolAllocFailure() uses PA_DEBUG_DATA_ON_STACK("error", ...).
+DEBUG_LABEL_VMA = 0x0E57835
+DEBUG_LABEL_LENGTH = 5
+
+
+def read_readonly_elf_bytes(blob, vma, length):
+    if blob[:4] != b"\\x7fELF" or blob[4] != 2 or blob[5] != 1:
+        raise ValueError("Not ELF64 little-endian")
+    phoff = struct.unpack_from("<Q", blob, 32)[0]
+    phentsize = struct.unpack_from("<H", blob, 54)[0]
+    phnum = struct.unpack_from("<H", blob, 56)[0]
+    if phentsize < 56 or not 1 <= phnum <= 256:
+        raise ValueError("Invalid program headers")
+    for idx in range(phnum):
+        loc = phoff + idx * phentsize
+        if loc + 56 > len(blob):
+            raise ValueError("Truncated program headers")
+        ptype, flags, poff, addr, _, filesz, _, _ = struct.unpack_from(
+            "<IIQQQQQQ", blob, loc
+        )
+        if (ptype == PT_LOAD and (flags & 4) and not (flags & PF_X)
+                and addr <= vma and vma + length <= addr + filesz):
+            offset = poff + vma - addr
+            if offset + length > len(blob):
+                raise ValueError("RO data extends beyond input")
+            return blob[offset:offset + length]
+    return None
+
+
 def inspect(blob, file_offset):
     pc, segment_offset, segment_vma = map_offset(blob, file_offset)
     before = blob[file_offset - 1] if file_offset else None
@@ -97,6 +129,14 @@ def main():
         print("elf_offset_verification=failed", file=sys.stderr)
         return 65
     print("elf_offset_verification=passed")
+    try:
+        label = read_readonly_elf_bytes(blob, DEBUG_LABEL_VMA, DEBUG_LABEL_LENGTH)
+    except ValueError:
+        label = None
+    # Finite whitelist: do not print arbitrary bytes, paths, or strings.
+    out["suspected_partitionalloc_debug_label"] = (
+        "error" if label == b"error" else "not_confirmed"
+    )
     for k, v in out.items():
         print(f"{k}={v}")
     # Output is only public, fixed-version binary metadata. Do not equate an
