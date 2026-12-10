@@ -350,6 +350,67 @@ final class LocalBrowserProbeTest extends TestCase {
 		self::assertArrayNotHasKey( 'last_registered_elf', $unverified );
 		self::assertArrayNotHasKey( 'posttrap_elf_vma', $unverified );
 	}
+
+	/**
+	 * Version 4 captures all nearby milestones without exposing raw traces.
+	 */
+	public function test_audit_v4_timeline_and_signal_time_maps_are_bounded_and_private(): void {
+		$probe = new \ReflectionMethod( LocalBrowserProbe::class, 'public_audit_trap' );
+		$probe->setAccessible( true );
+		$timeline = new \ReflectionMethod( LocalBrowserProbe::class, 'public_audit_timeline' );
+		$timeline->setAccessible( true );
+		$manifest = array(
+			'libraries' => array(
+				'libgpg-error.so.0' => array( 'sha256' => str_repeat( 'a', 64 ) ),
+				'ld-linux-x86-64.so.2' => array( 'sha256' => str_repeat( 'b', 64 ) ),
+			),
+		);
+		$log = "private path /home/account/wp-config.php\n"
+			. "MCPSTEP4 1 handler installed\n"
+			. "MCPSTEP4 2 objopen libgpg-error.so.0\n"
+			. "MCPSTEP4 3 objopen libprivate-secret.so.9\n"
+			. "MCPSTEP4 4 activity consistent\n"
+			. "MCPFAULT4 trap unknown 0 kernel 37 libgpg-error.so.0 loader ld-linux-x86-64.so.2 1ad before_preinit\n";
+
+		$parsed = $probe->invoke( null, $log, $manifest, '/not-the-release-dir' );
+		self::assertSame( 'captured_unmapped', $parsed['status'] );
+		self::assertSame( 'kernel', $parsed['signal_kind'] );
+		self::assertSame( 55, $parsed['registered_elves'] );
+		self::assertSame( 'before_program_preinit', $parsed['loader_milestone'] );
+		self::assertSame( 'loader', $parsed['fault_map_type'] );
+		self::assertSame( 'not_verified', $parsed['fault_map_status'] );
+		self::assertArrayNotHasKey( 'fault_map_file_offset', $parsed );
+		self::assertArrayNotHasKey( 'module', $parsed );
+		self::assertStringNotContainsString( '/home/', (string) json_encode( $parsed ) );
+
+		$events = $timeline->invoke( null, $log, $manifest );
+		self::assertCount( 4, $events['events'] );
+		self::assertSame( 'libgpg-error.so.0', $events['events'][1]['image'] );
+		self::assertSame( 'unverified', $events['events'][2]['image'] );
+		self::assertSame( 4, $events['events'][3]['serial'] );
+		self::assertFalse( $events['events_capped'] );
+		self::assertStringNotContainsString( 'secret', (string) json_encode( $events ) );
+
+		$many = '';
+		for ( $i = 0; $i < 29; ++$i ) {
+			$many .= sprintf( "MCPSTEP4 %x activity add\n", $i );
+		}
+		$capped = $timeline->invoke( null, $many, $manifest );
+		self::assertCount( 24, $capped['events'] );
+		self::assertTrue( $capped['events_capped'] );
+		self::assertSame( 5, $capped['events'][0]['serial'] );
+
+		$main = $probe->invoke(
+			null,
+			"MCPFAULT4 trap unknown 0 breakpoint 2 none file chrome-headless-shell 112 preinit\n",
+			$manifest,
+			'/not-the-release-dir'
+		);
+		self::assertSame( 'program_preinit_reached', $main['loader_milestone'] );
+		self::assertSame( 'file', $main['fault_map_type'] );
+		self::assertArrayNotHasKey( 'fault_map_module', $main );
+	}
+
 	public function test_probe_reports_missing_browser_without_exposing_private_details(): void {
 		$result = LocalBrowserProbe::run();
 		// In the unit-test checkout there is no binary release asset yet.
