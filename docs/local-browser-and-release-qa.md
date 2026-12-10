@@ -1,5 +1,20 @@
 # Local WordPress browser rendering and release acceptance
 
+> **Current status snapshot, 11 December 2026:** this long document preserves
+> QA notes for individual prior betas; the old beta.90–95 troubleshooting
+> steps are *not* instructions to downgrade or reinstall a development site.
+> The authorized Hostinger installation reports **beta.108**.
+> `divi-browser-diagnostics` still reports Chromium
+> `local_browser_sigtrap` before `--version`; soft/hard
+> `RLIMIT_AS` is **2–4 GiB**. A fixed on-host mmap diagnostic captured
+> 32 GiB `ENOMEM` failures; static binary analysis corroborates a
+> `PartitionAlloc` intentional `INT3` failure path. **No true browser
+> PNG has passed**. Separately, current Go and PHP Dompdf/GD CSS-subset
+> preview abilities returned real on-host PNGs for Divi draft #231.
+> Refer to [current host compatibility and safe gates](chromium-compatibility-status.md)
+> before using any experimental Chromium source build.
+
+
 ## 1.4.0-beta.95 — keep PHP approximate text inside column and mobile viewport
 
 Visual inspection of Hostinger's real beta94 `divi-layout-approximation` PNG for post 231 (390×800 and 768×800) confirmed native Divi content and button labels are now present, and red/black section colors are correct. However, the long native section headline `WE MAKE BRANDS IMPOSSIBLE TO IGNORE.` was drawn beyond the bounding column, particularly on the phone-width image, because the tiny PHP font renderer clipped only at the whole image edge, not within the assigned module card.
