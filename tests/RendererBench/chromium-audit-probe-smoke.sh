@@ -33,6 +33,52 @@ exit_code=$?
 set -e
 printf '%s\n' "$output"
 test "$exit_code" = 79
-[[ "$output" =~ ^MCPAUDIT2[[:space:]]trap[[:space:]]libcrash\.so[[:space:]][a-f0-9]+[[:space:]](kernel|breakpoint|single_step|user|other)[[:space:]][a-f0-9]+[[:space:]][a-zA-Z0-9._+~-]+$ ]]
+printf '%s\n' "$output" | grep -Eq '^MCPSTEP4 [a-f0-9]+ objopen libcrash\\.so
+[[ "$output" != *"$scratch"* ]]
+# Second fixture: SIGTRAP in main(), after la_preinit. Its executable
+# is deliberately not in the callback's tracked PT_LOAD table, so the
+# bounded signal-time /proc/self/maps lookup must identify that image.
+cat > "$scratch/maintrap.c" <<'STUB'
+int main(void) {
+    __asm__ __volatile__("int3");
+    return 0;
+}
+STUB
+cc -fPIE -pie -o "$scratch/maintrap" "$scratch/maintrap.c"
+set +e
+main_output="$(timeout 8 "$loader" --audit "$scratch/mcp-chromium-audit-probe.so" \
+  --library-path "$scratch" "$scratch/maintrap" 2>&1)"
+main_status=$?
+set -e
+printf '%s\n' "$main_output"
+test "$main_status" = 79
+printf '%s\n' "$main_output" | grep -Eq '^MCPSTEP4 [a-f0-9]+ preinit reached
+
+printf '%s\n' "$output" | grep -Eq '^MCPFAULT4 trap libcrash\\.so [a-f0-9]+ (kernel|breakpoint|single_step|user|other) [a-f0-9]+ [a-zA-Z0-9._+~-]+ file libcrash\\.so [a-f0-9]+ before_preinit
+[[ "$output" != *"$scratch"* ]]
+echo 'Verified no-ptrace LD_AUDIT SIGTRAP interception before DSO constructor completes.'
+
+test "$(printf '%s\n' "$output" | grep -c '^MCPSTEP4 ')" -le 24
+[[ "$output" != *"$scratch"* ]]
+echo 'Verified no-ptrace LD_AUDIT SIGTRAP interception before DSO constructor completes.'
+
+printf '%s\n' "$main_output" | grep -Eq '^MCPFAULT4 trap unknown 0 (kernel|breakpoint|single_step|user|other) [a-f0-9]+ [a-zA-Z0-9._+~-]+ file maintrap [a-f0-9]+ preinit
+
+printf '%s\n' "$output" | grep -Eq '^MCPFAULT4 trap libcrash\\.so [a-f0-9]+ (kernel|breakpoint|single_step|user|other) [a-f0-9]+ [a-zA-Z0-9._+~-]+ file libcrash\\.so [a-f0-9]+ before_preinit
+[[ "$output" != *"$scratch"* ]]
+echo 'Verified no-ptrace LD_AUDIT SIGTRAP interception before DSO constructor completes.'
+
+test "$(printf '%s\n' "$output" | grep -c '^MCPSTEP4 ')" -le 24
+[[ "$output" != *"$scratch"* ]]
+echo 'Verified no-ptrace LD_AUDIT SIGTRAP interception before DSO constructor completes.'
+
+[[ "$main_output" != *"$scratch"* ]]
+echo 'Verified bounded loader chronology, before/after preinit, and no-ptrace faulting /proc mapping.'
+
+printf '%s\n' "$output" | grep -Eq '^MCPFAULT4 trap libcrash\\.so [a-f0-9]+ (kernel|breakpoint|single_step|user|other) [a-f0-9]+ [a-zA-Z0-9._+~-]+ file libcrash\\.so [a-f0-9]+ before_preinit
+[[ "$output" != *"$scratch"* ]]
+echo 'Verified no-ptrace LD_AUDIT SIGTRAP interception before DSO constructor completes.'
+
+test "$(printf '%s\n' "$output" | grep -c '^MCPSTEP4 ')" -le 24
 [[ "$output" != *"$scratch"* ]]
 echo 'Verified no-ptrace LD_AUDIT SIGTRAP interception before DSO constructor completes.'
