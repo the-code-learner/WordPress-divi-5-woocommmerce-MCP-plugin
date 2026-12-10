@@ -411,6 +411,59 @@ final class LocalBrowserProbeTest extends TestCase {
 		self::assertArrayNotHasKey( 'fault_map_module', $main );
 	}
 
+
+	/**
+	 * Correlate the fixed audited main-PIE image with the actual browser
+	 * basename in /proc maps. Bare names may never leak instruction offsets.
+	 */
+	public function test_audit_main_executable_requires_two_independent_mapping_indicators(): void {
+		$probe = new \ReflectionMethod( LocalBrowserProbe::class, 'public_audit_trap' );
+		$probe->setAccessible( true );
+		$timeline = new \ReflectionMethod( LocalBrowserProbe::class, 'public_audit_timeline' );
+		$timeline->setAccessible( true );
+		$manifest = array(
+			'libraries' => array(
+				'libgpg-error.so.0' => array( 'sha256' => str_repeat( 'a', 64 ) ),
+			),
+		);
+		$good = "private /home/secret/wp-config.php\n"
+			. "MCPSTEP4 1 objopen main-program\n"
+			. "MCPFAULT4 trap main-program 45ab kernel 36 libgpg-error.so.0 browser chrome-headless-shell 2aae before_preinit\n";
+		$found = $probe->invoke( null, $good, $manifest, '/no-runtime-bundle' );
+		self::assertSame( 'captured_main_candidate', $found['status'] );
+		self::assertSame( 'main_program_elf', $found['capture_source'] );
+		self::assertSame( 'chrome-headless-shell', $found['module'] );
+		self::assertSame( '0x45ab', $found['posttrap_elf_vma'] );
+		self::assertSame( '0x2aae', $found['fault_map_file_offset'] );
+		self::assertSame( 'loader_runtime_identity_not_hash', $found['module_integrity'] );
+		self::assertSame( 'main_link_map_and_browser_map_agree', $found['fault_map_status'] );
+		self::assertStringNotContainsString( '/home/', (string) json_encode( $found ) );
+		$events = $timeline->invoke( null, $good, $manifest );
+		self::assertSame( 'main-program', $events['events'][0]['image'] );
+
+		// If /proc maps points anywhere else, no executable VMA is shared.
+		$unexpected = $probe->invoke(
+			null,
+			"MCPFAULT4 trap main-program 45ab kernel 36 none file other-executable 2aae before_preinit\n",
+			$manifest,
+			'/no-runtime-bundle'
+		);
+		self::assertSame( 'captured_unmapped', $unexpected['status'] );
+		self::assertSame( 'main_link_map_candidate', $unexpected['capture_source'] );
+		self::assertArrayNotHasKey( 'posttrap_elf_vma', $unexpected );
+		self::assertArrayNotHasKey( 'fault_map_file_offset', $unexpected );
+
+		$bare = $probe->invoke(
+			null,
+			"MCPFAULT4 trap unknown 0 kernel 36 none browser chrome-headless-shell 2aae before_preinit\n",
+			$manifest,
+			'/no-runtime-bundle'
+		);
+		self::assertSame( 'browser_basename_only', $bare['fault_map_status'] );
+		self::assertArrayNotHasKey( 'posttrap_elf_vma', $bare );
+		self::assertArrayNotHasKey( 'fault_map_file_offset', $bare );
+	}
+
 	public function test_probe_reports_missing_browser_without_exposing_private_details(): void {
 		$result = LocalBrowserProbe::run();
 		// In the unit-test checkout there is no binary release asset yet.
