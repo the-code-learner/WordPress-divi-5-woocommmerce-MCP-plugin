@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.100
+Stable tag: 1.4.0-beta.101
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -121,6 +121,11 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 == Changelog ==
 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
+
+= 1.4.0-beta.101 =
+* Experimental candidate: trace a fresh, fixed Chromium --version subprocess with its own Linux x86_64 ptrace helper to classify SIGTRAP by verified bundled ELF object and file-relative instruction offset, without exposing absolute registers, host paths or modifying sandbox flags.
+* Extend pinned isolated dlopen tests to libsystemd and libdbus, preserving the previous libgpg-error, libgcrypt, GLib checks and all independent Go/Dompdf PNG rendering.
+* Handle hosting ptrace denials and restricted /proc mappings as explicit diagnostics. No arbitrary PIDs, network requests, URLs, external browser or executable downloads.
 
 = 1.4.0-beta.100 =
 * Published: 2026-12-10 13:31:40 UTC. Installed and diagnosed on Hostinger via WordPress update-self. Experimental beta: isolate libgpg-error, libgcrypt and GLib constructors with a hash-verified on-host local helper, without changing Chromium's sandbox or sending pages off-server.
