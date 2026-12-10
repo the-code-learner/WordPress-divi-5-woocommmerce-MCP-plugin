@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 42-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 43-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,13 +16,27 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.104] - 2026-12-10
+
+### Added (candidate; Hostinger outcome unverified)
+
+- Introduce a fixed-size 24-event ring inside the build-time-packaged, hash-verified GNU `LD_AUDIT` diagnostic module. At `SIGTRAP`, emit only nearby callback milestones (`la_version`, `la_objopen`, `la_activity`, `la_preinit`) to private scratch stderr, not an unbounded live log.
+- During the same signal, inspect a bounded 128 KiB of this diagnostic Chromium child's `/proc/self/maps` to classify the fault instruction's mapping (loader, audit helper, ordinary ELF file, anonymous/pseudomapping, or inaccessible). Return only sanitized metadata; offset and module candidates require release-manifest hash validation. Loader callbacks do not prove which constructor was running.
+- Add native synthetic ELF-constructor and program-main INT3 tests of early and late signal stages, mapping classification, event limits and the absence of leaked paths; add unit tests for chronological event redaction and result gating. No ptrace, external executable or browser sandbox modification.
+
 ## [1.4.0-beta.103] - 2026-12-10
 
-### Added (candidate; Hostinger execution not yet verified)
+### Added (published 2026-12-10 14:58:47 UTC; Hostinger diagnostics executed)
 
 - Extend GNU `LD_AUDIT` diagnostics with fixed, bounded `MCPAUDIT2` marker containing a safe signal-origin category, registered ELF image count, and last registered packaged library name. This distinguishes no mapped image from a mapped but unverified image without exposing absolute registers, host paths or untrusted ELF offsets.
 - Preserve the original sigtrap audit's image hash gate, sandbox restrictions, strict fixed Chromium `--version` command, and private diagnostic-only logging. Never infer that the last registered object is the faulting instruction.
 - Include a native constructor INT3 test of the richer marker, and PHP unit tests that suppress unknown module/offset leaks.
+
+### Hostinger results and interpretation
+
+- Installed beta.103 using the official WordPress `update-self` Ability and executed the same on-host browser diagnostics. Unmodified Chromium 159 still ends with `local_browser_sigtrap` before main.
+- The instrumented loader's signal handler reported `signal_kind=kernel`, `registered_elves=55`, `capture_source=no_tracked_elf_match`, and `last_registered_elf=libmd.so.0`. These values do not identify the executing instruction or prove a problem inside either libmd or the earlier libgpg-error candidate.
+- Chromium is still not a working Hostinger renderer; Go and Dompdf/GD remain operational CSS-subset fallbacks. SIGTRAP origin remains unproven.
 
 ## [1.4.0-beta.102] - 2026-12-10
 

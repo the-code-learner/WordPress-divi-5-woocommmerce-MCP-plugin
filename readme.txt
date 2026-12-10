@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.103
+Stable tag: 1.4.0-beta.104
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -122,8 +122,13 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
 
+= 1.4.0-beta.104 =
+* Candidate: capture an ordered, strictly bounded last-24-event ring of GNU loader audit callback milestones (object opens, loader add/consistent, preinit) immediately before Chromium SIGTRAP, without storing persistent raw logs or running a debugger.
+* At signal time, inspect only /proc/self/maps of that same fixed diagnostic subprocess to classify whether RIP belongs to the private loader, a verified bundled ELF candidate, an anonymous executable region or another mapping. Never expose raw RIP, host paths or unverified file offsets.
+* Keep all probes administrator-only and bounded, with no arbitrary PID, URL, network, sandbox bypass or changes to browser screenshot launch. Go and Dompdf/GD alternatives remain unchanged.
+
 = 1.4.0-beta.103 =
-* Candidate: extend the bounded on-host GNU LD_AUDIT SIGTRAP marker with number of ELF images registered, last registered manifest-listed image and sanitized signal origin; never release an unverified module address.
+* Published: 2026-12-10 14:58:47 UTC. Installed and tested on Hostinger: 55 ELF images registered, SIGTRAP reported as kernel, no tracked ELF address match, last registered libmd.so.0 (not proven faulty). Previously candidate: extend the bounded on-host GNU LD_AUDIT SIGTRAP marker with number of ELF images registered, last registered manifest-listed image and sanitized signal origin; never release an unverified module address.
 * Classify whether the observed signal was outside tracked ELF ranges or within an unverified mapping, without assuming the last loaded library caused the crash. Preserve ptrace-denied diagnosis and all three existing renderers.
 * Verify versioned diagnostic markers and privacy in unit tests and synthetic native constructor traps; no unbounded logging or external debug service.
 
