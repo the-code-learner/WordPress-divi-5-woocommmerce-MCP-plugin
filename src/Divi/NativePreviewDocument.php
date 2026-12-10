@@ -114,6 +114,9 @@ final class NativePreviewDocument {
 					$button = self::value( $attrs, array( 'button', 'innerContent' ), $width );
 					$font   = self::value( $attrs, array( 'button', 'decoration', 'font', 'font' ), $width );
 					$style .= self::font_style( is_array( $font ) ? $font : array(), $width, $height );
+					if ( ! is_array( $font ) || ! isset( $font['family'] ) ) {
+						$style .= 'font-family:Arial,Helvetica,sans-serif;';
+					}
 					$style .= self::button_decoration( $attrs, $width, $height );
 					$label  = is_array( $button ) && is_string( $button['text'] ?? null ) ? $button['text'] : '';
 					if ( '' !== $label ) {
@@ -221,17 +224,20 @@ final class NativePreviewDocument {
 	private static function font_style( array $font, int $width, int $height ): string {
 		$css = '';
 		if ( isset( $font['family'] ) && is_string( $font['family'] ) ) {
+			// Prefer actual browser-recognized CSS stacks. The original DejaVu
+			// family string was not recognized by the Go CSS painter and
+			// silently degraded the user's Georgia headlines to sans-serif.
 			$families = array(
-				'georgia'         => 'DejaVu Serif',
-				'times new roman' => 'DejaVu Serif',
-				'arial'           => 'DejaVu Sans',
-				'helvetica'       => 'DejaVu Sans',
-				'serif'           => 'DejaVu Serif',
-				'sans-serif'      => 'DejaVu Sans',
+				'georgia'         => 'Georgia,"Times New Roman",serif',
+				'times new roman' => '"Times New Roman",Georgia,serif',
+				'arial'           => 'Arial,Helvetica,sans-serif',
+				'helvetica'       => 'Helvetica,Arial,sans-serif',
+				'serif'           => 'serif',
+				'sans-serif'      => 'sans-serif',
 			);
 			$family   = strtolower( trim( $font['family'] ) );
 			if ( isset( $families[ $family ] ) ) {
-				$css .= 'font-family:"' . $families[ $family ] . '";';
+				$css .= 'font-family:' . $families[ $family ] . ';';
 			}
 		}
 		if ( isset( $font['size'] ) ) {

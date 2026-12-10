@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.96
+Stable tag: 1.4.0-beta.97
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 35 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 36 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,8 +122,14 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
 
+= 1.4.0-beta.97 =
+* Release candidate: official GitHub publication and Hostinger verification pending.
+* Preserve native Divi Georgia headings in go-webengine by emitting a browser-compatible Georgia/Times/serif font stack; keep Arial/Helvetica/sans-serif for UI text and default buttons.
+* Work around Dompdf GD paginating long hero blocks off-screen by rasterizing a bounded taller first canvas and cropping the requested viewport entirely in PHP/GD. No browser process, external services or raw user URLs.
+* Continue to label Go/Dompdf modes as CSS subset images, not full frontend screenshots. Chromium SIGTRAP on Hostinger remains unresolved.
+
 = 1.4.0-beta.96 =
-* Release candidate: official GitHub publication and Hostinger verification pending. Never present this candidate as an installed release until update-self confirms its exact version.
+* Published: 2026-12-10 02:28:00 UTC. Hostinger updated with built-in update-self; independent Go and Dompdf/GD native Divi PNG QA passed. Chromium startup still SIGTRAP. Never present this candidate as an installed release until update-self confirms its exact version.
 * Add separately selectable Chromium browser screenshots, Go CSS-subset previews and Dompdf/GD PHP CSS-subset previews in Tools > MCP Preview Studio, with correct response labels and Base64 PNG data through distinct read-only MCP Abilities.
 * Compile and package a commit-pinned, SHA-256 verified independent Go renderer inside the official WordPress ZIP, with a bounded 15-second on-host process; no arbitrary user-supplied executable paths or external screenshot services.
 * Add a PHP-only Dompdf/GD PNG backend using a dependency lock, offline native Divi attribute projection, no child processes, disabled remote resources/PHP/JavaScript and strict image bounds. Preserve the zlib schematic when GD is unavailable.

@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 35-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 36-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -15,6 +15,18 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Browser-based preview and DOM/CSS inspection.
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
+
+## [1.4.0-beta.97] - 2026-12-10
+
+### Fixed (release candidate; Hostinger acceptance pending)
+
+- Preserve native Divi Georgia display typography in browserless Go by using browser-recognized Georgia/Times/serif stacks rather than an unavailable DejaVu family, and use Arial/Helvetica/sans-serif for default button text.
+- Avoid Dompdf GD dropping the hero headline beyond the first 800px paper page: rasterize a strictly bounded taller PHP-only canvas, crop the requested viewport using GD, retain zero subprocess/network access, and cap PNG image bytes.
+- Strengthen responsive font regression tests and ephemeral native Divi GD first-fold render verification.
+
+### Known limitation
+
+- The CSS-subset renderers cannot replace full Divi frontend CSS/JavaScript pixels. Chromium on Hostinger still fails `local_browser_sigtrap`.
 
 ## [1.4.0-beta.96] - 2026-12-10
 

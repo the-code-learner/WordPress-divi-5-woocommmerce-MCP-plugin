@@ -89,8 +89,13 @@ final class PhpCssRenderer {
 			// from reaching local files. The generated document contains no
 			// external images, scripts, @import or @font-face URLs.
 			$options->setChroot( array( dirname( __DIR__, 2 ) . '/assets' ) );
-			$renderer = new \Dompdf\Dompdf( $options );
-			$renderer->setPaper( array( 0, 0, $width * 72 / 96, $height * 72 / 96 ) );
+			// Dompdf paginates large blocks. Painting directly onto a short 800px
+			// paper can move the hero headline onto page 2 and leave a nearly
+			// empty red first page. Paint a *bounded taller* first canvas,
+			// then crop its actual top viewport using PHP GD, no child process.
+			$canvas_height = min( 3200, max( 2400, $height * 3 ) );
+			$renderer      = new \Dompdf\Dompdf( $options );
+			$renderer->setPaper( array( 0, 0, $width * 72 / 96, $canvas_height * 72 / 96 ) );
 			$renderer->loadHtml( $html, 'UTF-8' );
 			$renderer->render();
 			$image = $renderer->output(
@@ -104,14 +109,40 @@ final class PhpCssRenderer {
 			// an MCP caller or unauthenticated logs.
 			return self::failure( 'php_css_render_failed' );
 		}
-		if ( ! is_string( $image ) || strlen( $image ) < 24 || strlen( $image ) > 5242880
+		if ( ! is_string( $image ) || strlen( $image ) < 24 || strlen( $image ) > 16777216
 			|| "\x89PNG\r\n\x1a\n" !== substr( $image, 0, 8 ) ) {
 			return self::failure( 'php_css_output_invalid' );
 		}
 		$actual_width  = unpack( 'N', substr( $image, 16, 4 ) )[1];
 		$actual_height = unpack( 'N', substr( $image, 20, 4 ) )[1];
-		if ( $actual_width !== $width || $actual_height !== $height ) {
+		if ( $actual_width !== $width || $actual_height !== $canvas_height ) {
 			return self::failure( 'php_css_output_invalid' );
+		}
+		$source_image = imagecreatefromstring( $image );
+		if ( false === $source_image ) {
+			return self::failure( 'php_css_output_invalid' );
+		}
+		$viewport_image = imagecrop(
+			$source_image,
+			array(
+				'x'      => 0,
+				'y'      => 0,
+				'width'  => $width,
+				'height' => $height,
+			)
+		);
+		if ( false === $viewport_image ) {
+			imagedestroy( $source_image );
+			return self::failure( 'php_css_crop_failed' );
+		}
+		ob_start();
+		$wrote_image = imagepng( $viewport_image );
+		$image       = ob_get_clean();
+		imagedestroy( $viewport_image );
+		imagedestroy( $source_image );
+		if ( ! $wrote_image || ! is_string( $image ) || strlen( $image ) < 24
+			|| strlen( $image ) > 5242880 || "\x89PNG\r\n\x1a\n" !== substr( $image, 0, 8 ) ) {
+			return self::failure( 'php_css_crop_failed' );
 		}
 		$meta = array(
 			'success'                 => true,
@@ -122,6 +153,7 @@ final class PhpCssRenderer {
 			'is_browser_screenshot'   => false,
 			'requires_native_process' => false,
 			'css_applied'             => true,
+			'bounded_canvas_height'   => $canvas_height,
 			'javascript_executed'     => false,
 			'network_requests'        => 0,
 			'width'                   => $width,
@@ -129,7 +161,7 @@ final class PhpCssRenderer {
 			'image_width'             => $width,
 			'image_height'            => $height,
 			'format'                  => 'png',
-			'warning'                 => 'Native Divi attributes mapped to CSS2.1 offline; CSS grid/flex, real frontend CSS, font files, dynamic JS and images are not reproduced. NOT a browser screenshot.',
+			'warning'                 => 'Bounded taller Dompdf canvas cropped to the requested top viewport to avoid lost first-fold text; CSS2.1 native-attribute approximation only, without true Divi CSS grid/flex, real frontend fonts, JavaScript or images. NOT a browser screenshot.',
 		);
 		return array_merge(
 			$meta,

@@ -191,6 +191,7 @@ if (true === $php_css_capability['available']) {
     mcp_ci_assert(false === $php_css_image['is_browser_screenshot'], 'Dompdf must never impersonate a browser screenshot');
     mcp_ci_assert(false === $php_css_image['requires_native_process'], 'Dompdf must be process-free');
     mcp_ci_assert('css_subset_only' === $php_css_image['visual_fidelity'], 'Dompdf visual fidelity label missing');
+    mcp_ci_assert(2400 === ($php_css_image['bounded_canvas_height'] ?? null), 'PHP GD fallback did not render a taller bounded first-fold canvas');
     mcp_ci_assert("\x89PNG\r\n\x1a\n" === substr($php_css_image['results'], 0, 8), 'Dompdf output is not valid PNG');
     echo 'PASS PHP/GD in-process actual native Divi PNG (390x800)' . PHP_EOL;
 } else {
