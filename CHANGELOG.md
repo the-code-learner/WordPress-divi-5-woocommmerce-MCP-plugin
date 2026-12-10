@@ -18,11 +18,13 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 ## [1.4.0-beta.108] - 2026-12-10
 
-### Added (candidate; Hostinger verification pending)
+### Added (published 2026-12-10 20:33:32 UTC; Hostinger verified)
 
 - Refine the manifest-pinned on-host Chromium address-space helper to report five finite RLIMIT_AS buckets between 256 MiB and 8 GiB. This distinguishes a 2–4 GiB account limit from a 4–8 GiB limit without revealing exact values, paths, PIDs, resource dumps or WordPress content.
 - Keep the PHP diagnostic parser compatible with preexisting beta107 helper output. Add a no-RAM, no-network smoke test with six fixed per-child RLIMIT_AS ceilings plus PHP parser allowlist tests.
 - This is diagnostic only: official Chromium process sandbox, Go renderer and PHP fallback remain unchanged; no experimental build with the V8 heap sandbox disabled is installed or bundled.
+- After installing the official beta.108 on Hostinger, read-only browser diagnostics confirmed both soft and hard `RLIMIT_AS` limits in the **2–4 GiB** bucket; local Chromium `--version` still reports `local_browser_sigtrap` before raster startup. Go WebEngine and PHP Dompdf/GD CSS-subset fallbacks independently returned PNGs on the existing Divi 5 QA draft, but neither counts as a browser screenshot. This status is a tested release result, not a proof that a future low-VA Chromium variant will work.
+- Post-release research PRs investigate the pinned browser's 32-GiB PartitionAlloc reservation and the exact `INT3` instruction. Such experimental GitHub Actions source builds and their artifacts are **not included in beta.108** and are not cleared for production use.
 
 ## [1.4.0-beta.107] - 2026-12-10
 
