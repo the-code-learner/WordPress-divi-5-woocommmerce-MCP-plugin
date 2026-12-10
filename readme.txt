@@ -123,7 +123,7 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
 
 = 1.4.0-beta.100 =
-* Published 2026-12-10 13:31:40 UTC; installed and diagnosed on Hostinger via WordPress update-self. Experimental beta: isolate libgpg-error, libgcrypt and GLib constructors with a hash-verified on-host local helper, without changing Chromium's sandbox or sending pages off-server.
+* Published: 2026-12-10 13:31:40 UTC. Installed and diagnosed on Hostinger via WordPress update-self. Experimental beta: isolate libgpg-error, libgcrypt and GLib constructors with a hash-verified on-host local helper, without changing Chromium's sandbox or sending pages off-server.
 * Record the normal ELF DT_NEEDED startup dependency chain showing which bundled library explicitly requires libgpg-error; these are static declarations, not evidence that an error was raised.
 * Return only sanitized diagnostics and fixed statuses; Go CSS and Dompdf/GD PHP renderers remain separately usable and never impersonate a browser screenshot.
 
