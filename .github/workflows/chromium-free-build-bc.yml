@@ -46,6 +46,15 @@ jobs:
           set -Eeuo pipefail
           git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$RUNNER_TEMP/depot_tools"
           test -f "$RUNNER_TEMP/depot_tools/gclient"
+          # gclient sync succeeds with system Python even when depot_tools GN
+          # wrappers remain uninitialized. Explicitly initialize the bundled
+          # Python/CIPD environment BEFORE the 100GiB source checkout.
+          "$RUNNER_TEMP/depot_tools/ensure_bootstrap"
+          test -s "$RUNNER_TEMP/depot_tools/python3_bin_reldir.txt" || {
+            echo "::error::depot_tools did not initialize its Python wrapper"
+            exit 1
+          }
+          "$RUNNER_TEMP/depot_tools/gn" --version
           echo "$RUNNER_TEMP/depot_tools" >> "$GITHUB_PATH"
       - name: Checkout exact Chromium 159.0.8154.59 source and dependencies
         shell: bash
