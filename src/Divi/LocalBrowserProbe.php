@@ -176,7 +176,7 @@ final class LocalBrowserProbe {
 					: array( 'status' => 'not_run' );
 				// Separate diagnostic Chromium --version subprocess, never
 				// real page raster or WordPress runtime.
-				$mmap = $loader_deps['success']
+				$mmap  = $loader_deps['success']
 					? self::capture_chromium_mmap( $libdir, $loader, $binary, $dir, $env )
 					: array( 'status' => 'not_run' );
 				$scope = ! $loader_version['success'] ? 'private_loader_startup_failed'
@@ -363,7 +363,7 @@ final class LocalBrowserProbe {
 			}
 		} else {
 			$result['address_space'] = array(
-				'status'     => 'probe_failed',
+				'status'                   => 'probe_failed',
 				'error_code' => (string) ( $mem_run['error_code'] ?? 'local_probe_failed' ),
 			);
 		}
@@ -386,14 +386,14 @@ final class LocalBrowserProbe {
 			return array( 'status' => 'invalid_output' );
 		}
 		return array(
-			'status'             => 'completed',
-			'rlimit_as_bucket'   => $match[1],
-			'rlimit_data_bucket' => $match[2],
-			'reserve_32g'        => $match[3],
-			'reserve_16g'        => $match[4],
-			'reserve_256m'       => $match[5],
-			'rlimit_as_hard_bucket' => $match[6],
-			'method'             => 'mmap_prot_none_immediate_munmap',
+			'status'                   => 'completed',
+			'rlimit_as_bucket'         => $match[1],
+			'rlimit_data_bucket'       => $match[2],
+			'reserve_32g'              => $match[3],
+			'reserve_16g'              => $match[4],
+			'reserve_256m'             => $match[5],
+			'rlimit_as_hard_bucket'    => $match[6],
+			'method'                   => 'mmap_prot_none_immediate_munmap',
 		);
 	}
 
@@ -411,7 +411,7 @@ final class LocalBrowserProbe {
 	 */
 	private static function capture_sigtrap_offset( string $libdir, string $loader, string $scratch, array $env ): array {
 		$result        = array(
-			'status'           => 'not_available',
+			'status'                   => 'not_available',
 			'helper_integrity' => 'not_available',
 		);
 		$helper        = $libdir . '/mcp-chromium-rip-probe';
@@ -470,7 +470,7 @@ final class LocalBrowserProbe {
 		return is_string( $line )
 			? self::public_sigtrap_offset( trim( $line ), $manifest, $libdir )
 			: array(
-				'status'           => 'invalid_output',
+				'status'                   => 'invalid_output',
 				'helper_integrity' => 'verified',
 			);
 	}
@@ -486,7 +486,7 @@ final class LocalBrowserProbe {
 	 */
 	private static function public_sigtrap_offset( string $line, array $manifest, string $libdir ): array {
 		$result  = array(
-			'status'           => 'invalid_output',
+			'status'                   => 'invalid_output',
 			'helper_integrity' => 'verified',
 		);
 		$allowed = array(
@@ -554,12 +554,12 @@ final class LocalBrowserProbe {
 	 * @return array<string,mixed>
 	 */
 	private static function capture_chromium_mmap( string $libdir, string $loader, string $binary, string $scratch, array $env ): array {
-		$result = array(
+		$result        = array(
 			'status'           => 'not_available',
 			'helper_integrity' => 'not_available',
 			'instrumented'     => true,
 		);
-		$probe = $libdir . '/mcp-chromium-mmap-probe.so';
+		$probe         = $libdir . '/mcp-chromium-mmap-probe.so';
 		$manifest_file = $libdir . '/manifest.json';
 		if ( ! is_file( $probe ) || is_link( $probe )
 			|| ! is_file( $manifest_file ) || is_link( $manifest_file )
@@ -568,9 +568,9 @@ final class LocalBrowserProbe {
 		}
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Trusted, locally packaged release manifest only.
-		$raw = @file_get_contents( $manifest_file, false, null, 0, 262144 );
+		$raw      = @file_get_contents( $manifest_file, false, null, 0, 262144 );
 		$manifest = is_string( $raw ) ? json_decode( $raw, true ) : null;
-		$meta = is_array( $manifest ) ? ( $manifest['diagnostic_mmap'] ?? null ) : null;
+		$meta     = is_array( $manifest ) ? ( $manifest['diagnostic_mmap'] ?? null ) : null;
 		if ( ! is_array( $meta )
 			|| 'mcp-chromium-mmap-probe.so' !== ( $meta['name'] ?? null )
 			|| ! is_string( $meta['sha256'] ?? null )
@@ -592,15 +592,20 @@ final class LocalBrowserProbe {
 
 		$run = LocalBrowserEngine::run_probe_process(
 			array( $loader, '--preload', $probe, '--library-path', $libdir, $binary, '--version' ),
-			$scratch, $env, 8, 'mmap-trace'
+			$scratch,
+			$env,
+			8,
+			'mmap-trace'
 		);
+
 		$result['version_probe'] = self::public_result( $run );
+
 		$log = $scratch . '/mmap-trace.stderr';
 		if ( ! is_file( $log ) || is_link( $log ) ) {
 			$result['status'] = 'not_captured';
 			return $result;
 		}
-		$size = filesize( $log );
+		$size   = filesize( $log );
 		$offset = is_int( $size ) ? max( 0, $size - 32768 ) : 0;
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Private bounded stderr, parsed to enums then removed.
 		$tail = @file_get_contents( $log, false, null, $offset, 32768 );
@@ -619,7 +624,7 @@ final class LocalBrowserProbe {
 	 * @return array<string,mixed>
 	 */
 	private static function public_mmap_trace( string $private_log ): array {
-		$loaded = 1 === preg_match( '/(?:^|\n)MCPMMAP1 ready(?:\r?\n|$)/', $private_log );
+		$loaded  = 1 === preg_match( '/(?:^|\n)MCPMMAP1 ready(?:\r?\n|$)/', $private_log );
 		$matches = array();
 		preg_match_all(
 			'/^MCPMMAP1 (mmap|mmap64) (exact32g|exact16g|exact256m|ge32g|16to32g|256mto16g) (ok|enomem|denied|einval|other)\r?$/m',
@@ -629,16 +634,20 @@ final class LocalBrowserProbe {
 		);
 		$events = array();
 		foreach ( array_slice( $matches, 0, 48 ) as $parts ) {
-			$events[] = array( 'call' => $parts[1], 'size' => $parts[2], 'outcome' => $parts[3] );
+			$events[] = array(
+				'call'    => $parts[1],
+				'size'    => $parts[2],
+				'outcome' => $parts[3],
+			);
 		}
 		return array(
-			'status' => ! empty( $events )
+			'status'            => ! empty( $events )
 				? ( $loaded ? 'captured' : 'captured_before_constructor' )
 				: ( $loaded ? 'no_calls_observed' : 'hook_not_loaded' ),
 			'intercepted_count' => count( $events ),
-			'events_capped' => count( $matches ) >= 48,
-			'events' => array_slice( $events, -24 ),
-			'limitation' => 'exported_libc_symbols_only',
+			'events_capped'     => count( $matches ) >= 48,
+			'events'            => array_slice( $events, -24 ),
+			'limitation'        => 'exported_libc_symbols_only',
 		);
 	}
 
@@ -656,7 +665,7 @@ final class LocalBrowserProbe {
 	 */
 	private static function capture_sigtrap_audit( string $libdir, string $loader, string $binary, string $scratch, array $env ): array {
 		$result = array(
-			'status'          => 'not_available',
+			'status'                   => 'not_available',
 			'audit_integrity' => 'not_available',
 			'instrumented'    => true,
 		);
@@ -1019,7 +1028,7 @@ final class LocalBrowserProbe {
 	 */
 	private static function public_result( array $result ): array {
 		$public = array(
-			'status'         => $result['success'] ? 'passed' : ( 'probe_not_run' === ( $result['error_code'] ?? null ) ? 'not_run' : 'failed' ),
+			'status'                   => $result['success'] ? 'passed' : ( 'probe_not_run' === ( $result['error_code'] ?? null ) ? 'not_run' : 'failed' ),
 			'error_code'     => $result['error_code'],
 			'stderr_present' => isset( $result['stderr_present'] ) ? (bool) $result['stderr_present'] : null,
 		);
