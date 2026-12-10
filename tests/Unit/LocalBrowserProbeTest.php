@@ -149,6 +149,53 @@ final class LocalBrowserProbeTest extends TestCase {
 		self::assertStringNotContainsString( '/proc/', json_encode( $indicators ) );
 	}
 
+	/**
+	 * A modified diagnostic helper must never be executed or reveal paths.
+	 */
+	public function test_isolated_library_diagnostics_refuse_missing_or_tampered_helper(): void {
+		$probe = new \ReflectionMethod( LocalBrowserProbe::class, 'isolated_dlopen_probes' );
+		$probe->setAccessible( true );
+		$dir = sys_get_temp_dir() . '/mcp-loader-unit-' . bin2hex( random_bytes( 8 ) );
+		self::assertTrue( mkdir( $dir, 0700 ) );
+		$helper   = $dir . '/mcp-loader-dlopen-probe';
+		$manifest = $dir . '/manifest.json';
+		try {
+			$missing = $probe->invoke( null, $dir, '/not-a-loader', $dir, array() );
+			self::assertSame( 'not_available', $missing['helper_integrity'] );
+			self::assertSame( 'not_run', $missing['gpg_error']['status'] );
+
+			$bytes = str_repeat( 'x', 8192 );
+			file_put_contents( $helper, $bytes );
+			file_put_contents(
+				$manifest,
+				json_encode(
+					array(
+						'diagnostic_probe' => array(
+							'name'   => 'mcp-loader-dlopen-probe',
+							'bytes'  => strlen( $bytes ),
+							'sha256' => str_repeat( '0', 64 ),
+						),
+						'libraries'        => array(),
+					)
+				)
+			);
+			$tampered = $probe->invoke( null, $dir, '/not-a-loader', $dir, array() );
+			self::assertSame( 'mismatch', $tampered['helper_integrity'] );
+			self::assertSame( 'not_run', $tampered['gpg_error']['status'] );
+			self::assertSame( 'not_run', $tampered['gcrypt']['status'] );
+			self::assertSame( 'not_run', $tampered['glib']['status'] );
+			self::assertStringNotContainsString( $dir, (string) json_encode( $tampered ) );
+		} finally {
+			if ( is_file( $manifest ) ) {
+				unlink( $manifest );
+			}
+			if ( is_file( $helper ) ) {
+				unlink( $helper );
+			}
+			rmdir( $dir );
+		}
+	}
+
 	public function test_probe_reports_missing_browser_without_exposing_private_details(): void {
 		$result = LocalBrowserProbe::run();
 		// In the unit-test checkout there is no binary release asset yet.
