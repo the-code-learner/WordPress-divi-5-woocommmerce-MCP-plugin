@@ -6,6 +6,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 
 | Published (UTC) | Plugin release | Type | Main change |
 | --- | --- | --- | --- |
+| 2026-12-10 02:28:00 | [`v1.4.0-beta.96`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.96) | Beta | Three explicit on-host engines: Chromium real screenshots, pinned Go CSS subset and Dompdf/GD pure-PHP subset. Hostinger updated via built-in updater and Go/PHP native Divi PNG tests passed; Chromium SIGTRAP remains. |
 | 2026-12-09 23:34:17 | [`v1.4.0-beta.95`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.95) | Beta | Bound and wrap native Divi PHP approximation headlines to responsive column widths; Hostinger PHP PNG QA at 390/768/1440 passed, Chromium remains SIGTRAP. |
 | 2026-12-09 23:20:18 | [`v1.4.0-beta.94`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.94) | Beta | Fix native top-level Divi content/button attr paths; verified real copy in on-host PHP visual approximation. |
 | 2026-12-09 23:08:04 | [`v1.4.0-beta.93`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.93) | Beta | Native Divi PHP visual approximation and on-host PHP worker security hints; real-host visual QA found text attribute path regression. |
@@ -42,7 +43,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 | 2026-08-30 01:40:27 | [`v0.1.4`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.4) | Stable | Add OAuth MCP endpoint with PKCE S256 and token rotation. |
 | 2026-08-29 23:40:46 | [`v0.1.3`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.3) | Stable | Initial published plugin release; MCP-scoped updater and early platform bootstrap. |
 
-**Total: 34 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
+**Total: 36 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
 
 ## Chronology versus version numbers
 
