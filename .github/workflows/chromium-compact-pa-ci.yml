@@ -122,7 +122,7 @@ jobs:
             >"$RUNNER_TEMP/pa-raster.stdout" 2>"$RUNNER_TEMP/pa-raster.stderr" )
           code=$?
           set -e
-          if test "$code" -eq 0 && python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]).read_bytes(); assert p[:8]==b"\\x89PNG\\r\\n\\x1a\\n"; assert int.from_bytes(p[16:20],"big")==390' "$RUNNER_TEMP/pa-inert.png"; then
+          if test "$code" -eq 0 && python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]).read_bytes(); assert p[:8]==b"\x89PNG\r\n\x1a\n"; assert int.from_bytes(p[16:20],"big")==390 and int.from_bytes(p[20:24],"big")==360' "$RUNNER_TEMP/pa-inert.png"; then
             status=passed
           fi
           echo "inert_raster=$status" >> "$RUNNER_TEMP/pa-patch-status.txt"
