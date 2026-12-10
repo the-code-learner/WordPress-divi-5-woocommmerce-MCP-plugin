@@ -60,9 +60,50 @@ run a fixed one-line JavaScript expression under bounded RLIMIT_AS, and upload
 only a finite CSV of status classifications. No production binary, host
 installation, real URL, screenshot or page content is touched.
 
-Do not claim success until the corresponding workflow runs and artifact
-matrices pass, and do not deploy experimental binaries. Neither branch
-modifies the WordPress plugin or its Go/PHP fallback.
+### Completed comparison (2026-12-10 to 2026-12-11 UTC)
+
+The pinned V8 `d8` workflow **completed successfully**, run
+[48654195117](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/actions/runs/48654195117),
+including both GN builds and real `d8 -e 'print(2+2)'` processes.
+
+The exact 7-day-retention workflow artifacts are
+`v8-cage-ptr-off` (ID 16466546833) and
+`v8-cage-ptr-cppgc-off` (ID 16465242971). Persisting the observed CSV
+rows here prevents expiration from erasing the result:
+
+| RLIMIT_AS (MiB) | ptr-off | ptr-cppgc-off |
+| ---: | :---: | :---: |
+| unlimited | passed | passed |
+| 512 | SIGTRAP | SIGTRAP |
+| 1024 | SIGTRAP | SIGTRAP |
+| **2048** | SIGTRAP | **passed** |
+| 4096 | SIGTRAP | passed |
+| 8192 | SIGTRAP | passed |
+| 16384 | SIGTRAP | passed |
+| 32768 | SIGTRAP | passed |
+| **65536** | **passed** | passed |
+| 131072 | passed | passed |
+| 262144 | passed | passed |
+| 524288 | passed | passed |
+| 1048576 | passed | passed |
+| 2097152 | passed | passed |
+
+**Result:** disabling pointer compression **without** disabling CppGC
+cage did not meet the Hostinger 2–4 GiB limit in `d8`. Disabling both
+made this *standalone* V8 configuration start at 2 GiB. This does
+**not** mean Chromium is usable at 2 GiB: PartitionAlloc reserves its own
+large pools, full Chrome has more memory mappings and page renderers,
+and the two V8 builds run **without V8's heap sandbox**. They are
+diagnostic only and must not be used to serve untrusted WordPress content.
+
+On the authorized Hostinger install, both bundled fallback engines
+also generated PNG images for existing Divi 5 test draft #231:
+`dompdf-gd-php` yielded 390x800 and `bundled-go-webengine`
+yielded 390x1588 at a nominal 390px viewport. Both reported
+`network_requests=0`; both are CSS subset approximations, not
+browser-faithful screenshots. Chromium beta.108 still reports SIGTRAP.
+
+Neither branch modifies the WordPress plugin or its Go/PHP fallback.
 
 Upstream context:
 - https://v8.dev/blog/sandbox
