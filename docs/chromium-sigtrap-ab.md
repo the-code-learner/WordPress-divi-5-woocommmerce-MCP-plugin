@@ -134,3 +134,29 @@ loader, then if all pass compare fixed-argument Chromium startup with
 bounded `LD_DEBUG=libs,files` stage classification and build-time
 relocations. Do not remove `libgpg-error` or change the browser sandbox.
 No actual browser pixel acceptance on Hostinger has passed.
+
+
+## Hostinger beta106 address-space result and beta107 exported-mmap experiment
+
+The beta106 test was executed on the installed Hostinger WordPress site: bundled
+helper integrity verified, RLIMIT_AS soft limit in the 256 MiB–8 GiB bucket,
+RLIMIT_DATA unlimited; independent anonymous PROT_NONE 32 GiB and 16 GiB
+requests both returned ENOMEM, while 256 MiB succeeded. Mappings were
+immediately unmapped; no physical pages were touched.
+
+That confirms a reproducible **address-space limit in the test process**, not
+which exact Chromium call failed. Beta107 separately instruments exported
+mmap and mmap64 calls under the bundled loader --preload, fixed
+chrome-headless-shell --version only. Event output is an allowlisted
+request-size category plus outcome, with no addresses/raw stderr. The module
+is verified against a release manifest before launching. GNU loader
+--preload does not propagate to newly exec'd children. Normal raster,
+WordPress and both fallback renderers are untouched.
+
+**Interpretation caution:** An intercepted ENOMEM immediately preceding
+SIGTRAP strengthens the allocation-path hypothesis but cannot independently
+establish a C++ call stack or causal branch. The preloaded run is instrumented,
+so compare its browser exit classification with the unmodified run. Hidden
+glibc allocation calls and direct syscalls are not intercepted,
+and no_calls_observed is therefore inconclusive. Do not remove required
+shared libraries, disable sandboxing or patch the production executable.
