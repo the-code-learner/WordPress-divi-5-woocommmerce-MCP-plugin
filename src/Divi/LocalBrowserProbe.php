@@ -736,7 +736,7 @@ final class LocalBrowserProbe {
 			) {
 				continue;
 			}
-			if ( 'objopen' === $phase && ! isset( $libraries[ $name ] ) && 'chrome-headless-shell' !== $name ) {
+			if ( 'objopen' === $phase && ! isset( $libraries[ $name ] ) && 'chrome-headless-shell' !== $name && 'main-program' !== $name ) {
 				$name = 'unverified';
 			}
 			$result['events'][] = array(
