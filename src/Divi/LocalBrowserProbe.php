@@ -561,6 +561,7 @@ final class LocalBrowserProbe {
 			return $result;
 		}
 		$classified = self::public_audit_trap( $tail, $manifest, $libdir );
+
 		$classified['loader_timeline'] = self::public_audit_timeline( $tail, $manifest );
 
 		$classified['audit_integrity'] = 'verified';
@@ -616,13 +617,13 @@ final class LocalBrowserProbe {
 		}
 
 		if ( $detail ) {
-			$result['loader_milestone']  = 'preinit' === $found[9] ? 'program_preinit_reached' : 'before_program_preinit';
-			$result['fault_map_type']    = $found[6];
-			$result['fault_map_status']  = 'not_verified';
-			$mapped_name                 = $found[7];
-			$mapped_offset               = $found[8];
-			$mapped_meta                 = $libraries[ $mapped_name ]['sha256'] ?? null;
-			$mapped_file                 = $libdir . '/' . $mapped_name;
+			$result['loader_milestone'] = 'preinit' === $found[9] ? 'program_preinit_reached' : 'before_program_preinit';
+			$result['fault_map_type']   = $found[6];
+			$result['fault_map_status'] = 'not_verified';
+			$mapped_name                = $found[7];
+			$mapped_offset              = $found[8];
+			$mapped_meta                = $libraries[ $mapped_name ]['sha256'] ?? null;
+			$mapped_file                = $libdir . '/' . $mapped_name;
 			if ( in_array( $found[6], array( 'file', 'loader' ), true )
 				&& is_string( $mapped_meta ) && 1 === preg_match( '/^[a-f0-9]{64}$/D', $mapped_meta )
 				&& is_file( $mapped_file ) && ! is_link( $mapped_file )
@@ -685,7 +686,7 @@ final class LocalBrowserProbe {
 	 * @return array<string,mixed>
 	 */
 	private static function public_audit_timeline( string $private_log, array $manifest ): array {
-		$result = array(
+		$result    = array(
 			'events'        => array(),
 			'events_capped' => false,
 		);
@@ -705,9 +706,9 @@ final class LocalBrowserProbe {
 		foreach ( array_slice( $matches, -24 ) as $match ) {
 			$phase = $match[2];
 			$name  = $match[3];
-			if ( 'handler' === $phase && 'installed' !== $name
-				|| 'preinit' === $phase && 'reached' !== $name
-				|| 'activity' === $phase && ! in_array( $name, array( 'add', 'consistent', 'delete' ), true )
+			if ( ( 'handler' === $phase && 'installed' !== $name )
+				|| ( 'preinit' === $phase && 'reached' !== $name )
+				|| ( 'activity' === $phase && ! in_array( $name, array( 'add', 'consistent', 'delete' ), true ) )
 			) {
 				continue;
 			}
