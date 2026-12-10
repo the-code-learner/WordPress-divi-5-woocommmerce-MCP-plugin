@@ -1,0 +1,107 @@
+name: Free hosted runner Chromium 159 low-VA build A (experimental only)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/chromium-free-build-a.yml'
+      - 'scripts/chromium-low-va-build.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: free-chromium-source-A-${{ github.ref }}
+  cancel-in-progress: true
+
+# All steps run exclusively on GitHub's STANDARD, free-for-public Ubuntu runner.
+# No larger runner, external browser service, production release or Hostinger access.
+jobs:
+  source-build-A:
+    name: Pinned Chrome 159 / A / Ubuntu 22.04 free hosted
+    runs-on: ubuntu-22.04
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python 3.11 for depot_tools
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Recover disk on disposable free runner
+        run: |
+          set -Eeuo pipefail
+          bash scripts/chromium-free-runner-capacity.sh
+          free_kib="$(df -Pk / | awk 'END {print $4}')"
+          test "$free_kib" -ge 104857600 || {
+            echo "::error::Fewer than 100GiB left, stop before Chromium checkout"
+            exit 1
+          }
+      - name: Get depot_tools for Chromium official source
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$RUNNER_TEMP/depot_tools"
+          test -f "$RUNNER_TEMP/depot_tools/gclient"
+          echo "$RUNNER_TEMP/depot_tools" >> "$GITHUB_PATH"
+      - name: Checkout exact Chromium 159.0.8154.59 source and dependencies
+        shell: bash
+        timeout-minutes: 90
+        env:
+          DEPOT_TOOLS_UPDATE: '0'
+          GCLIENT_PY3: '1'
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/chromium159"
+          cd "$RUNNER_TEMP/chromium159"
+          gclient config --name src https://chromium.googlesource.com/chromium/src.git
+          gclient sync --no-history --nohooks --jobs 4 \
+            --revision src@feb46ee808abee961e9321277b70b55697d3f8ad
+          test "$(git -C src rev-parse HEAD)" = feb46ee808abee961e9321277b70b55697d3f8ad
+          printf 'pinned_chromium=159.0.8154.59\n'
+          df -h /
+      - name: Install system build dependencies and Chromium build tools
+        shell: bash
+        timeout-minutes: 60
+        env:
+          DEPOT_TOOLS_UPDATE: '0'
+          GCLIENT_PY3: '1'
+        run: |
+          set -Eeuo pipefail
+          cd "$RUNNER_TEMP/chromium159/src"
+          sudo ./build/install-build-deps.sh --no-prompt
+          cd ..
+          gclient runhooks
+          command -v gn
+          command -v autoninja
+          df -h /
+      - name: Compile headless_shell with V8 sandbox disabled in an isolated CI experiment
+        shell: bash
+        timeout-minutes: 300
+        env:
+          DEPOT_TOOLS_UPDATE: '0'
+          GCLIENT_PY3: '1'
+        run: |
+          set -Eeuo pipefail
+          bash scripts/chromium-low-va-build.sh A "$RUNNER_TEMP/chromium159/src" \
+            > "$RUNNER_TEMP/low-va-results.txt"
+          # No binary is made available or installed in WordPress.
+          cat "$RUNNER_TEMP/low-va-results.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Measure exact-address-space startup thresholds
+        shell: bash
+        timeout-minutes: 6
+        run: |
+          set -Eeuo pipefail
+          bin="$RUNNER_TEMP/chromium159/src/out/mcp-low-va-A/headless_shell"
+          bash scripts/chromium-low-va-matrix.sh "$bin" "$RUNNER_TEMP/low-va-matrix.csv"
+          echo '### Free-runner Chromium A startup under RLIMIT_AS (MiB)' >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/low-va-matrix.csv" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload finite diagnostics only (never experimental browser binaries)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: free-chromium159-low-va-A
+          path: |
+            ${{ runner.temp }}/low-va-results.txt
+            ${{ runner.temp }}/low-va-matrix.csv
+          retention-days: 7
+          if-no-files-found: ignore
