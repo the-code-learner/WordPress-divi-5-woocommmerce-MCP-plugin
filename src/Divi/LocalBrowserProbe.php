@@ -625,10 +625,10 @@ final class LocalBrowserProbe {
 				// agree before disclosing the unrelocated instruction VMA.
 				$result['fault_map_status'] = 'browser_basename_only';
 			}
-			$mapped_name                = $found[7];
-			$mapped_offset              = $found[8];
-			$mapped_meta                = $libraries[ $mapped_name ]['sha256'] ?? null;
-			$mapped_file                = $libdir . '/' . $mapped_name;
+			$mapped_name   = $found[7];
+			$mapped_offset = $found[8];
+			$mapped_meta   = $libraries[ $mapped_name ]['sha256'] ?? null;
+			$mapped_file   = $libdir . '/' . $mapped_name;
 			if ( in_array( $found[6], array( 'file', 'loader' ), true )
 				&& is_string( $mapped_meta ) && 1 === preg_match( '/^[a-f0-9]{64}$/D', $mapped_meta )
 				&& is_file( $mapped_file ) && ! is_link( $mapped_file )
@@ -660,8 +660,8 @@ final class LocalBrowserProbe {
 				$result['posttrap_elf_vma']      = '0x' . $vma;
 				$result['fault_map_file_offset'] = '0x' . $found[8];
 				$result['fault_map_status']      = 'main_link_map_and_browser_map_agree';
-				$result['module_integrity']     = 'loader_runtime_identity_not_hash';
-				$result['capture_source']       = 'main_program_elf';
+				$result['module_integrity']      = 'loader_runtime_identity_not_hash';
+				$result['capture_source']        = 'main_program_elf';
 			}
 			return $result;
 		}
