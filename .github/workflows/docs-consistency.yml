@@ -1,0 +1,38 @@
+name: Offline documentation consistency (no runtime changes)
+
+on:
+  pull_request:
+    paths:
+      - 'README.md'
+      - 'readme.txt'
+      - 'SECURITY.md'
+      - 'CONTRIBUTING.md'
+      - 'CHANGELOG.md'
+      - 'docs/**'
+      - 'scripts/check-documentation-consistency.py'
+      - '.github/workflows/docs-consistency.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Intentionally separate from all multi-hour Chromium source builds.
+concurrency:
+  group: docs-consistency-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  docs-only:
+    name: Verify release chronology, version metadata and local documentation links
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate offline Python syntax and documentation consistency
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 -m py_compile scripts/check-documentation-consistency.py
+          python3 scripts/check-documentation-consistency.py
+          echo '### Documentation checks: passed' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Checks include: exact release-row count, newest-first UTC, duplicate tags, consistent PHP/readme version metadata and relative Markdown links.' >> "$GITHUB_STEP_SUMMARY"
