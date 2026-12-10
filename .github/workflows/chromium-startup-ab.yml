@@ -1,0 +1,87 @@
+name: Experimental Chromium startup A/B (no external screenshot)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/chromium-startup-ab.yml'
+      - 'docs/chromium-sigtrap-ab.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromium-startup-ab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  isolate-build:
+    name: ${{ matrix.version }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ['ubuntu-22.04', 'ubuntu-24.04']
+        version: ['157.0.8103.78', '159.0.8154.59']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch official, fixed-version Google Chrome for Testing headless shell
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/chrome-ab"
+          url="https://storage.googleapis.com/chrome-for-testing-public/${{ matrix.version }}/linux64/chrome-headless-shell-linux64.zip"
+          curl --fail --location --retry 2 --connect-timeout 15 --max-time 120 --proto '=https' --tlsv1.2 --silent --show-error --output "$RUNNER_TEMP/chrome-ab/chrome.zip" "$url"
+          test "$(stat -c '%s' "$RUNNER_TEMP/chrome-ab/chrome.zip")" -ge 10000000
+          echo '### Supply-chain fingerprint' >> "$GITHUB_STEP_SUMMARY"
+          echo '${{ matrix.version }} / ${{ matrix.os }}' >> "$GITHUB_STEP_SUMMARY"
+          sha256sum "$RUNNER_TEMP/chrome-ab/chrome.zip" | tee "$RUNNER_TEMP/chrome-ab/zip-sha256.txt" >> "$GITHUB_STEP_SUMMARY"
+          unzip -Z -1 "$RUNNER_TEMP/chrome-ab/chrome.zip" | grep -Eq '^chrome-headless-shell-linux64/chrome-headless-shell$'
+          if unzip -Z -1 "$RUNNER_TEMP/chrome-ab/chrome.zip" | grep -Eq '(^/|(^|/)\.\.(/|$)|\\)'; then echo 'Invalid archive paths' >&2; exit 1; fi
+          unzip -q "$RUNNER_TEMP/chrome-ab/chrome.zip" -d "$RUNNER_TEMP/chrome-ab"
+          sha256sum "$RUNNER_TEMP/chrome-ab/chrome-headless-shell-linux64/chrome-headless-shell" | tee "$RUNNER_TEMP/chrome-ab/executable-sha256.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare standard startup, with sandbox untouched
+        id: startup
+        shell: bash
+        run: |
+          set -u
+          binary="$RUNNER_TEMP/chrome-ab/chrome-headless-shell-linux64/chrome-headless-shell"
+          chmod 0755 "$binary"
+          timeout 8 "$binary" --version > "$RUNNER_TEMP/chrome-ab/version.stdout" 2> "$RUNNER_TEMP/chrome-ab/version.stderr"
+          status=$?
+          printf 'version_exit=%s\n' "$status" > "$RUNNER_TEMP/chrome-ab/probe-status.txt"
+          printf 'version_exit=%s\n' "$status" >> "$GITHUB_STEP_SUMMARY"
+          test "$status" -eq 0
+      - name: Test inert local raster using normal Chromium sandbox
+        if: steps.startup.outcome == 'success'
+        shell: bash
+        run: |
+          set +e
+          bin="$RUNNER_TEMP/chrome-ab/chrome-headless-shell-linux64/chrome-headless-shell"
+          timeout 20 "$bin" --headless --disable-gpu --disable-background-networking --disable-extensions --user-data-dir="$RUNNER_TEMP/chrome-ab/profile" --window-size=390,360 --screenshot="$RUNNER_TEMP/chrome-ab/test.png" 'data:text/html,%3Chtml%3E%3Cbody%3EMCP%20renderer%20A%2FB%3C%2Fbody%3E%3C%2Fhtml%3E' > "$RUNNER_TEMP/chrome-ab/raster.stdout" 2> "$RUNNER_TEMP/chrome-ab/raster.stderr"
+          status=$?
+          printf 'raster_exit=%s\n' "$status" >> "$RUNNER_TEMP/chrome-ab/probe-status.txt"
+          echo "raster_exit=$status" >> "$GITHUB_STEP_SUMMARY"
+          if test "$status" -eq 0; then
+            python3 - "$RUNNER_TEMP/chrome-ab/test.png" <<'PY'
+import sys,struct,pathlib
+p=pathlib.Path(sys.argv[1]).read_bytes()
+assert p[:8]==b'\x89PNG\r\n\x1a\n'
+w,h=struct.unpack('>II',p[16:24])
+assert w==390 and h==360,(w,h)
+print('inert PNG',w,h,len(p),'bytes')
+PY
+          fi
+          exit 0
+      - name: Upload safe fingerprint and status only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium-ab-${{ matrix.version }}-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/chrome-ab/*sha256.txt
+            ${{ runner.temp }}/chrome-ab/probe-status.txt
+          retention-days: 7
+          if-no-files-found: warn
