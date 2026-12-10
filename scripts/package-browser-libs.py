@@ -74,6 +74,37 @@ def package_copyright(source, copyright_dir):
         shutil.copyfile(notice, destination)
     return destination.name
 
+def elf_needed(path):
+    """Read only ELF DT_NEEDED declarations, not runtime call stacks.
+
+    A load requirement is normal startup metadata; it never implies an error
+    or a real function call. No binaries from the website are executed.
+    """
+    probe = subprocess.run(
+        ["readelf", "-d", str(path)],
+        capture_output=True, text=True, timeout=10, check=False,
+    )
+    if probe.returncode:
+        fail("readelf failed on packaged browser dependency: " + path.name)
+    needed = re.findall(r"\\(NEEDED\\).*?Shared library: \\[([^\\]\\n]+)\\]", probe.stdout)
+    return sorted(set(n for n in needed if SONAME.fullmatch(n)))
+
+
+def shortest_linkage_chain(graph, source, target):
+    """BFS through fixed package SONAMEs; empty means no static path proven."""
+    pending = [[source]]
+    visited = {source}
+    while pending:
+        path = pending.pop(0)
+        if path[-1] == target:
+            return path
+        for child in graph.get(path[-1], ()):
+            if child not in visited and child in graph:
+                visited.add(child)
+                pending.append(path + [child])
+    return []
+
+
 def main():
     if len(sys.argv) != 2:
         fail("Usage: package-browser-libs.py /path/to/chrome-headless-shell")
@@ -153,6 +184,25 @@ def main():
             "bytes": destination.stat().st_size,
             "license_notice": license_file,
         }
+    # Build a deterministic, provenance-limited ELF DT_NEEDED graph.
+    # This proves who declared a startup dependency, NOT who called a
+    # libgpg-error function or emitted an error at runtime. dlopen edges
+    # are not represented. Only packaged SONAMEs and the browser root
+    # are exposed, never host library paths.
+    graph = {"chrome-headless-shell": elf_needed(executable)}
+    for soname in sorted(libraries):
+        graph[soname] = elf_needed(output / soname)
+    target = "libgpg-error.so.0"
+    manifest["diagnostic_linkage"] = {
+        "format": "elf-dt-needed-v1",
+        "target": target,
+        "direct_requesters": sorted(
+            name for name, needed in graph.items() if target in needed
+        )[:16],
+        "chromium_static_chain": shortest_linkage_chain(
+            graph, "chrome-headless-shell", target
+        )[:16],
+    }
     # Never leave the executable browser with a runtime that lacks NSS.
     for expected in ("libnss3.so", "libnspr4.so", "libglib-2.0.so.0"):
         if expected not in libraries:
