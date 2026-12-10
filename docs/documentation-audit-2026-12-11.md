@@ -81,6 +81,16 @@ Documentation edits do not change its workflow paths.
    historical technical statement or remotely verify current site behavior.
    New release owners must update the current-status snapshot and re-run
    authorized on-host checks.
+9. **GPL distribution notice:** the checked-in `LICENSE` is currently a
+   short GPL-2.0-or-later notice, not the complete license text. Verify the
+   full GPLv2 license copy and bundled native dependency license notices are
+   available in every future redistributed package, especially before
+   WordPress.org submission; do not assume the short notice is a complete
+   redistribution audit.
+10. **API/schema reference:** the README lists principal MCP Abilities, but
+    a versioned machine-generated listing of all registered ability schemas,
+    capability requirements and example requests is not yet a maintained
+    user guide. Runtime discovery remains authoritative.
 
 ## Ongoing documentation release checklist
 
