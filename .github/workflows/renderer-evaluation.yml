@@ -50,6 +50,11 @@ jobs:
           tools: composer:v2
           extensions: dom, gd, mbstring, xml, zlib
           coverage: none
+      - name: Native WebCore libraries for ShotKit experiment
+        if: matrix.candidate == 'shotkit'
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y libgles2 libegl1 libgbm1 libfontconfig1
       - name: Native build prerequisites for PageCore
         if: matrix.candidate == 'pagecore'
         run: |
