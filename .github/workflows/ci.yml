@@ -82,6 +82,9 @@ jobs:
       - name: Bounded virtual address mmap reservation diagnostics smoke
         run: bash tests/RendererBench/chromium-address-space-probe-smoke.sh
 
+      - name: Diagnostic-only mmap/mmap64 interposer redaction smoke
+        run: bash tests/RendererBench/chromium-mmap-probe-smoke.sh
+
       - name: Offline no-ptrace GNU loader audit SIGTRAP constructor smoke
         run: bash tests/RendererBench/chromium-audit-probe-smoke.sh
 
@@ -181,6 +184,7 @@ jobs:
           test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/mcp-loader-dlopen-probe
           test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/mcp-chromium-rip-probe
           test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/mcp-chromium-audit-probe.so
+          test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/mcp-chromium-mmap-probe.so
 
       - name: Verify independent bundled Go actually rasterizes offline Divi CSS
         shell: bash
@@ -220,6 +224,13 @@ jobs:
           audit="$libdir/mcp-chromium-audit-probe.so"
           python3 -c 'import json,pathlib,hashlib,sys; p=pathlib.Path(sys.argv[1]); m=json.loads((p.parent/"manifest.json").read_text())["diagnostic_audit"]; assert m["name"]==p.name and m["bytes"]==p.stat().st_size and hashlib.sha256(p.read_bytes()).hexdigest()==m["sha256"]' "$audit"
           timeout 8 env -i PATH=/usr/bin:/bin LANG=C LD_LIBRARY_PATH="$libdir" "$loader" --audit "$audit" --library-path "$libdir" "$browser" --version
+          # Separate, single-process diagnostic run, not production raster.
+          mmap_probe="$libdir/mcp-chromium-mmap-probe.so"
+          python3 -c 'import json,pathlib,hashlib,sys; p=pathlib.Path(sys.argv[1]); m=json.loads((p.parent/"manifest.json").read_text())["diagnostic_mmap"]; assert m["name"]==p.name and m["bytes"]==p.stat().st_size and hashlib.sha256(p.read_bytes()).hexdigest()==m["sha256"]' "$mmap_probe"
+          mmap_stderr="$(mktemp)"
+          timeout 8 env -i PATH=/usr/bin:/bin LANG=C LD_LIBRARY_PATH="$libdir" "$loader" --preload "$mmap_probe" --library-path "$libdir" "$browser" --version 2>"$mmap_stderr"
+          grep -Fxq 'MCPMMAP1 ready' "$mmap_stderr"
+          rm -f "$mmap_stderr"
 
 
           for target in gpg-error gcrypt glib systemd dbus; do
