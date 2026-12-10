@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.102
+Stable tag: 1.4.0-beta.103
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -122,8 +122,13 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
 
+= 1.4.0-beta.103 =
+* Candidate: extend the bounded on-host GNU LD_AUDIT SIGTRAP marker with number of ELF images registered, last registered manifest-listed image and sanitized signal origin; never release an unverified module address.
+* Classify whether the observed signal was outside tracked ELF ranges or within an unverified mapping, without assuming the last loaded library caused the crash. Preserve ptrace-denied diagnosis and all three existing renderers.
+* Verify versioned diagnostic markers and privacy in unit tests and synthetic native constructor traps; no unbounded logging or external debug service.
+
 = 1.4.0-beta.102 =
-* Candidate: add a fixed, hash-pinned GNU loader audit module that intercepts SIGTRAP during an explicitly instrumented Chromium --version startup without ptrace, reporting only verified bundled ELF object and post-trap virtual offset.
+* Published: 2026-12-10 14:39:25 UTC. Installed on Hostinger via WordPress update-self: loader audit intercepts SIGTRAP but returns captured_unmapped. Previously candidate: add a fixed, hash-pinned GNU loader audit module that intercepts SIGTRAP during an explicitly instrumented Chromium --version startup without ptrace, reporting only verified bundled ELF object and post-trap virtual offset.
 * Offline INT3-in-library-constructor test proves early loader signal interception; release CI checks the official Chromium binary remains functional with audit enabled. No audit module on normal screenshots, no flags disabling sandbox.
 * Maintain Hostinger ptrace-denied evidence and working independent Go and Dompdf/GD rendering. Audited startup is not guaranteed equivalent to unmodified Chromium startup.
 
