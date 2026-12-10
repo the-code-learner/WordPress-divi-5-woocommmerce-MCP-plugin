@@ -601,6 +601,7 @@ final class LocalBrowserProbe {
 			$result['signal_kind']      = $found[3];
 			$result['registered_elves'] = min( 128, (int) hexdec( $found[4] ) );
 			$result['capture_source']   = 'unknown' === $module ? 'no_tracked_elf_match' : 'mapped_unverified';
+
 			$last = $found[5];
 			if ( isset( $libraries[ $last ] ) && is_array( $libraries[ $last ] ) ) {
 				// Last *registered*, not necessarily last *executed*.
