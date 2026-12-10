@@ -1,0 +1,139 @@
+name: Free hosted Chromium 159 compact PartitionAlloc pools (research only)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/chromium-compact-pa-ci.yml'
+      - 'scripts/chromium-compact-pa-patch.py'
+      - 'scripts/chromium-depot-tools-bootstrap.sh'
+      - 'tests/RendererBench/chromium-compact-pa-patch-smoke.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: free-chromium-pa-1g-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source-build-pa1g:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate exact source patch and GN bootstrap helper offline
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash tests/RendererBench/chromium-compact-pa-patch-smoke.sh
+          bash tests/RendererBench/chromium-depot-tools-bootstrap-smoke.sh
+      - name: Install Python 3.11 for depot_tools
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Recover disk on free public-repository runner
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash scripts/chromium-free-runner-capacity.sh
+          test "$(df -Pk / | awk 'END {print $4}')" -ge 104857600
+      - name: Bootstrap upstream Chromium depot_tools
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$RUNNER_TEMP/depot_tools"
+          export PATH="$RUNNER_TEMP/depot_tools:$PATH"
+          "$RUNNER_TEMP/depot_tools/ensure_bootstrap"
+          test -s "$RUNNER_TEMP/depot_tools/python3_bin_reldir.txt"
+          echo "$RUNNER_TEMP/depot_tools" >> "$GITHUB_PATH"
+      - name: Checkout exact Chromium 159 tag source and dependencies
+        shell: bash
+        timeout-minutes: 90
+        env:
+          DEPOT_TOOLS_UPDATE: '0'
+          GCLIENT_PY3: '1'
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/chromium159"
+          cd "$RUNNER_TEMP/chromium159"
+          gclient config --name src https://chromium.googlesource.com/chromium/src.git
+          gclient sync --no-history --nohooks --jobs 4 \
+            --revision src@feb46ee808abee961e9321277b70b55697d3f8ad
+          test "$(git -C src rev-parse HEAD)" = feb46ee808abee961e9321277b70b55697d3f8ad
+      - name: Run hooks and validate bootstrapped GN after source sync
+        shell: bash
+        timeout-minutes: 60
+        env:
+          DEPOT_TOOLS_UPDATE: '0'
+          GCLIENT_PY3: '1'
+        run: |
+          set -Eeuo pipefail
+          cd "$RUNNER_TEMP/chromium159/src"
+          sudo ./build/install-build-deps.sh --no-prompt
+          cd ..
+          gclient runhooks
+          cd src
+          bash "$GITHUB_WORKSPACE/scripts/chromium-depot-tools-bootstrap.sh" \
+            "$RUNNER_TEMP/depot_tools" --check-gn
+      - name: Patch only PartitionAlloc 64-bit pools, compile real headless_shell
+        shell: bash
+        timeout-minutes: 300
+        env:
+          DEPOT_TOOLS_UPDATE: '0'
+          GCLIENT_PY3: '1'
+        run: |
+          set -Eeuo pipefail
+          src="$RUNNER_TEMP/chromium159/src"
+          python3 scripts/chromium-compact-pa-patch.py "$src" > "$RUNNER_TEMP/pa-patch-status.txt"
+          cd "$src"
+          bash "$GITHUB_WORKSPACE/scripts/chromium-depot-tools-bootstrap.sh" \
+            "$RUNNER_TEMP/depot_tools" --check-gn
+          mkdir -p out/mcp-pa-1g
+          # DO NOT disable V8 sandbox, pointer compression or process sandbox.
+          printf 'is_debug = false\nis_component_build = false\nsymbol_level = 0\n' > out/mcp-pa-1g/args.gn
+          gn gen out/mcp-pa-1g --fail-on-unused-args
+          autoninja -j 2 -C out/mcp-pa-1g headless_shell
+          test -x out/mcp-pa-1g/headless_shell
+          timeout 15 out/mcp-pa-1g/headless_shell --version >/dev/null
+          echo 'partitionalloc_1g_version=passed' >> "$RUNNER_TEMP/pa-patch-status.txt"
+      - name: Compare original Chromium version-only RLIMIT_AS thresholds
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -Eeuo pipefail
+          bin="$RUNNER_TEMP/chromium159/src/out/mcp-pa-1g/headless_shell"
+          bash scripts/chromium-low-va-matrix.sh "$bin" "$RUNNER_TEMP/pa-matrix.csv"
+          echo '### Compact PartitionAlloc 1GiB pool, original V8 sandbox; RLIMIT_AS MiB' >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/pa-matrix.csv" >> "$GITHUB_STEP_SUMMARY"
+      - name: Fixed inert local raster smoke without sandbox bypass
+        shell: bash
+        timeout-minutes: 3
+        run: |
+          set -Eeuo pipefail
+          bin="$RUNNER_TEMP/chromium159/src/out/mcp-pa-1g/headless_shell"
+          status=failed
+          set +e
+          ( ulimit -c 0; timeout -k 2s 25s "$bin" --headless --disable-gpu \
+            --disable-background-networking --disable-extensions \
+            --user-data-dir="$RUNNER_TEMP/pa-profile" --window-size=390,360 \
+            --screenshot="$RUNNER_TEMP/pa-inert.png" \
+            'data:text/html,%3Chtml%3E%3Cbody%3EMCP%20PA%20research%3C%2Fbody%3E%3C%2Fhtml%3E' \
+            >"$RUNNER_TEMP/pa-raster.stdout" 2>"$RUNNER_TEMP/pa-raster.stderr" )
+          code=$?
+          set -e
+          if test "$code" -eq 0 && python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]).read_bytes(); assert p[:8]==b"\\x89PNG\\r\\n\\x1a\\n"; assert int.from_bytes(p[16:20],"big")==390' "$RUNNER_TEMP/pa-inert.png"; then
+            status=passed
+          fi
+          echo "inert_raster=$status" >> "$RUNNER_TEMP/pa-patch-status.txt"
+          echo "inert_raster=$status" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload finite diagnostic results only, never browser executable
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium159-partitionalloc-1g-status-only
+          path: |
+            ${{ runner.temp }}/pa-patch-status.txt
+            ${{ runner.temp }}/pa-matrix.csv
+          retention-days: 7
+          if-no-files-found: ignore
