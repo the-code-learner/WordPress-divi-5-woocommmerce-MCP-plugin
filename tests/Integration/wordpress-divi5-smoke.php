@@ -198,7 +198,15 @@ if (true === $php_css_capability['available']) {
 }
 $go_css_capability = \CodeLearner\Divi5WooCommerceMCP\Divi\GoCssRenderer::capability();
 mcp_ci_assert(is_bool($go_css_capability['available']), 'Go CSS availability report must be explicit');
-if (false === $go_css_capability['available']) {
+if ('1' === getenv('TEST_GO_RENDERER')) {
+    mcp_ci_assert(true === $go_css_capability['available'], 'Pinned Go renderer not executable in real disposable WordPress: ' . ($go_css_capability['error_code'] ?? 'unknown'));
+    $go_css_image = \CodeLearner\Divi5WooCommerceMCP\Divi\GoCssRenderer::render($post_id, 390, 800);
+    mcp_ci_assert(true === ($go_css_image['success'] ?? false), 'Go native Divi CSS PNG failed: ' . ($go_css_image['error_code'] ?? 'unknown'));
+    mcp_ci_assert(false === $go_css_image['is_browser_screenshot'], 'Go must never impersonate a browser screenshot');
+    mcp_ci_assert('css_subset_only' === $go_css_image['visual_fidelity'], 'Go CSS subset label missing');
+    mcp_ci_assert("\x89PNG\r\n\x1a\n" === substr($go_css_image['results'], 0, 8), 'Go output is not valid PNG');
+    echo 'PASS independently compiled Go engine renders actual editable native Divi PNG (390px width)' . PHP_EOL;
+} elseif (false === $go_css_capability['available']) {
     $no_go = \CodeLearner\Divi5WooCommerceMCP\Divi\GoCssRenderer::render($post_id, 390, 800);
     mcp_ci_assert(false === ($no_go['success'] ?? true), 'Missing Go binary must fail closed');
     mcp_ci_assert(false === $no_go['is_browser_screenshot'], 'Unavailable Go mode must not pretend to be browser screenshot');
