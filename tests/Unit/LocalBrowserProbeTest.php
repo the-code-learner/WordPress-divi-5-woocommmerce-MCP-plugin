@@ -233,6 +233,45 @@ final class LocalBrowserProbeTest extends TestCase {
 		self::assertSame( 'not_available', $invalid['source'] );
 	}
 
+	/**
+	 * The tracer can expose only a trusted ELF file offset, no absolute RIP.
+	 */
+	public function test_sigtrap_offset_filters_host_paths_and_unverified_elf_images(): void {
+		$probe = new \ReflectionMethod( LocalBrowserProbe::class, 'public_sigtrap_offset' );
+		$probe->setAccessible( true );
+		$manifest = array(
+			'libraries' => array(
+				'libgpg-error.so.0' => array( 'sha256' => str_repeat( 'a', 64 ) ),
+			),
+		);
+		$dir = '/not-a-real-verified-bundle';
+		$denied = $probe->invoke( null, 'MCPTRAP1 ptrace_denied', $manifest, $dir );
+		self::assertSame( 'ptrace_denied', $denied['status'] );
+
+		$unknown = $probe->invoke( null, 'MCPTRAP1 trap unknown unknown 128 1', $manifest, $dir );
+		self::assertSame( 'captured_unmapped', $unknown['status'] );
+		self::assertSame( 128, $unknown['signal_code'] );
+		self::assertTrue( $unknown['int3_adjusted'] );
+		self::assertArrayNotHasKey( 'file_offset', $unknown );
+
+		$browser = $probe->invoke( null, 'MCPTRAP1 trap chrome-headless-shell 112d 128 1', $manifest, $dir );
+		self::assertSame( 'captured', $browser['status'] );
+		self::assertSame( 'chrome-headless-shell', $browser['module'] );
+		self::assertSame( '0x112d', $browser['file_offset'] );
+		self::assertSame( 'runtime_binary', $browser['module_integrity'] );
+
+		$unverified = $probe->invoke( null, 'MCPTRAP1 trap libgpg-error.so.0 123 128 0', $manifest, $dir );
+		self::assertSame( 'captured_unmapped', $unverified['status'] );
+		self::assertArrayNotHasKey( 'file_offset', $unverified );
+
+		$private = $probe->invoke( null, 'MCPTRAP1 trap /home/private/wp-config.php 112d 128 1', $manifest, $dir );
+		self::assertSame( 'invalid_output', $private['status'] );
+		self::assertStringNotContainsString( '/home/', (string) json_encode( $private ) );
+		$url = $probe->invoke( null, 'MCPTRAP1 trap https://secret.example 112d 128 1', $manifest, $dir );
+		self::assertSame( 'invalid_output', $url['status'] );
+		self::assertStringNotContainsString( 'https://', (string) json_encode( $url ) );
+	}
+
 	public function test_probe_reports_missing_browser_without_exposing_private_details(): void {
 		$result = LocalBrowserProbe::run();
 		// In the unit-test checkout there is no binary release asset yet.
