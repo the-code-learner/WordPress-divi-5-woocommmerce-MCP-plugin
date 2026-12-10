@@ -16,6 +16,14 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.107] - 2026-12-10
+
+### Added (candidate; Hostinger execution not yet verified)
+
+- Ship a SHA-256 manifest-pinned, single-process diagnostic GNU loader --preload interposer for exported mmap and mmap64 calls in a separate fixed Chromium --version subprocess. Only allowlisted request size buckets (32 GiB, 16 GiB, 256 MiB or bounded ranges) and outcome enums (ok, enomem, denied, einval, other) are returned; no pointer addresses or raw stderr survive.
+- Add an offline C interposition smoke test, CI release fingerprint/runtime checks, and safe WordPress parser tests. No preloads for real screenshots; Go/PHP fallback engines unchanged.
+- Hostinger beta106 observed RLIMIT_AS in the 256 MiB–8 GiB bucket; PROT_NONE anonymous 32 GiB and 16 GiB returned ENOMEM, while 256 MiB succeeded. This proves address-space restriction in the separate diagnostic process, not Chromium's exact failing syscall. GNU loader preloading cannot capture hidden glibc calls or direct syscalls, so an empty result is inconclusive.
+
 ## [1.4.0-beta.106] - 2026-12-10
 
 ### Added (candidate; Hostinger execution not yet verified)
