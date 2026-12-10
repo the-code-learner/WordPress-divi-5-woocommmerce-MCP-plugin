@@ -1,0 +1,27 @@
+name: Free hosted runner Chromium feasibility (no browser download)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/chromium-free-runner-capacity.yml'
+      - 'scripts/chromium-free-runner-capacity.sh'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: free-chromium-capacity-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  disk-budget:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Measure capacity before and after bounded cleanup on free standard runner
+        run: bash scripts/chromium-free-runner-capacity.sh
