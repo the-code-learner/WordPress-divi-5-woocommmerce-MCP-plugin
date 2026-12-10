@@ -286,6 +286,7 @@ final class LocalBrowserProbe {
 			return $result;
 		}
 		$result['helper_integrity'] = 'verified';
+		$result['static_linkage']   = self::public_linkage( $data );
 
 		$targets = array(
 			'gpg_error' => array( 'gpg-error', 'libgpg-error.so.0' ),
@@ -314,6 +315,56 @@ final class LocalBrowserProbe {
 				'isolated-' . $target[0]
 			);
 			$result[ $name ] = self::public_result( $probe );
+		}
+		return $result;
+	}
+
+	/**
+	 * Reveal only build-time ELF DT_NEEDED requirements of bundled code.
+	 * This data is NOT an observed function call or an error stack.
+	 *
+	 * @param array<string,mixed> $manifest Validated bundled manifest.
+	 * @return array<string,mixed>
+	 */
+	private static function public_linkage( array $manifest ): array {
+		$default = array(
+			'source'                => 'not_available',
+			'direct_requesters'     => array(),
+			'chromium_static_chain' => array(),
+		);
+		$graph = $manifest['diagnostic_linkage'] ?? null;
+		$libs  = $manifest['libraries'] ?? null;
+		if ( ! is_array( $graph ) || ! is_array( $libs )
+			|| 'elf-dt-needed-v1' !== ( $graph['format'] ?? null )
+			|| 'libgpg-error.so.0' !== ( $graph['target'] ?? null )
+		) {
+			return $default;
+		}
+		$allowed = array_fill_keys( array_keys( $libs ), true );
+		$allowed['chrome-headless-shell'] = true;
+		$result = array(
+			'source'                => 'elf_dt_needed',
+			'direct_requesters'     => array(),
+			'chromium_static_chain' => array(),
+		);
+		foreach ( array( 'direct_requesters', 'chromium_static_chain' ) as $field ) {
+			$names = $graph[ $field ] ?? array();
+			if ( ! is_array( $names ) ) {
+				continue;
+			}
+			foreach ( array_slice( $names, 0, 16 ) as $name ) {
+				if ( ! is_string( $name )
+					|| ( 'chrome-headless-shell' !== $name && 1 !== preg_match( '/^lib[A-Za-z0-9._+~-]{1,95}\\.so(?:\\.[0-9]{1,4}){0,4}$/D', $name ) )
+					|| ! isset( $allowed[ $name ] )
+				) {
+					continue;
+				}
+				$result[ $field ][] = $name;
+			}
+		}
+		$chain = $result['chromium_static_chain'];
+		if ( ! empty( $chain ) && ( 'chrome-headless-shell' !== $chain[0] || 'libgpg-error.so.0' !== end( $chain ) ) ) {
+			$result['chromium_static_chain'] = array();
 		}
 		return $result;
 	}
