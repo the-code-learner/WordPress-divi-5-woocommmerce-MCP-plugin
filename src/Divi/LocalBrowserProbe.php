@@ -138,6 +138,20 @@ final class LocalBrowserProbe {
 						'success'    => false,
 						'error_code' => 'probe_not_run',
 					);
+				// Run an additional unmodified, fixed Chrome --version under GNU
+				// LD_DEBUG=libs only when the loader verification has passed.
+				// The verbose file is private and destroyed; the response exposes
+				// only a milestone enum (no paths, URLs or signed draft tokens).
+				$loader_trace = $loader_deps['success']
+					? LocalBrowserEngine::run_probe_process(
+						array( $loader, '--library-path', $libdir, $binary, '--version' ),
+						$dir,
+						array_merge( $env, array( 'LD_DEBUG' => 'libs' ) ),
+						8,
+						'loader-trace',
+						true
+					)
+					: array( 'success' => false, 'error_code' => 'probe_not_run' );
 				$scope         = ! $loader_version['success'] ? 'private_loader_startup_failed'
 					: ( ! $loader_elf['success'] ? 'elf_verification_failed'
 						: ( ! $loader_deps['success'] ? 'elf_dependency_resolution_failed'
@@ -153,6 +167,7 @@ final class LocalBrowserProbe {
 					'loader_deps_probe'    => self::public_result( $loader_deps ),
 					'libc_probe'           => self::public_result( $libc_probe ),
 					'direct_loader_probe'  => self::public_result( $direct_loader ),
+					'loader_trace_probe'   => self::public_result( $loader_trace ),
 					'raster_probe'         => array( 'status' => 'not_run' ),
 					'failure_scope'        => $scope,
 					'hosting_constraints'  => self::hosting_constraints(),
@@ -269,11 +284,23 @@ final class LocalBrowserProbe {
 	 * @return array<string,mixed>
 	 */
 	private static function public_result( array $result ): array {
-		return array(
+		$public = array(
 			'status'         => $result['success'] ? 'passed' : ( 'probe_not_run' === ( $result['error_code'] ?? null ) ? 'not_run' : 'failed' ),
 			'error_code'     => $result['error_code'],
 			'stderr_present' => isset( $result['stderr_present'] ) ? (bool) $result['stderr_present'] : null,
 		);
+		if ( isset( $result['loader_stage'] ) ) {
+			// Defense in depth: no dynamically generated values leave the
+			// private probe, even if a future trace parser changes behavior.
+			$allowed = array(
+				'entrypoint_reached',
+				'program_initialization',
+				'shared_library_initialization',
+				'no_loader_milestone',
+			);
+			$public['loader_stage'] = in_array( $result['loader_stage'], $allowed, true ) ? $result['loader_stage'] : 'no_loader_milestone';
+		}
+		return $public;
 	}
 
 	/**
