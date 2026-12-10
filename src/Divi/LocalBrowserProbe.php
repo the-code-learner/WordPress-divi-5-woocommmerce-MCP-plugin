@@ -381,7 +381,7 @@ final class LocalBrowserProbe {
 		$limit   = '(unlimited|error|under_256m|256m_to_8g|8g_to_16g|16g_to_32g|32g_to_64g|64g_plus)';
 		$state   = '(ok|enomem|denied|einval|other|unmap_error)';
 		$pattern = '/^MCPMEM1 as ' . $limit . ' data ' . $limit
-			. ' r32 ' . $state . ' r16 ' . $state . ' r256 ' . $state . '$/D';
+			. ' r32 ' . $state . ' r16 ' . $state . ' r256 ' . $state . ' rhard ' . $limit . '$/D';
 		if ( 1 !== preg_match( $pattern, $line, $match ) ) {
 			return array( 'status' => 'invalid_output' );
 		}
@@ -392,6 +392,7 @@ final class LocalBrowserProbe {
 			'reserve_32g'        => $match[3],
 			'reserve_16g'        => $match[4],
 			'reserve_256m'       => $match[5],
+			'rlimit_as_hard_bucket' => $match[6],
 			'method'             => 'mmap_prot_none_immediate_munmap',
 		);
 	}
