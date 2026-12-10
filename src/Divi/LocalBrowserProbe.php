@@ -694,7 +694,7 @@ final class LocalBrowserProbe {
 			return $result;
 		}
 		$count = preg_match_all(
-			'/(?:^|\n)MCPSTEP4 ([a-f0-9]{1,8}) (handler|objopen|activity|preinit) ([a-zA-Z0-9._+~-]{1,95})(?:\r?\n|$)/',
+			'/^MCPSTEP4 ([a-f0-9]{1,8}) (handler|objopen|activity|preinit) ([a-zA-Z0-9._+~-]{1,95})\r?$/m',
 			$private_log,
 			$matches,
 			PREG_SET_ORDER
