@@ -545,8 +545,9 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 				usleep( 100000 );
 			}
 			proc_close( $process );
-			$process      = false;
-			$loader_stage = null;
+			$process        = false;
+			$loader_stage   = null;
+			$loader_details = null;
 			if ( $trace_loader && is_file( $stderr ) ) {
 				// ld.so LD_DEBUG logs can contain local paths. Inspect only the
 				// private last 32 KiB and expose a fixed milestone enum.
@@ -554,7 +555,9 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 				$log_offset = is_int( $log_size ) ? max( 0, $log_size - 32768 ) : 0;
 				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded private ld.so trace, redacted to fixed enums.
 				$log_tail     = @file_get_contents( $stderr, false, null, $log_offset, 32768 );
-				$loader_stage = self::classify_loader_trace( is_string( $log_tail ) ? $log_tail : '' );
+				$trace          = is_string( $log_tail ) ? $log_tail : '';
+				$loader_stage   = self::classify_loader_trace( $trace );
+				$loader_details = self::inspect_trusted_loader_trace( $trace, is_int( $log_size ) && $log_size > 32768 );
 			}
 			if ( $timed_out ) {
 				$result = array(
@@ -563,6 +566,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 				);
 				if ( null !== $loader_stage ) {
 					$result['loader_stage'] = $loader_stage;
+					$result['loader_details'] = $loader_details;
 				}
 				return $result;
 			}
@@ -573,6 +577,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 				);
 				if ( null !== $loader_stage ) {
 					$result['loader_stage'] = $loader_stage;
+					$result['loader_details'] = $loader_details;
 				}
 				return $result;
 			}
@@ -587,6 +592,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			);
 			if ( null !== $loader_stage ) {
 				$result['loader_stage'] = $loader_stage;
+				$result['loader_details'] = $loader_details;
 			}
 			return $result;
 		} catch ( \Throwable $throwable ) {
@@ -619,6 +625,82 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			return 'shared_library_initialization';
 		}
 		return 'no_loader_milestone';
+	}
+
+
+	/**
+	 * Find the last shared-library initialization marker emitted by GNU ld.so.
+	 * Return a library name ONLY if it appears in the trusted, packaged
+	 * manifest, and explicitly distinguish bundled from host library origins.
+	 *
+	 * The last "calling init:" line is a timing clue, NOT proof that the
+	 * named library caused SIGTRAP. Never expose the original paths or logs.
+	 *
+	 * @param string $log        Private bounded LD_DEBUG trace tail.
+	 * @param bool   $truncated  Whether older log lines were discarded.
+	 * @return array<string,mixed>
+	 */
+	public static function inspect_trusted_loader_trace( string $log, bool $truncated = false ): array {
+		$libdir = self::bundled_library_path();
+		$manifest_path = '' === $libdir ? '' : $libdir . '/manifest.json';
+		$manifest = array();
+		if ( '' !== $manifest_path && ! is_link( $manifest_path ) && is_file( $manifest_path ) ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded trusted on-disk release manifest, not an external source.
+			$json = @file_get_contents( $manifest_path, false, null, 0, 262144 );
+			$data = is_string( $json ) ? json_decode( $json, true ) : null;
+			if ( is_array( $data ) && isset( $data['libraries'] ) && is_array( $data['libraries'] ) ) {
+				$manifest = $data['libraries'];
+			}
+		}
+
+		$last_event = 'none';
+		$markers    = array(
+			'library_init' => strrpos( $log, 'calling init:' ),
+			'program_init' => strrpos( $log, 'initialize program:' ),
+			'handoff'      => strrpos( $log, 'transferring control:' ),
+		);
+		$position = -1;
+		foreach ( $markers as $event => $offset ) {
+			if ( false !== $offset && $offset > $position ) {
+				$position   = $offset;
+				$last_event = $event;
+			}
+		}
+		$result = array(
+			'last_event'         => $last_event,
+			'last_library'       => 'unidentified',
+			'library_origin'     => 'unknown',
+			'library_integrity'  => 'not_checked',
+			'trace_tail_cropped' => $truncated,
+		);
+		// Accept only the fixed GNU loader prefix and a basename from the
+		// CI-packaged manifest. Unknown paths/SONAMEs never leave the process.
+		if ( 1 !== preg_match_all( '/(?:^|\\n)[^\\r\\n]*calling init:\\s+([^\\r\\n]+)/', $log, $matches ) || empty( $matches[1] ) ) {
+			return $result;
+		}
+		$path = trim( (string) end( $matches[1] ) );
+		$name = basename( $path );
+		if ( 1 !== preg_match( '/^(?:lib|ld-linux-)[A-Za-z0-9._+~-]{1,95}\\.so(?:\\.[0-9]{1,4}){0,4}$/D', $name )
+			|| ! array_key_exists( $name, $manifest ) || ! is_array( $manifest[ $name ] )
+		) {
+			return $result;
+		}
+		$result['last_library']   = $name;
+		$result['library_origin'] = $path === $libdir . '/' . $name ? 'bundled' : 'system_or_external';
+		if ( 'bundled' !== $result['library_origin'] ) {
+			return $result;
+		}
+		$expected = $manifest[ $name ]['sha256'] ?? null;
+		$trusted_file = $libdir . '/' . $name;
+		if ( ! is_string( $expected ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $expected )
+			|| ! is_file( $trusted_file ) || is_link( $trusted_file )
+		) {
+			return $result;
+		}
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Hash only one pinned bundled library to diagnose damaged extraction, never user-supplied paths.
+		$actual = @hash_file( 'sha256', $trusted_file );
+		$result['library_integrity'] = is_string( $actual ) && hash_equals( $expected, $actual ) ? 'verified' : 'mismatch';
+		return $result;
 	}
 
 	private static function is_same_site_url( string $url ): bool {
