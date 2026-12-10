@@ -169,6 +169,11 @@ final class LocalBrowserProbe {
 				$rip   = $loader_deps['success']
 					? self::capture_sigtrap_offset( $libdir, $loader, $dir, $env )
 					: array( 'status' => 'not_run' );
+				// Unlike ptrace, GNU loader audit can run on restricted hosts,
+				// though it instruments startup and may affect its behavior.
+				$audit = $loader_deps['success']
+					? self::capture_sigtrap_audit( $libdir, $loader, $binary, $dir, $env )
+					: array( 'status' => 'not_run' );
 				$scope = ! $loader_version['success'] ? 'private_loader_startup_failed'
 					: ( ! $loader_elf['success'] ? 'elf_verification_failed'
 						: ( ! $loader_deps['success'] ? 'elf_dependency_resolution_failed'
@@ -187,6 +192,7 @@ final class LocalBrowserProbe {
 					'loader_trace_probe'      => self::public_result( $loader_trace ),
 					'isolated_library_probes' => $isolated,
 					'sigtrap_instruction'     => $rip,
+					'sigtrap_loader_audit'    => $audit,
 					'raster_probe'            => array( 'status' => 'not_run' ),
 					'failure_scope'           => $scope,
 					'hosting_constraints'     => self::hosting_constraints(),
@@ -474,6 +480,136 @@ final class LocalBrowserProbe {
 		$result['status']           = 'captured';
 		$result['module']           = $module;
 		$result['file_offset']      = '0x' . $offset;
+		$result['module_integrity'] = 'verified';
+		return $result;
+	}
+
+	/**
+	 * Hash-verified GNU ld.so audit module intercepts SIGTRAP before static
+	 * library constructors without ptrace. It is an instrumented comparison,
+	 * not proof of the unmodified Chromium instruction.
+	 *
+	 * @param string               $libdir Bundled runtime.
+	 * @param string               $loader Private ELF loader.
+	 * @param string               $binary Fixed bundled Chromium executable.
+	 * @param string               $scratch One-use private scratch directory.
+	 * @param array<string,string> $env Isolated environment.
+	 * @return array<string,mixed>
+	 */
+	private static function capture_sigtrap_audit( string $libdir, string $loader, string $binary, string $scratch, array $env ): array {
+		$result = array(
+			'status'          => 'not_available',
+			'audit_integrity' => 'not_available',
+			'instrumented'    => true,
+		);
+
+		$module_file   = $libdir . '/mcp-chromium-audit-probe.so';
+		$manifest_file = $libdir . '/manifest.json';
+		if ( ! is_file( $module_file ) || is_link( $module_file )
+			|| ! is_file( $manifest_file ) || is_link( $manifest_file )
+		) {
+			return $result;
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded trusted release manifest only.
+		$raw      = @file_get_contents( $manifest_file, false, null, 0, 262144 );
+		$manifest = is_string( $raw ) ? json_decode( $raw, true ) : null;
+		$meta     = is_array( $manifest ) ? ( $manifest['diagnostic_audit'] ?? null ) : null;
+		if ( ! is_array( $meta ) || ! isset( $manifest['libraries'] )
+			|| ! is_array( $manifest['libraries'] )
+		) {
+			return $result;
+		}
+		$sha   = $meta['sha256'] ?? null;
+		$bytes = $meta['bytes'] ?? null;
+		if ( 'mcp-chromium-audit-probe.so' !== ( $meta['name'] ?? null )
+			|| ! is_string( $sha ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $sha )
+			|| ! is_int( $bytes ) || $bytes < 4096 || $bytes > 262144
+			|| filesize( $module_file ) !== $bytes
+		) {
+			$result['audit_integrity'] = 'mismatch';
+			return $result;
+		}
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Hash only the fixed release-manifest-pinned audit module.
+		$actual = @hash_file( 'sha256', $module_file );
+		if ( ! is_string( $actual ) || ! hash_equals( $sha, $actual ) ) {
+			$result['audit_integrity'] = 'mismatch';
+			return $result;
+		}
+
+		$result['audit_integrity'] = 'verified';
+		$run = LocalBrowserEngine::run_probe_process(
+			array( $loader, '--audit', $module_file, '--library-path', $libdir, $binary, '--version' ),
+			$scratch,
+			$env,
+			8,
+			'audit-trace'
+		);
+		$stderr = $scratch . '/audit-trace.stderr';
+		if ( ! is_file( $stderr ) || is_link( $stderr ) ) {
+			$result['status'] = 'not_captured';
+			return $result;
+		}
+		$bytes  = filesize( $stderr );
+		$offset = is_int( $bytes ) ? max( 0, $bytes - 8192 ) : 0;
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Private bounded stderr; never expose raw trace.
+		$tail = @file_get_contents( $stderr, false, null, $offset, 8192 );
+		if ( ! is_string( $tail ) ) {
+			$result['status'] = 'not_captured';
+			return $result;
+		}
+		$classified = self::public_audit_trap( $tail, $manifest, $libdir );
+		$classified['audit_integrity'] = 'verified';
+		$classified['instrumented']    = true;
+		$classified['probe_completed'] = (bool) $run['success'];
+		return $classified;
+	}
+
+	/**
+	 * Accept only a bounded marker from the fixed GNU audit module, validate
+	 * the reported DSO against the trusted release manifest, and discard all
+	 * host paths, raw registers, stderr and unverified module offsets.
+	 *
+	 * @param string              $private_log Bounded private stderr.
+	 * @param array<string,mixed> $manifest Trusted official ZIP manifest.
+	 * @param string              $libdir Trusted packed library directory.
+	 * @return array<string,mixed>
+	 */
+	private static function public_audit_trap( string $private_log, array $manifest, string $libdir ): array {
+		$result = array( 'status' => 'not_captured' );
+		if ( 1 !== preg_match( '/(?:^|\\n)MCPAUDIT1 trap ([a-zA-Z0-9._+~-]{1,95}) ([a-f0-9]{1,16})(?:\\r?\\n|$)/', $private_log, $found ) ) {
+			return $result;
+		}
+		$result['status'] = 'captured_unmapped';
+		$module           = $found[1];
+		$vma              = $found[2];
+		$libraries        = $manifest['libraries'] ?? array();
+		if ( ! is_array( $libraries ) ) {
+			return $result;
+		}
+		if ( 'chrome-headless-shell' === $module ) {
+			$result['status']           = 'captured';
+			$result['module']           = $module;
+			$result['posttrap_elf_vma'] = '0x' . $vma;
+			$result['module_integrity'] = 'runtime_binary';
+			return $result;
+		}
+		$expected = $libraries[ $module ]['sha256'] ?? null;
+		$target   = $libdir . '/' . $module;
+		if ( ! is_string( $expected ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $expected )
+			|| ! is_file( $target ) || is_link( $target )
+		) {
+			return $result;
+		}
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Verify only trusted manifest-listed local SONAME.
+		$actual = @hash_file( 'sha256', $target );
+		if ( ! is_string( $actual ) || ! hash_equals( $expected, $actual ) ) {
+			$result['module_integrity'] = 'mismatch';
+			return $result;
+		}
+		$result['status']           = 'captured';
+		$result['module']           = $module;
+		$result['posttrap_elf_vma'] = '0x' . $vma;
 		$result['module_integrity'] = 'verified';
 		return $result;
 	}
