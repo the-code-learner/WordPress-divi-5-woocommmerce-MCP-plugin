@@ -299,6 +299,9 @@ final class NativePreviewDocument {
 	}
 
 	private static function text( string $content ): string {
+		// Remove active-content bodies before stripping their tags; they must
+		// never become visible text in an offline preview either.
+		$content = (string) preg_replace( '~<(script|style|iframe)\b[^>]*>.*?</\1\s*>~is', '', $content );
 		$content = preg_replace( '/<br\s*\/?>/i', "\n", $content );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- Pure-PHP offline text isolation, safe without WP bootstrap in tests.
 		$content = strip_tags( (string) $content );
