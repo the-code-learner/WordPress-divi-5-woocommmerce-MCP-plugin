@@ -363,7 +363,7 @@ final class LocalBrowserProbe {
 			}
 		} else {
 			$result['address_space'] = array(
-				'status'                   => 'probe_failed',
+				'status'     => 'probe_failed',
 				'error_code' => (string) ( $mem_run['error_code'] ?? 'local_probe_failed' ),
 			);
 		}
