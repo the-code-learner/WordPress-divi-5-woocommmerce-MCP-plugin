@@ -9,7 +9,7 @@ claims about the latest installed plugin version.
 
 | Reader / goal | Start here | What you will find |
 | --- | --- | --- |
-| WordPress administrator installing or updating | [README installation](../README.md#installation), [release channels](github-update-channels.md) | Supported PHP/WordPress requirements, official release ZIP, OAuth endpoint, stable/beta selection and safe self-update |
+| WordPress administrator installing or updating | [installation and first connection](installation-and-first-connection.md), [release channels](github-update-channels.md) | Supported PHP/WordPress requirements, official release ZIP, OAuth endpoint, stable/beta selection and safe self-update |
 | Administrator diagnosing failed preview | [Chromium compatibility status](chromium-compatibility-status.md), [three renderer modes](three-renderer-architecture.md) | Verified Hostinger SIGTRAP/virtual-address ceiling, prerequisites, CSS-subset fallbacks and actual screenshot acceptance |
 | MCP application developer | [Clean-break runtime/document API](clean-break-runtime-document-foundation.md), [delegated WordPress authorization](delegated-wordpress-authorization.md) | Runtime discovery, document tokens, dry-run validation, user-bound capabilities and permissions |
 | Plugin contributor | [CONTRIBUTING](../CONTRIBUTING.md), [CI/Divi integration](ci-wordpress-divi5.md) | Contribution checks, ephemeral integration tests and safe release gates |
