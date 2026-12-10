@@ -80,7 +80,7 @@ foreach ( array( 390, 768, 1440 ) as $width ) {
     $preview = PhpWireframePreview::layout_diagram( $fixture, $width, 800, 'No native processes' );
     if ( true !== ( $preview['success'] ?? false )
         || 'approximate_only' !== ( $preview['visual_fidelity'] ?? null )
-        || true !== ( $preview['is_browser_screenshot'] ?? true )
+        || false !== ( $preview['is_browser_screenshot'] ?? true )
         || 0 !== ( $preview['network_requests'] ?? -1 )
         || ! isset( $preview['results'] )
         || "\x89PNG\r\n\x1a\n" !== substr( $preview['results'], 0, 8 )
