@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 37-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 38-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -18,7 +18,7 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 ## [1.4.0-beta.98] - 2026-12-10
 
-### Changed (unpublished beta candidate)
+### Changed (published 2026-12-10 11:37:52 UTC; Hostinger tested)
 
 - Trial official Chrome for Testing headless-shell **159.0.8154.59** in place of 158.0.8127.107, using a fixed SHA-256 archive pinned after successful independent 157/159 startup tests on Ubuntu 22.04 and 24.04. Existing bundled private GLIBC/ELF-loader packaging, process limits and browser sandbox are unchanged.
 - Improve administrator-only browser startup diagnostics: when Chrome crashes after dependency resolution, briefly run a private GNU loader milestone trace and return only fixed enums indicating whether the executable's entrypoint was reached. Do not retain or transmit private trace data, signed draft URLs or filesystem paths.
