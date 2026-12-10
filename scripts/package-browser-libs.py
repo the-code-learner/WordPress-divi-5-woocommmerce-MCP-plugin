@@ -86,7 +86,7 @@ def elf_needed(path):
     )
     if probe.returncode:
         fail("readelf failed on packaged browser dependency: " + path.name)
-    needed = re.findall(r"\\(NEEDED\\).*?Shared library: \\[([^\\]\\n]+)\\]", probe.stdout)
+    needed = re.findall(r"\(NEEDED\).*?Shared library: \[([^\]\n]+)\]", probe.stdout)
     return sorted(set(n for n in needed if SONAME.fullmatch(n)))
 
 
