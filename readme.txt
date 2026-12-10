@@ -123,7 +123,7 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
 
 = 1.4.0-beta.98 =
-* Published 2026-12-10 11:37:52 UTC and installed on Hostinger using the built-in update-self Ability. Chromium 159 still SIGTRAPs before raster; the new redacted loader probe reaches shared-library initialization. Go and Dompdf/GD PNG previews remain available.
+* Published: 2026-12-10 11:37:52 UTC. Installed on Hostinger using the built-in update-self Ability. Chromium 159 still SIGTRAPs before raster; the new redacted loader probe reaches shared-library initialization. Go and Dompdf/GD PNG previews remain available.
 * Update embedded Chromium headless-shell from 158.0.8127.107 to official stable 159.0.8154.59, with ZIP SHA-256 verified independently in clean GitHub CI. No native browser download occurs from WordPress.
 * Add private, administrator-only GNU ld.so startup-trace classification after SIGTRAP, reporting only whether library initialization or browser entrypoint was reached. Raw stderr, URLs, paths and tokens never leave the temporary probe.
 * Keep Chromium's sandbox enabled. Do not modify the working Go CSS renderer or Dompdf/GD no-child-process fallback; no silent substitution of browser screenshots.
