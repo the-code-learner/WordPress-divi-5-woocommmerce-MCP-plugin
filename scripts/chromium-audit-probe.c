@@ -78,7 +78,10 @@ static void record_trap(int signum, siginfo_t *signal_info, void *context) {
     end = append_hex(end, vma);
     *end++ = '\n';
     /* write and _exit are async-signal-safe; no malloc/dlopen/stdio here. */
-    (void)write(STDERR_FILENO, message, (size_t)(end - message));
+    ssize_t written = write(STDERR_FILENO, message, (size_t)(end - message));
+    if (written < 0) {
+        _exit(80);
+    }
     _exit(79);
 }
 
