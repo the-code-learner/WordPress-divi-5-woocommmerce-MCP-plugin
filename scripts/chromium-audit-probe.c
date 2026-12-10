@@ -190,11 +190,26 @@ unsigned int la_objopen(struct link_map *map, Lmid_t namespace_id, uintptr_t *co
             last = segment_end;
         }
     }
-    if (first >= last || !map->l_name || !*map->l_name) {
+    if (first >= last || !map->l_name) {
         return 0;
     }
-    base_name = strrchr(map->l_name, '/');
-    base_name = base_name ? base_name + 1 : map->l_name;
+    /*
+     * With an explicitly invoked private GNU interpreter the program's
+     * link_map has an EMPTY l_name. Formerly we discarded that ELF object,
+     * so Chromium's own code was not in the tracked PT_LOAD ranges and
+     * the signal appeared as captured_unmapped. Main-program is a fixed
+     * role label, never a user path or an arbitrary audit module name.
+     * Require PIE ET_DYN: base address must point to a mapped ELF header.
+     */
+    if (!*map->l_name) {
+        if (elf->e_type != ET_DYN) {
+            return 0;
+        }
+        base_name = "main-program";
+    } else {
+        base_name = strrchr(map->l_name, '/');
+        base_name = base_name ? base_name + 1 : map->l_name;
+    }
     length = strlen(base_name);
     if (!length || length >= sizeof(images[0].name)) {
         return 0;
