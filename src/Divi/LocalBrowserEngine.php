@@ -554,7 +554,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 				$log_size   = filesize( $stderr );
 				$log_offset = is_int( $log_size ) ? max( 0, $log_size - 32768 ) : 0;
 				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded private ld.so trace, redacted to fixed enums.
-				$log_tail     = @file_get_contents( $stderr, false, null, $log_offset, 32768 );
+				$log_tail       = @file_get_contents( $stderr, false, null, $log_offset, 32768 );
 				$trace          = is_string( $log_tail ) ? $log_tail : '';
 				$loader_stage   = self::classify_loader_trace( $trace );
 				$loader_details = self::inspect_trusted_loader_trace( $trace, is_int( $log_size ) && $log_size > 32768 );
@@ -565,7 +565,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 					'error_code' => 'local_probe_timeout',
 				);
 				if ( null !== $loader_stage ) {
-					$result['loader_stage'] = $loader_stage;
+					$result['loader_stage']   = $loader_stage;
 					$result['loader_details'] = $loader_details;
 				}
 				return $result;
@@ -576,7 +576,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 					'error_code' => null,
 				);
 				if ( null !== $loader_stage ) {
-					$result['loader_stage'] = $loader_stage;
+					$result['loader_stage']   = $loader_stage;
 					$result['loader_details'] = $loader_details;
 				}
 				return $result;
@@ -591,7 +591,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 				'stderr_present' => '' !== trim( $safe_stderr ),
 			);
 			if ( null !== $loader_stage ) {
-				$result['loader_stage'] = $loader_stage;
+				$result['loader_stage']   = $loader_stage;
 				$result['loader_details'] = $loader_details;
 			}
 			return $result;
@@ -659,7 +659,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 			'program_init' => strrpos( $log, 'initialize program:' ),
 			'handoff'      => strrpos( $log, 'transferring control:' ),
 		);
-		$position = -1;
+		$position   = -1;
 		foreach ( $markers as $event => $offset ) {
 			if ( false !== $offset && $offset > $position ) {
 				$position   = $offset;
@@ -699,6 +699,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 		}
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Hash only one pinned bundled library to diagnose damaged extraction, never user-supplied paths.
 		$actual = @hash_file( 'sha256', $trusted_file );
+
 		$result['library_integrity'] = is_string( $actual ) && hash_equals( $expected, $actual ) ? 'verified' : 'mismatch';
 		return $result;
 	}
