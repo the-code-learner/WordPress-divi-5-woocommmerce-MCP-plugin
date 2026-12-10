@@ -57,7 +57,25 @@ main_status=$?
 set -e
 printf '%s\n' "$main_output"
 test "$main_status" = 79
-printf '%s\n' "$main_output" | grep -Eq '^MCPSTEP4 [a-f0-9]+ preinit reached$'
-printf '%s\n' "$main_output" | grep -Eq '^MCPFAULT4 trap unknown 0 (kernel|breakpoint|single_step|user|other) [a-f0-9]+ [a-zA-Z0-9._+~-]+ file maintrap [a-f0-9]+ preinit$'
+printf '%s\n' "$main_output" | grep -Eq '^MCPSTEP4 [a-f0-9]+ preinit reached
+printf '%s\n' "$main_output" | grep -Eq '^MCPFAULT4 trap main-program [a-f0-9]+ (kernel|breakpoint|single_step|user|other) [a-f0-9]+ [a-zA-Z0-9._+~-]+ file maintrap [a-f0-9]+ preinit
+[[ "$main_output" != *"$scratch"* ]]
+echo 'Verified bounded SIGTRAP loader chronology, executable map classification, privacy and stages.'
+
+[[ "$main_output" != *"$scratch"* ]]
+echo 'Verified bounded SIGTRAP loader chronology, executable map classification, privacy and stages.'
+
+printf '%s\n' "$main_output" | grep -Eq '^MCPSTEP4 [a-f0-9]+ objopen main-program
+printf '%s\n' "$main_output" | grep -Eq '^MCPFAULT4 trap main-program [a-f0-9]+ (kernel|breakpoint|single_step|user|other) [a-f0-9]+ [a-zA-Z0-9._+~-]+ file maintrap [a-f0-9]+ preinit
+[[ "$main_output" != *"$scratch"* ]]
+echo 'Verified bounded SIGTRAP loader chronology, executable map classification, privacy and stages.'
+
+[[ "$main_output" != *"$scratch"* ]]
+echo 'Verified bounded SIGTRAP loader chronology, executable map classification, privacy and stages.'
+
+printf '%s\n' "$main_output" | grep -Eq '^MCPFAULT4 trap main-program [a-f0-9]+ (kernel|breakpoint|single_step|user|other) [a-f0-9]+ [a-zA-Z0-9._+~-]+ file maintrap [a-f0-9]+ preinit
+[[ "$main_output" != *"$scratch"* ]]
+echo 'Verified bounded SIGTRAP loader chronology, executable map classification, privacy and stages.'
+
 [[ "$main_output" != *"$scratch"* ]]
 echo 'Verified bounded SIGTRAP loader chronology, executable map classification, privacy and stages.'
