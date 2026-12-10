@@ -137,8 +137,8 @@ final class NativePreviewDocument {
 		$parts = array();
 		foreach ( $columns as $column ) {
 			if ( is_array( $column ) && 'divi/column' === ( $column['blockName'] ?? '' ) ) {
-				$attrs   = isset( $column['attrs'] ) && is_array( $column['attrs'] ) ? $column['attrs'] : array();
-				$nested  = isset( $column['innerBlocks'] ) && is_array( $column['innerBlocks'] ) ? $column['innerBlocks'] : array();
+				$attrs  = isset( $column['attrs'] ) && is_array( $column['attrs'] ) ? $column['attrs'] : array();
+				$nested = isset( $column['innerBlocks'] ) && is_array( $column['innerBlocks'] ) ? $column['innerBlocks'] : array();
 				++$count;
 				$parts[] = '<div class="mcp-cell" style="' . self::attr( 'display:table-cell;width:' . round( 100 / max( 1, count( $columns ) ), 2 ) . '%;' . self::decoration_style( $attrs, $width, $height ) ) . '">'
 					. self::children( $nested, $width, $height, $depth + 1, $count ) . '</div>';
