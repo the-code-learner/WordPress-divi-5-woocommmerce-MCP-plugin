@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: renderer-bench-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   probe:
     name: Probe ${{ matrix.candidate }}
@@ -50,7 +54,7 @@ jobs:
         if: matrix.candidate == 'pagecore'
         run: |
           sudo apt-get -qq update
-          sudo apt-get -qq install -y cmake pkg-config ninja-build libuv1-dev libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev libwebp-dev
+          sudo apt-get -qq install -y cmake pkg-config ninja-build libuv1-dev libpsl-dev libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev libwebp-dev
       - name: Run pinned candidate against offline HTML
         id: candidate
         shell: bash
