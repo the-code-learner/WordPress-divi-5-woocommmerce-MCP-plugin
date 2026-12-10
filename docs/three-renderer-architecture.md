@@ -1,6 +1,6 @@
 # Three independent server-side preview modes
 
-Status: feature PR #90, not a released feature until the subsequent official beta has passed CI, ephemeral WordPress/Divi/WooCommerce and Hostinger verification.
+Status: three engines released in official beta96 (2026-12-10 02:28 UTC) and installed through Hostinger WordPress update-self. Go and Dompdf GD produced real native Divi test page PNGs on that hosting; Chromium continues to return local_browser_sigtrap. Beta97 candidate improves CSS typography and Dompdf first-fold pagination, pending CI and on-host verification.
 
 | Mode | MCP Ability | Image meaning | Runtime requirements |
 | --- | --- | --- | --- |
