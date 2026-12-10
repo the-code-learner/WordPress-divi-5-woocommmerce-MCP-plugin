@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 40-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 41-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,14 +16,28 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.102] - 2026-12-10
+
+### Added (candidate; Hostinger execution not yet verified)
+
+- Add a second, ptrace-free Chromium SIGTRAP diagnostic: a tiny ELF `LD_AUDIT` module, SHA-256-pinned in the official distribution, registers a signal handler from GNU loader audit callbacks before shared-library constructors run. Launch only one fixed, instrumented Chromium `--version`; production screenshot and PHP environment are untouched.
+- The signal handler uses async-signal-safe `write`/`_exit` and pre-recorded GNU `link_map` ELF load ranges to emit a module basename and post-trap ELF virtual address without a raw RIP or any filesystem path. Only release-manifest-verified modules and tightly parsed markers may appear in administrator diagnostics.
+- New CI tests intentionally SIGTRAP in an ELF shared-library constructor and verify audited official Chromium `--version` plus hashes. **LD_AUDIT changes loader startup conditions**, so the captured instruction is evidence for an instrumented reproduction, not proof of an identical crash location without instrumentation.
+
 ## [1.4.0-beta.101] - 2026-12-10
 
-### Added (candidate; Hostinger outcome unverified)
+### Added (published 2026-12-10 14:18:55 UTC; Hostinger diagnostics executed)
 
 - Package a build-time-compiled, SHA-256-pinned Linux x86_64 ptrace helper which traces **only its own fresh** Chromium `--version` subprocess, traps SIGTRAP and reports a relative ELF file offset, not a raw RIP or any filesystem paths. Enforce an internal five-second deadline, single child and automatic traced-child cleanup. No host debugger, shell, sandbox bypass, arbitrary PID or network operation.
 - Add explicitly enumerable `ptrace_denied` and `captured_unmapped` outcomes when kernel policy or missing trusted mapping prevent source attribution. Never claim that ptrace instrumentation is identical to normal startup behavior.
 - Probe `libsystemd.so.0` and `libdbus-1.so.3` constructors independently using the existing hash-verified packaged dlopen helper, alongside gpg-error, gcrypt and GLib. Add strict privacy and fixed INT3 offset tests in CI.
 - Preserve the existing Chromium, Go and in-process Dompdf/GD renderer behavior; only administrator-initiated diagnostics launch the ptrace probe.
+
+### Hostinger results and interpretation
+
+- Installed beta.101 through the official WordPress `update-self` Ability; on-host private-loader diagnostics confirm `ptrace_denied` and continued Chromium `local_browser_sigtrap` before raster acceptance.
+- Added libsystemd and libdbus isolated constructor probes both `passed` on Hostinger, along with libgpg-error, libgcrypt and GLib. Exact uninstrumented SIGTRAP instruction still unknown.
+- The diagnostic-only ptrace helper's integrity was verified. No process policy bypass attempted and no production browser sandbox setting changed.
 
 ## [1.4.0-beta.100] - 2026-12-10
 
