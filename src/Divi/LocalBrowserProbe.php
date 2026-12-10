@@ -386,14 +386,14 @@ final class LocalBrowserProbe {
 			return array( 'status' => 'invalid_output' );
 		}
 		return array(
-			'status'                   => 'completed',
-			'rlimit_as_bucket'         => $match[1],
-			'rlimit_data_bucket'       => $match[2],
-			'reserve_32g'              => $match[3],
-			'reserve_16g'              => $match[4],
-			'reserve_256m'             => $match[5],
-			'rlimit_as_hard_bucket'    => $match[6],
-			'method'                   => 'mmap_prot_none_immediate_munmap',
+			'status'                => 'completed',
+			'rlimit_as_bucket'      => $match[1],
+			'rlimit_data_bucket'    => $match[2],
+			'reserve_32g'           => $match[3],
+			'reserve_16g'           => $match[4],
+			'reserve_256m'          => $match[5],
+			'rlimit_as_hard_bucket' => $match[6],
+			'method'                => 'mmap_prot_none_immediate_munmap',
 		);
 	}
 
@@ -411,7 +411,7 @@ final class LocalBrowserProbe {
 	 */
 	private static function capture_sigtrap_offset( string $libdir, string $loader, string $scratch, array $env ): array {
 		$result        = array(
-			'status'                   => 'not_available',
+			'status'           => 'not_available',
 			'helper_integrity' => 'not_available',
 		);
 		$helper        = $libdir . '/mcp-chromium-rip-probe';
@@ -470,7 +470,7 @@ final class LocalBrowserProbe {
 		return is_string( $line )
 			? self::public_sigtrap_offset( trim( $line ), $manifest, $libdir )
 			: array(
-				'status'                   => 'invalid_output',
+				'status'           => 'invalid_output',
 				'helper_integrity' => 'verified',
 			);
 	}
@@ -486,7 +486,7 @@ final class LocalBrowserProbe {
 	 */
 	private static function public_sigtrap_offset( string $line, array $manifest, string $libdir ): array {
 		$result  = array(
-			'status'                   => 'invalid_output',
+			'status'           => 'invalid_output',
 			'helper_integrity' => 'verified',
 		);
 		$allowed = array(
@@ -665,7 +665,7 @@ final class LocalBrowserProbe {
 	 */
 	private static function capture_sigtrap_audit( string $libdir, string $loader, string $binary, string $scratch, array $env ): array {
 		$result = array(
-			'status'                   => 'not_available',
+			'status'          => 'not_available',
 			'audit_integrity' => 'not_available',
 			'instrumented'    => true,
 		);
@@ -1028,7 +1028,7 @@ final class LocalBrowserProbe {
 	 */
 	private static function public_result( array $result ): array {
 		$public = array(
-			'status'                   => $result['success'] ? 'passed' : ( 'probe_not_run' === ( $result['error_code'] ?? null ) ? 'not_run' : 'failed' ),
+			'status'         => $result['success'] ? 'passed' : ( 'probe_not_run' === ( $result['error_code'] ?? null ) ? 'not_run' : 'failed' ),
 			'error_code'     => $result['error_code'],
 			'stderr_present' => isset( $result['stderr_present'] ) ? (bool) $result['stderr_present'] : null,
 		);
