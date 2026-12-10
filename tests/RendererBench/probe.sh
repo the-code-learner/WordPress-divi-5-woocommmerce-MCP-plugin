@@ -98,7 +98,47 @@ $dompdf->render();
 file_put_contents($argv[2], $dompdf->output());
 PHP
   php -d disable_functions=exec,shell_exec,system,passthru,proc_open,popen render.php "$fixture" "$out/dompdf-pdf-only.pdf"
-  say 'png_capability=unavailable_without_native_PDF_rasterizer'
+  # Dompdf also ships a GD Canvas adapter, which can rasterize directly in
+  # the PHP process without any PDF converter or native executable.
+  cat > render-gd.php <<'PHP'
+<?php
+require __DIR__ . '/vendor/autoload.php';
+if (!extension_loaded('gd')) {
+    fwrite(STDERR, "GD extension required for direct Dompdf PNG.\n");
+    exit(4);
+}
+$html = file_get_contents($argv[1]);
+$width = (int) $argv[2];
+$height = 800;
+$options = new Dompdf\Options();
+$options->setPdfBackend('GD');
+$options->setDpi(96);
+$options->setIsRemoteEnabled(false);
+$options->setIsPhpEnabled(false);
+$options->setIsJavascriptEnabled(false);
+$options->setChroot(dirname($argv[1]));
+$dompdf = new Dompdf\Dompdf($options);
+$dompdf->setPaper([0, 0, $width * 72 / 96, $height * 72 / 96]);
+$dompdf->loadHtml($html);
+$dompdf->render();
+$png = $dompdf->output(['type' => 'png', 'page' => 1]);
+if (!is_string($png) || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+    fwrite(STDERR, "GD backend did not produce PNG bytes.\n");
+    exit(5);
+}
+$actualWidth = unpack('N', substr($png, 16, 4))[1];
+$actualHeight = unpack('N', substr($png, 20, 4))[1];
+if ($actualWidth !== $width || $actualHeight !== $height) {
+    fwrite(STDERR, "Unexpected GD raster bounds: {$actualWidth}x{$actualHeight}\n");
+    exit(6);
+}
+file_put_contents($argv[3], $png);
+printf("Dompdf PHP GD direct PNG: %dx%d, %d bytes; no process launch\n", $actualWidth, $actualHeight, strlen($png));
+PHP
+  for width in 390 768 1440; do
+    php -d disable_functions=exec,shell_exec,system,passthru,proc_open,proc_close,proc_get_status,popen render-gd.php "$fixture" "$width" "$out/dompdf-gd-${width}x800.png"
+  done
+  say 'png_capability=direct_PHP_GD_without_child_process; CSS2.1_subset_only'
 }
 try_fagus(){
   say 'package=nforst/fagus:^1.3, native Rust worker via proc_open; NOT no-executable fallback'
