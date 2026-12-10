@@ -457,25 +457,6 @@ final class LocalBrowserProbe {
 		if ( 'unknown' === $offset || ! is_array( $libraries ) ) {
 			return $result;
 		}
-		// GNU ld.so gives the program's base-namespace link_map an EMPTY
-		// l_name. The audit module registers that PIE object as a role
-		// marker instead of dropping it (the beta104 blind spot). A second
-		// signal-time /proc/self/maps mapping must independently identify
-		// the fixed browser basename, or we expose no instruction offset.
-		if ( 'main-program' === $module ) {
-			$result['capture_source'] = 'main_link_map_candidate';
-			if ( $detail && 'browser' === $found[6] && 'chrome-headless-shell' === $found[7] ) {
-				$result['status']              = 'captured_main_candidate';
-				$result['module']              = 'chrome-headless-shell';
-				$result['posttrap_elf_vma']    = '0x' . $vma;
-				$result['fault_map_file_offset'] = '0x' . $found[8];
-				$result['fault_map_status']    = 'main_link_map_and_browser_map_agree';
-				$result['module_integrity']   = 'loader_runtime_identity_not_hash';
-				$result['capture_source']     = 'main_program_elf';
-			}
-			return $result;
-		}
-
 		if ( 'chrome-headless-shell' === $module ) {
 			$result['status']           = 'captured';
 			$result['module']           = $module;
@@ -664,6 +645,25 @@ final class LocalBrowserProbe {
 					$result['fault_map_status'] = 'mismatch';
 				}
 			}
+		}
+
+		// GNU ld.so gives the program's base-namespace link_map an EMPTY
+		// l_name. The audit module registers that PIE object as a role
+		// marker instead of dropping it (the beta104 blind spot). A second
+		// signal-time /proc/self/maps mapping must independently identify
+		// the fixed browser basename, or we expose no instruction offset.
+		if ( 'main-program' === $module ) {
+			$result['capture_source'] = 'main_link_map_candidate';
+			if ( $detail && 'browser' === $found[6] && 'chrome-headless-shell' === $found[7] ) {
+				$result['status']                = 'captured_main_candidate';
+				$result['module']                = 'chrome-headless-shell';
+				$result['posttrap_elf_vma']      = '0x' . $vma;
+				$result['fault_map_file_offset'] = '0x' . $found[8];
+				$result['fault_map_status']      = 'main_link_map_and_browser_map_agree';
+				$result['module_integrity']     = 'loader_runtime_identity_not_hash';
+				$result['capture_source']       = 'main_program_elf';
+			}
+			return $result;
 		}
 
 		if ( 'chrome-headless-shell' === $module ) {
