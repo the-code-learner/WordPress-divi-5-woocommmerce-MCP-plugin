@@ -378,7 +378,7 @@ final class LocalBrowserProbe {
 	 * @return array<string,string>
 	 */
 	private static function public_address_space_probe( string $line ): array {
-		$limit   = '(unlimited|error|under_256m|256m_to_8g|8g_to_16g|16g_to_32g|32g_to_64g|64g_plus)';
+		$limit   = '(unlimited|error|under_256m|256m_to_512m|512m_to_1g|1g_to_2g|2g_to_4g|4g_to_8g|256m_to_8g|8g_to_16g|16g_to_32g|32g_to_64g|64g_plus)';
 		$state   = '(ok|enomem|denied|einval|other|unmap_error)';
 		$pattern = '/^MCPMEM1 as ' . $limit . ' data ' . $limit
 			. ' r32 ' . $state . ' r16 ' . $state . ' r256 ' . $state . ' rhard ' . $limit . '$/D';
