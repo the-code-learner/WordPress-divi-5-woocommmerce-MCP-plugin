@@ -14,6 +14,8 @@
 	const browserButton = document.getElementById('mcp-preview-capture');
 	const phpButton = document.getElementById('mcp-preview-wireframe');
 	const layoutButton = document.getElementById('mcp-preview-layout');
+	const goCssButton = document.getElementById('mcp-preview-go-css');
+	const phpCssButton = document.getElementById('mcp-preview-php-css');
 	const download = document.getElementById('mcp-preview-download');
 	const status = document.getElementById('mcp-preview-result');
 
@@ -29,6 +31,8 @@
 		if (browserButton) browserButton.disabled = busy;
 		if (phpButton) phpButton.disabled = busy;
 		if (layoutButton) layoutButton.disabled = busy;
+		if (goCssButton) goCssButton.disabled = busy;
+		if (phpCssButton) phpCssButton.disabled = busy;
 		if (refresh) refresh.disabled = busy;
 	}
 
@@ -63,7 +67,9 @@
 		const kind = response.headers.get('X-MCP-Preview-Kind');
 		if ((mode === 'wireframe' && kind !== 'structural-wireframe') ||
 			(mode === 'layout' && kind !== 'layout-approximation') ||
-			(mode === 'browser' && kind !== 'browser-screenshot')) {
+			(mode === 'browser' && kind !== 'browser-screenshot') ||
+			(mode === 'go_css' && kind !== 'go-css-subset') ||
+			(mode === 'php_css' && kind !== 'php-css-subset')) {
 			throw new Error('Unrecognized preview rendering mode.');
 		}
 		const blob = await response.blob();
@@ -73,16 +79,23 @@
 		image.src = previewUrl;
 		image.alt = mode === 'wireframe'
 			? 'PHP structural block wireframe only, NOT a screenshot'
-			: (mode === 'layout' ? 'PHP Divi layout approximation ONLY, NOT a screenshot' : 'Real Chromium screenshot generated on the WordPress server');
+			: (mode === 'layout' ? 'PHP Divi layout approximation ONLY, NOT a screenshot' :
+			(mode === 'php_css' ? 'Offline PHP GD CSS subset, not a browser screenshot' :
+			(mode === 'go_css' ? 'Offline Go CSS subset, not a browser screenshot' : 'Real Chromium screenshot generated on the WordPress server')));
 		image.hidden = false;
 		if (download) {
 			download.href = previewUrl;
 			download.download = mode === 'wireframe'
 				? 'divi-PHP-STRUCTURE-NOT-SCREENSHOT-' + selectedWidth + '.png'
-				: (mode === 'layout' ? 'divi-PHP-LAYOUT-APPROX-NOT-SCREENSHOT-' + selectedWidth + '.png' : 'divi-browser-screenshot-' + selectedWidth + '.png');
+				: (mode === 'layout' ? 'divi-PHP-LAYOUT-APPROX-NOT-SCREENSHOT-' + selectedWidth + '.png' :
+				(mode === 'php_css' ? 'divi-PHP-CSS-SUBSET-NOT-SCREENSHOT-' + selectedWidth + '.png' :
+				(mode === 'go_css' ? 'divi-GO-CSS-SUBSET-NOT-SCREENSHOT-' + selectedWidth + '.png' : 'divi-browser-screenshot-' + selectedWidth + '.png')));
 			download.hidden = false;
 		}
-		const description = mode === 'wireframe' ? McpPreviewStudio.fallbackLabel : (mode === 'layout' ? McpPreviewStudio.layoutLabel : McpPreviewStudio.successLabel);
+		const description = mode === 'wireframe' ? McpPreviewStudio.fallbackLabel :
+			(mode === 'layout' ? McpPreviewStudio.layoutLabel :
+			(mode === 'go_css' ? McpPreviewStudio.goCssLabel :
+			(mode === 'php_css' ? McpPreviewStudio.phpCssLabel : McpPreviewStudio.successLabel)));
 		if (status) status.textContent = (failureNote ? failureNote + ' ' : '') +
 			description + ' · PNG ' + selectedWidth + ' × 800 · ' + Math.round(blob.size / 1024) + ' KB';
 	}
@@ -127,6 +140,8 @@
 	if (browserButton) browserButton.addEventListener('click', function () { captureMode('browser'); });
 	if (phpButton) phpButton.addEventListener('click', function () { captureMode('wireframe'); });
 	if (layoutButton) layoutButton.addEventListener('click', function () { captureMode('layout'); });
+	if (goCssButton) goCssButton.addEventListener('click', function () { captureMode('go_css'); });
+	if (phpCssButton) phpCssButton.addEventListener('click', function () { captureMode('php_css'); });
 	// The visitor's browser ONLY displays server-generated PNG bytes: never
 	// an iframe, client-side Divi rendering or a user-screen capture.
 	// A site that cannot run Chromium must not auto-load the approximate

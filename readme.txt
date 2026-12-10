@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.95
+Stable tag: 1.4.0-beta.96
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -121,6 +121,14 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 == Changelog ==
 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
+
+= 1.4.0-beta.96 =
+* Release candidate: official GitHub publication and Hostinger verification pending. Never present this candidate as an installed release until update-self confirms its exact version.
+* Add separately selectable Chromium browser screenshots, Go CSS-subset previews and Dompdf/GD PHP CSS-subset previews in Tools > MCP Preview Studio, with correct response labels and Base64 PNG data through distinct read-only MCP Abilities.
+* Compile and package a commit-pinned, SHA-256 verified independent Go renderer inside the official WordPress ZIP, with a bounded 15-second on-host process; no arbitrary user-supplied executable paths or external screenshot services.
+* Add a PHP-only Dompdf/GD PNG backend using a dependency lock, offline native Divi attribute projection, no child processes, disabled remote resources/PHP/JavaScript and strict image bounds. Preserve the zlib schematic when GD is unavailable.
+* Preserve Chromium as the only full-browser screenshot contract. Hostinger SIGTRAP remains a known limitation; Go/PHP previews do not provide full theme CSS, assets, JS or computed pixels and must never be silently reported as real screenshots.
+* Add native Divi 5 integration PNG tests, post-authorization and HTML isolation regressions, WordPress Plugin Check, pinned Go actual-PNG smoke tests, dependency audits and a three-engine architecture document.
 
 = 1.4.0-beta.95 =
 * Published: 2026-12-09 23:34:17 UTC.

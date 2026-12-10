@@ -66,11 +66,21 @@ jobs:
           tools: composer:v2
           coverage: none
 
-      - name: Build current plugin with locked dependencies
+      - name: Set up pinned Go for real Divi draft CSS rendering
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.4'
+          cache: false
+
+      - name: Build current plugin with locked dependencies and native Go CSS engine
+        env:
+          BUNDLE_GO_RENDERER: '1'
         run: |
           composer validate --strict
           composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader
           ./scripts/build-zip.sh
+          test -x build/mcp-bridge-for-divi-woocommerce/browser/go-webengine-linux-amd64/render
+          test -s build/mcp-bridge-for-divi-woocommerce/browser/go-webengine-linux-amd64/sha256.txt
           test -f build/mcp-bridge-for-divi-woocommerce/divi-5-woocommerce-mcp.php
 
       - name: Prepare ephemeral WordPress mounts

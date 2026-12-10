@@ -32,6 +32,14 @@ if [[ "${BUNDLE_LOCAL_BROWSER:-0}" == "1" ]]; then
   test -x "${STAGE_DIR}/browser/chrome-headless-shell-linux64/chrome-headless-shell"
 fi
 
+# The Go engine remains optional; production CI sets this explicitly.
+# Runtime never compiles a binary or contacts another rendering service.
+if [[ "${BUNDLE_GO_RENDERER:-0}" == "1" ]]; then
+  bash "${ROOT_DIR}/scripts/bundle-go-renderer.sh" "${STAGE_DIR}"
+  test -x "${STAGE_DIR}/browser/go-webengine-linux-amd64/render"
+  test -s "${STAGE_DIR}/browser/go-webengine-linux-amd64/sha256.txt"
+fi
+
 (
   cd "${BUILD_DIR}"
   zip -qr "${SLUG}.zip" "${SLUG}"

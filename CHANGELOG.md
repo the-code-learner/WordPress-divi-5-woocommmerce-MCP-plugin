@@ -16,6 +16,20 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.96] - 2026-12-10
+
+### Added (prerelease candidate, on-host QA pending)
+
+- Add explicit `divi-php-css-preview` and `divi-go-css-preview` Abilities and manual Preview Studio modes, separate from the real `divi-screenshot` Chromium Ability. Each returns a bounded PNG and reports its CSS-subset fidelity without pretending to reproduce the true frontend.
+- Integrate locked Dompdf 3.1.6/GD PNG rendering in the PHP process without subprocesses, using a strictly bounded offline HTML/CSS projection of safe native Divi attributes. Preserve PHP/zlib wireframes for hosting without GD or DOM.
+- Build a pinned pure-Go HTML/CSS raster executable for official plugin ZIPs and verify its SHA-256 manifest at runtime. Disable external page URLs/assets, require per-post WordPress edit permission, cap process runtime and PNG dimensions.
+- Add native Divi 5 regression and ephemeral WordPress integration tests, independent Go/CSS real PNG build smoke tests, restricted-process auditing and host capability disclosures. Third-party renderer images are clearly labelled CSS-subset approximations.
+
+### Known limitations
+
+- Full-browser Chromium on Hostinger still fails `local_browser_sigtrap` as observed on beta95; the new fallback modes are independent but are not actual computed frontend screenshots.
+- Go requires executable permissions on the hosting server; Dompdf/GD requires suitable PHP extensions and lacks accurate CSS grid/flex, images and frontend JavaScript. Post-release Hostinger visual QA must precede any stable promotion.
+
 ## [1.4.0-beta.95] - 2026-12-09
 
 ### Fixed

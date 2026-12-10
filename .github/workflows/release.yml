@@ -45,10 +45,19 @@ jobs:
             composer run validate-release-acceptance
           fi
 
-      - name: Build distributable ZIP with on-host Chromium
+      - name: Setup pinned Go toolchain for on-host CSS engine
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.4'
+
+      - name: Build distributable ZIP with on-host Chromium and Go
         env:
           BUNDLE_LOCAL_BROWSER: '1'
-        run: ./scripts/build-zip.sh
+          BUNDLE_GO_RENDERER: '1'
+        run: |
+          ./scripts/build-zip.sh
+          test -x build/mcp-bridge-for-divi-woocommerce/browser/go-webengine-linux-amd64/render
+          test -s build/mcp-bridge-for-divi-woocommerce/browser/go-webengine-linux-amd64/sha256.txt
 
       - name: Generate curated release notes
         run: php scripts/release-notes.php > build/release-notes.md
