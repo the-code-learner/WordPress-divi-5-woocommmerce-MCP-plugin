@@ -2,7 +2,7 @@
  * Deliberately minimal offline Chromium dependency constructor probe.
  * Built ONLY by the official Linux release job. No network, URLs, files,
  * filesystem traversal, shell, or Chromium sandbox controls are accepted.
- * The only input selects one of three immutable SONAME strings.
+ * The only input selects one of five immutable SONAME strings.
  */
 #include <dlfcn.h>
 #include <string.h>
@@ -14,7 +14,9 @@ int main(int argc, char **argv) {
     } targets[] = {
         { "gpg-error", "libgpg-error.so.0" },
         { "gcrypt", "libgcrypt.so.20" },
-        { "glib", "libglib-2.0.so.0" }
+        { "glib", "libglib-2.0.so.0" },
+        { "systemd", "libsystemd.so.0" },
+        { "dbus", "libdbus-1.so.3" }
     };
     unsigned int i;
 
