@@ -18,15 +18,28 @@ use Throwable;
 final class PhpCssRenderer {
 	public static function capability(): array {
 		if ( ! extension_loaded( 'gd' ) || ! function_exists( 'imagepng' ) ) {
-			return array( 'available' => false, 'error_code' => 'php_gd_unavailable' );
+			return array(
+				'available'  => false,
+				'error_code' => 'php_gd_unavailable',
+			);
 		}
 		if ( ! extension_loaded( 'dom' ) ) {
-			return array( 'available' => false, 'error_code' => 'php_dom_unavailable' );
+			return array(
+				'available'  => false,
+				'error_code' => 'php_dom_unavailable',
+			);
 		}
 		if ( ! class_exists( '\Dompdf\Dompdf' ) || ! class_exists( '\Dompdf\Options' ) ) {
-			return array( 'available' => false, 'error_code' => 'php_css_dependency_unavailable' );
+			return array(
+				'available'  => false,
+				'error_code' => 'php_css_dependency_unavailable',
+			);
 		}
-		return array( 'available' => true, 'engine' => 'dompdf-gd-php', 'requires_native_process' => false );
+		return array(
+			'available'               => true,
+			'engine'                  => 'dompdf-gd-php',
+			'requires_native_process' => false,
+		);
 	}
 
 	/**
@@ -80,7 +93,12 @@ final class PhpCssRenderer {
 			$renderer->setPaper( array( 0, 0, $width * 72 / 96, $height * 72 / 96 ) );
 			$renderer->loadHtml( $html, 'UTF-8' );
 			$renderer->render();
-			$image = $renderer->output( array( 'type' => 'png', 'page' => 1 ) );
+			$image = $renderer->output(
+				array(
+					'type' => 'png',
+					'page' => 1,
+				)
+			);
 		} catch ( Throwable $throwable ) {
 			// Never expose post text, paths, raw HTML or sensitive exceptions to
 			// an MCP caller or unauthenticated logs.
@@ -105,13 +123,13 @@ final class PhpCssRenderer {
 			'requires_native_process' => false,
 			'css_applied'             => true,
 			'javascript_executed'     => false,
-			'network_requests'       => 0,
-			'width'                  => $width,
-			'height'                 => $height,
-			'image_width'            => $width,
-			'image_height'           => $height,
-			'format'                 => 'png',
-			'warning'                => 'Native Divi attributes mapped to CSS2.1 offline; CSS grid/flex, real frontend CSS, font files, dynamic JS and images are not reproduced. NOT a browser screenshot.',
+			'network_requests'        => 0,
+			'width'                   => $width,
+			'height'                  => $height,
+			'image_width'             => $width,
+			'image_height'            => $height,
+			'format'                  => 'png',
+			'warning'                 => 'Native Divi attributes mapped to CSS2.1 offline; CSS grid/flex, real frontend CSS, font files, dynamic JS and images are not reproduced. NOT a browser screenshot.',
 		);
 		return array_merge(
 			$meta,

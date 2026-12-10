@@ -59,15 +59,20 @@ final class NativePreviewDocument {
 			if ( $count > self::MAX_BLOCKS ) {
 				return '';
 			}
-			$name     = isset( $block['blockName'] ) ? (string) $block['blockName'] : '';
-			$attrs    = isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : array();
-			$nested   = isset( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ? $block['innerBlocks'] : array();
+			$name         = isset( $block['blockName'] ) ? (string) $block['blockName'] : '';
+			$attrs        = isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : array();
+			$nested       = isset( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ? $block['innerBlocks'] : array();
 			$is_table_row = 'divi/row' === $name && $width > 980
-				&& count( array_filter( $nested, static function ( $node ): bool {
-					return is_array( $node ) && 'divi/column' === ( $node['blockName'] ?? '' );
-				} ) ) > 1;
+				&& count(
+					array_filter(
+						$nested,
+						static function ( $node ): bool {
+							return is_array( $node ) && 'divi/column' === ( $node['blockName'] ?? '' );
+						}
+					)
+				) > 1;
 			$children     = $is_table_row ? '' : self::children( $nested, $width, $height, $depth + 1, $count );
-			$style    = self::decoration_style( $attrs, $width, $height );
+			$style        = self::decoration_style( $attrs, $width, $height );
 			switch ( $name ) {
 				case 'divi/placeholder':
 					$html .= $children;
@@ -78,9 +83,14 @@ final class NativePreviewDocument {
 				case 'divi/row':
 					// Dompdf does not implement grid or flex. Tables are a safe
 					// single-row CSS2.1 approximation for multi-column layouts.
-					$columns = count( array_filter( $nested, static function ( $node ): bool {
-						return is_array( $node ) && 'divi/column' === ( $node['blockName'] ?? '' );
-					} ) );
+					$columns   = count(
+						array_filter(
+							$nested,
+							static function ( $node ): bool {
+								return is_array( $node ) && 'divi/column' === ( $node['blockName'] ?? '' );
+							}
+						)
+					);
 					$on_mobile = $width <= 980;
 					$style    .= 'width:90%;';
 					if ( $columns > 1 && ! $on_mobile ) {
@@ -127,10 +137,10 @@ final class NativePreviewDocument {
 		$parts = array();
 		foreach ( $columns as $column ) {
 			if ( is_array( $column ) && 'divi/column' === ( $column['blockName'] ?? '' ) ) {
-				$attrs    = isset( $column['attrs'] ) && is_array( $column['attrs'] ) ? $column['attrs'] : array();
-				$nested   = isset( $column['innerBlocks'] ) && is_array( $column['innerBlocks'] ) ? $column['innerBlocks'] : array();
-				$count   += 1;
-				$parts[]  = '<div class="mcp-cell" style="' . self::attr( 'display:table-cell;width:' . round( 100 / max( 1, count( $columns ) ), 2 ) . '%;' . self::decoration_style( $attrs, $width, $height ) ) . '">'
+				$attrs   = isset( $column['attrs'] ) && is_array( $column['attrs'] ) ? $column['attrs'] : array();
+				$nested  = isset( $column['innerBlocks'] ) && is_array( $column['innerBlocks'] ) ? $column['innerBlocks'] : array();
+				$count  += 1;
+				$parts[] = '<div class="mcp-cell" style="' . self::attr( 'display:table-cell;width:' . round( 100 / max( 1, count( $columns ) ), 2 ) . '%;' . self::decoration_style( $attrs, $width, $height ) ) . '">'
 					. self::children( $nested, $width, $height, $depth + 1, $count ) . '</div>';
 			}
 		}
@@ -193,7 +203,12 @@ final class NativePreviewDocument {
 		}
 		$sizing = self::value( $attrs, array( 'module', 'decoration', 'sizing' ), $width );
 		if ( is_array( $sizing ) ) {
-			foreach ( array( 'minHeight' => 'min-height', 'height' => 'height', 'maxWidth' => 'max-width', 'width' => 'width' ) as $key => $css_key ) {
+			foreach ( array(
+				'minHeight' => 'min-height',
+				'height'    => 'height',
+				'maxWidth'  => 'max-width',
+				'width'     => 'width',
+			) as $key => $css_key ) {
 				if ( isset( $sizing[ $key ] ) ) {
 					$css .= self::length_declaration( $css_key, $sizing[ $key ], $width, $height );
 				}
@@ -214,7 +229,7 @@ final class NativePreviewDocument {
 				'serif'           => 'DejaVu Serif',
 				'sans-serif'      => 'DejaVu Sans',
 			);
-			$family = strtolower( trim( $font['family'] ) );
+			$family   = strtolower( trim( $font['family'] ) );
 			if ( isset( $families[ $family ] ) ) {
 				$css .= 'font-family:"' . $families[ $family ] . '";';
 			}

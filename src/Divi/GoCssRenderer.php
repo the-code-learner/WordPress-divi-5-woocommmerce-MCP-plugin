@@ -29,32 +29,54 @@ final class GoCssRenderer {
 	/** @return array<string,mixed> */
 	public static function capability(): array {
 		if ( ! function_exists( 'proc_open' ) || ! function_exists( 'proc_get_status' ) || ! function_exists( 'proc_terminate' ) ) {
-			return array( 'available' => false, 'error_code' => 'go_process_unavailable' );
+			return array(
+				'available'  => false,
+				'error_code' => 'go_process_unavailable',
+			);
 		}
 		$binary = self::bundled_binary();
 		if ( '' === $binary || ! is_file( $binary ) || is_link( $binary ) ) {
-			return array( 'available' => false, 'error_code' => 'go_binary_unavailable' );
+			return array(
+				'available'  => false,
+				'error_code' => 'go_binary_unavailable',
+			);
 		}
 		$manifest = dirname( $binary ) . '/sha256.txt';
 		if ( ! is_file( $manifest ) || is_link( $manifest ) ) {
-			return array( 'available' => false, 'error_code' => 'go_integrity_manifest_missing' );
+			return array(
+				'available'  => false,
+				'error_code' => 'go_integrity_manifest_missing',
+			);
 		}
 		$digest = trim( (string) file_get_contents( $manifest ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Fixed trusted local manifest.
 		if ( ! preg_match( '/^[a-f0-9]{64}$/', $digest ) || ! hash_equals( $digest, (string) hash_file( 'sha256', $binary ) ) ) {
-			return array( 'available' => false, 'error_code' => 'go_integrity_check_failed' );
+			return array(
+				'available'  => false,
+				'error_code' => 'go_integrity_check_failed',
+			);
 		}
 		if ( ! is_executable( $binary ) ) {
 			// WordPress ZIP extraction can strip executable bits. Repair only
 			// the fixed, hash-pinned plugin binary, never a request-supplied path.
 			if ( ! function_exists( 'chmod' ) || ! is_writable( $binary ) ) {
-				return array( 'available' => false, 'error_code' => 'go_not_executable' );
+				return array(
+					'available'  => false,
+					'error_code' => 'go_not_executable',
+				);
 			}
 			@chmod( $binary, 0755 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Trusted packaged executable only.
 			clearstatcache( true, $binary );
 		}
 		return is_executable( $binary )
-			? array( 'available' => true, 'engine' => 'bundled-go-webengine', 'requires_native_process' => true )
-			: array( 'available' => false, 'error_code' => 'go_not_executable' );
+			? array(
+				'available'               => true,
+				'engine'                  => 'bundled-go-webengine',
+				'requires_native_process' => true,
+			)
+			: array(
+				'available'  => false,
+				'error_code' => 'go_not_executable',
+			);
 	}
 
 	/** @return array<string,mixed> */
@@ -99,22 +121,34 @@ final class GoCssRenderer {
 			if ( false === file_put_contents( $source, $html ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Fixed scratch file only.
 				return self::failure( 'go_scratch_unavailable' );
 			}
-			$command = array(
+			$command     = array(
 				self::bundled_binary(),
-				'-file', $source,
-				'-w', (string) $width,
-				'-h', (string) $height,
-				'-out', $output,
+				'-file',
+				$source,
+				'-w',
+				(string) $width,
+				'-h',
+				(string) $height,
+				'-out',
+				$output,
 			);
 			$descriptors = array(
 				0 => array( 'pipe', 'r' ),
 				1 => array( 'pipe', 'w' ),
 				2 => array( 'pipe', 'w' ),
 			);
-			$pipes   = array();
-			$process = proc_open(
-				$command, $descriptors, $pipes, $tmp,
-				array( 'HOME' => $tmp, 'TMPDIR' => $tmp, 'PATH' => '/usr/bin:/bin', 'LANG' => 'C' ),
+			$pipes       = array();
+			$process     = proc_open(
+				$command,
+				$descriptors,
+				$pipes,
+				$tmp,
+				array(
+					'HOME'   => $tmp,
+					'TMPDIR' => $tmp,
+					'PATH'   => '/usr/bin:/bin',
+					'LANG'   => 'C',
+				),
 				array( 'bypass_shell' => true )
 			);
 			if ( ! is_resource( $process ) ) {
@@ -167,15 +201,23 @@ final class GoCssRenderer {
 				'is_browser_screenshot'   => false,
 				'requires_native_process' => true,
 				'javascript_executed'     => false,
-				'network_requests'       => 0,
-				'width'                  => $width,
-				'height'                 => $image_height,
-				'image_width'            => $image_width,
-				'image_height'           => $image_height,
-				'format'                 => 'png',
-				'warning'                => 'Go independently renders a bounded, safe Divi CSS subset, not the actual frontend or Chromium screenshot.',
+				'network_requests'        => 0,
+				'width'                   => $width,
+				'height'                  => $image_height,
+				'image_width'             => $image_width,
+				'image_height'            => $image_height,
+				'format'                  => 'png',
+				'warning'                 => 'Go independently renders a bounded, safe Divi CSS subset, not the actual frontend or Chromium screenshot.',
 			);
-			return array_merge( $meta, array( 'type' => 'image', 'results' => $image, 'mimeType' => 'image/png', '_meta' => $meta ) );
+			return array_merge(
+				$meta,
+				array(
+					'type'     => 'image',
+					'results'  => $image,
+					'mimeType' => 'image/png',
+					'_meta'    => $meta,
+				)
+			);
 		} finally {
 			foreach ( array( $source, $output ) as $file ) {
 				if ( is_file( $file ) && ! is_link( $file ) ) {

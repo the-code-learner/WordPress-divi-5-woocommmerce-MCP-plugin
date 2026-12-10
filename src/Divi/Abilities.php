@@ -122,7 +122,6 @@ final class Abilities {
 			)
 		);
 
-
 		foreach (
 			array(
 				'divi-php-css-preview' => array(
@@ -403,9 +402,22 @@ final class Abilities {
 			'required'             => array( 'post_id' ),
 			'additionalProperties' => false,
 			'properties'           => array(
-				'post_id' => array( 'type' => 'integer', 'minimum' => 1 ),
-				'width'   => array( 'type' => 'integer', 'minimum' => 240, 'maximum' => 1600, 'default' => 390 ),
-				'height'  => array( 'type' => 'integer', 'minimum' => 320, 'maximum' => 1200, 'default' => 800 ),
+				'post_id' => array(
+					'type'    => 'integer',
+					'minimum' => 1,
+				),
+				'width'   => array(
+					'type'    => 'integer',
+					'minimum' => 240,
+					'maximum' => 1600,
+					'default' => 390,
+				),
+				'height'  => array(
+					'type'    => 'integer',
+					'minimum' => 320,
+					'maximum' => 1200,
+					'default' => 800,
+				),
 			),
 		);
 	}
