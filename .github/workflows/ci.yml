@@ -73,6 +73,9 @@ jobs:
       - name: PHP syntax
         run: composer run lint:syntax
 
+      - name: Offline ELF DT_NEEDED parser and startup dependency graph smoke
+        run: python3 tests/RendererBench/elf-linkage-smoke.py
+
       - name: WordPress coding standards
         run: composer run lint
 
