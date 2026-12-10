@@ -166,6 +166,7 @@ jobs:
           test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/libglib-2.0.so.0
           test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/libc.so.6
           test -x build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/ld-linux-x86-64.so.2
+          test -s build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64/runtime-libs/mcp-loader-dlopen-probe
 
       - name: Verify independent bundled Go actually rasterizes offline Divi CSS
         shell: bash
@@ -191,6 +192,20 @@ jobs:
           fi
           test "$(patchelf --print-interpreter "$browser")" = "$loader"
           env -i PATH=/usr/bin:/bin LANG=C LD_LIBRARY_PATH="$libdir" "$browser" --version
+          # Run the *same* private GNU loader on the hash-pinned diagnostic
+          # helper, not against an unverified host library. No page is opened.
+          helper="$libdir/mcp-loader-dlopen-probe"
+          python3 -c 'import json,pathlib,hashlib,sys; p=pathlib.Path(sys.argv[1]); m=json.loads((p.parent/"manifest.json").read_text())["diagnostic_probe"]; assert m["name"]==p.name and m["bytes"]==p.stat().st_size and hashlib.sha256(p.read_bytes()).hexdigest()==m["sha256"]' "$helper"
+          for target in gpg-error gcrypt glib; do
+            case "$target" in
+              gpg-error) soname=libgpg-error.so.0 ;;
+              gcrypt) soname=libgcrypt.so.20 ;;
+              glib) soname=libglib-2.0.so.0 ;;
+            esac
+            if test -f "$libdir/$soname"; then
+              timeout 8 env -i PATH=/usr/bin:/bin LANG=C LD_LIBRARY_PATH="$libdir" "$loader" --library-path "$libdir" "$helper" "$target"
+            fi
+          done
           python3 -c 'import json,pathlib,hashlib,sys; d=pathlib.Path(sys.argv[1]); x=json.loads((d/"manifest.json").read_text()); assert len(x["libraries"])>=12; assert all((d/k).is_file() and hashlib.sha256((d/k).read_bytes()).hexdigest()==v["sha256"] for k,v in x["libraries"].items()); print("Verified portable Chromium library closure", len(x["libraries"]))' "$libdir"
 
       - name: Verify that bundled Chromium actually renders real PNG pixels in CI
