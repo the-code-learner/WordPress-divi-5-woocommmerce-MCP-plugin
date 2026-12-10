@@ -36,8 +36,12 @@ try_shotkit(){
   npm init --yes >/dev/null
   npm install --no-audit --no-fund --ignore-scripts --save-exact @pixel.js/shotkit@0.3.1
   cat > render.mjs <<'JS'
-import { screenshot } from '@pixel.js/shotkit';
+import * as packageModule from '@pixel.js/shotkit';
 const [source, width, target] = process.argv.slice(2);
+const screenshot = packageModule.screenshot ?? packageModule.default?.screenshot;
+if (typeof screenshot !== 'function') {
+  throw new Error('SDK screenshot API missing; exports=' + Object.keys(packageModule).join(','));
+}
 await screenshot({ file: source, path: target, viewport: { width: Number(width), height: 800 }, fullPage: false });
 JS
   for width in 390 768 1440; do
