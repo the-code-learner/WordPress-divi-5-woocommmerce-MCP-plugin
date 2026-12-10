@@ -41,6 +41,8 @@ jobs:
         run: |
           set -Eeuo pipefail
           git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$RUNNER_TEMP/depot_tools"
+          # Same-step PATH: GitHub PATH updates apply only to later steps.
+          export PATH="$RUNNER_TEMP/depot_tools:$PATH"
           test -f "$RUNNER_TEMP/depot_tools/gclient"
           # gclient sync succeeds with system Python even when depot_tools GN
           # wrappers remain uninitialized. Explicitly initialize the bundled
@@ -50,7 +52,6 @@ jobs:
             echo "::error::depot_tools did not initialize its Python wrapper"
             exit 1
           }
-          "$RUNNER_TEMP/depot_tools/gn" --version
           echo "$RUNNER_TEMP/depot_tools" >> "$GITHUB_PATH"
       - name: Checkout exact Chromium 159.0.8154.59 source and dependencies
         shell: bash
