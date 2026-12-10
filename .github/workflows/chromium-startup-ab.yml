@@ -65,14 +65,7 @@ jobs:
           printf 'raster_exit=%s\n' "$status" >> "$RUNNER_TEMP/chrome-ab/probe-status.txt"
           echo "raster_exit=$status" >> "$GITHUB_STEP_SUMMARY"
           if test "$status" -eq 0; then
-            python3 - "$RUNNER_TEMP/chrome-ab/test.png" <<'PY'
-            import sys,struct,pathlib
-            p=pathlib.Path(sys.argv[1]).read_bytes()
-            assert p[:8]==b'\x89PNG\r\n\x1a\n'
-            w,h=struct.unpack('>II',p[16:24])
-            assert w==390 and h==360,(w,h)
-            print('inert PNG',w,h,len(p),'bytes')
-            PY
+            python3 -c 'import sys,struct,pathlib; p=pathlib.Path(sys.argv[1]).read_bytes(); assert_ok=p[:8]==bytes([137,80,78,71,13,10,26,10]); dims=struct.unpack(">II",p[16:24]); print("inert_png",assert_ok,dims,len(p),"bytes"); sys.exit(0 if assert_ok and dims==(390,360) else 1)' "$RUNNER_TEMP/chrome-ab/test.png"
           fi
           exit 0
       - name: Upload safe fingerprint and status only
