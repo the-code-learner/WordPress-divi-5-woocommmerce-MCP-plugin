@@ -34,10 +34,10 @@ final class ReleaseHistoryTest extends TestCase {
 		);
 		$dates = $rows[1];
 		$tags  = $rows[2];
-		// The 42 published releases through beta102 are the verified historical baseline.
+		// The 43 published releases through beta103 are the verified historical baseline.
 		// A future Version::NUMBER may be unreleased, so do not require it
 		// to appear as a published entry before the GitHub release exists.
-		self::assertGreaterThanOrEqual( 42, count( $tags ) );
+		self::assertGreaterThanOrEqual( 43, count( $tags ) );
 		self::assertSame( count( $tags ), count( array_unique( $tags ) ) );
 		self::assertSame( 'v0.1.3', $tags[ count( $tags ) - 1 ] );
 		foreach ( array( 'v0.1.9', 'v0.2.0', 'v0.2.1', 'v1.4.0-beta.10', 'v1.4.0-beta.90' ) as $historically_missing ) {
