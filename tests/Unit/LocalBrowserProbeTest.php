@@ -54,6 +54,33 @@ final class LocalBrowserProbeTest extends TestCase {
 		self::assertSame( 'not_run', $skipped['status'] );
 	}
 
+	public function test_loader_trace_only_reports_a_fixed_milestone_enum(): void {
+		$formatter = new \ReflectionMethod( LocalBrowserProbe::class, 'public_result' );
+		$formatter->setAccessible( true );
+		$public = $formatter->invoke(
+			null,
+			array(
+				'success'        => false,
+				'error_code'     => 'local_browser_sigtrap',
+				'stderr_present' => true,
+				'loader_stage'   => 'entrypoint_reached',
+				'private_stderr' => 'https://private.example/?token=do-not-expose',
+			)
+		);
+		self::assertSame( 'entrypoint_reached', $public['loader_stage'] );
+		self::assertArrayNotHasKey( 'private_stderr', $public );
+		self::assertStringNotContainsString( 'https://', (string) json_encode( $public ) );
+		$unexpected = $formatter->invoke(
+			null,
+			array(
+				'success'      => false,
+				'error_code'   => 'local_browser_sigtrap',
+				'loader_stage' => '/var/wp-content/uploads/private-url',
+			)
+		);
+		self::assertSame( 'no_loader_milestone', $unexpected['loader_stage'] );
+	}
+
 	public function test_kernel_indicators_are_only_safe_enums_and_not_raw_procfs_data(): void {
 		$parser = new \ReflectionMethod( LocalBrowserProbe::class, 'parse_proc_status' );
 		$parser->setAccessible( true );

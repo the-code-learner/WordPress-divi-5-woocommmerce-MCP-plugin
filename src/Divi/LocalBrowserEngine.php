@@ -505,9 +505,10 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 	/**
 	 * @param array<int,string>    $argv Local fixed executable and flags.
 	 * @param array<string,string> $env  Child-only fixed environment.
-	 * @return array{success:bool,error_code:?string}
+	 * @param bool                 $trace_loader Only for the fixed, admin-only GNU loader trace; never returns raw trace text.
+	 * @return array<string,mixed>
 	 */
-	public static function run_probe_process( array $argv, string $dir, array $env, int $timeout, string $label ): array {
+	public static function run_probe_process( array $argv, string $dir, array $env, int $timeout, string $label, bool $trace_loader = false ): array {
 		$stderr      = $dir . '/' . $label . '.stderr';
 		$stdout      = $dir . '/' . $label . '.stdout';
 		$descriptors = array(
@@ -544,28 +545,50 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 				usleep( 100000 );
 			}
 			proc_close( $process );
-			$process = false;
+			$process      = false;
+			$loader_stage = null;
+			if ( $trace_loader && is_file( $stderr ) ) {
+				// ld.so LD_DEBUG logs can contain local paths. Inspect only the
+				// private last 32 KiB and expose a fixed milestone enum.
+				$log_size   = filesize( $stderr );
+				$log_offset = is_int( $log_size ) ? max( 0, $log_size - 32768 ) : 0;
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded private ld.so trace, redacted to fixed enums.
+				$log_tail     = @file_get_contents( $stderr, false, null, $log_offset, 32768 );
+				$loader_stage = self::classify_loader_trace( is_string( $log_tail ) ? $log_tail : '' );
+			}
 			if ( $timed_out ) {
-				return array(
+				$result = array(
 					'success'    => false,
 					'error_code' => 'local_probe_timeout',
 				);
+				if ( null !== $loader_stage ) {
+					$result['loader_stage'] = $loader_stage;
+				}
+				return $result;
 			}
 			if ( 0 === $exit_code ) {
-				return array(
+				$result = array(
 					'success'    => true,
 					'error_code' => null,
 				);
+				if ( null !== $loader_stage ) {
+					$result['loader_stage'] = $loader_stage;
+				}
+				return $result;
 			}
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Private bounded stderr is only classified in memory, never disclosed or stored.
 			$private_stderr = is_file( $stderr ) ? @file_get_contents( $stderr, false, null, 0, 8192 ) : '';
 			$safe_stderr    = is_string( $private_stderr ) ? $private_stderr : '';
 			$failure        = self::classify_startup_failure( $safe_stderr, $exit_code, $signal );
-			return array(
+			$result         = array(
 				'success'        => false,
 				'error_code'     => $failure['code'],
 				'stderr_present' => '' !== trim( $safe_stderr ),
 			);
+			if ( null !== $loader_stage ) {
+				$result['loader_stage'] = $loader_stage;
+			}
+			return $result;
 		} catch ( \Throwable $throwable ) {
 			return array(
 				'success'    => false,
@@ -577,6 +600,25 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 				proc_close( $process );
 			}
 		}
+	}
+
+
+	/**
+	 * Inspect GNU ld.so LD_DEBUG=libs output without exposing paths, process
+	 * arguments or any raw trace content. A handoff proves that ld.so finished
+	 * initialization; it does not prove Chrome's sandbox can run.
+	 */
+	public static function classify_loader_trace( string $private_log ): string {
+		if ( false !== strpos( $private_log, 'transferring control:' ) ) {
+			return 'entrypoint_reached';
+		}
+		if ( false !== strpos( $private_log, 'initialize program:' ) ) {
+			return 'program_initialization';
+		}
+		if ( false !== strpos( $private_log, 'calling init:' ) ) {
+			return 'shared_library_initialization';
+		}
+		return 'no_loader_milestone';
 	}
 
 	private static function is_same_site_url( string $url ): bool {

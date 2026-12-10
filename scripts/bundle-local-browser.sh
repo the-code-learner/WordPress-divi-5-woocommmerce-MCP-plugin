@@ -9,7 +9,7 @@ STAGE_DIR="$1"
 test -n "$STAGE_DIR"
 
 # Known-good Chrome for Testing version, never "latest" at build time.
-CHROME_VERSION="158.0.8127.107"
+CHROME_VERSION="159.0.8154.59"
 PLATFORM="$(printenv CHROME_PLATFORM || echo linux64)"
 
 case "$PLATFORM" in
@@ -36,7 +36,7 @@ curl --fail --location --retry 3 --connect-timeout 15 --max-time 180 \
 
 test -s "$TMP_DIR/$ARCHIVE"
 # Pinned hash from successful official GitHub CI verification, not only TLS.
-EXPECTED_SHA256="a471489f6d63a8bf235009d2a74f4465e9adff3c79eb8620602775a284b999af"
+EXPECTED_SHA256="175781202ddace36fc99c5f7ea3d610bb43a6e0bebe318ac61fd4480b0d3f693"
 printf '%s  %s\n' "$EXPECTED_SHA256" "$TMP_DIR/$ARCHIVE" | sha256sum --check --status || {
   echo "Browser archive SHA256 mismatch; refusing to package an unverified executable." >&2
   exit 1
