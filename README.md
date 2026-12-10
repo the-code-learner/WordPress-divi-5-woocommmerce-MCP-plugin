@@ -8,7 +8,7 @@ A WordPress plugin that exposes controlled WordPress and Divi 5 capabilities to 
 
 The primary Divi surface is the **clean-break Runtime + Document API**: runtime-driven discovery, normalized document reads, dry-run validation, atomic semantic/native mutation, server-side render inspection, and an optional real-pixel screenshot ability.
 
-> **Plugin development version:** `1.4.0-beta.100` (the site may run an older published beta)  
+> **Plugin development version:** `1.4.0-beta.101` (the site may run an older published beta)  
 > **Clean-break API generation:** `clean-break-1`  
 > **Clean-break API version:** `1.2.0-alpha.1`  
 > **Primary API:** `clean-break-runtime-document+generic-runtime-bridge`
@@ -40,6 +40,9 @@ composer install
 A source checkout is not the distributable package. Production builds are created by `scripts/build-zip.sh` after installing the locked production dependencies.
 
 ## Current beta capabilities and release status
+
+**Beta.101 candidate (not released):** a hash-pinned on-host tracer to attempt to resolve Chromium's `SIGTRAP` to an ELF file-relative instruction offset, plus isolated `libdbus`/`libsystemd` probes. Kernel ptrace restrictions may prevent collection. Beta.100 remains the latest verified Hostinger installation until a new official release and WordPress update succeed. No browser sandbox bypass.
+
 
 **Latest published beta: 1.4.0-beta.100**, released 10 December 2026 at 13:31:40 UTC and installed on Hostinger using the built-in WordPress updater. Administrator-only on-host tests prove that the private-loader `dlopen` initializations of `libgpg-error.so.0`, `libgcrypt.so.20` and `libglib-2.0.so.0` each pass in isolation. Chromium 159 still exits with `local_browser_sigtrap` before `--version` completes; this is **not** a successful real browser screenshot. Static `DT_NEEDED` origin is `chrome-headless-shell → libdbus-1.so.3 → libsystemd.so.0 → libgcrypt.so.20 → libgpg-error.so.0`, confirming normal dependency loading rather than evidence of an error callback. The failure point within full Chromium startup is still unknown. Go and Dompdf/GD still produce native Divi CSS-subset PNGs from editable test post 231 (Go 390×1588, PHP GD 390×800). The last stable plugin release is **1.3.0**. GitHub beta labels do not establish visual screenshot compatibility with every hosting environment.
 
