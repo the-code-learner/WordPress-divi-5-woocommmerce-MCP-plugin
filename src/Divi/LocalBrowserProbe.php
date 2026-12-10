@@ -350,6 +350,7 @@ final class LocalBrowserProbe {
 			if ( is_file( $file ) && ! is_link( $file ) && filesize( $file ) <= 512 ) {
 				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded private output of release-pinned fixed helper.
 				$line = @file_get_contents( $file, false, null, 0, 512 );
+
 				$result['address_space'] = is_string( $line )
 					? self::public_address_space_probe( trim( $line ) )
 					: array( 'status' => 'invalid_output' );
@@ -371,21 +372,21 @@ final class LocalBrowserProbe {
 	 * @return array<string,string>
 	 */
 	private static function public_address_space_probe( string $line ): array {
-		$limit = '(unlimited|error|under_256m|256m_to_8g|8g_to_16g|16g_to_32g|32g_to_64g|64g_plus)';
-		$state = '(ok|enomem|denied|einval|other|unmap_error)';
+		$limit   = '(unlimited|error|under_256m|256m_to_8g|8g_to_16g|16g_to_32g|32g_to_64g|64g_plus)';
+		$state   = '(ok|enomem|denied|einval|other|unmap_error)';
 		$pattern = '/^MCPMEM1 as ' . $limit . ' data ' . $limit
 			. ' r32 ' . $state . ' r16 ' . $state . ' r256 ' . $state . '$/D';
 		if ( 1 !== preg_match( $pattern, $line, $match ) ) {
 			return array( 'status' => 'invalid_output' );
 		}
 		return array(
-			'status'            => 'completed',
-			'rlimit_as_bucket'  => $match[1],
-			'rlimit_data_bucket'=> $match[2],
-			'reserve_32g'       => $match[3],
-			'reserve_16g'       => $match[4],
-			'reserve_256m'      => $match[5],
-			'method'            => 'mmap_prot_none_immediate_munmap',
+			'status'             => 'completed',
+			'rlimit_as_bucket'   => $match[1],
+			'rlimit_data_bucket' => $match[2],
+			'reserve_32g'        => $match[3],
+			'reserve_16g'        => $match[4],
+			'reserve_256m'       => $match[5],
+			'method'             => 'mmap_prot_none_immediate_munmap',
 		);
 	}
 
