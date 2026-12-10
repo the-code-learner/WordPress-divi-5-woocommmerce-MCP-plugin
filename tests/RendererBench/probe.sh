@@ -81,9 +81,9 @@ try_portable_chromium(){
   done
 }
 try_dompdf(){
-  say 'package=dompdf/dompdf:^3.1, pure PHP, expected PDF only (not PNG)'
+  say 'package=dompdf/dompdf:^3.1.6; CPDF PDF plus GD Canvas direct PNG under no-exec PHP'
   cd "$work"
-  composer require --no-interaction --no-progress --prefer-dist dompdf/dompdf:^3.1
+  composer require --no-interaction --no-progress --prefer-dist dompdf/dompdf:^3.1.6
   cat > render.php <<'PHP'
 <?php
 require __DIR__ . '/vendor/autoload.php';
@@ -133,10 +133,10 @@ if ($actualWidth !== $width || $actualHeight !== $height) {
     exit(6);
 }
 file_put_contents($argv[3], $png);
-printf("Dompdf PHP GD direct PNG: %dx%d, %d bytes; no process launch\n", $actualWidth, $actualHeight, strlen($png));
+printf("Dompdf PHP GD direct PNG: %dx%d, %d bytes; peak=%d bytes; no process launch\n", $actualWidth, $actualHeight, strlen($png), memory_get_peak_usage(true));
 PHP
   for width in 390 768 1440; do
-    php -d disable_functions=exec,shell_exec,system,passthru,proc_open,proc_close,proc_get_status,popen render-gd.php "$fixture" "$width" "$out/dompdf-gd-${width}x800.png"
+    php -d memory_limit=128M -d disable_functions=exec,shell_exec,system,passthru,proc_open,proc_close,proc_get_status,popen render-gd.php "$fixture" "$width" "$out/dompdf-gd-${width}x800.png"
   done
   say 'png_capability=direct_PHP_GD_without_child_process; CSS2.1_subset_only'
 }
