@@ -16,6 +16,14 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.99] - 2026-12-10
+
+### Added (unpublished diagnostic candidate)
+
+- Narrow Hostinger pre-entrypoint Chromium SIGTRAP analysis by extracting the last GNU shared-library initializer from a private 32KiB LD_DEBUG trace, allowing only manifest-listed SONAMEs in public administrator diagnostics. Independently flag whether the library came from the packaged runtime or the host and verify the included library SHA-256 against its trusted manifest.
+- Mark truncated traces and the last observed loader event explicitly; **a last-initialized library is a clue, not definitive proof it caused the crash**. No raw stderr, paths, URLs, credentials or sensitive contents are exposed.
+- Preserve the Chromium sandbox and production rendering behavior, and leave the working Go and Dompdf/GD offline CSS subset fallback engines unchanged.
+
 ## [1.4.0-beta.98] - 2026-12-10
 
 ### Changed (published 2026-12-10 11:37:52 UTC; Hostinger tested)
