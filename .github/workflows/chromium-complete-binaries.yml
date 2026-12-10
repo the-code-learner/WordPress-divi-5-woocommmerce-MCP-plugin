@@ -143,11 +143,10 @@ jobs:
             --destination "$RUNNER_TEMP/complete-output/package-work" \
             > "$RUNNER_TEMP/complete-output/package-${{ matrix.variant }}.txt"
           archive="$RUNNER_TEMP/complete-output/package-work/chromium159-${{ matrix.variant }}-complete-runtime.tar.gz"
-          sha256sum --check \
-            "$RUNNER_TEMP/complete-output/package-work/chromium159-${{ matrix.variant }}-complete-runtime.tar.gz.sha256" \
-            || (cd "$RUNNER_TEMP/complete-output/package-work" && sha256sum --check "chromium159-${{ matrix.variant }}-complete-runtime.tar.gz.sha256")
+          (cd "$RUNNER_TEMP/complete-output/package-work" && \
+            sha256sum --check "chromium159-${{ matrix.variant }}-complete-runtime.tar.gz.sha256")
           test -s "$archive"
-          tar -tzf "$archive" | grep -q '^chromium159-${{ matrix.variant }}-complete-runtime/browser/chrome-headless-shell-linux64/chrome-headless-shell$'
+          tar -tzf "$archive" | grep -Fx 'chromium159-${{ matrix.variant }}-complete-runtime/browser/chrome-headless-shell-linux64/chrome-headless-shell'
           echo "### Reproducible research-only Chromium ${{ matrix.variant }} full binary" >> "$GITHUB_STEP_SUMMARY"
           cat "$RUNNER_TEMP/complete-output/package-${{ matrix.variant }}.txt" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload FULL executable + runtime packages and SHA256
