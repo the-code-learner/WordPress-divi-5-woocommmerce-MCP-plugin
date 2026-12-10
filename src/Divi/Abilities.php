@@ -122,6 +122,40 @@ final class Abilities {
 			)
 		);
 
+
+		foreach (
+			array(
+				'divi-php-css-preview' => array(
+					__( 'Render native Divi as browserless PHP CSS subset PNG', 'mcp-bridge-for-divi-woocommerce' ),
+					__( 'PHP and GD, no child process. Outputs a bounded offline CSS2.1 approximation, NOT a real browser screenshot.', 'mcp-bridge-for-divi-woocommerce' ),
+					'php_css_preview',
+				),
+				'divi-go-css-preview'  => array(
+					__( 'Render native Divi with independent on-host Go CSS engine', 'mcp-bridge-for-divi-woocommerce' ),
+					__( 'Requires a verified bundled Go executable and host process permissions. Renders a bounded offline CSS subset, NOT actual Chromium pixels.', 'mcp-bridge-for-divi-woocommerce' ),
+					'go_css_preview',
+				),
+			) as $name => $definition
+		) {
+			wp_register_ability(
+				'divi5-woocommerce-mcp/' . $name,
+				array(
+					'label'               => $definition[0],
+					'description'         => $definition[1],
+					'category'            => self::CATEGORY,
+					'execute_callback'    => array( self::class, $definition[2] ),
+					'permission_callback' => array( self::class, 'can_edit_post' ),
+					'input_schema'        => self::css_preview_input_schema(),
+					'output_schema'       => array(
+						'type'                 => 'object',
+						'additionalProperties' => true,
+						'properties'           => array( 'success' => array( 'type' => 'boolean' ) ),
+					),
+					'meta'                => self::mcp_meta( true, false, true ),
+				)
+			);
+		}
+
 		wp_register_ability(
 			'divi5-woocommerce-mcp/divi-get-layout',
 			array(
@@ -356,6 +390,40 @@ final class Abilities {
 			(int) ( $input['width'] ?? 390 ),
 			(int) ( $input['height'] ?? 800 )
 		);
+	}
+
+	/**
+	 * Bounded renderer schema shared by explicit, non-screenshot CSS engines.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private static function css_preview_input_schema(): array {
+		return array(
+			'type'                 => 'object',
+			'required'             => array( 'post_id' ),
+			'additionalProperties' => false,
+			'properties'           => array(
+				'post_id' => array( 'type' => 'integer', 'minimum' => 1 ),
+				'width'   => array( 'type' => 'integer', 'minimum' => 240, 'maximum' => 1600, 'default' => 390 ),
+				'height'  => array( 'type' => 'integer', 'minimum' => 320, 'maximum' => 1200, 'default' => 800 ),
+			),
+		);
+	}
+
+	/** @param array<string,mixed> $input Validated request. */
+	public static function php_css_preview( array $input ): array {
+		if ( ! self::can_edit_post( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+		return PhpCssRenderer::render_mcp( (int) $input['post_id'], (int) ( $input['width'] ?? 390 ), (int) ( $input['height'] ?? 800 ) );
+	}
+
+	/** @param array<string,mixed> $input Validated request. */
+	public static function go_css_preview( array $input ): array {
+		if ( ! self::can_edit_post( $input ) ) {
+			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
+		}
+		return GoCssRenderer::render_mcp( (int) $input['post_id'], (int) ( $input['width'] ?? 390 ), (int) ( $input['height'] ?? 800 ) );
 	}
 
 	/**
