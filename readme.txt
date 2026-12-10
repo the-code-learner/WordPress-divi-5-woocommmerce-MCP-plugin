@@ -123,9 +123,11 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
 
 = 1.4.0-beta.100 =
-* Pending experimental beta: isolate libgpg-error, libgcrypt and GLib constructors with a hash-verified on-host local helper, without changing Chromium's sandbox or sending pages off-server.
+* Published 2026-12-10 13:31:40 UTC; installed and diagnosed on Hostinger via WordPress update-self. Experimental beta: isolate libgpg-error, libgcrypt and GLib constructors with a hash-verified on-host local helper, without changing Chromium's sandbox or sending pages off-server.
 * Record the normal ELF DT_NEEDED startup dependency chain showing which bundled library explicitly requires libgpg-error; these are static declarations, not evidence that an error was raised.
 * Return only sanitized diagnostics and fixed statuses; Go CSS and Dompdf/GD PHP renderers remain separately usable and never impersonate a browser screenshot.
+
+* Hostinger isolated libgpg-error, libgcrypt and GLib constructors all pass, but Chromium `--version` still reports SIGTRAP. Static link chain is Chromium -> libdbus -> libsystemd -> libgcrypt -> libgpg-error; not an error callback. Go and Dompdf/GD native Divi PNG previews remain functional.
 
 = 1.4.0-beta.99 =
 * Published: 2026-12-10 12:32:37 UTC. Installed on Hostinger via update-self. Last Chromium startup event: bundled `libgpg-error.so.0` init with verified hash, then SIGTRAP; root cause remains unproven. Go and Dompdf/GD PNG previews remain functional.
