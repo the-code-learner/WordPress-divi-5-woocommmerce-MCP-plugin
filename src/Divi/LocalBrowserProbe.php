@@ -174,6 +174,11 @@ final class LocalBrowserProbe {
 				$audit = $loader_deps['success']
 					? self::capture_sigtrap_audit( $libdir, $loader, $binary, $dir, $env )
 					: array( 'status' => 'not_run' );
+				// Separate diagnostic Chromium --version subprocess, never
+				// real page raster or WordPress runtime.
+				$mmap = $loader_deps['success']
+					? self::capture_chromium_mmap( $libdir, $loader, $binary, $dir, $env )
+					: array( 'status' => 'not_run' );
 				$scope = ! $loader_version['success'] ? 'private_loader_startup_failed'
 					: ( ! $loader_elf['success'] ? 'elf_verification_failed'
 						: ( ! $loader_deps['success'] ? 'elf_dependency_resolution_failed'
@@ -193,6 +198,7 @@ final class LocalBrowserProbe {
 					'isolated_library_probes' => $isolated,
 					'sigtrap_instruction'     => $rip,
 					'sigtrap_loader_audit'    => $audit,
+					'mmap_interposition'      => $mmap,
 					'raster_probe'            => array( 'status' => 'not_run' ),
 					'failure_scope'           => $scope,
 					'hosting_constraints'     => self::hosting_constraints(),
@@ -536,6 +542,103 @@ final class LocalBrowserProbe {
 		$result['file_offset']      = '0x' . $offset;
 		$result['module_integrity'] = 'verified';
 		return $result;
+	}
+
+
+	/**
+	 * Hash-verified --version-only executable mmap/mmap64 tracing.
+	 * The GNU loader --preload flag applies only to this one child.
+	 * Hidden glibc calls and direct syscalls are NOT intercepted.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private static function capture_chromium_mmap( string $libdir, string $loader, string $binary, string $scratch, array $env ): array {
+		$result = array(
+			'status'           => 'not_available',
+			'helper_integrity' => 'not_available',
+			'instrumented'     => true,
+		);
+		$probe = $libdir . '/mcp-chromium-mmap-probe.so';
+		$manifest_file = $libdir . '/manifest.json';
+		if ( ! is_file( $probe ) || is_link( $probe )
+			|| ! is_file( $manifest_file ) || is_link( $manifest_file )
+		) {
+			return $result;
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Trusted, locally packaged release manifest only.
+		$raw = @file_get_contents( $manifest_file, false, null, 0, 262144 );
+		$manifest = is_string( $raw ) ? json_decode( $raw, true ) : null;
+		$meta = is_array( $manifest ) ? ( $manifest['diagnostic_mmap'] ?? null ) : null;
+		if ( ! is_array( $meta )
+			|| 'mcp-chromium-mmap-probe.so' !== ( $meta['name'] ?? null )
+			|| ! is_string( $meta['sha256'] ?? null )
+			|| 1 !== preg_match( '/^[a-f0-9]{64}$/D', $meta['sha256'] )
+			|| ! is_int( $meta['bytes'] ?? null )
+			|| $meta['bytes'] < 4096 || $meta['bytes'] > 262144
+			|| filesize( $probe ) !== $meta['bytes']
+		) {
+			$result['helper_integrity'] = 'mismatch';
+			return $result;
+		}
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Hash the fixed packaged diagnostic DSO.
+		$actual = @hash_file( 'sha256', $probe );
+		if ( ! is_string( $actual ) || ! hash_equals( $meta['sha256'], $actual ) ) {
+			$result['helper_integrity'] = 'mismatch';
+			return $result;
+		}
+		$result['helper_integrity'] = 'verified';
+
+		$run = LocalBrowserEngine::run_probe_process(
+			array( $loader, '--preload', $probe, '--library-path', $libdir, $binary, '--version' ),
+			$scratch, $env, 8, 'mmap-trace'
+		);
+		$result['version_probe'] = self::public_result( $run );
+		$log = $scratch . '/mmap-trace.stderr';
+		if ( ! is_file( $log ) || is_link( $log ) ) {
+			$result['status'] = 'not_captured';
+			return $result;
+		}
+		$size = filesize( $log );
+		$offset = is_int( $size ) ? max( 0, $size - 32768 ) : 0;
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Private bounded stderr, parsed to enums then removed.
+		$tail = @file_get_contents( $log, false, null, $offset, 32768 );
+		if ( ! is_string( $tail ) ) {
+			$result['status'] = 'not_captured';
+			return $result;
+		}
+		// Only disclose release-defined enums; never raw stderr.
+		return array_merge( $result, self::public_mmap_trace( $tail ) );
+	}
+
+	/**
+	 * Strictly reduce private diagnostics to allowlisted size/errno enums.
+	 * No addresses, arbitrary sizes, paths or raw stderr survive.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private static function public_mmap_trace( string $private_log ): array {
+		$loaded = 1 === preg_match( '/(?:^|\n)MCPMMAP1 ready(?:\r?\n|$)/', $private_log );
+		$matches = array();
+		preg_match_all(
+			'/^MCPMMAP1 (mmap|mmap64) (exact32g|exact16g|exact256m|ge32g|16to32g|256mto16g) (ok|enomem|denied|einval|other)\r?$/m',
+			$private_log,
+			$matches,
+			PREG_SET_ORDER
+		);
+		$events = array();
+		foreach ( array_slice( $matches, 0, 48 ) as $parts ) {
+			$events[] = array( 'call' => $parts[1], 'size' => $parts[2], 'outcome' => $parts[3] );
+		}
+		return array(
+			'status' => ! empty( $events )
+				? ( $loaded ? 'captured' : 'captured_before_constructor' )
+				: ( $loaded ? 'no_calls_observed' : 'hook_not_loaded' ),
+			'intercepted_count' => count( $events ),
+			'events_capped' => count( $matches ) >= 48,
+			'events' => array_slice( $events, -24 ),
+			'limitation' => 'exported_libc_symbols_only',
+		);
 	}
 
 	/**
