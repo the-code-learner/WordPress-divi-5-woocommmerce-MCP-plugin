@@ -464,6 +464,38 @@ final class LocalBrowserProbeTest extends TestCase {
 		self::assertArrayNotHasKey( 'fault_map_file_offset', $bare );
 	}
 
+
+	/**
+	 * Address-space diagnostics must not reveal raw rlimits, paths or errno.
+	 */
+	public function test_address_space_probe_returns_only_allowlisted_limit_buckets_and_mmap_states(): void {
+		$probe = new \ReflectionMethod( LocalBrowserProbe::class, 'public_address_space_probe' );
+		$probe->setAccessible( true );
+		$good = $probe->invoke(
+			null,
+			'MCPMEM1 as 16g_to_32g data unlimited r32 enomem r16 ok r256 ok'
+		);
+		self::assertSame( 'completed', $good['status'] );
+		self::assertSame( '16g_to_32g', $good['rlimit_as_bucket'] );
+		self::assertSame( 'unlimited', $good['rlimit_data_bucket'] );
+		self::assertSame( 'enomem', $good['reserve_32g'] );
+		self::assertSame( 'ok', $good['reserve_16g'] );
+		self::assertSame( 'ok', $good['reserve_256m'] );
+		self::assertSame( 'mmap_prot_none_immediate_munmap', $good['method'] );
+		self::assertArrayNotHasKey( 'stdout', $good );
+		self::assertArrayNotHasKey( 'stderr', $good );
+
+		foreach ( array(
+			'MCPMEM1 as 4294967296 data unlimited r32 ok r16 ok r256 ok',
+			'MCPMEM1 as unlimited data unlimited r32 ok r16 ok r256 ok /home/secret',
+			'MCPMEM1 as unlimited data unlimited r32 ok r16 ok r256 0x7ffdfd',
+			'MCPMEM1 as unlimited data unlimited r32 ok r16 ok r256 ok' . "\n" . 'LD_DEBUG=libs',
+		) as $invalid ) {
+			$parsed = $probe->invoke( null, $invalid );
+			self::assertSame( array( 'status' => 'invalid_output' ), $parsed );
+		}
+	}
+
 	public function test_probe_reports_missing_browser_without_exposing_private_details(): void {
 		$result = LocalBrowserProbe::run();
 		// In the unit-test checkout there is no binary release asset yet.
