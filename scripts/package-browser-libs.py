@@ -283,6 +283,30 @@ def main():
         "sha256": sha256(audit_output),
         "bytes": size,
     }
+    # Diagnostic-only DSO, loaded only in one Chromium --version subprocess
+    # by bundled GNU loader --preload, never in actual page raster.
+    mmap_source = pathlib.Path(__file__).with_name("chromium-mmap-probe.c")
+    mmap_output = output / "mcp-chromium-mmap-probe.so"
+    if not mmap_source.is_file():
+        fail("Missing fixed no-ptrace mmap observation module source")
+    subprocess.run(
+        [
+            "cc", "-O2", "-Wall", "-Wextra", "-Werror",
+            "-fPIC", "-shared", "-fstack-protector-strong",
+            "-Wl,-z,relro,-z,now", "-o", str(mmap_output),
+            str(mmap_source),
+        ],
+        check=True,
+    )
+    os.chmod(mmap_output, 0o644)
+    size = mmap_output.stat().st_size
+    if size < 4096 or size > 262144:
+        fail("Unexpected mmap diagnostic module size")
+    manifest["diagnostic_mmap"] = {
+        "name": mmap_output.name,
+        "sha256": sha256(mmap_output),
+        "bytes": size,
+    }
     (output / "manifest.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
