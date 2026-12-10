@@ -48,12 +48,14 @@ static void emit(const char *source, size_t length, void *mapped, int saved_errn
         while (*p && i < sizeof(line) - 2) line[i++] = *p++;
     }
     line[i++] = '\n';
-    (void)write(STDERR_FILENO, line, i);
+    ssize_t sent = write(STDERR_FILENO, line, i);
+    if (sent < 0) return;
 }
 
 __attribute__((constructor)) static void diagnostic_ready(void) {
     static const char message[] = "MCPMMAP1 ready\n";
-    (void)write(STDERR_FILENO, message, sizeof(message) - 1);
+    ssize_t sent = write(STDERR_FILENO, message, sizeof(message) - 1);
+    if (sent < 0) return;
 }
 
 void *mmap(void *address, size_t length, int prot, int flags, int fd, off_t offset) {
