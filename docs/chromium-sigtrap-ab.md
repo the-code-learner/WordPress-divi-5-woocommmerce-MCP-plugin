@@ -53,3 +53,41 @@ not blindly removing a library required by the runtime. CI passing on Ubuntu
 does not establish Hostinger compatibility. This branch is not a new
 published beta and is not installed on Hostinger until CI and the normal
 release/updater gates pass.
+
+## Is it an error handler, or normal startup? (beta.100 diagnostic)
+
+The GNU `LD_DEBUG=libs` marker `calling init: .../libgpg-error.so.0`
+is emitted during **ordinary library constructor initialization**; the
+word "error" in the SONAME does not say that the application encountered
+an error. Libgcrypt uses libgpg-error for reusable cryptographic error
+codes, and may depend on it even for a normal launch. An initializer is
+not the same as a `gpg_err_*` function invocation.
+
+The official beta.100 build records a small static dependency graph by
+parsing `DT_NEEDED` with `readelf -d` on the **packaged** Chromium
+executable and each trusted bundled SONAME (the WordPress server never
+runs `readelf`). Administrator-only diagnostics surface:
+
+- `isolated_library_probes.static_linkage.direct_requesters`: names of
+  packaged ELF objects that explicitly declare they need
+  `libgpg-error.so.0`.
+- `isolated_library_probes.static_linkage.chromium_static_chain`: one
+  bounded shortest normal-linkage path from headless-shell to the library,
+  if one exists.
+- `isolated_library_probes.gpg_error` and sibling isolated constructor
+  results, which run via the exact bundled private loader/glibc without
+  invoking Chromium and without opening the website.
+
+If `direct_requesters` includes `libgcrypt.so.20`, that is a
+**startup dependency**, not proof of error handling. An empty static
+chain may mean dynamic `dlopen` or incomplete static capture; it is
+NOT proof that libgpg-error was called as a response to an error.
+
+If the isolated libgpg-error test fails: reproduce at constructor
+level and inspect ABI/ELF/glibc before touching Chromium. If it passes
+while Chromium fails before `transferring control`: investigate library
+combination, initialization order, relocations and other constructors.
+If all isolated tests pass, **do not remove libgpg-error**; it remains
+required by the packaged dependency graph whenever `DT_NEEDED` proves
+the edge. This diagnostic is not a debugger backtrace and cannot
+identify the faulting instruction or prove a runtime error callback.

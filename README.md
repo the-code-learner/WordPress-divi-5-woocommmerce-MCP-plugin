@@ -8,7 +8,7 @@ A WordPress plugin that exposes controlled WordPress and Divi 5 capabilities to 
 
 The primary Divi surface is the **clean-break Runtime + Document API**: runtime-driven discovery, normalized document reads, dry-run validation, atomic semantic/native mutation, server-side render inspection, and an optional real-pixel screenshot ability.
 
-> **Plugin development version:** `1.4.0-beta.99` (the site may run an older published beta)  
+> **Plugin development version:** `1.4.0-beta.100` (the site may run an older published beta)  
 > **Clean-break API generation:** `clean-break-1`  
 > **Clean-break API version:** `1.2.0-alpha.1`  
 > **Primary API:** `clean-break-runtime-document+generic-runtime-bridge`
@@ -41,7 +41,9 @@ A source checkout is not the distributable package. Production builds are create
 
 ## Current beta capabilities and release status
 
-The latest published beta is **1.4.0-beta.99**, installed on Hostinger via the plugin's built-in updater on 10 December 2026. Chromium 159 still exits with SIGTRAP during startup. The bounded, administrator-only GNU loader trace identifies bundled `libgpg-error.so.0` as the last initialized library before the crash, and its SHA-256 matches the release manifest. This is a strong diagnostic clue, not proof of a faulting instruction or root cause. Go and Dompdf/GD continue to produce native Divi CSS-subset PNGs, not browser screenshots. The last stable plugin release is **1.3.0**. GitHub beta release labels do not prove that visual screenshots work on every hosting environment.
+**Beta.100 candidate (not yet published or installed):** adds a fingerprinted local library-constructor probe and a build-time ELF dependency-chain summary to distinguish normal startup linkage from a runtime error call. It does not fix Chromium SIGTRAP by itself; deployment is gated on CI and official updater installation.
+
+The latest verified published beta before this candidate is **1.4.0-beta.99**, installed on Hostinger via the plugin's built-in updater on 10 December 2026. Chromium 159 still exits with SIGTRAP during startup. The bounded, administrator-only GNU loader trace identifies bundled `libgpg-error.so.0` as the last initialized library before the crash, and its SHA-256 matches the release manifest. This is a strong diagnostic clue, not proof of a faulting instruction or root cause. Go and Dompdf/GD continue to produce native Divi CSS-subset PNGs, not browser screenshots. The last stable plugin release is **1.3.0**. GitHub beta release labels do not prove that visual screenshots work on every hosting environment.
 
 - **Installed build and delegated permissions:** Settings → MCP Bridge identifies the actual installed version and numbered beta independently of the selected update channel. Tools → MCP permissions allows each logged-in WordPress user to inherit or further restrict their native WordPress capabilities for all MCP clients authenticated as that user. The plugin cannot grant new permissions; no separate per-client OAuth permission profile or per-action admin approval is required.
 - **Telemetry:** bounded, pseudonymous, opt-out-capable lifecycle and diagnostic events complement the acknowledged weekly heartbeat. Settings → MCP Bridge reports confirmation, pending events, delivery state and the administrator test. A separate Cloudflare Worker receives telemetry; **it never renders pages or captures screenshots**. See [telemetry design](docs/telemetry-events-beta.md).

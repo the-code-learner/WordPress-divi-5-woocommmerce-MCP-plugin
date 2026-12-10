@@ -196,6 +196,43 @@ final class LocalBrowserProbeTest extends TestCase {
 		}
 	}
 
+	/**
+	 * Static linkage is an allowlisted build-time graph, never a stack trace.
+	 */
+	public function test_static_elf_linkage_is_bounded_and_never_leaks_paths(): void {
+		$probe = new \ReflectionMethod( LocalBrowserProbe::class, 'public_linkage' );
+		$probe->setAccessible( true );
+		$manifest = array(
+			'libraries'          => array(
+				'libgpg-error.so.0' => array(),
+				'libgcrypt.so.20'   => array(),
+				'libnss3.so'        => array(),
+			),
+			'diagnostic_linkage' => array(
+				'format'                => 'elf-dt-needed-v1',
+				'target'                => 'libgpg-error.so.0',
+				'direct_requesters'     => array( 'libgcrypt.so.20', '/private/wp-config.php', 'https://token.example' ),
+				'chromium_static_chain' => array( 'chrome-headless-shell', 'libgcrypt.so.20', 'libgpg-error.so.0' ),
+			),
+		);
+		$result = $probe->invoke( null, $manifest );
+		self::assertSame( 'elf_dt_needed', $result['source'] );
+		self::assertSame( array( 'libgcrypt.so.20' ), $result['direct_requesters'] );
+		self::assertSame(
+			array( 'chrome-headless-shell', 'libgcrypt.so.20', 'libgpg-error.so.0' ),
+			$result['chromium_static_chain']
+		);
+		self::assertStringNotContainsString( '/private/', (string) json_encode( $result ) );
+		self::assertStringNotContainsString( 'https://', (string) json_encode( $result ) );
+
+		$manifest['diagnostic_linkage']['chromium_static_chain'] = array( 'libnss3.so', 'libgpg-error.so.0' );
+		$wrong = $probe->invoke( null, $manifest );
+		self::assertSame( array(), $wrong['chromium_static_chain'] );
+		$manifest['diagnostic_linkage']['target'] = 'another-library.so';
+		$invalid = $probe->invoke( null, $manifest );
+		self::assertSame( 'not_available', $invalid['source'] );
+	}
+
 	public function test_probe_reports_missing_browser_without_exposing_private_details(): void {
 		$result = LocalBrowserProbe::run();
 		// In the unit-test checkout there is no binary release asset yet.
