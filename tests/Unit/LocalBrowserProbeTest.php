@@ -473,10 +473,11 @@ final class LocalBrowserProbeTest extends TestCase {
 		$probe->setAccessible( true );
 		$good = $probe->invoke(
 			null,
-			'MCPMEM1 as 16g_to_32g data unlimited r32 enomem r16 ok r256 ok'
+			'MCPMEM1 as 16g_to_32g data unlimited r32 enomem r16 ok r256 ok rhard unlimited'
 		);
 		self::assertSame( 'completed', $good['status'] );
 		self::assertSame( '16g_to_32g', $good['rlimit_as_bucket'] );
+		self::assertSame( 'unlimited', $good['rlimit_as_hard_bucket'] );
 		self::assertSame( 'unlimited', $good['rlimit_data_bucket'] );
 		self::assertSame( 'enomem', $good['reserve_32g'] );
 		self::assertSame( 'ok', $good['reserve_16g'] );
