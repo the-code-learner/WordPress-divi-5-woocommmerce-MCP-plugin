@@ -258,6 +258,31 @@ def main():
         "sha256": sha256(rip_output),
         "bytes": size,
     }
+    # Diagnostic-only GNU LD_AUDIT module, used only if the unmodified
+    # Chromium --version fails. No ptrace and no audit module in real
+    # WordPress/raster launch. Bundled, fingerprinted and offline compiled.
+    audit_source = pathlib.Path(__file__).with_name("chromium-audit-probe.c")
+    audit_output = output / "mcp-chromium-audit-probe.so"
+    if not audit_source.is_file():
+        fail("Missing fixed no-ptrace SIGTRAP audit module source")
+    subprocess.run(
+        [
+            "cc", "-O2", "-Wall", "-Wextra", "-Werror",
+            "-fPIC", "-shared", "-fstack-protector-strong",
+            "-Wl,-z,relro,-z,now", "-o", str(audit_output),
+            str(audit_source), "-ldl",
+        ],
+        check=True,
+    )
+    os.chmod(audit_output, 0o644)
+    size = audit_output.stat().st_size
+    if size < 4096 or size > 262144:
+        fail("Unexpected GNU audit diagnostic module size")
+    manifest["diagnostic_audit"] = {
+        "name": audit_output.name,
+        "sha256": sha256(audit_output),
+        "bytes": size,
+    }
     (output / "manifest.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
