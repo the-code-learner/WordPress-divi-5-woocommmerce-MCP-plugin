@@ -641,9 +641,9 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 	 * @return array<string,mixed>
 	 */
 	public static function inspect_trusted_loader_trace( string $log, bool $truncated = false ): array {
-		$libdir = self::bundled_library_path();
+		$libdir        = self::bundled_library_path();
 		$manifest_path = '' === $libdir ? '' : $libdir . '/manifest.json';
-		$manifest = array();
+		$manifest      = array();
 		if ( '' !== $manifest_path && ! is_link( $manifest_path ) && is_file( $manifest_path ) ) {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded trusted on-disk release manifest, not an external source.
 			$json = @file_get_contents( $manifest_path, false, null, 0, 262144 );
@@ -675,7 +675,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 		);
 		// Accept only the fixed GNU loader prefix and a basename from the
 		// CI-packaged manifest. Unknown paths/SONAMEs never leave the process.
-		if ( 1 !== preg_match_all( '/(?:^|\\n)[^\\r\\n]*calling init:\\s+([^\\r\\n]+)/', $log, $matches ) || empty( $matches[1] ) ) {
+		if ( 0 === preg_match_all( '/(?:^|\\n)[^\\r\\n]*calling init:\\s+([^\\r\\n]+)/', $log, $matches ) || empty( $matches[1] ) ) {
 			return $result;
 		}
 		$path = trim( (string) end( $matches[1] ) );
@@ -690,7 +690,7 @@ final class LocalBrowserEngine implements ScreenshotEngineInterface {
 		if ( 'bundled' !== $result['library_origin'] ) {
 			return $result;
 		}
-		$expected = $manifest[ $name ]['sha256'] ?? null;
+		$expected     = $manifest[ $name ]['sha256'] ?? null;
 		$trusted_file = $libdir . '/' . $name;
 		if ( ! is_string( $expected ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $expected )
 			|| ! is_file( $trusted_file ) || is_link( $trusted_file )
