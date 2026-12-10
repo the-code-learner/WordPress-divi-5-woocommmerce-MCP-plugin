@@ -163,27 +163,27 @@ final class LocalBrowserProbe {
 				$isolated = $loader_deps['success']
 					? self::isolated_dlopen_probes( $libdir, $loader, $dir, $env )
 					: array( 'helper_integrity' => 'not_checked' );
-				$scope        = ! $loader_version['success'] ? 'private_loader_startup_failed'
+				$scope    = ! $loader_version['success'] ? 'private_loader_startup_failed'
 					: ( ! $loader_elf['success'] ? 'elf_verification_failed'
 						: ( ! $loader_deps['success'] ? 'elf_dependency_resolution_failed'
 							: ( ! $libc_probe['success'] ? 'private_glibc_self_test_failed'
 								: ( $direct_loader['success'] ? 'kernel_interpreter_launch_differs'
 									: 'chromium_startup_after_loader_resolution' ) ) ) );
 				return array(
-					'success'              => false,
-					'local_only'           => true,
-					'version_probe'        => self::public_result( $version ),
-					'loader_version_probe' => self::public_result( $loader_version ),
-					'loader_elf_probe'     => self::public_result( $loader_elf ),
-					'loader_deps_probe'    => self::public_result( $loader_deps ),
-					'libc_probe'           => self::public_result( $libc_probe ),
-					'direct_loader_probe'  => self::public_result( $direct_loader ),
-					'loader_trace_probe'   => self::public_result( $loader_trace ),
+					'success'                 => false,
+					'local_only'              => true,
+					'version_probe'           => self::public_result( $version ),
+					'loader_version_probe'    => self::public_result( $loader_version ),
+					'loader_elf_probe'        => self::public_result( $loader_elf ),
+					'loader_deps_probe'       => self::public_result( $loader_deps ),
+					'libc_probe'              => self::public_result( $libc_probe ),
+					'direct_loader_probe'     => self::public_result( $direct_loader ),
+					'loader_trace_probe'      => self::public_result( $loader_trace ),
 					'isolated_library_probes' => $isolated,
-					'raster_probe'         => array( 'status' => 'not_run' ),
-					'failure_scope'        => $scope,
-					'hosting_constraints'  => self::hosting_constraints(),
-					'error_code'           => $version['error_code'],
+					'raster_probe'            => array( 'status' => 'not_run' ),
+					'failure_scope'           => $scope,
+					'hosting_constraints'     => self::hosting_constraints(),
+					'error_code'              => $version['error_code'],
 				);
 			}
 
@@ -250,7 +250,7 @@ final class LocalBrowserProbe {
 	 * @return array<string,mixed>
 	 */
 	private static function isolated_dlopen_probes( string $libdir, string $loader, string $scratch, array $env ): array {
-		$result = array(
+		$result        = array(
 			'helper_integrity' => 'not_available',
 			'gpg_error'        => array( 'status' => 'not_run' ),
 			'gcrypt'           => array( 'status' => 'not_run' ),
@@ -286,6 +286,7 @@ final class LocalBrowserProbe {
 			return $result;
 		}
 		$result['helper_integrity'] = 'verified';
+
 		$targets = array(
 			'gpg_error' => array( 'gpg-error', 'libgpg-error.so.0' ),
 			'gcrypt'    => array( 'gcrypt', 'libgcrypt.so.20' ),
@@ -305,7 +306,7 @@ final class LocalBrowserProbe {
 			if ( ! is_string( $got ) || ! hash_equals( $hash, $got ) ) {
 				continue;
 			}
-			$probe = LocalBrowserEngine::run_probe_process(
+			$probe           = LocalBrowserEngine::run_probe_process(
 				array( $loader, '--library-path', $libdir, $helper, $target[0] ),
 				$scratch,
 				$env,
