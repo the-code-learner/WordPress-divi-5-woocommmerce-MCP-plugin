@@ -25,6 +25,10 @@ mkdir -p "$OUT"
 test -s "$OUT/render"
 chmod 0755 "$OUT/render"
 sha256sum "$OUT/render" | awk '{print $1}' > "$OUT/sha256.txt"
+test -s "$TMP/engine/LICENSE"
+cp "$TMP/engine/LICENSE" "$OUT/LICENSE-go-webengine.txt"
+(cd "$TMP/engine" && go list -m -f '{{.Path}}@{{.Version}}' all) > "$OUT/GO-MODULES.txt"
+test -s "$OUT/GO-MODULES.txt"
 test "$(wc -c < "$OUT/sha256.txt")" -eq 65
 "$OUT/render" -help >/dev/null 2>&1 || {
   echo 'Bundled Go CSS engine failed its CLI startup preflight.' >&2
