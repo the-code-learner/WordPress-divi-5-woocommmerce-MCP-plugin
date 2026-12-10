@@ -580,9 +580,15 @@ final class LocalBrowserProbe {
 	 */
 	private static function public_audit_trap( string $private_log, array $manifest, string $libdir ): array {
 		$result = array( 'status' => 'not_captured' );
-		if ( 1 !== preg_match( '/(?:^|\\n)MCPAUDIT1 trap ([a-zA-Z0-9._+~-]{1,95}) ([a-f0-9]{1,16})(?:\\r?\\n|$)/', $private_log, $found ) ) {
+		$modern = 1 === preg_match(
+			'/(?:^|\n)MCPAUDIT2 trap ([a-zA-Z0-9._+~-]{1,95}) ([a-f0-9]{1,16}) (kernel|breakpoint|single_step|user|other) ([a-f0-9]{1,3}) ([a-zA-Z0-9._+~-]{1,95})(?:\r?\n|$)/',
+			$private_log,
+			$found
+		);
+		if ( ! $modern && 1 !== preg_match( '/(?:^|\n)MCPAUDIT1 trap ([a-zA-Z0-9._+~-]{1,95}) ([a-f0-9]{1,16})(?:\r?\n|$)/', $private_log, $found ) ) {
 			return $result;
 		}
+
 		$result['status'] = 'captured_unmapped';
 		$module           = $found[1];
 		$vma              = $found[2];
@@ -590,13 +596,30 @@ final class LocalBrowserProbe {
 		if ( ! is_array( $libraries ) ) {
 			return $result;
 		}
+
+		if ( $modern ) {
+			$result['signal_kind']      = $found[3];
+			$result['registered_elves'] = min( 128, (int) hexdec( $found[4] ) );
+			$result['capture_source']   = 'unknown' === $module ? 'no_tracked_elf_match' : 'mapped_unverified';
+			$last = $found[5];
+			if ( isset( $libraries[ $last ] ) && is_array( $libraries[ $last ] ) ) {
+				// Last *registered*, not necessarily last *executed*.
+				// Membership is checked, but this is not a hash assertion.
+				$result['last_registered_elf'] = $last;
+			}
+		}
+
 		if ( 'chrome-headless-shell' === $module ) {
 			$result['status']           = 'captured';
 			$result['module']           = $module;
 			$result['posttrap_elf_vma'] = '0x' . $vma;
 			$result['module_integrity'] = 'runtime_binary';
+			if ( $modern ) {
+				$result['capture_source'] = 'browser_elf';
+			}
 			return $result;
 		}
+
 		$expected = $libraries[ $module ]['sha256'] ?? null;
 		$target   = $libdir . '/' . $module;
 		if ( ! is_string( $expected ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $expected )
@@ -610,10 +633,14 @@ final class LocalBrowserProbe {
 			$result['module_integrity'] = 'mismatch';
 			return $result;
 		}
+
 		$result['status']           = 'captured';
 		$result['module']           = $module;
 		$result['posttrap_elf_vma'] = '0x' . $vma;
 		$result['module_integrity'] = 'verified';
+		if ( $modern ) {
+			$result['capture_source'] = 'bundled_verified';
+		}
 		return $result;
 	}
 
