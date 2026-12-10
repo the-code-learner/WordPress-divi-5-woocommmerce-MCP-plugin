@@ -16,6 +16,18 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.98] - 2026-12-10
+
+### Changed (unpublished beta candidate)
+
+- Trial official Chrome for Testing headless-shell **159.0.8154.59** in place of 158.0.8127.107, using a fixed SHA-256 archive pinned after successful independent 157/159 startup tests on Ubuntu 22.04 and 24.04. Existing bundled private GLIBC/ELF-loader packaging, process limits and browser sandbox are unchanged.
+- Improve administrator-only browser startup diagnostics: when Chrome crashes after dependency resolution, briefly run a private GNU loader milestone trace and return only fixed enums indicating whether the executable's entrypoint was reached. Do not retain or transmit private trace data, signed draft URLs or filesystem paths.
+- Preserve the independent Go and in-process PHP/GD CSS-subset renderers unmodified.
+
+### Acceptance requirements
+
+- GitHub CI, WordPress/Divi/WooCommerce integration and official ZIP must pass before publishing. The Hostinger `SIGTRAP` is **not considered fixed** until a real version probe and inert raster both pass after `update-self`.
+
 ## [1.4.0-beta.97] - 2026-12-10
 
 ### Fixed (published 2026-12-10 02:43:24 UTC; tested on Hostinger)
