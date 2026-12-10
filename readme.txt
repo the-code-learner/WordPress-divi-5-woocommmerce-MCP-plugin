@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.97
+Stable tag: 1.4.0-beta.98
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -121,6 +121,12 @@ The MCP `divi-screenshot` ability returns real viewport PNG image content using 
 == Changelog ==
 
 The current version is listed first; previously published plugin releases follow newest first by verified GitHub publication timestamps (UTC). Candidate versions are labelled pending until publication.
+
+= 1.4.0-beta.98 =
+* Pre-release candidate; do not claim installed or Chromium repaired until official GitHub publication and Hostinger verification.
+* Update embedded Chromium headless-shell from 158.0.8127.107 to official stable 159.0.8154.59, with ZIP SHA-256 verified independently in clean GitHub CI. No native browser download occurs from WordPress.
+* Add private, administrator-only GNU ld.so startup-trace classification after SIGTRAP, reporting only whether library initialization or browser entrypoint was reached. Raw stderr, URLs, paths and tokens never leave the temporary probe.
+* Keep Chromium's sandbox enabled. Do not modify the working Go CSS renderer or Dompdf/GD no-child-process fallback; no silent substitution of browser screenshots.
 
 = 1.4.0-beta.97 =
 * Published: 2026-12-10 02:43:24 UTC. Installed on Hostinger using the official in-plugin update-self Ability. Real native Divi page 231 Go/PHP PNG QA at 390/1144 px passed; Chromium still SIGTRAP.
