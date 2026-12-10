@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 41-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 42-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,13 +16,27 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
-## [1.4.0-beta.102] - 2026-12-10
+## [1.4.0-beta.103] - 2026-12-10
 
 ### Added (candidate; Hostinger execution not yet verified)
+
+- Extend GNU `LD_AUDIT` diagnostics with fixed, bounded `MCPAUDIT2` marker containing a safe signal-origin category, registered ELF image count, and last registered packaged library name. This distinguishes no mapped image from a mapped but unverified image without exposing absolute registers, host paths or untrusted ELF offsets.
+- Preserve the original sigtrap audit's image hash gate, sandbox restrictions, strict fixed Chromium `--version` command, and private diagnostic-only logging. Never infer that the last registered object is the faulting instruction.
+- Include a native constructor INT3 test of the richer marker, and PHP unit tests that suppress unknown module/offset leaks.
+
+## [1.4.0-beta.102] - 2026-12-10
+
+### Added (published 2026-12-10 14:39:25 UTC; Hostinger diagnostics executed)
 
 - Add a second, ptrace-free Chromium SIGTRAP diagnostic: a tiny ELF `LD_AUDIT` module, SHA-256-pinned in the official distribution, registers a signal handler from GNU loader audit callbacks before shared-library constructors run. Launch only one fixed, instrumented Chromium `--version`; production screenshot and PHP environment are untouched.
 - The signal handler uses async-signal-safe `write`/`_exit` and pre-recorded GNU `link_map` ELF load ranges to emit a module basename and post-trap ELF virtual address without a raw RIP or any filesystem path. Only release-manifest-verified modules and tightly parsed markers may appear in administrator diagnostics.
 - New CI tests intentionally SIGTRAP in an ELF shared-library constructor and verify audited official Chromium `--version` plus hashes. **LD_AUDIT changes loader startup conditions**, so the captured instruction is evidence for an instrumented reproduction, not proof of an identical crash location without instrumentation.
+
+### Hostinger results and interpretation
+
+- Installed beta.102 through the internal WordPress `update-self` Ability; confirmed Chromium 159 still exits with `local_browser_sigtrap` before raster acceptance and `ptrace_denied` remains.
+- The SHA-256-verified GNU `LD_AUDIT` module intercepted a signal in the instrumented Chromium startup, yielding `captured_unmapped`. **No verified ELF module or instruction offset was identified.** The original normal-loader trace still last records bundled `libgpg-error.so.0` initialization, which does not demonstrate that its code caused the crash.
+- All five independent library constructor probes pass; Go 390×1588 (63,162 bytes) and Dompdf/GD 390×800 (20,869 bytes) continue to generate Divi post 231 CSS-subset PNGs successfully on Hostinger.
 
 ## [1.4.0-beta.101] - 2026-12-10
 
