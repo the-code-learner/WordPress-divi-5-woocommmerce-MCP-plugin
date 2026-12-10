@@ -63,7 +63,6 @@ static void record_trap(int signum, siginfo_t *signal_info, void *context) {
     unsigned i;
     uintptr_t ip = (uintptr_t)((ucontext_t *)context)->uc_mcontext.gregs[REG_RIP];
     (void)signum;
-    (void)signal_info;
 
     for (i = 0; i < (unsigned)image_count && i < 128; ++i) {
         if (ip >= images[i].begin && ip < images[i].end) {
@@ -72,10 +71,32 @@ static void record_trap(int signum, siginfo_t *signal_info, void *context) {
             break;
         }
     }
-    end = append_text(end, "MCPAUDIT1 trap ");
+    const char *signal_kind = "other";
+    const char *last_registered = "none";
+    if (signal_info) {
+        if (signal_info->si_code == SI_KERNEL) {
+            signal_kind = "kernel";
+        } else if (signal_info->si_code == TRAP_BRKPT) {
+            signal_kind = "breakpoint";
+        } else if (signal_info->si_code == TRAP_TRACE) {
+            signal_kind = "single_step";
+        } else if (signal_info->si_code == SI_USER) {
+            signal_kind = "user";
+        }
+    }
+    if (image_count > 0 && image_count <= 128) {
+        last_registered = images[image_count - 1].name;
+    }
+    end = append_text(end, "MCPAUDIT2 trap ");
     end = append_text(end, name);
     *end++ = ' ';
     end = append_hex(end, vma);
+    *end++ = ' ';
+    end = append_text(end, signal_kind);
+    *end++ = ' ';
+    end = append_hex(end, (unsigned long)image_count);
+    *end++ = ' ';
+    end = append_text(end, last_registered);
     *end++ = '\n';
     /* write and _exit are async-signal-safe; no malloc/dlopen/stdio here. */
     ssize_t written = write(STDERR_FILENO, message, (size_t)(end - message));

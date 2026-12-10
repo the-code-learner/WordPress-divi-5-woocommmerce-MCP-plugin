@@ -315,6 +315,41 @@ final class LocalBrowserProbeTest extends TestCase {
 		}
 	}
 
+	/**
+	 * Version 2 audit marker classifies a trap without leaking unverified RIP.
+	 */
+	public function test_audit_v2_reports_only_safe_signal_and_mapping_coverage(): void {
+		$probe = new \ReflectionMethod( LocalBrowserProbe::class, 'public_audit_trap' );
+		$probe->setAccessible( true );
+		$manifest = array(
+			'libraries' => array(
+				'libgpg-error.so.0' => array( 'sha256' => str_repeat( '0', 64 ) ),
+			),
+		);
+		$dir = '/not-a-real-verified-bundle';
+		$marker = "ignored /private/wp-config.php\nMCPAUDIT2 trap unknown 0 kernel 3 libgpg-error.so.0\n";
+		$result = $probe->invoke( null, $marker, $manifest, $dir );
+		self::assertSame( 'captured_unmapped', $result['status'] );
+		self::assertSame( 'kernel', $result['signal_kind'] );
+		self::assertSame( 3, $result['registered_elves'] );
+		self::assertSame( 'no_tracked_elf_match', $result['capture_source'] );
+		self::assertSame( 'libgpg-error.so.0', $result['last_registered_elf'] );
+		self::assertArrayNotHasKey( 'module', $result );
+		self::assertArrayNotHasKey( 'posttrap_elf_vma', $result );
+		self::assertStringNotContainsString( '/private/', (string) json_encode( $result ) );
+
+		$unverified = $probe->invoke(
+			null,
+			"MCPAUDIT2 trap libbad.so.1 12 breakpoint f libbad.so.1\n",
+			$manifest,
+			$dir
+		);
+		self::assertSame( 'mapped_unverified', $unverified['capture_source'] );
+		self::assertSame( 'breakpoint', $unverified['signal_kind'] );
+		self::assertSame( 15, $unverified['registered_elves'] );
+		self::assertArrayNotHasKey( 'last_registered_elf', $unverified );
+		self::assertArrayNotHasKey( 'posttrap_elf_vma', $unverified );
+	}
 	public function test_probe_reports_missing_browser_without_exposing_private_details(): void {
 		$result = LocalBrowserProbe::run();
 		// In the unit-test checkout there is no binary release asset yet.
