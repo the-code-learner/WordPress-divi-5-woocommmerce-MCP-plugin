@@ -1,6 +1,6 @@
 # Chromium SIGTRAP on Hostinger: isolated build A/B
 
-**Observation at installed beta97:** On-host browser `--version` exits with `local_browser_sigtrap` even when launched via the bundled GNU loader. The bundled loader's own `--version`, ELF verification, dependency listing, and glibc self-test all pass. PHP worker reports `Seccomp: 0` and `NoNewPrivs: 1`; these are PHP worker observations, not proof about Chromium children. Chrome's raster probe is not run because the version probe fails.
+**Historical observation at installed beta97 (superseded by beta100 diagnostics below):** On-host browser `--version` exits with `local_browser_sigtrap` even when launched via the bundled GNU loader. The bundled loader's own `--version`, ELF verification, dependency listing, and glibc self-test all pass. PHP worker reports `Seccomp: 0` and `NoNewPrivs: 1`; these are PHP worker observations, not proof about Chromium children. Chrome's raster probe is not run because the version probe fails.
 
 ## Hypotheses, explicitly unconfirmed
 
@@ -12,7 +12,7 @@
 
 An isolated GitHub Actions matrix downloads **two fixed official Chrome for Testing headless-shell builds** (157.0.8103.78 and 159.0.8154.59), on Ubuntu 22.04 and 24.04. It records SHA-256 for the archived download and binary, tests `--version` and optionally a fixed inert `data:` PNG. No browser flags disable the sandbox. No WordPress site or private asset is accessed. Results from CI **do not prove** Hostinger runtime compatibility.
 
-Next stage is to package one vetted alternative *diagnostic-only* into a candidate WordPress beta with a separately verified fixed SHA-256, strict admin-only diagnostics and no user-controlled process arguments. Compare Chromium version startup on Hostinger, keeping Chrome 158 as the production browser; only promote a candidate to production if the on-host raster test succeeds with sandbox intact.
+That early proposal has since been superseded: official beta98 adopted Chrome for Testing 159, and beta100 now tests isolated shared-library constructors while retaining normal sandbox restrictions. The alternative Chrome build experiment is not a proven Hostinger fix.
 
 Never patch the production executable in place for experiments. Never use `--no-sandbox`, `--disable-setuid-sandbox`, arbitrary binary paths, user supplied flags or unsanitized stderr. Do not retain native crash dumps or disclose raw logs, signed post-preview URLs, filesystem paths, or credentials.
 
@@ -91,3 +91,46 @@ If all isolated tests pass, **do not remove libgpg-error**; it remains
 required by the packaged dependency graph whenever `DT_NEEDED` proves
 the edge. This diagnostic is not a debugger backtrace and cannot
 identify the faulting instruction or prove a runtime error callback.
+
+## Confirmed on Hostinger, beta.100 (10 December 2026)
+
+Release `v1.4.0-beta.100` published at **13:31:40 UTC** from verified
+commit `606bbd8e28a03e7735566a111103b554ab462433`. Installed on the
+existing Hostinger WordPress site via the plugin's own `update-self`
+Ability and checked using the administrator-only diagnostic endpoint.
+
+| Local test | Actual result |
+| --- | --- |
+| Bundled private GNU loader, ELF verification, dependency listing, libc self-test | passed |
+| Chromium 159 `--version` and direct-loader `--version` | `local_browser_sigtrap` |
+| GNU loader trace last event | `calling init: libgpg-error.so.0`, bundled SHA verified, not truncated; no `transferring control` milestone |
+| Isolated `dlopen(libgpg-error.so.0)` via private loader | passed |
+| Isolated `dlopen(libgcrypt.so.20)` via private loader | passed |
+| Isolated `dlopen(libglib-2.0.so.0)` via private loader | passed |
+| Actual browser raster | not run (version probe failed) |
+| Go CSS subset PNG, real editable Divi post 231 | passed, 390×1588, 63,162 bytes |
+| Dompdf/GD PHP CSS subset PNG, same post | passed, 390×800, 20,869 bytes; no native child process |
+
+The build-time verified normal linkage chain is:
+
+```text
+chrome-headless-shell
+  -> libdbus-1.so.3
+  -> libsystemd.so.0
+  -> libgcrypt.so.20
+  -> libgpg-error.so.0
+```
+
+**Conclusion:** `libgpg-error` is required as a normal startup ELF
+dependency (declared by `libgcrypt`), not loaded *because* an error
+occurred. Its successful isolated initialization makes a stand-alone
+fault less likely, but does not exonerate it under full Chromium's symbol
+namespace, relocation, ABI or constructor ordering. The last GNU
+`calling init` marker does not identify a faulting instruction.
+
+**Next focused experiment:** test isolated `dlopen` of the upstream
+`libsystemd.so.0` and `libdbus-1.so.3` chain under the same bundled
+loader, then if all pass compare fixed-argument Chromium startup with
+bounded `LD_DEBUG=libs,files` stage classification and build-time
+relocations. Do not remove `libgpg-error` or change the browser sandbox.
+No actual browser pixel acceptance on Hostinger has passed.
