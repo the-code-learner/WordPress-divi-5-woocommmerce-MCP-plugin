@@ -97,7 +97,8 @@ final class NativePreviewDocumentTest extends TestCase {
 		self::assertStringContainsString( 'min-height:736px', $desktop );
 		self::assertStringContainsString( 'padding-top:54px', $desktop );
 		self::assertStringContainsString( 'font-size:126px', $desktop );
-		self::assertStringContainsString( 'font-family:&quot;DejaVu Serif&quot;', $desktop );
+		self::assertStringContainsString( 'font-family:Georgia,&quot;Times New Roman&quot;,serif', $desktop );
+		self::assertStringContainsString( 'font-family:Arial,Helvetica,sans-serif', $desktop );
 		self::assertStringContainsString( 'font-size:54px', $mobile );
 		self::assertStringContainsString( 'padding-top:36px', $mobile );
 		self::assertStringNotContainsString( 'forbidden-external.example', $desktop );
