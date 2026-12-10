@@ -155,6 +155,14 @@ final class LocalBrowserProbe {
 						'success'    => false,
 						'error_code' => 'probe_not_run',
 					);
+				// A separate tiny CI-built executable dlopens each fixed SONAME
+				// with the same private loader/glibc as Chromium. Unlike the
+				// LD_DEBUG trace, this can distinguish a library constructor
+				// failure in isolation from a Chromium startup failure.
+				// Never substitute these probes for actual browser raster QA.
+				$isolated = $loader_deps['success']
+					? self::isolated_dlopen_probes( $libdir, $loader, $dir, $env )
+					: array( 'helper_integrity' => 'not_checked' );
 				$scope        = ! $loader_version['success'] ? 'private_loader_startup_failed'
 					: ( ! $loader_elf['success'] ? 'elf_verification_failed'
 						: ( ! $loader_deps['success'] ? 'elf_dependency_resolution_failed'
@@ -171,6 +179,7 @@ final class LocalBrowserProbe {
 					'libc_probe'           => self::public_result( $libc_probe ),
 					'direct_loader_probe'  => self::public_result( $direct_loader ),
 					'loader_trace_probe'   => self::public_result( $loader_trace ),
+					'isolated_library_probes' => $isolated,
 					'raster_probe'         => array( 'status' => 'not_run' ),
 					'failure_scope'        => $scope,
 					'hosting_constraints'  => self::hosting_constraints(),
@@ -226,6 +235,86 @@ final class LocalBrowserProbe {
 		} finally {
 			self::remove_private_tree( $dir );
 		}
+	}
+
+	/**
+	 * Run fixed library constructor tests, using a build-time compiled
+	 * diagnostic helper from the official ZIP and its matching private glibc.
+	 * The helper, its manifest, and each target SONAME must pass SHA-256 checks
+	 * before any process is started. Never accept caller paths or parameters.
+	 *
+	 * @param string               $libdir Bundled runtime path.
+	 * @param string               $loader Bundled GNU loader path.
+	 * @param string               $scratch Private, randomized directory.
+	 * @param array<string,string> $env Isolated browser environment.
+	 * @return array<string,mixed>
+	 */
+	private static function isolated_dlopen_probes( string $libdir, string $loader, string $scratch, array $env ): array {
+		$result = array(
+			'helper_integrity' => 'not_available',
+			'gpg_error'        => array( 'status' => 'not_run' ),
+			'gcrypt'           => array( 'status' => 'not_run' ),
+			'glib'             => array( 'status' => 'not_run' ),
+		);
+		$manifest_file = $libdir . '/manifest.json';
+		$helper        = $libdir . '/mcp-loader-dlopen-probe';
+		if ( ! is_file( $manifest_file ) || is_link( $manifest_file ) || ! is_file( $helper ) || is_link( $helper ) ) {
+			return $result;
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged -- Bounded trusted release manifest only.
+		$json = @file_get_contents( $manifest_file, false, null, 0, 262144 );
+		$data = is_string( $json ) ? json_decode( $json, true ) : null;
+		if ( ! is_array( $data ) || ! isset( $data['diagnostic_probe'], $data['libraries'] )
+			|| ! is_array( $data['diagnostic_probe'] ) || ! is_array( $data['libraries'] )
+		) {
+			return $result;
+		}
+		$record = $data['diagnostic_probe'];
+		$digest = $record['sha256'] ?? null;
+		$bytes  = $record['bytes'] ?? null;
+		if ( 'mcp-loader-dlopen-probe' !== ( $record['name'] ?? null )
+			|| ! is_string( $digest ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $digest )
+			|| ! is_int( $bytes ) || $bytes < 4096 || $bytes > 262144 || filesize( $helper ) !== $bytes
+		) {
+			$result['helper_integrity'] = 'mismatch';
+			return $result;
+		}
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Hash only the fixed bundled helper, never an externally chosen binary.
+		$actual = @hash_file( 'sha256', $helper );
+		if ( ! is_string( $actual ) || ! hash_equals( $digest, $actual ) ) {
+			$result['helper_integrity'] = 'mismatch';
+			return $result;
+		}
+		$result['helper_integrity'] = 'verified';
+		$targets = array(
+			'gpg_error' => array( 'gpg-error', 'libgpg-error.so.0' ),
+			'gcrypt'    => array( 'gcrypt', 'libgcrypt.so.20' ),
+			'glib'      => array( 'glib', 'libglib-2.0.so.0' ),
+		);
+		foreach ( $targets as $name => $target ) {
+			$soname = $target[1];
+			$file   = $libdir . '/' . $soname;
+			$hash   = $data['libraries'][ $soname ]['sha256'] ?? null;
+			if ( ! is_string( $hash ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $hash )
+				|| ! is_file( $file ) || is_link( $file )
+			) {
+				continue;
+			}
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Fixed allowlisted and release-manifest-pinned bundled library.
+			$got = @hash_file( 'sha256', $file );
+			if ( ! is_string( $got ) || ! hash_equals( $hash, $got ) ) {
+				continue;
+			}
+			$probe = LocalBrowserEngine::run_probe_process(
+				array( $loader, '--library-path', $libdir, $helper, $target[0] ),
+				$scratch,
+				$env,
+				5,
+				'isolated-' . $target[0]
+			);
+			$result[ $name ] = self::public_result( $probe );
+		}
+		return $result;
 	}
 
 	/**
