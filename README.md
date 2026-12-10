@@ -41,7 +41,7 @@ A source checkout is not the distributable package. Production builds are create
 
 ## Current beta capabilities and release status
 
-The latest published beta is **1.4.0-beta.97**, installed on Hostinger via the plugin's built-in updater on 10 December 2026. Go and Dompdf/GD produced verified native Divi 5 PNGs: Go now renders Georgia-style serif headlines; Dompdf now retains hero text within the top viewport. Neither is a full frontend screenshot, and Chromium remains blocked by SIGTRAP on this hosting. The last stable plugin release is **1.3.0**. GitHub beta release labels do not prove that visual screenshots work on every hosting environment.
+The latest published beta is **1.4.0-beta.98**, installed on Hostinger via the plugin's built-in updater on 10 December 2026. Official Chromium 159 passed CI but still exits with SIGTRAP during startup on Hostinger. An admin-only redacted loader trace identifies shared-library initialization as the last observed stage, not a proven root cause. Go and Dompdf/GD continue to produce native Divi PNG previews without being mistaken for full browser screenshots. The last stable plugin release is **1.3.0**. GitHub beta release labels do not prove that visual screenshots work on every hosting environment.
 
 - **Installed build and delegated permissions:** Settings → MCP Bridge identifies the actual installed version and numbered beta independently of the selected update channel. Tools → MCP permissions allows each logged-in WordPress user to inherit or further restrict their native WordPress capabilities for all MCP clients authenticated as that user. The plugin cannot grant new permissions; no separate per-client OAuth permission profile or per-action admin approval is required.
 - **Telemetry:** bounded, pseudonymous, opt-out-capable lifecycle and diagnostic events complement the acknowledged weekly heartbeat. Settings → MCP Bridge reports confirmation, pending events, delivery state and the administrator test. A separate Cloudflare Worker receives telemetry; **it never renders pages or captures screenshots**. See [telemetry design](docs/telemetry-events-beta.md).
@@ -60,11 +60,11 @@ The new **`divi-wireframe-preview`** MCP Ability (Base64-encoded PNG for generic
 
 ### Complete chronological release history
 
-The [published release inventory](docs/release-history.md) lists the **37 verified GitHub plugin releases through beta.97**, in **reverse chronological order by actual UTC publication time** (newest first), including previously omitted `0.1.9`, `0.2.0`, `0.2.1`, and all `1.4.0-beta.1` through `beta.10` plus `beta.90`.
+The [published release inventory](docs/release-history.md) lists the **38 verified GitHub plugin releases through beta.98**, in **reverse chronological order by actual UTC publication time** (newest first), including previously omitted `0.1.9`, `0.2.0`, `0.2.1`, and all `1.4.0-beta.1` through `beta.10` plus `beta.90`.
 
-The published December 2026 sequence is **beta.97 → beta.96 → beta.95 → beta.94 → beta.93 → beta.92 → beta.91 → beta.90 → beta.10 → beta.9 → beta.8 → beta.7 → beta.6 → beta.5 → beta.4 → beta.3 → beta.2 → beta.1**, newest first (beta.97 published 2026-12-10 02:43:24 UTC). GitHub's automatic release listing can place `beta.10` below `beta.2`, which is not the publication chronology. The plugin updater selects the highest *semantic version* independently of this historical display ordering.
+The published December 2026 sequence is **beta.98 → beta.97 → beta.96 → beta.95 → beta.94 → beta.93 → beta.92 → beta.91 → beta.90 → beta.10 → beta.9 → beta.8 → beta.7 → beta.6 → beta.5 → beta.4 → beta.3 → beta.2 → beta.1**, newest first (beta.98 published 2026-12-10 11:37:52 UTC). GitHub's automatic release listing can place `beta.10` below `beta.2`, which is not the publication chronology. The plugin updater selects the highest *semantic version* independently of this historical display ordering.
 
-Full release-by-release technical notes are in [CHANGELOG.md](CHANGELOG.md). The `ci-divi-5.20.1` asset is an external Divi CI fixture and is not one of the 37 published plugin versions. Versions 0.1.0–0.1.2 were development milestones included in the first separately published `v0.1.3`.
+Full release-by-release technical notes are in [CHANGELOG.md](CHANGELOG.md). The `ci-divi-5.20.1` asset is an external Divi CI fixture and is not one of the 38 published plugin versions. Versions 0.1.0–0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## MCP endpoint and OAuth
 
