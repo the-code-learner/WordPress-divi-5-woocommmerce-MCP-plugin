@@ -1,0 +1,42 @@
+name: One-time WPCS formatter for three renderer PR
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/renderer-style-autofix.yml'
+      - 'src/Divi/NativePreviewDocument.php'
+      - 'src/Divi/PhpCssRenderer.php'
+      - 'src/Divi/GoCssRenderer.php'
+      - 'src/Divi/Abilities.php'
+permissions:
+  contents: write
+jobs:
+  fix:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/three-server-renderers-divi5'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+          persist-credentials: true
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          tools: composer:v2
+      - name: Install pinned dev formatter
+        run: composer install --prefer-dist --no-interaction --no-progress
+      - name: Apply only standard WPCS auto-fixable formatting
+        run: |
+          vendor/bin/phpcbf --standard=phpcs.xml.dist src/Divi/NativePreviewDocument.php src/Divi/PhpCssRenderer.php src/Divi/GoCssRenderer.php src/Divi/Abilities.php || true
+      - name: Commit only four formatter paths
+        run: |
+          if git diff --quiet -- src/Divi/NativePreviewDocument.php src/Divi/PhpCssRenderer.php src/Divi/GoCssRenderer.php src/Divi/Abilities.php; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/Divi/NativePreviewDocument.php src/Divi/PhpCssRenderer.php src/Divi/GoCssRenderer.php src/Divi/Abilities.php
+          git commit -m 'style(renderer): apply pinned WPCS autoformatter'
+          for attempt in 1 2 3; do
+            git fetch --quiet origin '${{ github.head_ref }}'
+            git rebase 'origin/${{ github.head_ref }}'
+            if git push origin 'HEAD:${{ github.head_ref }}'; then exit 0; fi
+          done
+          exit 1
