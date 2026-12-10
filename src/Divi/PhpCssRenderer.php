@@ -87,9 +87,12 @@ final class PhpCssRenderer {
 			return self::failure( 'php_css_render_failed' );
 		}
 		if ( ! is_string( $image ) || strlen( $image ) < 24 || strlen( $image ) > 5242880
-			|| "\x89PNG\r\n\x1a\n" !== substr( $image, 0, 8 )
-			|| $width !== unpack( 'N', substr( $image, 16, 4 ) )[1]
-			|| $height !== unpack( 'N', substr( $image, 20, 4 ) )[1] ) {
+			|| "\x89PNG\r\n\x1a\n" !== substr( $image, 0, 8 ) ) {
+			return self::failure( 'php_css_output_invalid' );
+		}
+		$actual_width  = unpack( 'N', substr( $image, 16, 4 ) )[1];
+		$actual_height = unpack( 'N', substr( $image, 20, 4 ) )[1];
+		if ( $actual_width !== $width || $actual_height !== $height ) {
 			return self::failure( 'php_css_output_invalid' );
 		}
 		$meta = array(
