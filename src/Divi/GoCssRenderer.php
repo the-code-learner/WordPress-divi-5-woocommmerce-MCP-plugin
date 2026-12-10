@@ -140,7 +140,7 @@ final class GoCssRenderer {
 			);
 			$pipes       = array();
 			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- Bounded, trusted on-host Go renderer; never on hosts without process permission.
-			$process     = proc_open(
+			$process = proc_open(
 				$command,
 				$descriptors,
 				$pipes,
