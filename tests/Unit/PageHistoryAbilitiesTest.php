@@ -87,6 +87,9 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			self::assertSame( 1600, $schema['properties']['width']['maximum'] );
 			self::assertSame( 320, $schema['properties']['height']['minimum'] );
 			self::assertSame( 1200, $schema['properties']['height']['maximum'] );
+			self::assertSame( array( 'php', 'go' ), $schema['properties']['engine']['enum'] );
+			self::assertSame( 'php', $schema['properties']['engine']['default'] );
+			self::assertSame( 'string', $schema['properties']['engine']['type'] );
 			self::assertFalse( $schema['additionalProperties'] );
 			self::assertTrue( $ability['meta']['annotations']['readonly'] );
 			self::assertFalse( $ability['meta']['annotations']['destructive'] );
