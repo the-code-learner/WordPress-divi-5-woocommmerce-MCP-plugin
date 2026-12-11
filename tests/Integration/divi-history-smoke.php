@@ -139,6 +139,40 @@ if ( true === $php_image_capability['available'] ) {
 	mcp_divi_history_assert( false === ( $historical_image['success'] ?? true ), 'Missing PHP dependencies unexpectedly produced historic image' );
 	mcp_divi_history_assert( $historical_image['error_code'] === $php_image_capability['error_code'], 'Historical image did not report the missing local dependency' );
 }
+// A separate pinned on-host Go engine can render the SAME historical
+// snapshot when native process execution is available. PHP remains the
+// default, and neither CSS subset claims browser screenshot fidelity.
+$go_capability = \CodeLearner\Divi5WooCommerceMCP\Divi\GoCssRenderer::capability();
+$historic_go_image = PageHistoryAbilities::image_preview(
+	array(
+		'post_id'      => $post_id,
+		'revision_ref' => $root_ref,
+		'engine'       => 'go',
+		'width'        => 390,
+		'height'       => 800,
+	)
+);
+if ( true === $go_capability['available'] ) {
+	mcp_divi_history_assert( true === ( $historic_go_image['success'] ?? false ), 'Go historical PNG generation failed: ' . ( $historic_go_image['error_code'] ?? 'unknown' ) );
+	mcp_divi_history_assert( true === $historic_go_image['agent_pixels_available'], 'Go historical PNG was not delivered to agent' );
+	mcp_divi_history_assert( 'go' === $historic_go_image['image_engine'], 'Go historic image engine choice was lost' );
+	mcp_divi_history_assert( 'bundled-go-webengine' === $historic_go_image['render_method'], 'Go historical renderer provenance was lost' );
+	mcp_divi_history_assert( $root['hash'] === $historic_go_image['snapshot_fields_sha256'], 'Go historic image snapshot SHA mismatch' );
+	mcp_divi_history_assert( 'css_subset_only' === $historic_go_image['visual_fidelity'] && false === $historic_go_image['is_browser_screenshot'], 'Go historical image falsely claimed Chromium fidelity' );
+	mcp_divi_history_assert( true === $historic_go_image['requires_native_process'], 'Go historical render must declare native process requirement' );
+	mcp_divi_history_assert( 'base64' === $historic_go_image['encoding'], 'Go historical render is not JSON-safe' );
+	// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Inspect bounded internal PNG bytes only.
+	$historical_go_png = base64_decode( $historic_go_image['image_base64'], true );
+	mcp_divi_history_assert( is_string( $historical_go_png ) && "\x89PNG\r\n\x1a\n" === substr( $historical_go_png, 0, 8 ), 'Go historical image has invalid PNG magic' );
+	$current_go_image = \CodeLearner\Divi5WooCommerceMCP\Divi\GoCssRenderer::render_mcp( $post_id, 390, 800 );
+	mcp_divi_history_assert( true === ( $current_go_image['success'] ?? false ), 'Go current-page comparison image failed' );
+	mcp_divi_history_assert( $current_go_image['image_base64'] !== $historic_go_image['image_base64'], 'Go rendered live page instead of historical saved content' );
+} else {
+	mcp_divi_history_assert( false === ( $historic_go_image['success'] ?? true ), 'Go historical render succeeded without pinned engine capability' );
+	mcp_divi_history_assert( $go_capability['error_code'] === ( $historic_go_image['error_code'] ?? '' ), 'Unavailable Go engine did not report its actual error code' );
+}
+$invalid_engine = PageHistoryAbilities::image_preview( array( 'post_id' => $post_id, 'revision_ref' => $root_ref, 'engine' => 'browser' ) );
+mcp_divi_history_assert( 'unsupported_history_image_engine' === ( $invalid_engine['error_code'] ?? '' ), 'Unapproved historical render engine was accepted' );
 mcp_divi_history_assert( get_post( $post_id )->post_content === $third, 'Historical PNG modified live Divi page' );
 mcp_divi_history_assert( $history_ids_before_image === array_column( PageHistory::listing_page( $post_id, 50 )['versions'], 'id' ), 'Read-only historical PNG generated a new history commit' );
 $missing_image = PageHistoryAbilities::image_preview( array( 'post_id' => $post_id, 'revision_ref' => 'snap:99999999' ) );
@@ -301,6 +335,8 @@ $denied_restore = PageHistoryAbilities::restore(
 	)
 );
 mcp_divi_history_assert( false === ( $denied_restore['success'] ?? true ), 'Subscriber restored private Divi page' );
+$subscriber_go_image = PageHistoryAbilities::image_preview( array( 'post_id' => $post_id, 'revision_ref' => $root_ref, 'engine' => 'go' ) );
+mcp_divi_history_assert( false === ( $subscriber_go_image['success'] ?? true ), 'Subscriber obtained Go historical image bytes' );
 $subscriber_image = PageHistoryAbilities::image_preview( array( 'post_id' => $post_id, 'revision_ref' => $root_ref ) );
 mcp_divi_history_assert( false === ( $subscriber_image['success'] ?? true ), 'Subscriber obtained private historical image bytes' );
 wp_set_current_user( $actor );
