@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: chromium159-resumable-a-${{ github.ref }}
+  group: chromium159-resumable-c-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
