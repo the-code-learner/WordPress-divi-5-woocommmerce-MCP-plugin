@@ -16,6 +16,17 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.109] - 2026-12-11
+
+### Added (release candidate; Hostinger post-release verification required)
+
+- Add a private, full-content Divi page snapshot journal with chronological keyset pagination, checksums, previous-version references and capture across regular WordPress and MCP edits. Every saved commit is a complete copy of the page, not a patch or branch.
+- Add an authenticated WordPress dashboard history browser: select earlier versions, preview the stored Divi-native page, compare against current fields and explicitly confirm a draft-only restore. Restore copies the entire saved version into a new commit while keeping all prior commits.
+- Expose read-only MCP history list/get/diff/preview and permission-gated restore Abilities, plus `divi-history-image-preview` delivering a real Base64 PNG generated from the selected snapshot, not the current page. Signed user-bound preview URLs are reserved for the human's session and do not masquerade as agent pixels.
+- Provide two independent on-host CSS-subset historical PNG engines: PHP Dompdf/GD (default, no native child process) and opt-in SHA-256 manifest-verified Go WebEngine (`engine=go`). Require exact post identity, checked snapshot hash and WordPress permissions, and return true engine/fidelity metadata. Neither engine implements a full Chromium frontend screenshot or JavaScript.
+- Test real historical-versus-live image differences, permissions, unknown/cross-post snapshot references, malformed entries, safe readback and immutable restore semantics on disposable WordPress 7.1/7.2, Divi 5 and WooCommerce; keep main release and dependency CI gates.
+- Known beta limitations: WordPress post-save hooks are not a transactional guarantee after process crashes; the private snapshot deletion path is presently bounded at 10,000 commits per permanently deleted page (reliable incremental cleanup is tracked in issue #128). Full, sandboxed Chromium still fails with `SIGTRAP` on Hostinger's constrained virtual address space. Experimental Chromium A/E research binaries are **not** bundled or production-approved.
+
 ## [1.4.0-beta.108] - 2026-12-10
 
 ### Added (published 2026-12-10 20:33:32 UTC; Hostinger verified)
