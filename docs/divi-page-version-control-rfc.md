@@ -10,9 +10,8 @@ administrator approvals, or modify any Chromium build.
 ## Decision and non-goals
 
 Build **WordPress-native, Git-inspired version control**, *not an actual
-Git repository or executable*. Git concepts are immutable commits, parents,
-a current HEAD, diff, checkpoint/tag, revert-as-a-new-commit, and optionally
-isolated draft branches. No shell, external API, SaaS, visitor browser or
+Git repository or executable*. Git concepts are immutable full-page commits, a single linear current HEAD, diff,
+checkpoint/tag and revert-as-a-new-commit, without branching. No shell, external API, SaaS, visitor browser or
 binary download is necessary. A Divi 5 document remains ordinary, editable
 `post_content` WordPress block markup.
 
@@ -245,51 +244,38 @@ a time-limited authenticated URL if appropriate). An MCP agent can
 inspect *actual pixels* only when an image is returned to it. A frontend
 preview URL alone does not grant visual perception to the agent.
 
-### Concurrent agents: preserve both versions as siblings, not just last-writer-wins
+### Concurrent agents: one linear sequence of whole-page commits
 
-The user prioritizes historical recovery and visibility of **both**
-branches over silent overwrite or mandatory pre-save approval. Full
-Git-style ancestry requires each proposed write to carry the
-`base_commit_id` and the existing `document_token`.
+There are **no branches** and no special alternative-candidate store. Every
+successful page save creates a new, complete, immutable snapshot of the
+**whole native Divi page** (not a sequence of edit operations or patches).
+The current page is simply the content of the newest successful save.
 
-Illustrative fork:
+If two people/agents both edit the page, the sequence is:
 
 ```text
-             A2 (agent A's changes)  ← active HEAD
-            /
-    BASE B1
-            \
-             B2 (agent B's changes)  ← preserved candidate branch
+Snapshot 18: complete page after editor A's save
+     |
+Snapshot 19: complete page after editor B's save
+     |
+Snapshot 20: restore of snapshot 18 (a fresh full copy)
 ```
 
-If A and B independently start from B1:
+All three versions remain available. Users can inspect each in the list,
+preview it, and deliberately restore its entire page. We do not need a
+candidate fork or branch to represent both versions *once both saves have
+actually succeeded*.
 
-1. A validates and commits A2; HEAD advances from B1 to A2.
-2. B submits its already-validated candidate built from B1. The server
-   detects that HEAD is now A2. B's *complete candidate* (or enough
-   instructions and original snapshot to materialize it) is recorded
-   as a separate **non-active** child B2 of B1 **before returning the
-   conflict**, without changing the displayed WordPress page.
-3. Both A2 and B2 remain visible to the user and agent in the same page
-   timeline/branch view. They can preview, compare, choose which to
-   activate via a safe revert commit, or later merge non-conflicting
-   operations. Never silently replace A2 with B2.
-
-**Important distinction:** versioning by itself does *not* eliminate a
-lost-update race. If the second writer blindly calls `wp_update_post`
-against a stale base, the first writer's result can disappear from the
-active page and may not have a durable post-save snapshot. We therefore
-preserve both histories through optimistic HEAD comparison and explicit
-branch commits, but avoid the blanket rejection *without retention*.
-Proof needs atomic/concurrency integration testing under actual WordPress
-database semantics, not just a PHP-side hash check followed by a normal
-`wp_update_post` call.
-
-Other WordPress/Visual Builder writers may not send `base_commit_id`;
-record their before/after state and source conservatively, and keep a
-complete successful-change snapshot when available. They cannot be
-promised a correctly reconstructed fork when their original editing
-base is unknown. This limitation must appear honestly in the UI.
+An attempted MCP mutation using an outdated `document_token` is rejected
+**before persistence** by the existing snapshot-bound authoring API. Such a
+rejected attempt is **not a commit**; the agent can re-read the current
+document and submit its changes again as a normal new complete-page save.
+WordPress Visual Builder saves that persist through the post-update hooks
+are journaled as whole-page states. This keeps the ordering simple, but
+native WordPress and direct SQL writes outside known hooks require separate
+verification. A history journal alone does not provide a database-atomic
+compare-and-swap for two simultaneous PHP writes; tests must ensure that
+successful page states cannot silently be lost before snapshotting.
 
 ### Restore = revert commit, never destructive reset
 
@@ -325,15 +311,6 @@ a full post-content rollback cannot necessarily revert external
 global presets/components. Report such dependencies; never promise
 an entire site-wide rollback when only one post is versioned.
 
-### Future isolated branches (not an MVP dependency)
-
-A `branch` represents an **actual WordPress draft clone** with its
-own post ID and commit lineage, not a Git worktree. The original
-published page is not rewritten. User can compare the candidate to
-the original and choose a validated merge/cherry-pick later, subject
-to WordPress user's current rights and diff conflicts. No implicit
-publish action, no mandatory extra admin approval.
-
 ## Security / correctness acceptance matrix
 
 | Case | Expected outcome |
@@ -342,7 +319,7 @@ publish action, no mandatory extra admin approval.
 | Same content persisted twice or WordPress hook double-called | One history commit (dedupe), not duplicate |
 | Invalid runtime change rejected | No new content or commit |
 | No WordPress revision support / auto-draft / revision pruning | Clear capability state; durable history only if plugin-owned retention is present |
-| Second agent modifies page after first agent reads token | Preserve both independently created candidate states as sibling commits if the base and proposed content are available; only the first winner becomes active HEAD; never silently lose one |
+| Two successful sequential page saves (user and agent or two agents) | Two consecutive full-page snapshots are recorded and remain viewable; newest successful save is active HEAD. Stale token requests rejected before writing are not fabricated commits |
 | Editor loses `edit_post` while page is open | List/diff/restore denied according to current rights and MCP ceiling |
 | Existing published page | Read if authorized; write/revert requires draft workflow, not publish or direct published overwrite |
 | Revert old version | New revert commit; original and intervening commits remain intact |
@@ -378,16 +355,18 @@ publish action, no mandatory extra admin approval.
    draft-only CAS revert which creates a new commit; test retries,
    two simultaneous agents, rollback integrity, and whole-page vs
    per-module diff. No mandatory approval gate.
-5. **Phase 4 — automatic conflict branches and optional draft branches:**
-   retain a stale but complete agent candidate as a sibling snapshot instead
-   of overwriting active HEAD, and expose the fork to users/agents;
-   optionally clone draft, compare,
-   cherry-pick/merge with conflicts and a separate explicit publish path.
+5. **Phase 4 — concurrent-saving and retention hardening:** ensure each
+   successful WordPress/Divi edit results in one complete page snapshot,
+   test two writers and restore races, analyze plugin-owned history storage
+   growth and deletion/export, and avoid losing any committed version
+   without adding branches.
+
 
 The MVP should **not** introduce a mandatory design recipe library, fixed
 module allowlist, manually written CSS style rules or per-OAuth-client
-capability profiles. No change to on-host Chromium rendering, Go/PHP
-fallback or the release updater is needed.
+capability profiles. Implementation is developed in separate [PR #123](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/pull/123).
+No change to on-host Chromium rendering, Go/PHP fallback or the release
+updater is needed.
 
 ## External references
 
