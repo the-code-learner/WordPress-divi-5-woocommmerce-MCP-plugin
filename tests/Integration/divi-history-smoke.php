@@ -488,6 +488,44 @@ mcp_divi_history_assert( get_post( $unrelated_root_id ) instanceof WP_Post, 'Sta
 wp_delete_post( $unrelated_parent, true );
 mcp_divi_history_assert( null === get_post( $unrelated_root_id ), 'Normal unrelated page removal leaked a snapshot' );
 
+// A storage-level deletion failure must leave a durable recovery marker.
+// This exercises the normal WordPress pre_delete_post short-circuit rather
+// than assuming that each wp_delete_post() call succeeds.
+$failed_parent = wp_insert_post(
+	array(
+		'post_type'    => 'page',
+		'post_status'  => 'draft',
+		'post_title'   => 'Failed snapshot deletion retry fixture',
+		'post_content' => wp_slash( $original ),
+	),
+	true
+);
+mcp_divi_history_assert( is_int( $failed_parent ) && $failed_parent > 0, 'Cannot create failed-delete parent' );
+$failed_refs = PageHistory::listing( $failed_parent, 5 );
+mcp_divi_history_assert( ! empty( $failed_refs ) && 0 === strpos( $failed_refs[0]['id'], 'snap:' ), 'Cannot create failed-delete snapshot' );
+$blocked_snapshot_id = (int) substr( $failed_refs[0]['id'], 5 );
+$fail_snapshot_deletion = static function ( $check, $post ) use ( $blocked_snapshot_id ) {
+	if ( $post instanceof WP_Post && $blocked_snapshot_id === (int) $post->ID ) {
+		return false;
+	}
+	return $check;
+};
+add_filter( 'pre_delete_post', $fail_snapshot_deletion, 10, 2 );
+try {
+	$failed_parent_deleted = wp_delete_post( $failed_parent, true );
+} finally {
+	remove_filter( 'pre_delete_post', $fail_snapshot_deletion, 10 );
+}
+mcp_divi_history_assert( $failed_parent_deleted instanceof WP_Post, 'Parent deletion failed during snapshot fault injection' );
+mcp_divi_history_assert( get_post( $blocked_snapshot_id ) instanceof WP_Post, 'Injected snapshot deletion failure was not preserved' );
+$retry_flag = 'mcp_divi_history_cleanup_' . $failed_parent;
+mcp_divi_history_assert( '1' === get_option( $retry_flag ), 'Failed snapshot deletion did not persist a recovery marker' );
+PageHistory::cleanup_scheduled( $failed_parent );
+mcp_divi_history_assert( null === get_post( $blocked_snapshot_id ), 'Retry did not remove the previously blocked snapshot' );
+mcp_divi_history_assert( false === get_option( $retry_flag, false ), 'Retry left a stale failed-delete recovery marker' );
+PageHistory::cleanup_scheduled( $failed_parent );
+mcp_divi_history_assert( null === get_post( $blocked_snapshot_id ), 'Repeated retry resurrected a deleted snapshot' );
+
 echo 'PASS resumable Divi history: bounded delete, missed-cron admin recovery, no cross-page deletes, idempotent completion' . PHP_EOL;
 
 echo 'PASS Divi history: full copy per commit, linear timeline, authorized frontend preview, stale checks, revert as new commit, no subscriber access' . PHP_EOL;
