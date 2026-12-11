@@ -14,7 +14,7 @@ for expected in ('v8_enable_lite_mode = true', 'gn gen "$out" --fail-on-unused-a
                  "ccache --max-size 300M", 'timeout -s INT -k 90s 210m',
                  'test "$build_rc" -eq 0'):
     assert expected in s, expected
-assert "chromium-complete-artifact-gn.sh\" A " not in s
+assert "chromium-complete-artifact-gn.sh\" A " in s
 assert '--no-sandbox' not in s and '--no-sandbox' not in w
 assert 'chromium159-v8-lite-f-' in w
 print('chromium_lite_f_offline_smoke=passed')
