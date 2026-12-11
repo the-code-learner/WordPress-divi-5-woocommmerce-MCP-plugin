@@ -1,0 +1,49 @@
+name: Experimental Chromium 159 V8 Lite F GN and mksnapshot probe (research only)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/chromium-v8-lite-f.yml'
+      - 'scripts/chromium-v8-lite-f-probe.sh'
+      - 'tests/RendererBench/chromium-v8-lite-f-smoke.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromium159-v8-lite-f-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  offline:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/RendererBench/chromium-v8-lite-f-smoke.sh
+
+  pinned-gn-and-snapshot:
+    name: F / Chromium 159 Lite GN + V8 snapshot build
+    needs: offline
+    runs-on: ubuntu-22.04
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover over 100 GiB on FREE runner
+        run: |
+          bash scripts/chromium-free-runner-capacity.sh
+          test "$(df -Pk / | awk 'END {print $4}')" -ge 104857600
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check pinned GN compatibility then compile V8 Lite snapshot
+        run: bash scripts/chromium-v8-lite-f-probe.sh
+      - name: Upload diagnostics even when GN or mksnapshot fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium159-lite-F-gn-v8-status-${{ github.run_id }}
+          path: ${{ runner.temp }}/lite-f-report/
+          if-no-files-found: warn
+          retention-days: 7
