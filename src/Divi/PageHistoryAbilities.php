@@ -24,6 +24,7 @@ final class PageHistoryAbilities {
 		self::register( 'divi-history-get', 'Inspect a page snapshot', 'Reads an authorized complete Divi page snapshot. Optionally includes full native Divi content.', 'get', true, false );
 		self::register( 'divi-history-diff', 'Compare two page versions', 'Reports a bounded structural comparison of two complete Divi page snapshots.', 'diff', true, false );
 		self::register( 'divi-history-preview', 'Preview a previous page version', 'Provides a short-lived authenticated on-site WordPress frontend preview URL of the selected complete snapshot.', 'preview', true, false );
+		self::register( 'divi-history-image-preview', 'Render a saved Divi version as a CSS-subset PNG', 'Returns Base64 PNG bytes from the authorized saved native content using local PHP/GD. It is not a browser screenshot.', 'image_preview', true, false );
 		self::register( 'divi-history-restore', 'Restore a page as a new snapshot', 'Copies a complete earlier page snapshot into an editable draft after both current hashes match; preserves old versions.', 'restore', true, true );
 	}
 
@@ -62,6 +63,19 @@ final class PageHistoryAbilities {
 			$properties['compare_to_ref'] = array(
 				'type'    => 'string',
 				'pattern' => self::REF_PATTERN,
+			);
+		} elseif ( 'divi-history-image-preview' === $name ) {
+			$properties['width']  = array(
+				'type'    => 'integer',
+				'minimum' => 240,
+				'maximum' => 1600,
+				'default' => 390,
+			);
+			$properties['height'] = array(
+				'type'    => 'integer',
+				'minimum' => 320,
+				'maximum' => 1200,
+				'default' => 800,
 			);
 		} elseif ( $write ) {
 			$properties['expected_document_token'] = array(
@@ -271,6 +285,36 @@ final class PageHistoryAbilities {
 			'agent_pixels_available' => false,
 			'note'                   => 'An authenticated preview URL is not an image rendered for an MCP agent.',
 		);
+	}
+
+	/** Return a real PNG of historical content, labelled as CSS-subset only. */
+	public static function image_preview( array $input ): array {
+		if ( ! self::can_read( $input ) ) {
+			return self::denied( $input );
+		}
+		$id       = (int) $input['post_id'];
+		$ref      = (string) $input['revision_ref'];
+		$snapshot = PageHistory::snapshot( $id, $ref );
+		if ( null === $snapshot ) {
+			return array(
+				'success'                => false,
+				'error_code'             => 'snapshot_not_found',
+				'agent_pixels_available' => false,
+			);
+		}
+		$result = PhpCssRenderer::render_snapshot_mcp(
+			$id,
+			$snapshot['fields']['post_content'],
+			(int) ( $input['width'] ?? 390 ),
+			(int) ( $input['height'] ?? 800 )
+		);
+
+		$result['revision_ref']           = $ref;
+		$result['snapshot_fields_sha256'] = $snapshot['hash'];
+		$result['image_source']           = 'saved_native_divi_snapshot';
+		$result['is_browser_screenshot']  = false;
+		$result['agent_pixels_available'] = true === ( $result['success'] ?? false );
+		return $result;
 	}
 
 	public static function restore( array $input ): array {

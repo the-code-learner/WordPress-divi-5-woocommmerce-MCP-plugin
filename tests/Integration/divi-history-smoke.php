@@ -109,6 +109,68 @@ mcp_divi_history_assert( true === ( $preview['success'] ?? false ) && false !== 
 mcp_divi_history_assert( false !== strpos( $preview['preview_url'], 'mcp_divi_history_exp' ), 'Time-bounded historical preview expiration missing' );
 mcp_divi_history_assert( false !== strpos( $preview['preview_url'], 'mcp_divi_history_nonce' ), 'User-session historical preview nonce missing' );
 
+// Agent-visible historic pixels come from the SAVED native content, never
+// a URL in the visitor browser and never a silent Chromium screenshot.
+$history_ids_before_image = array_column( PageHistory::listing_page( $post_id, 50 )['versions'], 'id' );
+$historical_image = PageHistoryAbilities::image_preview(
+	array(
+		'post_id'      => $post_id,
+		'revision_ref' => $root_ref,
+		'width'        => 390,
+		'height'       => 800,
+	)
+);
+$php_image_capability = \CodeLearner\Divi5WooCommerceMCP\Divi\PhpCssRenderer::capability();
+if ( true === $php_image_capability['available'] ) {
+	mcp_divi_history_assert( true === ( $historical_image['success'] ?? false ), 'Authorized historical PHP/GD image generation failed: ' . ( $historical_image['error_code'] ?? 'unknown' ) );
+	mcp_divi_history_assert( true === $historical_image['agent_pixels_available'], 'Agent historical PNG availability missing' );
+	mcp_divi_history_assert( false === $historical_image['is_browser_screenshot'], 'Historical PHP CSS approximation falsely claimed browser fidelity' );
+	mcp_divi_history_assert( 'css_subset_only' === $historical_image['visual_fidelity'], 'Historical PNG fidelity label incorrect' );
+	mcp_divi_history_assert( $root['hash'] === $historical_image['snapshot_fields_sha256'], 'Historical PNG must carry the selected full-content checksum' );
+	mcp_divi_history_assert( 'saved_native_divi_snapshot' === $historical_image['image_source'], 'Historical PNG content provenance missing' );
+	mcp_divi_history_assert( 'base64' === $historical_image['encoding'], 'Historical PNG is not JSON-safe for MCP' );
+	// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Decode only bounded PNG returned by our own test renderer.
+	$decoded_historical_png = base64_decode( $historical_image['image_base64'], true );
+	mcp_divi_history_assert( is_string( $decoded_historical_png ) && "\x89PNG\r\n\x1a\n" === substr( $decoded_historical_png, 0, 8 ), 'Historical CSS image is not a real PNG' );
+	$current_image = \CodeLearner\Divi5WooCommerceMCP\Divi\PhpCssRenderer::render_mcp( $post_id, 390, 800 );
+	mcp_divi_history_assert( true === ( $current_image['success'] ?? false ), 'Comparison current-page PNG did not render' );
+	mcp_divi_history_assert( $historical_image['image_base64'] !== $current_image['image_base64'], 'Historical image accidentally rendered current live content' );
+} else {
+	mcp_divi_history_assert( false === ( $historical_image['success'] ?? true ), 'Missing PHP dependencies unexpectedly produced historic image' );
+	mcp_divi_history_assert( $historical_image['error_code'] === $php_image_capability['error_code'], 'Historical image did not report the missing local dependency' );
+}
+mcp_divi_history_assert( get_post( $post_id )->post_content === $third, 'Historical PNG modified live Divi page' );
+mcp_divi_history_assert( $history_ids_before_image === array_column( PageHistory::listing_page( $post_id, 50 )['versions'], 'id' ), 'Read-only historical PNG generated a new history commit' );
+$missing_image = PageHistoryAbilities::image_preview( array( 'post_id' => $post_id, 'revision_ref' => 'snap:99999999' ) );
+mcp_divi_history_assert( 'snapshot_not_found' === ( $missing_image['error_code'] ?? '' ), 'Unknown historic image revision did not fail closed' );
+
+// A real snapshot belonging to a *different* editable page must never
+// produce pixels when combined with the requested page identity.
+$foreign_post_id = wp_insert_post(
+	array(
+		'post_type'    => 'page',
+		'post_status'  => 'draft',
+		'post_title'   => 'Foreign historical raster fixture',
+		'post_content' => wp_slash( $second ),
+	),
+	true
+);
+mcp_divi_history_assert( is_int( $foreign_post_id ) && $foreign_post_id > 0, 'Cannot create foreign history test page' );
+$foreign_versions = PageHistory::listing( $foreign_post_id, 10 );
+$foreign_ref = '';
+foreach ( $foreign_versions as $candidate ) {
+	if ( 0 === strpos( $candidate['id'], 'snap:' ) ) {
+		$foreign_ref = $candidate['id'];
+		break;
+	}
+}
+mcp_divi_history_assert( '' !== $foreign_ref, 'Missing foreign page snapshot for page-bound image test' );
+$cross_post_image = PageHistoryAbilities::image_preview( array( 'post_id' => $post_id, 'revision_ref' => $foreign_ref ) );
+mcp_divi_history_assert( 'snapshot_not_found' === ( $cross_post_image['error_code'] ?? '' ), 'Historical image leaked the other page snapshot' );
+wp_delete_post( $foreign_post_id, true );
+
+
+
 $historical_query = array();
 parse_str( (string) wp_parse_url( $preview['preview_url'], PHP_URL_QUERY ), $historical_query );
 $previous_get = $_GET;
@@ -239,6 +301,8 @@ $denied_restore = PageHistoryAbilities::restore(
 	)
 );
 mcp_divi_history_assert( false === ( $denied_restore['success'] ?? true ), 'Subscriber restored private Divi page' );
+$subscriber_image = PageHistoryAbilities::image_preview( array( 'post_id' => $post_id, 'revision_ref' => $root_ref ) );
+mcp_divi_history_assert( false === ( $subscriber_image['success'] ?? true ), 'Subscriber obtained private historical image bytes' );
 wp_set_current_user( $actor );
 mcp_divi_history_assert( get_post( $post_id )->post_content === $original, 'Denied restore modified page' );
 
