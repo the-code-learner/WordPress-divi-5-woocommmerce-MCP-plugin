@@ -92,6 +92,7 @@ final class DiviHistoryAdmin {
 	}
 
 	public static function page(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- These GET parameters only select a read-only admin view; edit_post is checked before any history content is shown.
 		$post_id = isset( $_GET['post_id'] ) ? absint( $_GET['post_id'] ) : 0;
 		echo '<div class="wrap"><h1>' . esc_html__( 'Divi page history', 'mcp-bridge-for-divi-woocommerce' ) . '</h1>';
 		if ( ! $post_id || ! current_user_can( 'edit_post', $post_id ) ) {
@@ -112,6 +113,7 @@ final class DiviHistoryAdmin {
 		}
 		$notice = isset( $_GET['history_notice'] ) && is_string( $_GET['history_notice'] )
 			? sanitize_key( wp_unslash( $_GET['history_notice'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 		if ( 'restored' === $notice ) {
 			echo '<div class="notice notice-success"><p>' . esc_html__( 'Version restored as a new complete page commit. All previous versions remain in history.', 'mcp-bridge-for-divi-woocommerce' ) . '</p></div>';
 		} elseif ( 'stale_document_token' === $notice || 'draft_required' === $notice || 'restore_failed' === $notice || 'history_commit_failed' === $notice ) {

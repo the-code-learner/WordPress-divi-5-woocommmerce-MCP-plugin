@@ -25,7 +25,7 @@ final class PageHistory {
 	public static function hooks(): void {
 		add_action( 'init', array( self::class, 'register_type' ), 0 );
 		add_action( 'post_updated', array( self::class, 'post_updated' ), 20, 3 );
-		add_action( 'wp_after_insert_post', array( self::class, 'post_inserted' ), 20, 4 );
+		add_action( 'wp_after_insert_post', array( self::class, 'post_inserted' ), 20, 3 );
 		add_action( 'init', array( self::class, 'prepare_preview' ), 20 );
 		add_action( 'before_delete_post', array( self::class, 'delete_page_history' ), 10, 2 );
 	}
@@ -78,7 +78,7 @@ final class PageHistory {
 		self::$mcp_sources[ $post_id ] = sanitize_key( $ability );
 	}
 
-	public static function post_inserted( int $id, \WP_Post $post, bool $update, $before ): void {
+	public static function post_inserted( int $id, \WP_Post $post, bool $update ): void {
 		if ( $update || ! self::is_divi( $post ) ) {
 			return;
 		}
@@ -132,6 +132,7 @@ final class PageHistory {
 		$compressed = function_exists( 'gzencode' ) ? gzencode( $json, 6 ) : false;
 		$format     = is_string( $compressed ) ? 'gzip' : 'plain';
 		$bytes      = is_string( $compressed ) ? $compressed : $json;
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Encode binary gzip for safe post storage; checksum and exact content are verified on readback.
 		$payload    = base64_encode( $bytes );
 		if ( strlen( $payload ) > self::MAX_BYTES * 2 ) {
 			return null;
@@ -233,6 +234,7 @@ final class PageHistory {
 			return null;
 		}
 		$format = (string) get_post_meta( $id, '_mcp_divi_history_format', true );
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Decode trusted WordPress-local binary snapshot, bounded by size and verified with SHA-256 before use.
 		$bytes  = base64_decode( (string) $post->post_content, true );
 		if ( false === $bytes ) {
 			return null;
@@ -486,6 +488,7 @@ final class PageHistory {
 	}
 
 	public static function prepare_preview(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request signal; preview_posts and preview_content verify user, expiry and nonce before any historical data is returned.
 		if ( ! isset( $_GET['mcp_divi_history_ref'] ) ) {
 			return;
 		}
