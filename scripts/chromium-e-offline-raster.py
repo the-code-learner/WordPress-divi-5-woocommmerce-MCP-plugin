@@ -205,9 +205,9 @@ def main(args):
 
     for width in (390, 768, 1440):
         probe("raster", width, "unlimited")
-    for cap in (2048, 4096, 8192, 32768):
+    for cap in (512, 1024, 2048, 4096, 8192, 32768):
         probe("raster", 390, cap)
-    for cap in ("unlimited", 2048, 4096):
+    for cap in ("unlimited", 512, 1024, 2048, 4096):
         probe("javascript", 390, cap)
 
     with (outdir / "results.csv").open("w", newline="", encoding="utf-8") as f:
@@ -224,6 +224,20 @@ def main(args):
     )
     print("chromium_E_unrestricted_visual_and_js=" +
           ("passed" if passed else "failed"))
+    # Unlike '--version', this proves that the Chromium renderer and V8 JS
+    # actually ran under a fixed virtual-address ceiling. Report each limit
+    # separately without treating this weakened E variant as deployable.
+    for cap in (512, 1024, 2048, 4096):
+        outcomes = [
+            status for kind, width, ceiling, status, rc in records
+            if (kind, width, ceiling) in (
+                ("raster", 390, cap),
+                ("javascript", 390, cap),
+            )
+        ]
+        low_va_ok = set(outcomes) == {"png_css_pixels_verified", "js_dom_verified"}
+        print(f"chromium_E_lowva_raster_and_js_{cap}MiB=" +
+              ("passed" if low_va_ok else "not_verified"))
     return 0 if passed else 1
 
 
