@@ -192,6 +192,8 @@ jobs:
         run: |
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
             --user=ci-admin eval-file /ci/wordpress-divi5-smoke.php
+          docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
+            --user=ci-admin eval-file /ci/divi-history-smoke.php
 
 
       - name: Install pinned WooCommerce into disposable WordPress
@@ -219,6 +221,8 @@ jobs:
             --allow-root core update --version=7.2
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
             --user=ci-admin eval-file /ci/wordpress-divi5-smoke.php
+          docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
+            --user=ci-admin eval-file /ci/divi-history-smoke.php
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
             --user=ci-admin eval-file /ci/woocommerce-smoke.php
           docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
