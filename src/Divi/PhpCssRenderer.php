@@ -45,9 +45,11 @@ final class PhpCssRenderer {
 	/**
 	 * Render an authorized editable WordPress post into a PNG CSS2 subset.
 	 *
+	 * When supplied by the history Ability, historic native post content is
+	 * rendered without modifying or substituting the current saved post.
+	 *
 	 * @return array<string,mixed>
 	 */
-	/** Optional historic content is selected only by the permission-gated history Ability. */
 	public static function render( int $post_id, int $width = 390, int $height = 800, ?string $historic_content = null ): array {
 		if ( $post_id < 1 || ! function_exists( 'current_user_can' ) || ! current_user_can( 'edit_post', $post_id ) ) {
 			return self::failure( 'permission_denied' );
