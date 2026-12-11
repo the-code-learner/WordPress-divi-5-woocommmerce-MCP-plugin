@@ -62,7 +62,8 @@ final class NativeModuleManager {
 		}
 
 		$revision_id = self::save_revision( $post_id );
-		$updated_id  = wp_update_post(
+		PageHistory::mark_mcp_save( $post_id, 'divi-native-module-edit' );
+		$updated_id = wp_update_post(
 			array(
 				'ID'           => $post_id,
 				'post_content' => wp_slash( $serialized ),

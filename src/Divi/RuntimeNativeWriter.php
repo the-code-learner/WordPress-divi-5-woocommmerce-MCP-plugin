@@ -94,7 +94,8 @@ final class RuntimeNativeWriter {
 
 		$revision_id = self::save_revision( $post_id );
 		$serialized  = serialize_blocks( $plan['blocks'] );
-		$updated_id  = wp_update_post(
+		PageHistory::mark_mcp_save( $post_id, 'divi-document-native-mutate' );
+		$updated_id = wp_update_post(
 			array(
 				'ID'           => $post_id,
 				'post_content' => wp_slash( $serialized ),
