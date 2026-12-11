@@ -160,8 +160,23 @@ jobs:
           rm -f "${archive}"
 
       - name: Start isolated database and WordPress
+        shell: bash
         run: |
-          docker compose -f .github/ci/wordpress-divi5-compose.yml up -d --wait --wait-timeout 240 db wordpress
+          set -Eeuo pipefail
+          compose=(docker compose -f .github/ci/wordpress-divi5-compose.yml)
+          # Docker Hub can intermittently return 500 or auth-token timeouts.
+          # Retry the same official image tags; never switch to an unknown mirror.
+          for attempt in 1 2 3 4 5; do
+            if "${compose[@]}" pull --quiet db wordpress cli; then
+              break
+            fi
+            if [[ "${attempt}" -eq 5 ]]; then
+              echo '::error::Official WordPress CI images remain unavailable after bounded retries.'
+              exit 1
+            fi
+            sleep "$((attempt * 15))"
+          done
+          "${compose[@]}" up --pull never -d --wait --wait-timeout 240 db wordpress
           for i in $(seq 1 60); do
             if curl --fail --silent --max-time 3 http://127.0.0.1:8080/wp-admin/install.php >/dev/null; then
               exit 0

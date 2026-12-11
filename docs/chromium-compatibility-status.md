@@ -7,14 +7,14 @@ released or that its memory behavior will generalize to other hosts.
 ## What is actually installed
 
 - The authorized Hostinger development installation was checked through
-  `divi5-woocommerce-mcp/get-status`: **1.4.0-beta.108** is installed.
+  `divi5-woocommerce-mcp/get-status`: **1.4.0-beta.109** is installed.
 - Official plugin ZIPs bundle Chrome for Testing **159.0.8154.59** and its
   matching runtime/ELF loader. The WordPress site does not contact an
   external rendering browser, remote screenshot service, or visitor's browser.
 - Admin-only `divi-browser-diagnostics` still reports Chromium
   `--version` fails with `local_browser_sigtrap`. The real browser's
   fixed inert raster test is therefore **not run** and no browser screenshot
-  has passed on this installation.
+  has passed on this installation. The same verified beta.109 also shipped the linear full-snapshot journal and the PHP/Go historical CSS-subset PNG Abilities; those do not require or fix real Chromium startup.
 - The same on-host probe reports a **2–4 GiB** `RLIMIT_AS` ceiling for
   both soft and hard limits; 256 MiB `mmap(PROT_NONE)` works, and 16/32 GiB
   reservations fail with `ENOMEM`. These are **virtual address space**
@@ -55,7 +55,7 @@ All variants target **Chromium 159.0.8154.59**, source commit
 `feb46ee808abee961e9321277b70b55697d3f8ad`.
 Compilation and short-version tests happen on standard free GitHub Actions
 runners for a **public** repository. The variants are **not included in
-beta.108** and are not installed on Hostinger.
+beta.109** and are not installed on Hostinger.
 
 | Variant | Source/build changes | Risk / goal |
 | --- | --- | --- |
@@ -120,7 +120,7 @@ installation ZIPs.
 
 ## Current working fallback modes
 
-On the installed Hostinger beta.108, both independently returned genuine
+On the installed Hostinger beta.109, both independently returned genuine
 on-host PNGs for **existing Divi draft #231** at a 390px request:
 
 | Mode | Verified output | Scope |
