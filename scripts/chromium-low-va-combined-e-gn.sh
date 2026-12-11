@@ -14,6 +14,11 @@ is_component_build = false
 symbol_level = 0
 cc_wrapper = "ccache"
 v8_enable_concurrent_mksnapshot = false
+# Separate too-small PA core pools from malloc routing during V8 codegen.
+# Mirrors known GN-supported configuration B on the pinned Chromium source.
+use_partition_alloc_as_malloc = false
+enable_backup_ref_ptr_support = false
+use_alloc_token = false
 v8_enable_sandbox = false
 v8_enable_pointer_compression = false
 v8_enable_external_code_space = false

@@ -95,7 +95,7 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/chromium-depot-tools-bootstrap.sh" "$RUNNER_TEMP/depot_tools" --check-gn
           gn gen out/mcp-low-va-E --fail-on-unused-args
           ccache --max-size 1800M
-          echo 'E is a reduced-defense diagnostic experiment. Never ship this executable.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'E is a reduced-defense diagnostic experiment. PA as malloc, BRP, allocation token and V8 security cages are disabled: never ship this executable.' >> "$GITHUB_STEP_SUMMARY"
       - name: Compile isolated V8 mksnapshot FIRST, record exact failure
         id: snapshot
         shell: bash
