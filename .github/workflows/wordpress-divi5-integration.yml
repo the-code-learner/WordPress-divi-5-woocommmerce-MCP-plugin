@@ -196,6 +196,19 @@ jobs:
             --user=ci-admin eval-file /ci/divi-history-smoke.php
 
 
+      - name: Verify real authenticated frontend HTML for historical Divi snapshot
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          probe="$RUNNER_TEMP/mcp-history-preview-credentials"
+          chmod 700 "$RUNNER_TEMP"
+          trap 'rm -f "$probe"' EXIT
+          # Never echo the ephemeral WordPress cookie or signed draft URL.
+          docker compose -f .github/ci/wordpress-divi5-compose.yml run --rm --no-deps cli \
+            --user=ci-admin eval-file /ci/divi-history-front-end-http.php > "$probe"
+          chmod 600 "$probe"
+          python3 tests/Integration/verify-history-preview-http.py "$probe"
+
       - name: Install pinned WooCommerce into disposable WordPress
         shell: bash
         run: |

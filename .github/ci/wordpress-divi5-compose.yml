@@ -53,6 +53,7 @@ services:
       - ${GITHUB_WORKSPACE}/tests/Integration/personal-permissions-smoke.php:/ci/personal-permissions-smoke.php:ro
       - ${GITHUB_WORKSPACE}/tests/Integration/telemetry-events-smoke.php:/ci/telemetry-events-smoke.php:ro
       - ${GITHUB_WORKSPACE}/tests/Integration/divi-history-smoke.php:/ci/divi-history-smoke.php:ro
+      - ${GITHUB_WORKSPACE}/tests/Integration/divi-history-front-end-http.php:/ci/divi-history-front-end-http.php:ro
 
 volumes:
   db-data:
