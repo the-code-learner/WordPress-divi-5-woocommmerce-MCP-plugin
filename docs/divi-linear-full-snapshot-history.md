@@ -48,6 +48,10 @@ the full-content copies are removed and cannot remain orphaned.
 
 1. Open **Pages** or **Posts** in WordPress and click the **Divi versions**
    row action, or open the editor's **Divi version history** sidebar box.
+   The timeline loads up to 50 entries at a time; **Older versions**
+   fetches the next slice without loading old snapshots into PHP memory.
+   **Latest versions** returns to the newest commits. No saved version
+   is discarded merely because it lies beyond the first 50.
 2. Open **Tools → Divi page versions** for that page (the editor box
    provides the page-specific link). Click a dated version in the list.
 3. See a read-only authenticated **frontend preview of the saved
@@ -88,11 +92,17 @@ per ordinary action, or mandatory design style catalogue is introduced.
 
 | Ability | Input | Result |
 | --- | --- | --- |
-| `divi-history-list` | `post_id`, optional `limit <= 50` | Linear list, source/actor/timestamp/hash, current document token and full fields SHA |
+| `divi-history-list` | `post_id`, optional `limit <= 50`, `before_id` cursor | One keyset-paginated linear slice, `has_more`, `next_before_id`, source/actor/timestamp/checksum (legacy hashes resolved on get), current document token and full fields SHA |
 | `divi-history-get` | `post_id`, `revision_ref`, optional `include_content=true` | Complete saved Divi document if specifically requested, otherwise bounded metadata |
 | `divi-history-diff` | `post_id`, `revision_ref`, optional `compare_to_ref` | Read-only title/excerpt/content change flags, SHA hashes, byte counts and per-module-type counts |
 | `divi-history-preview` | `post_id`, `revision_ref` | Short-lived authenticated frontend URL **for a human**; not server-generated pixels for the agent |
 | `divi-history-restore` | `post_id`, `revision_ref`, `expected_document_token`, `expected_fields_sha` | Draft-only full copy and a new commit ID; previously saved snapshots preserved |
+
+Version listings read only ID/date/author metadata and snapshot postmeta,
+not the full compressed page content; older pages are reached by passing
+the returned positive `next_before_id` to `before_id` until
+`has_more=false`. A history can contain many thousands of snapshots
+without a hard 50-version visibility limit.
 
 A version reference is `snap:1234` (our journal) or
 `wp:5678` (native WordPress historical revision). Only revisions

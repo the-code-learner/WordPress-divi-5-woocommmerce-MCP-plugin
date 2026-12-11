@@ -49,6 +49,10 @@ final class PageHistoryAbilities {
 				'maximum' => 50,
 				'default' => 25,
 			);
+			$properties['before_id'] = array(
+				'type'    => 'integer',
+				'minimum' => 1,
+			);
 		} elseif ( 'divi-history-get' === $name ) {
 			$properties['include_content'] = array(
 				'type'    => 'boolean',
@@ -119,11 +123,14 @@ final class PageHistoryAbilities {
 		if ( ! self::can_read( $input ) ) {
 			return self::denied( $input );
 		}
-		$id = (int) $input['post_id'];
+		$id      = (int) $input['post_id'];
+		$history = PageHistory::listing_page( $id, (int) ( $input['limit'] ?? 25 ), (int) ( $input['before_id'] ?? 0 ) );
 		return array(
 			'success'            => true,
 			'post_id'            => $id,
-			'versions'           => PageHistory::listing( $id, (int) ( $input['limit'] ?? 25 ) ),
+			'versions'           => $history['versions'],
+			'has_more'           => $history['has_more'],
+			'next_before_id'     => $history['next_before_id'],
 			'current_token'      => PageHistory::current_token( $id ),
 			'current_fields_sha' => PageHistory::current_fingerprint( $id ),
 			'storage_model'      => 'linear_complete_snapshots',

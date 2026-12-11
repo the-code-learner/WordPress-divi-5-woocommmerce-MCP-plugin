@@ -75,6 +75,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			self::assertTrue( $get['meta']['annotations']['readonly'] );
 			self::assertFalse( $get['input_schema']['properties']['include_content']['default'] );
 			self::assertSame( 50, $this->registered['divi5-woocommerce-mcp/divi-history-list']['input_schema']['properties']['limit']['maximum'] );
+			self::assertSame( 'integer', $this->registered['divi5-woocommerce-mcp/divi-history-list']['input_schema']['properties']['before_id']['type'] );
 		}
 
 		public function test_unauthenticated_direct_callbacks_fail_closed(): void {

@@ -74,10 +74,34 @@ mcp_divi_history_assert( null !== $last && $last['fields']['post_content'] === $
 mcp_divi_history_assert( (int) $last['author_id'] === $editor_id, 'Second editor full snapshot missing from shared linear history' );
 mcp_divi_history_assert( $root['fields']['post_content'] === $original, 'Original snapshot overwritten by later edits' );
 
+$pagination_first = PageHistory::listing_page( $post_id, 2 );
+mcp_divi_history_assert( count( $pagination_first['versions'] ) === 2, 'History cursor did not cap page length' );
+mcp_divi_history_assert( true === $pagination_first['has_more'] && $pagination_first['next_before_id'] > 0, 'History should expose an older-page cursor' );
+$pagination_second = PageHistory::listing_page( $post_id, 2, (int) $pagination_first['next_before_id'] );
+mcp_divi_history_assert( count( $pagination_second['versions'] ) > 0, 'Older history page is not accessible' );
+$first_ids = array_column( $pagination_first['versions'], 'id' );
+$second_ids = array_column( $pagination_second['versions'], 'id' );
+mcp_divi_history_assert( count( array_intersect( $first_ids, $second_ids ) ) === 0, 'History cursor repeated a previous version' );
+$all_page_ids = array_merge( $first_ids, $second_ids );
+mcp_divi_history_assert( count( array_unique( $all_page_ids ) ) === count( $all_page_ids ), 'History pages contain duplicate global commit identifiers' );
+
+
 $registered = wp_get_ability( 'divi5-woocommerce-mcp/divi-history-list' );
 mcp_divi_history_assert( null !== $registered, 'History MCP list Ability not registered' );
 $list = PageHistoryAbilities::listing( array( 'post_id' => $post_id, 'limit' => 50 ) );
 mcp_divi_history_assert( true === ( $list['success'] ?? false ), 'Authorized MCP history list failed' );
+$mcp_page_one = PageHistoryAbilities::listing( array( 'post_id' => $post_id, 'limit' => 2 ) );
+mcp_divi_history_assert( true === ( $mcp_page_one['has_more'] ?? false ), 'MCP version API did not expose a history page cursor' );
+$mcp_page_two = PageHistoryAbilities::listing(
+	array(
+		'post_id' => $post_id,
+		'limit' => 2,
+		'before_id' => $mcp_page_one['next_before_id'],
+	)
+);
+mcp_divi_history_assert( true === ( $mcp_page_two['success'] ?? false ), 'MCP version API cannot retrieve older snapshots' );
+mcp_divi_history_assert( $mcp_page_one['versions'][0]['id'] !== $mcp_page_two['versions'][0]['id'], 'MCP cursor returned duplicate versions' );
+
 $diff = PageHistoryAbilities::diff( array( 'post_id' => $post_id, 'revision_ref' => $root_ref ) );
 mcp_divi_history_assert( true === ( $diff['success'] ?? false ) && true === $diff['content_changed'], 'Historical full-page diff failed' );
 $preview = PageHistoryAbilities::preview( array( 'post_id' => $post_id, 'revision_ref' => $root_ref ) );

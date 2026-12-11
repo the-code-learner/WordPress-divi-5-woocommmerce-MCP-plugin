@@ -267,73 +267,83 @@ final class PageHistory {
 		);
 	}
 
-	/** A bounded timeline also exposes native WP revisions already on site. */
-	public static function listing( int $post_id, int $limit = 25 ): array {
-		$limit   = min( self::MAX_LIST, max( 1, $limit ) );
-		$commits = get_posts(
-			array(
-				'post_type'        => self::POST_TYPE,
-				'post_parent'      => $post_id,
-				'post_status'      => 'publish',
-				'posts_per_page'   => $limit,
-				'orderby'          => 'ID',
-				'order'            => 'DESC',
-				'suppress_filters' => true,
-			)
+	/** Read a bounded chronological page without materializing whole saved HTML. */
+	public static function listing_page( int $post_id, int $limit = 25, int $before_id = 0 ): array {
+		global $wpdb;
+
+		$limit            = min( self::MAX_LIST, max( 1, $limit ) );
+		$before           = $before_id > 0 ? $before_id : PHP_INT_MAX;
+		$autosave_pattern = $wpdb->esc_like( $post_id . '-autosave' ) . '%';
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- WordPress-owned posts table identifier, with all user-provided values bound separately.
+		$query = $wpdb->prepare(
+			"SELECT ID, post_type, post_date_gmt, post_author FROM {$wpdb->posts}
+				WHERE post_parent = %d AND ID < %d
+				AND ( ( post_type = %s AND post_status = 'publish' )
+					OR ( post_type = 'revision' AND post_status = 'inherit' AND post_name NOT LIKE %s ) )
+				ORDER BY ID DESC LIMIT %d",
+			$post_id,
+			$before,
+			self::POST_TYPE,
+			$autosave_pattern,
+			$limit + 1
 		);
-		$items   = array();
-		foreach ( $commits as $commit ) {
-			$items[] = array(
-				'id'        => 'snap:' . (int) $commit->ID,
-				'date_gmt'  => (string) $commit->post_date_gmt,
-				'author_id' => (int) $commit->post_author,
-				'hash'      => (string) get_post_meta( (int) $commit->ID, '_mcp_divi_history_hash', true ),
-				'source'    => (string) get_post_meta( (int) $commit->ID, '_mcp_divi_history_source', true ),
-				'message'   => (string) get_post_meta( (int) $commit->ID, '_mcp_divi_history_message', true ),
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Bounded, read-only projection of history metadata avoids loading up to 50 full 8MiB post_contents into shared-host PHP memory.
+		$rows = $wpdb->get_results( $query, ARRAY_A );
+		if ( ! is_array( $rows ) ) {
+			return array(
+				'versions'       => array(),
+				'has_more'       => false,
+				'next_before_id' => null,
 			);
 		}
-		if ( function_exists( 'wp_get_post_revisions' ) ) {
-			$revisions    = wp_get_post_revisions(
-				$post_id,
-				array(
-					'posts_per_page' => $limit,
-					'orderby'        => 'ID',
-					'order'          => 'DESC',
-				)
-			);
-			$saved_hashes = array();
-			foreach ( $items as $item ) {
-				$saved_hashes[ $item['hash'] ] = true;
+		$has_more = count( $rows ) > $limit;
+		$rows     = array_slice( $rows, 0, $limit );
+		$ids      = array();
+		foreach ( $rows as $row ) {
+			if ( self::POST_TYPE === $row['post_type'] ) {
+				$ids[] = (int) $row['ID'];
 			}
-			foreach ( $revisions as $revision ) {
-				if ( ! ( $revision instanceof \WP_Post ) || ( function_exists( 'wp_is_post_autosave' ) && wp_is_post_autosave( $revision ) ) ) {
-					continue;
-				}
-				$revision_json = wp_json_encode( self::fields( $revision ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
-				$revision_hash = is_string( $revision_json ) ? hash( 'sha256', $revision_json ) : '';
-				if ( '' === $revision_hash || isset( $saved_hashes[ $revision_hash ] ) ) {
-					continue;
-				}
-				$saved_hashes[ $revision_hash ] = true;
-				$items[]                        = array(
-					'id'        => 'wp:' . (int) $revision->ID,
-					'date_gmt'  => (string) $revision->post_date_gmt,
-					'author_id' => (int) $revision->post_author,
-					'hash'      => $revision_hash,
+		}
+		if ( ! empty( $ids ) ) {
+			update_meta_cache( 'post', $ids );
+		}
+		$items = array();
+		foreach ( $rows as $row ) {
+			$id = (int) $row['ID'];
+			if ( self::POST_TYPE === $row['post_type'] ) {
+				$items[] = array(
+					'id'        => 'snap:' . $id,
+					'date_gmt'  => (string) $row['post_date_gmt'],
+					'author_id' => (int) $row['post_author'],
+					'hash'      => (string) get_post_meta( $id, '_mcp_divi_history_hash', true ),
+					'source'    => (string) get_post_meta( $id, '_mcp_divi_history_source', true ),
+					'message'   => (string) get_post_meta( $id, '_mcp_divi_history_message', true ),
+				);
+			} else {
+				// Original WordPress revisions predate our checksummed journal.
+				// Their full hash is computed by snapshot() only on inspection.
+				$items[] = array(
+					'id'        => 'wp:' . $id,
+					'date_gmt'  => (string) $row['post_date_gmt'],
+					'author_id' => (int) $row['post_author'],
+					'hash'      => null,
 					'source'    => 'wordpress_revision',
 					'message'   => 'Existing WordPress revision',
 				);
 			}
 		}
-		usort(
-			$items,
-			static function ( array $left, array $right ): int {
-				$a = (int) substr( $left['id'], strpos( $left['id'], ':' ) + 1 );
-				$b = (int) substr( $right['id'], strpos( $right['id'], ':' ) + 1 );
-				return $b <=> $a;
-			}
+		$last = ! empty( $rows ) ? (int) $rows[ count( $rows ) - 1 ]['ID'] : null;
+		return array(
+			'versions'       => $items,
+			'has_more'       => $has_more,
+			'next_before_id' => $has_more ? $last : null,
 		);
-		return array_slice( $items, 0, $limit );
+	}
+
+	/** Compatibility helper: the first chronological page of version records. */
+	public static function listing( int $post_id, int $limit = 25 ): array {
+		$page = self::listing_page( $post_id, $limit );
+		return $page['versions'];
 	}
 
 	public static function current_fields( int $post_id ): ?array {

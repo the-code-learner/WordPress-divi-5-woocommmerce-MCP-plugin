@@ -61,7 +61,7 @@ final class DiviHistoryAdmin {
 		);
 	}
 
-	private static function admin_url( int $post_id, string $reference = '', int $width = 768 ): string {
+	private static function admin_url( int $post_id, string $reference = '', int $width = 768, int $before_id = 0 ): string {
 		$url = add_query_arg(
 			array(
 				'page'    => self::SLUG,
@@ -70,6 +70,9 @@ final class DiviHistoryAdmin {
 			),
 			admin_url( 'tools.php' )
 		);
+		if ( $before_id > 0 ) {
+			$url = add_query_arg( 'before_id', $before_id, $url );
+		}
 		return '' !== $reference ? add_query_arg( 'revision_ref', $reference, $url ) : $url;
 	}
 
@@ -108,6 +111,7 @@ final class DiviHistoryAdmin {
 			? sanitize_text_field( wp_unslash( $_GET['revision_ref'] ) ) : '';
 		$snapshot  = '' !== $reference ? PageHistory::snapshot( $post_id, $reference ) : null;
 		$width     = isset( $_GET['width'] ) ? absint( $_GET['width'] ) : 768;
+		$before_id = isset( $_GET['before_id'] ) ? absint( $_GET['before_id'] ) : 0;
 		if ( ! in_array( $width, array( 390, 768, 1440 ), true ) ) {
 			$width = 768;
 		}
@@ -121,7 +125,8 @@ final class DiviHistoryAdmin {
 		}
 		echo '<p><strong>' . esc_html( get_the_title( $post_id ) ) . '</strong> — #' . esc_html( (string) $post_id ) . '</p>';
 		echo '<p>' . esc_html__( 'Select a full snapshot to preview. Nothing changes until you explicitly confirm a restore.', 'mcp-bridge-for-divi-woocommerce' ) . '</p>';
-		$items = PageHistory::listing( $post_id, 50 );
+		$history_page = PageHistory::listing_page( $post_id, 50, $before_id );
+		$items        = $history_page['versions'];
 		if ( empty( $items ) ) {
 			echo '<p>' . esc_html__( 'No snapshots have been recorded for this page yet.', 'mcp-bridge-for-divi-woocommerce' ) . '</p></div>';
 			return;
@@ -130,12 +135,21 @@ final class DiviHistoryAdmin {
 		echo '<section aria-label="' . esc_attr__( 'Saved full-page versions', 'mcp-bridge-for-divi-woocommerce' ) . '"><h2>' . esc_html__( 'Saved versions', 'mcp-bridge-for-divi-woocommerce' ) . '</h2><ol>';
 		foreach ( $items as $item ) {
 			$selected = '' !== $reference && $reference === $item['id'];
-			echo '<li' . ( $selected ? ' style="font-weight:bold;"' : '' ) . '><a href="' . esc_url( self::admin_url( $post_id, $item['id'], $width ) ) . '">';
+			echo '<li' . ( $selected ? ' style="font-weight:bold;"' : '' ) . '><a href="' . esc_url( self::admin_url( $post_id, $item['id'], $width, $before_id ) ) . '">';
 			echo esc_html( $item['date_gmt'] . ' UTC' ) . '</a><div>';
 			echo esc_html( $item['source'] . ' · ' . $item['id'] ) . '</div>';
 			echo '<small>' . esc_html( $item['message'] ) . '</small></li>';
 		}
-		echo '</ol></section><section aria-label="' . esc_attr__( 'Historical page preview', 'mcp-bridge-for-divi-woocommerce' ) . '">';
+		echo '</ol>';
+		if ( $before_id > 0 ) {
+			echo '<p><a href="' . esc_url( self::admin_url( $post_id ) ) . '">' .
+				esc_html__( 'Latest versions', 'mcp-bridge-for-divi-woocommerce' ) . '</a></p>';
+		}
+		if ( $history_page['has_more'] && $history_page['next_before_id'] ) {
+			echo '<p><a href="' . esc_url( self::admin_url( $post_id, '', $width, (int) $history_page['next_before_id'] ) ) . '">' .
+				esc_html__( 'Older versions', 'mcp-bridge-for-divi-woocommerce' ) . '</a></p>';
+		}
+		echo '</section><section aria-label="' . esc_attr__( 'Historical page preview', 'mcp-bridge-for-divi-woocommerce' ) . '">';
 		if ( null === $snapshot ) {
 			echo '<h2>' . esc_html__( 'Select a version', 'mcp-bridge-for-divi-woocommerce' ) . '</h2><p>' . esc_html__( 'The saved page preview and differences appear here.', 'mcp-bridge-for-divi-woocommerce' ) . '</p>';
 		} else {
@@ -149,7 +163,7 @@ final class DiviHistoryAdmin {
 				768  => 'Tablet',
 				1440 => 'Desktop',
 			) as $size => $label ) {
-				echo '<a style="margin-right:12px;" href="' . esc_url( self::admin_url( $post_id, $reference, $size ) ) . '">' . esc_html( $label ) . '</a>';
+				echo '<a style="margin-right:12px;" href="' . esc_url( self::admin_url( $post_id, $reference, $size, $before_id ) ) . '">' . esc_html( $label ) . '</a>';
 			}
 			echo '</p>';
 			$url = PageHistory::preview_url( $post_id, $reference );
