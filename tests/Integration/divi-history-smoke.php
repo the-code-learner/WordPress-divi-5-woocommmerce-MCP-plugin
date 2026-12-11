@@ -1,0 +1,133 @@
+<?php
+/**
+ * Full Divi page snapshot/revert integration on disposable WordPress only.
+ *
+ * @package Divi5WooCommerceMCP
+ */
+
+use CodeLearner\Divi5WooCommerceMCP\Divi\PageHistory;
+use CodeLearner\Divi5WooCommerceMCP\Divi\PageHistoryAbilities;
+
+function mcp_divi_history_assert( bool $okay, string $message ): void {
+	if ( ! $okay ) {
+		throw new RuntimeException( $message );
+	}
+}
+
+$actor = get_current_user_id();
+mcp_divi_history_assert( $actor > 0 && current_user_can( 'edit_pages' ), 'Admin required for history smoke' );
+mcp_divi_history_assert( post_type_exists( PageHistory::POST_TYPE ), 'Hidden Divi history snapshot post type not registered' );
+$original = '<!-- wp:divi/text {"content":{"innerContent":{"desktop":{"value":"Original hero"}}}} /-->';
+$second   = '<!-- wp:divi/text {"content":{"innerContent":{"desktop":{"value":"New hero"}}}} /-->';
+$third    = '<!-- wp:divi/text {"content":{"innerContent":{"desktop":{"value":"Mobile first"}}}} /-->';
+
+$post_id = wp_insert_post(
+	array(
+		'post_type'    => 'page',
+		'post_status'  => 'draft',
+		'post_title'   => 'Full snapshot Divi fixture',
+		'post_content' => wp_slash( $original ),
+	),
+	true
+);
+mcp_divi_history_assert( is_int( $post_id ) && $post_id > 0, 'Cannot create Divi test page' );
+$initial_list = PageHistory::listing( $post_id, 50 );
+$initial = array_values( array_filter( $initial_list, static function ( array $i ): bool {
+	return 0 === strpos( $i['id'], 'snap:' );
+} ) );
+mcp_divi_history_assert( 1 === count( $initial ), 'Initial full-page snapshot missing' );
+$root_ref = $initial[0]['id'];
+$root = PageHistory::snapshot( $post_id, $root_ref );
+mcp_divi_history_assert( is_array( $root ) && $root['fields']['post_content'] === $original, 'Original exact native Divi content not stored' );
+
+foreach ( array( $second, $third ) as $index => $content ) {
+	$updated = wp_update_post(
+		array(
+			'ID'           => $post_id,
+			'post_title'   => 'Full snapshot edit ' . ( $index + 2 ),
+			'post_content' => wp_slash( $content ),
+		),
+		true
+	);
+	mcp_divi_history_assert( ! is_wp_error( $updated ), 'Cannot edit Divi test page' );
+}
+$history = PageHistory::listing( $post_id, 50 );
+$snapshots = array_values( array_filter( $history, static function ( array $i ): bool {
+	return 0 === strpos( $i['id'], 'snap:' );
+} ) );
+mcp_divi_history_assert( count( $snapshots ) >= 3, 'Every successful edit must have a complete snapshot' );
+mcp_divi_history_assert( count( array_unique( array_column( $snapshots, 'id' ) ) ) === count( $snapshots ), 'Snapshot IDs must be unique' );
+$head_before = $snapshots[0]['id'];
+$last = PageHistory::snapshot( $post_id, $head_before );
+mcp_divi_history_assert( null !== $last && $last['fields']['post_content'] === $third, 'Newest commit does not contain entire third page' );
+mcp_divi_history_assert( $root['fields']['post_content'] === $original, 'Original snapshot overwritten by later edits' );
+
+$registered = wp_get_ability( 'divi5-woocommerce-mcp/divi-history-list' );
+mcp_divi_history_assert( null !== $registered, 'History MCP list Ability not registered' );
+$list = PageHistoryAbilities::listing( array( 'post_id' => $post_id, 'limit' => 50 ) );
+mcp_divi_history_assert( true === ( $list['success'] ?? false ), 'Authorized MCP history list failed' );
+$diff = PageHistoryAbilities::diff( array( 'post_id' => $post_id, 'revision_ref' => $root_ref ) );
+mcp_divi_history_assert( true === ( $diff['success'] ?? false ) && true === $diff['content_changed'], 'Historical full-page diff failed' );
+$preview = PageHistoryAbilities::preview( array( 'post_id' => $post_id, 'revision_ref' => $root_ref ) );
+mcp_divi_history_assert( true === ( $preview['success'] ?? false ) && false !== strpos( $preview['preview_url'], 'mcp_divi_history_ref' ), 'Authenticated preview URL not generated' );
+
+$token = (string) PageHistory::current_token( $post_id );
+$fingerprint = (string) PageHistory::current_fingerprint( $post_id );
+$stale = PageHistoryAbilities::restore(
+	array(
+		'post_id' => $post_id,
+		'revision_ref' => $root_ref,
+		'expected_document_token' => str_repeat( '0', 64 ),
+		'expected_fields_sha' => $fingerprint,
+	)
+);
+mcp_divi_history_assert( 'stale_document_token' === ( $stale['error_code'] ?? '' ), 'Stale content token accepted for restore' );
+$wrong_revision = PageHistoryAbilities::restore(
+	array(
+		'post_id' => $post_id,
+		'revision_ref' => 'snap:99999999',
+		'expected_document_token' => $token,
+		'expected_fields_sha' => $fingerprint,
+	)
+);
+mcp_divi_history_assert( 'snapshot_not_found' === ( $wrong_revision['error_code'] ?? '' ), 'Unknown snapshot restored' );
+
+$restore = PageHistoryAbilities::restore(
+	array(
+		'post_id' => $post_id,
+		'revision_ref' => $root_ref,
+		'expected_document_token' => $token,
+		'expected_fields_sha' => $fingerprint,
+	)
+);
+mcp_divi_history_assert( true === ( $restore['success'] ?? false ), 'Full page restore failed' );
+mcp_divi_history_assert( get_post( $post_id )->post_content === $original, 'Restore did not restore full native Divi content' );
+mcp_divi_history_assert( get_post( $post_id )->post_title === 'Full snapshot Divi fixture', 'Restore did not restore original title' );
+mcp_divi_history_assert( $restore['new_commit'] !== $root_ref && $restore['new_commit'] !== $head_before, 'Restore must create a NEW commit ID' );
+
+$after = PageHistory::listing( $post_id, 50 );
+$after_refs = array_column( $after, 'id' );
+mcp_divi_history_assert( in_array( $root_ref, $after_refs, true ), 'Restore erased old snapshot' );
+mcp_divi_history_assert( in_array( $head_before, $after_refs, true ), 'Restore erased previous active snapshot' );
+mcp_divi_history_assert( in_array( $restore['new_commit'], $after_refs, true ), 'New revert commit not in page history' );
+
+$subscriber_id = wp_create_user( 'history-ci-subscriber-' . $post_id, 'ci-secret-only', 'history-' . $post_id . '@example.invalid' );
+mcp_divi_history_assert( is_int( $subscriber_id ), 'Cannot create temporary subscriber' );
+$user = get_user_by( 'id', $subscriber_id );
+$user->set_role( 'subscriber' );
+wp_set_current_user( $subscriber_id );
+$denied = PageHistoryAbilities::listing( array( 'post_id' => $post_id ) );
+mcp_divi_history_assert( false === ( $denied['success'] ?? true ), 'Subscriber read private Divi history' );
+$denied_restore = PageHistoryAbilities::restore(
+	array(
+		'post_id' => $post_id,
+		'revision_ref' => $root_ref,
+		'expected_document_token' => (string) PageHistory::current_token( $post_id ),
+		'expected_fields_sha' => (string) PageHistory::current_fingerprint( $post_id ),
+	)
+);
+mcp_divi_history_assert( false === ( $denied_restore['success'] ?? true ), 'Subscriber restored private Divi page' );
+wp_set_current_user( $actor );
+mcp_divi_history_assert( get_post( $post_id )->post_content === $original, 'Denied restore modified page' );
+
+echo 'PASS Divi history: full copy per commit, linear timeline, authorized frontend preview, stale checks, revert as new commit, no subscriber access' . PHP_EOL;
