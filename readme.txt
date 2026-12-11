@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.108
+Stable tag: 1.4.0-beta.109
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -121,6 +121,13 @@ No. Current beta versions retain conservative draft-first runtime authoring and 
 The MCP `divi-screenshot` ability can return real viewport PNG image content from the Chromium binary bundled in current official release ZIPs if the hosting environment permits successful browser execution. The verified Hostinger beta.108 installation currently cannot start Chromium; Go/PHP previews are deliberately separate and never count as a real screenshot. This section is not a WordPress.org marketing screenshot gallery.
 
 == Changelog ==
+
+= 1.4.0-beta.109 =
+* Add complete immutable Divi page snapshots on every captured editor/MCP save with a linear, paginated history, checksummed readback and WordPress revision compatibility. Restoring a saved draft requires current content hashes and creates a new full-copy commit, retaining all prior versions.
+* Add authenticated historical page previews for human editors, plus a separate MCP Ability for agent-visible PNGs of selected historical native Divi content via the in-process PHP/GD CSS-subset renderer. These are not Chromium or visitor-browser screenshots.
+* Let authorized agents choose the optional SHA-256 verified bundled Go CSS-subset renderer with engine=go; preserve engine=php as the backward-compatible default. Both modes are on the WordPress host, bound to the exact post and saved snapshot, and never write the current page.
+* Preserve fail-closed readback of corrupted snapshot writes and test historical image isolation, unsupported renderer selection, user permissions, size/viewport limits and no unintended page modifications on disposable WordPress/Divi/WooCommerce.
+* This beta is for Hostinger QA, not stable promotion: sandboxed Chromium still SIGTRAPs before startup on the verified 2-4 GiB virtual-address-limited host. Both local fallback images explicitly report CSS-subset fidelity. Complete snapshot capture is best-effort across abnormal saves; deletion cleanup above 10,000 saved entries remains tracked in issue #128.
 
 = 1.4.0-beta.108 =
 * Published: 2026-12-10 20:33:32 UTC. Hostinger verification confirmed the 2–4 GiB RLIMIT_AS bucket; Chromium still SIGTRAPs before startup, while Go and PHP/GD CSS-subset PNGs work.
