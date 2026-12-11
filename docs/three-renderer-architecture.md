@@ -1,6 +1,6 @@
 # Three independent server-side preview modes
 
-Status: three engines released in official beta96 (2026-12-10 02:28 UTC) and installed through Hostinger WordPress update-self. Go and Dompdf GD produced real native Divi test page PNGs on that hosting; Chromium continues to return local_browser_sigtrap. Beta97 candidate improves CSS typography and Dompdf first-fold pagination, pending CI and on-host verification.
+**Current snapshot (11 December 2026):** the three on-host engines were released in beta.96 and remain installed as part of verified **1.4.0-beta.108** on Hostinger. Go WebEngine returned a 390×1588 CSS-subset PNG and PHP Dompdf/GD a 390×800 CSS-subset PNG on existing Divi 5 QA draft #231. The official Chromium still returns `local_browser_sigtrap` **before completing `--version`**. The former beta.97 typography work is historical and was published; it is no longer a release candidate. See [current host compatibility](chromium-compatibility-status.md).
 
 | Mode | MCP Ability | Image meaning | Runtime requirements |
 | --- | --- | --- | --- |
