@@ -18,6 +18,9 @@ final class PageHistory {
 	const POST_TYPE                        = 'mcp_divi_snapshot';
 	const MAX_BYTES                        = 8388608;
 	const MAX_LIST                         = 50;
+	private const CLEANUP_BATCH_SIZE       = 100;
+	private const CLEANUP_EVENT            = 'mcp_divi_history_cleanup';
+	private const CLEANUP_OPTION_PREFIX    = 'mcp_divi_history_cleanup_';
 	private static bool $recording         = false;
 	private static array $mcp_sources      = array();
 	private static array $suppress_capture = array();
@@ -28,31 +31,119 @@ final class PageHistory {
 		add_action( 'wp_after_insert_post', array( self::class, 'post_inserted' ), 20, 3 );
 		add_action( 'init', array( self::class, 'prepare_preview' ), 20 );
 		add_action( 'before_delete_post', array( self::class, 'delete_page_history' ), 10, 2 );
+		add_action( self::CLEANUP_EVENT, array( self::class, 'cleanup_scheduled' ), 10, 1 );
+		add_action( 'admin_init', array( self::class, 'cleanup_admin' ), 100 );
 	}
 
-	/** Remove private historical copies when the owning page is permanently deleted. */
+	/**
+	 * Delete one bounded batch before WordPress permanently deletes a page.
+	 *
+	 * A large journal is never silently capped at 10,000 rows. Remaining
+	 * private copies are marked for retry before this request ends. WP-Cron
+	 * resumes the work, or an authorized administrator visit recovers it when
+	 * WP-Cron is disabled/missed; both paths are idempotent and local-only.
+	 */
 	public static function delete_page_history( int $post_id, \WP_Post $post ): void {
 		if ( ! in_array( $post->post_type, array( 'page', 'post' ), true ) ) {
 			return;
 		}
-		// Bounded batches prevent reading the full page history into memory.
-		for ( $batch = 0; $batch < 100; ++$batch ) {
-			$entries = get_posts(
-				array(
-					'post_type'        => self::POST_TYPE,
-					'post_status'      => 'publish',
-					'post_parent'      => $post_id,
-					'posts_per_page'   => 100,
-					'fields'           => 'ids',
-					'suppress_filters' => true,
-				)
-			);
-			if ( ! is_array( $entries ) || empty( $entries ) ) {
-				break;
+		if ( self::delete_snapshot_batch( $post_id ) ) {
+			self::queue_cleanup( $post_id );
+		}
+	}
+
+	/**
+	 * Never load all history content into PHP: each query fetches only IDs.
+	 * The WordPress deletion API still loads each individual row to run the
+	 * normal associated cleanup hooks, intentionally capped per request.
+	 */
+	private static function snapshot_ids( int $post_id, int $limit ): array {
+		$entries = get_posts(
+			array(
+				'post_type'              => self::POST_TYPE,
+				'post_status'            => 'any',
+				'post_parent'            => $post_id,
+				'posts_per_page'         => $limit,
+				'fields'                 => 'ids',
+				'orderby'                => 'ID',
+				'order'                  => 'ASC',
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+				'suppress_filters'       => true,
+			)
+		);
+		return is_array( $entries ) ? array_map( 'intval', $entries ) : array();
+	}
+
+	/** Return true if the page still has private snapshots to purge. */
+	private static function delete_snapshot_batch( int $post_id ): bool {
+		if ( $post_id < 1 ) {
+			return false;
+		}
+		$ids = self::snapshot_ids( $post_id, self::CLEANUP_BATCH_SIZE );
+		foreach ( $ids as $id ) {
+			$entry = get_post( $id );
+			// Check again after querying: never remove another page's content.
+			if ( ! ( $entry instanceof \WP_Post ) || self::POST_TYPE !== $entry->post_type ||
+				$post_id !== (int) $entry->post_parent ) {
+				continue;
 			}
-			foreach ( $entries as $entry ) {
-				wp_delete_post( (int) ( $entry instanceof \WP_Post ? $entry->ID : $entry ), true );
-			}
+			wp_delete_post( $id, true );
+		}
+		return array() !== self::snapshot_ids( $post_id, 1 );
+	}
+
+	/** Keep a per-parent durable recovery marker, without full page content. */
+	private static function queue_cleanup( int $post_id ): void {
+		if ( $post_id < 1 ) {
+			return;
+		}
+		add_option( self::CLEANUP_OPTION_PREFIX . $post_id, '1', '', false );
+		if ( ! wp_next_scheduled( self::CLEANUP_EVENT, array( $post_id ) ) ) {
+			wp_schedule_single_event( time() + 60, self::CLEANUP_EVENT, array( $post_id ) );
+		}
+	}
+
+	/** Called only for a pending cleanup; safe to retry after interrupted runs. */
+	public static function cleanup_scheduled( int $post_id ): void {
+		if ( $post_id < 1 || false === get_option( self::CLEANUP_OPTION_PREFIX . $post_id, false ) ) {
+			return;
+		}
+		// A delayed event must not delete content of a restored or recreated page.
+		if ( get_post( $post_id ) instanceof \WP_Post ) {
+			delete_option( self::CLEANUP_OPTION_PREFIX . $post_id );
+			wp_clear_scheduled_hook( self::CLEANUP_EVENT, array( $post_id ) );
+			return;
+		}
+		if ( self::delete_snapshot_batch( $post_id ) ) {
+			self::queue_cleanup( $post_id );
+			return;
+		}
+		delete_option( self::CLEANUP_OPTION_PREFIX . $post_id );
+		wp_clear_scheduled_hook( self::CLEANUP_EVENT, array( $post_id ) );
+	}
+
+	/**
+	 * WP-Cron may be disabled on shared hosting. Each administrator request
+	 * resumes at most one waiting parent's 100-row batch, without scanning or
+	 * fetching any stored page body. No new admin permission role is needed.
+	 */
+	public static function cleanup_admin(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		global $wpdb;
+		$prefix = self::CLEANUP_OPTION_PREFIX;
+		$like   = $wpdb->esc_like( $prefix ) . '%';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Indexed single option-name lookup, no user or page data, for WP-Cron-disabled recovery.
+		$option = $wpdb->get_var( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_name ASC LIMIT 1", $like ) );
+		if ( ! is_string( $option ) || 0 !== strpos( $option, $prefix ) ) {
+			return;
+		}
+		$id = substr( $option, strlen( $prefix ) );
+		if ( 1 === preg_match( '/^[1-9][0-9]*$/D', $id ) ) {
+			self::cleanup_scheduled( (int) $id );
 		}
 	}
 
