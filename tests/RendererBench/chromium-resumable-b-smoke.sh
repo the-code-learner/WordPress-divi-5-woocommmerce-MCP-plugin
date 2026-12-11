@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 bash -n scripts/chromium-resumable-b-build.sh
 bash scripts/chromium-resumable-b-build.sh --self-test |
-  grep -qx 'chromium_A_full_ninja_checkpoint_self_test=passed'
+  grep -qx 'chromium_B_full_ninja_checkpoint_self_test=passed'
 python3 - <<'PY'
 from pathlib import Path
 w=Path('.github/workflows/chromium-resumable-b.yml').read_text()
@@ -18,5 +18,5 @@ for expected in ('chromium159-B-ninja-checkpoint.tar.zst', 'sha256sum -c --statu
                  'chromium-complete-artifact-package.py'):
     assert expected in s, expected
 assert '--no-sandbox' not in s and '--no-sandbox' not in w
-print('chromium_A_resumable_offline_smoke=passed')
+print('chromium_B_resumable_offline_smoke=passed')
 PY
