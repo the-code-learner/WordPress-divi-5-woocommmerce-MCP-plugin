@@ -1,0 +1,396 @@
+<?php
+/**
+ * Linear, full-content Divi snapshot history stored entirely within WordPress.
+ *
+ * Every commit contains the exact native Gutenberg/Divi post_content and the
+ * page title/excerpt. Snapshots are never deltas. Restore creates a new commit.
+ *
+ * @package Divi5WooCommerceMCP
+ */
+
+declare(strict_types=1);
+
+namespace CodeLearner\Divi5WooCommerceMCP\Divi;
+
+use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
+
+final class PageHistory {
+	const POST_TYPE = 'mcp_divi_snapshot';
+	const MAX_BYTES = 8388608;
+	const MAX_LIST = 50;
+	private static bool $recording = false;
+	private static array $mcp_sources = array();
+
+	public static function hooks(): void {
+		add_action( 'init', array( self::class, 'register_type' ), 0 );
+		add_action( 'post_updated', array( self::class, 'post_updated' ), 20, 3 );
+		add_action( 'wp_after_insert_post', array( self::class, 'post_inserted' ), 20, 4 );
+		add_action( 'init', array( self::class, 'prepare_preview' ), 20 );
+	}
+
+	public static function register_type(): void {
+		register_post_type(
+			self::POST_TYPE,
+			array(
+				'label'               => 'MCP Divi history snapshots',
+				'public'              => false,
+				'publicly_queryable'  => false,
+				'exclude_from_search' => true,
+				'show_in_rest'        => false,
+				'show_ui'             => false,
+				'rewrite'             => false,
+				'query_var'           => false,
+				'supports'            => array(),
+			)
+		);
+	}
+
+	/** Annotate the next explicitly initiated MCP save without its content. */
+	public static function mark_mcp_save( int $post_id, string $ability ): void {
+		self::$mcp_sources[ $post_id ] = sanitize_key( $ability );
+	}
+
+	public static function post_inserted( int $id, \WP_Post $post, bool $update, $before ): void {
+		if ( $update || ! self::is_divi( $post ) ) {
+			return;
+		}
+		self::record( $post, 'initial', 'Page created' );
+	}
+
+	public static function post_updated( int $id, \WP_Post $after, \WP_Post $before ): void {
+		if ( self::$recording || ( ! self::is_divi( $before ) && ! self::is_divi( $after ) ) ) {
+			return;
+		}
+		$source = self::$mcp_sources[ $id ] ?? ( defined( 'REST_REQUEST' ) && REST_REQUEST ? 'rest' : 'wordpress' );
+		unset( self::$mcp_sources[ $id ] );
+		// Record the initial unsaved baseline when a page enters history.
+		if ( null === self::latest( $id ) ) {
+			self::record( $before, 'baseline', 'Original page state' );
+		}
+		self::record( $after, $source, 'Complete page snapshot' );
+	}
+
+	private static function is_divi( \WP_Post $post ): bool {
+		if ( ! in_array( $post->post_type, array( 'page', 'post' ), true ) || 'auto-draft' === $post->post_status ) {
+			return false;
+		}
+		$content = (string) $post->post_content;
+		return false !== strpos( $content, '<!-- wp:divi/' )
+			|| false !== strpos( $content, '[et_pb_' )
+			|| 'on' === get_post_meta( (int) $post->ID, '_et_pb_use_builder', true );
+	}
+
+	/** A complete page snapshot is preserved, independently of WP revision pruning. */
+	public static function record( \WP_Post $post, string $source, string $message ): ?int {
+		if ( self::$recording || ! self::is_divi( $post ) ) {
+			return null;
+		}
+		$fields = self::fields( $post );
+		$json = wp_json_encode( $fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		if ( ! is_string( $json ) || strlen( $json ) > self::MAX_BYTES ) {
+			return null;
+		}
+		$hash = hash( 'sha256', $json );
+		$latest = self::latest( (int) $post->ID );
+		if ( $latest && hash_equals( $latest['hash'], $hash ) ) {
+			return $latest['id'];
+		}
+		$compressed = function_exists( 'gzencode' ) ? gzencode( $json, 6 ) : false;
+		$format = is_string( $compressed ) ? 'gzip' : 'plain';
+		$bytes = is_string( $compressed ) ? $compressed : $json;
+		$payload = base64_encode( $bytes );
+		if ( strlen( $payload ) > self::MAX_BYTES * 2 ) {
+			return null;
+		}
+		self::$recording = true;
+		try {
+			$created = wp_insert_post(
+				array(
+					'post_type'    => self::POST_TYPE,
+					'post_status'  => 'private',
+					'post_parent'  => (int) $post->ID,
+					'post_author'  => get_current_user_id(),
+					'post_title'   => 'Divi page snapshot',
+					'post_content' => wp_slash( $payload ),
+					'meta_input'   => array(
+						'_mcp_divi_history_hash'    => $hash,
+						'_mcp_divi_history_format'  => $format,
+						'_mcp_divi_history_source'  => sanitize_key( $source ),
+						'_mcp_divi_history_message' => sanitize_text_field( $message ),
+						'_mcp_divi_history_prev'    => $latest ? $latest['id'] : 0,
+					),
+				),
+				true
+			);
+		} finally {
+			self::$recording = false;
+		}
+		return is_int( $created ) && $created > 0 ? $created : null;
+	}
+
+	private static function fields( \WP_Post $post ): array {
+		return array(
+			'post_title'   => (string) $post->post_title,
+			'post_content' => (string) $post->post_content,
+			'post_excerpt' => (string) $post->post_excerpt,
+		);
+	}
+
+	private static function latest( int $post_id ): ?array {
+		$items = get_posts(
+			array(
+				'post_type'        => self::POST_TYPE,
+				'post_parent'      => $post_id,
+				'post_status'      => 'private',
+				'posts_per_page'   => 1,
+				'orderby'         => 'ID',
+				'order'           => 'DESC',
+				'suppress_filters' => true,
+			)
+		);
+		if ( empty( $items ) || ! ( $items[0] instanceof \WP_Post ) ) {
+			return null;
+		}
+		return array(
+			'id'   => (int) $items[0]->ID,
+			'hash' => (string) get_post_meta( (int) $items[0]->ID, '_mcp_divi_history_hash', true ),
+		);
+	}
+
+	public static function snapshot( int $post_id, string $reference ): ?array {
+		if ( ! preg_match( '/^(snap|wp):([1-9][0-9]*)$/D', $reference, $match ) ) {
+			return null;
+		}
+		$id = (int) $match[2];
+		$post = 'wp' === $match[1] && function_exists( 'wp_get_post_revision' )
+			? wp_get_post_revision( $id ) : get_post( $id );
+		if ( ! ( $post instanceof \WP_Post ) || (int) $post->post_parent !== $post_id ) {
+			return null;
+		}
+		if ( 'wp' === $match[1] ) {
+			if ( 'revision' !== $post->post_type || ( function_exists( 'wp_is_post_autosave' ) && wp_is_post_autosave( $post ) ) ) {
+				return null;
+			}
+			return array(
+				'id'        => $reference,
+				'hash'      => hash( 'sha256', (string) wp_json_encode( self::fields( $post ) ) ),
+				'fields'    => self::fields( $post ),
+				'source'    => 'wordpress_revision',
+				'author_id' => (int) $post->post_author,
+				'date_gmt'  => (string) $post->post_date_gmt,
+			);
+		}
+		if ( self::POST_TYPE !== $post->post_type || 'private' !== $post->post_status ) {
+			return null;
+		}
+		$format = (string) get_post_meta( $id, '_mcp_divi_history_format', true );
+		$bytes = base64_decode( (string) $post->post_content, true );
+		if ( false === $bytes ) {
+			return null;
+		}
+		if ( 'gzip' === $format ) {
+			$bytes = function_exists( 'gzdecode' ) ? gzdecode( $bytes, self::MAX_BYTES ) : false;
+		} elseif ( 'plain' !== $format ) {
+			return null;
+		}
+		if ( ! is_string( $bytes ) || strlen( $bytes ) > self::MAX_BYTES ) {
+			return null;
+		}
+		$hash = (string) get_post_meta( $id, '_mcp_divi_history_hash', true );
+		if ( ! hash_equals( $hash, hash( 'sha256', $bytes ) ) ) {
+			return null;
+		}
+		$fields = json_decode( $bytes, true );
+		if ( ! is_array( $fields ) || ! isset( $fields['post_title'], $fields['post_content'], $fields['post_excerpt'] )
+			|| ! is_string( $fields['post_title'] ) || ! is_string( $fields['post_content'] ) || ! is_string( $fields['post_excerpt'] ) ) {
+			return null;
+		}
+		return array(
+			'id'        => $reference,
+			'hash'      => $hash,
+			'fields'    => $fields,
+			'source'    => (string) get_post_meta( $id, '_mcp_divi_history_source', true ),
+			'message'   => (string) get_post_meta( $id, '_mcp_divi_history_message', true ),
+			'author_id' => (int) $post->post_author,
+			'date_gmt'  => (string) $post->post_date_gmt,
+		);
+	}
+
+	/** A bounded timeline also exposes native WP revisions already on site. */
+	public static function listing( int $post_id, int $limit = 25 ): array {
+		$limit = min( self::MAX_LIST, max( 1, $limit ) );
+		$commits = get_posts(
+			array(
+				'post_type'        => self::POST_TYPE,
+				'post_parent'      => $post_id,
+				'post_status'      => 'private',
+				'posts_per_page'   => $limit,
+				'orderby'         => 'ID',
+				'order'           => 'DESC',
+				'suppress_filters' => true,
+			)
+		);
+		$items = array();
+		foreach ( $commits as $commit ) {
+			$items[] = array(
+				'id'       => 'snap:' . (int) $commit->ID,
+				'date_gmt' => (string) $commit->post_date_gmt,
+				'author_id'=> (int) $commit->post_author,
+				'hash'     => (string) get_post_meta( (int) $commit->ID, '_mcp_divi_history_hash', true ),
+				'source'   => (string) get_post_meta( (int) $commit->ID, '_mcp_divi_history_source', true ),
+				'message'  => (string) get_post_meta( (int) $commit->ID, '_mcp_divi_history_message', true ),
+			);
+		}
+		if ( function_exists( 'wp_get_post_revisions' ) ) {
+			$revisions = wp_get_post_revisions( $post_id, array( 'posts_per_page' => $limit, 'orderby' => 'ID', 'order' => 'DESC' ) );
+			foreach ( $revisions as $revision ) {
+				if ( ! ( $revision instanceof \WP_Post ) || ( function_exists( 'wp_is_post_autosave' ) && wp_is_post_autosave( $revision ) ) ) {
+					continue;
+				}
+				$items[] = array(
+					'id' => 'wp:' . (int) $revision->ID,
+					'date_gmt' => (string) $revision->post_date_gmt,
+					'author_id' => (int) $revision->post_author,
+					'hash' => hash( 'sha256', (string) $revision->post_content ),
+					'source' => 'wordpress_revision',
+					'message' => 'Existing WordPress revision',
+				);
+			}
+		}
+		usort( $items, static function ( array $left, array $right ): int {
+			$a = (int) substr( $left['id'], strpos( $left['id'], ':' ) + 1 );
+			$b = (int) substr( $right['id'], strpos( $right['id'], ':' ) + 1 );
+			return $b <=> $a;
+		} );
+		return array_slice( $items, 0, $limit );
+	}
+
+	public static function current_token( int $post_id ): ?string {
+		$post = get_post( $post_id );
+		return $post instanceof \WP_Post ? hash( 'sha256', $post_id . '|' . (string) $post->post_content ) : null;
+	}
+
+	/** Restoring is a new complete copy, not a destructive history rewrite. */
+	public static function restore( int $post_id, string $reference, string $expected_token ): array {
+		if ( ! DelegatedPermissions::can_edit_post( array( 'post_id' => $post_id ) ) ) {
+			return array( 'success' => false, 'error_code' => 'forbidden' );
+		}
+		$post = get_post( $post_id );
+		if ( ! ( $post instanceof \WP_Post ) || ! in_array( $post->post_status, array( 'draft', 'pending' ), true ) ) {
+			return array( 'success' => false, 'error_code' => 'draft_required' );
+		}
+		if ( ! hash_equals( (string) self::current_token( $post_id ), $expected_token ) ) {
+			return array( 'success' => false, 'error_code' => 'stale_document_token' );
+		}
+		$old = self::snapshot( $post_id, $reference );
+		if ( null === $old ) {
+			return array( 'success' => false, 'error_code' => 'snapshot_not_found' );
+		}
+		// A second guard immediately before the post update. Other native WP
+		// writers are not transactionally locked by this best-effort check.
+		if ( ! hash_equals( (string) self::current_token( $post_id ), $expected_token ) ) {
+			return array( 'success' => false, 'error_code' => 'stale_document_token' );
+		}
+		self::mark_mcp_save( $post_id, 'divi-history-restore' );
+		$result = wp_update_post(
+			array(
+				'ID'           => $post_id,
+				'post_title'   => wp_slash( $old['fields']['post_title'] ),
+				'post_content' => wp_slash( $old['fields']['post_content'] ),
+				'post_excerpt' => wp_slash( $old['fields']['post_excerpt'] ),
+			),
+			true
+		);
+		if ( is_wp_error( $result ) ) {
+			return array( 'success' => false, 'error_code' => 'restore_failed' );
+		}
+		$updated = get_post( $post_id );
+		if ( $updated instanceof \WP_Post ) {
+			self::record( $updated, 'restore', 'Restored a previous complete snapshot' );
+		}
+		$head = self::latest( $post_id );
+		return array(
+			'success'        => true,
+			'post_id'        => $post_id,
+			'restored_from'  => $reference,
+			'new_commit'     => $head ? 'snap:' . $head['id'] : null,
+			'document_token' => self::current_token( $post_id ),
+		);
+	}
+
+	/** Preview tokens are bound to an authorized WordPress editor. */
+	public static function preview_url( int $post_id, string $reference ): ?string {
+		if ( ! current_user_can( 'edit_post', $post_id ) || null === self::snapshot( $post_id, $reference ) ) {
+			return null;
+		}
+		$post = get_post( $post_id );
+		if ( ! ( $post instanceof \WP_Post ) ) {
+			return null;
+		}
+		$url = get_preview_post_link( $post );
+		if ( ! is_string( $url ) || '' === $url ) {
+			return null;
+		}
+		return add_query_arg(
+			array(
+				'mcp_divi_history_ref' => $reference,
+				'mcp_divi_history_post' => $post_id,
+				'_wpnonce' => wp_create_nonce( 'mcp_divi_history_' . $post_id . '_' . $reference ),
+			),
+			$url
+		);
+	}
+
+	public static function prepare_preview(): void {
+		if ( ! isset( $_GET['mcp_divi_history_ref'] ) ) {
+			return;
+		}
+		add_filter( 'the_posts', array( self::class, 'preview_posts' ), 99, 2 );
+		add_action( 'template_redirect', array( self::class, 'reject_invalid_preview' ), 0 );
+	}
+
+	private static function requested_preview(): ?array {
+		$reference = isset( $_GET['mcp_divi_history_ref'] ) && is_string( $_GET['mcp_divi_history_ref'] )
+			? wp_unslash( $_GET['mcp_divi_history_ref'] ) : '';
+		$post_id = isset( $_GET['mcp_divi_history_post'] ) ? absint( $_GET['mcp_divi_history_post'] ) : 0;
+		$nonce = isset( $_GET['_wpnonce'] ) && is_string( $_GET['_wpnonce'] ) ? wp_unslash( $_GET['_wpnonce'] ) : '';
+		if ( ! $post_id || ! preg_match( '/^(snap|wp):[1-9][0-9]*$/D', $reference ) ||
+			! current_user_can( 'edit_post', $post_id ) ||
+			! wp_verify_nonce( $nonce, 'mcp_divi_history_' . $post_id . '_' . $reference ) ) {
+			return null;
+		}
+		$snapshot = self::snapshot( $post_id, $reference );
+		return null === $snapshot ? null : array( 'post_id' => $post_id, 'snapshot' => $snapshot );
+	}
+
+	public static function reject_invalid_preview(): void {
+		if ( null === self::requested_preview() ) {
+			wp_die( esc_html__( 'Historical page preview is unavailable or not authorized.', 'mcp-bridge-for-divi-woocommerce' ), '', array( 'response' => 403 ) );
+		}
+		nocache_headers();
+		header( 'X-Robots-Tag: noindex, nofollow', true );
+	}
+
+	/** Frontend preview changes only in-memory query results, never database content. */
+	public static function preview_posts( array $posts, \WP_Query $query ): array {
+		if ( ! $query->is_main_query() ) {
+			return $posts;
+		}
+		$request = self::requested_preview();
+		if ( null === $request ) {
+			return array();
+		}
+		foreach ( $posts as $index => $post ) {
+			if ( $post instanceof \WP_Post && (int) $post->ID === $request['post_id'] ) {
+				$copy = clone $post;
+				foreach ( $request['snapshot']['fields'] as $name => $value ) {
+					$copy->{$name} = $value;
+				}
+				$posts[ $index ] = $copy;
+			}
+		}
+		return $posts;
+	}
+
+	private function __construct() {}
+}
