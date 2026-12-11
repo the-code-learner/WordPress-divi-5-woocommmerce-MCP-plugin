@@ -43,7 +43,7 @@ final class PageHistoryAbilities {
 			$required[]                 = 'revision_ref';
 		}
 		if ( 'divi-history-list' === $name ) {
-			$properties['limit'] = array(
+			$properties['limit']     = array(
 				'type'    => 'integer',
 				'minimum' => 1,
 				'maximum' => 50,
