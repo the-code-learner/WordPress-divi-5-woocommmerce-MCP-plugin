@@ -308,6 +308,7 @@ final class PageHistoryAbilities {
 			(int) ( $input['width'] ?? 390 ),
 			(int) ( $input['height'] ?? 800 )
 		);
+
 		$result['revision_ref']           = $ref;
 		$result['snapshot_fields_sha256'] = $snapshot['hash'];
 		$result['image_source']           = 'saved_native_divi_snapshot';
