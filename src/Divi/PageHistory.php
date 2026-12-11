@@ -153,7 +153,17 @@ final class PageHistory {
 		} finally {
 			self::$recording = false;
 		}
-		return is_int( $created ) && $created > 0 ? $created : null;
+		if ( ! is_int( $created ) || $created <= 0 ) {
+			return null;
+		}
+		// Treat a journal write as a commit only if its full byte-for-byte
+		// snapshot can be read back and verified after persistence.
+		$verified = self::snapshot( (int) $post->ID, 'snap:' . $created );
+		if ( null === $verified || ! hash_equals( $hash, $verified['hash'] ) ||
+			$verified['fields'] !== $fields ) {
+			return null;
+		}
+		return $created;
 	}
 
 	private static function fields( \WP_Post $post ): array {

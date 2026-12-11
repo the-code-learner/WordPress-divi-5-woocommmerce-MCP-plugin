@@ -31,6 +31,8 @@ $post_id = wp_insert_post(
 	true
 );
 mcp_divi_history_assert( is_int( $post_id ) && $post_id > 0, 'Cannot create Divi test page' );
+$actions = \CodeLearner\Divi5WooCommerceMCP\Admin\DiviHistoryAdmin::row_actions( array(), get_post( $post_id ) );
+mcp_divi_history_assert( isset( $actions['mcp_divi_versions'] ) && false !== strpos( $actions['mcp_divi_versions'], 'post_id=' . $post_id ), 'Page-list Divi version history link missing' );
 $initial_list = PageHistory::listing( $post_id, 50 );
 $initial = array_values( array_filter( $initial_list, static function ( array $i ): bool {
 	return 0 === strpos( $i['id'], 'snap:' );
@@ -178,6 +180,8 @@ $user->set_role( 'subscriber' );
 wp_set_current_user( $subscriber_id );
 $denied = PageHistoryAbilities::listing( array( 'post_id' => $post_id ) );
 mcp_divi_history_assert( false === ( $denied['success'] ?? true ), 'Subscriber read private Divi history' );
+$subscriber_actions = \CodeLearner\Divi5WooCommerceMCP\Admin\DiviHistoryAdmin::row_actions( array(), get_post( $post_id ) );
+mcp_divi_history_assert( ! isset( $subscriber_actions['mcp_divi_versions'] ), 'Subscriber saw private Divi page history link' );
 $denied_restore = PageHistoryAbilities::restore(
 	array(
 		'post_id' => $post_id,

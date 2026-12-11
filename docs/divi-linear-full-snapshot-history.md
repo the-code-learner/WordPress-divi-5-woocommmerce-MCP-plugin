@@ -43,8 +43,8 @@ snapshot posts in bounded batches.
 
 ## WordPress dashboard flow
 
-1. Open a Divi page or post in the WordPress editor. The
-   **Divi version history** sidebar box links to all historical snapshots.
+1. Open **Pages** or **Posts** in WordPress and click the **Divi versions**
+   row action, or open the editor's **Divi version history** sidebar box.
 2. Open **Tools → Divi page versions** for that page (the editor box
    provides the page-specific link). Click a dated version in the list.
 3. See a read-only authenticated **frontend preview of the saved

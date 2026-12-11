@@ -19,6 +19,8 @@ final class DiviHistoryAdmin {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
 		add_action( 'add_meta_boxes_page', array( self::class, 'meta_box' ) );
 		add_action( 'add_meta_boxes_post', array( self::class, 'meta_box' ) );
+		add_filter( 'page_row_actions', array( self::class, 'row_actions' ), 10, 2 );
+		add_filter( 'post_row_actions', array( self::class, 'row_actions' ), 10, 2 );
 		add_action( 'admin_post_mcp_divi_restore_history', array( self::class, 'restore' ) );
 	}
 
@@ -30,6 +32,16 @@ final class DiviHistoryAdmin {
 			self::SLUG,
 			array( self::class, 'page' )
 		);
+	}
+
+	/** Allow editors to open version history directly from Pages/Posts. */
+	public static function row_actions( array $actions, \WP_Post $post ): array {
+		if ( in_array( $post->post_type, array( 'page', 'post' ), true ) &&
+			current_user_can( 'edit_post', (int) $post->ID ) ) {
+			$actions['mcp_divi_versions'] = '<a href="' . esc_url( self::admin_url( (int) $post->ID ) ) . '">' .
+				esc_html__( 'Divi versions', 'mcp-bridge-for-divi-woocommerce' ) . '</a>';
+		}
+		return $actions;
 	}
 
 	public static function meta_box( \WP_Post $post ): void {
