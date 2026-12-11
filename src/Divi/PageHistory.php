@@ -168,6 +168,10 @@ final class PageHistory {
 		$verified = self::snapshot( (int) $post->ID, 'snap:' . $created );
 		if ( null === $verified || ! hash_equals( $hash, $verified['hash'] ) ||
 			$verified['fields'] !== $fields ) {
+			// A failed readback must never remain the newest journal entry.
+			// Otherwise latest() could treat this unreadable post as a valid
+			// commit and silently suppress a subsequent identical full save.
+			wp_delete_post( $created, true );
 			return null;
 		}
 		return $created;
