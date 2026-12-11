@@ -392,4 +392,102 @@ foreach ( $before_delete_refs as $entry ) {
 }
 
 
+
+// Exercise a snapshot count greater than the single-request deletion budget
+// without constructing thousands of large private full-page payloads.
+// Simulate a host where WP-Cron cannot schedule the follow-up, and verify
+// administrator requests resume deletion from the durable per-page option.
+$large_parent = wp_insert_post(
+	array(
+		'post_type'    => 'page',
+		'post_status'  => 'draft',
+		'post_title'   => 'Resumable snapshot cleanup fixture',
+		'post_content' => wp_slash( $original ),
+	),
+	true
+);
+$unrelated_parent = wp_insert_post(
+	array(
+		'post_type'    => 'page',
+		'post_status'  => 'draft',
+		'post_title'   => 'Unrelated snapshot cleanup control',
+		'post_content' => wp_slash( $original ),
+	),
+	true
+);
+mcp_divi_history_assert( is_int( $large_parent ) && $large_parent > 0, 'Cannot create large-history deletion fixture' );
+mcp_divi_history_assert( is_int( $unrelated_parent ) && $unrelated_parent > 0, 'Cannot create unrelated deletion control' );
+$unrelated_history = PageHistory::listing( $unrelated_parent, 5 );
+$unrelated_root_id = (int) substr( $unrelated_history[0]['id'], 5 );
+for ( $i = 0; $i < 215; ++$i ) {
+	$fixture = wp_insert_post(
+		array(
+			'post_type'    => PageHistory::POST_TYPE,
+			'post_status'  => 'publish',
+			'post_parent'  => $large_parent,
+			'post_title'   => 'Bounded snapshot deletion test',
+			'post_content' => 'empty-cleanup-fixture-' . $i,
+		),
+		true
+	);
+	mcp_divi_history_assert( is_int( $fixture ) && $fixture > 0, 'Cannot create small cleanup-only snapshot' );
+}
+$remaining_ids = static function ( int $parent_id ): array {
+	return get_posts(
+		array(
+			'post_type'              => PageHistory::POST_TYPE,
+			'post_status'            => 'any',
+			'post_parent'            => $parent_id,
+			'posts_per_page'         => 400,
+			'fields'                 => 'ids',
+			'no_found_rows'          => true,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
+			'suppress_filters'       => true,
+		)
+	);
+};
+$block_schedule = static function ( $pre, $event ) {
+	if ( is_object( $event ) && 'mcp_divi_history_cleanup' === $event->hook ) {
+		return false;
+	}
+	return $pre;
+};
+add_filter( 'pre_schedule_event', $block_schedule, 10, 2 );
+try {
+	$parent_delete_result = wp_delete_post( $large_parent, true );
+} finally {
+	remove_filter( 'pre_schedule_event', $block_schedule, 10 );
+}
+mcp_divi_history_assert( $parent_delete_result instanceof WP_Post, 'Large-history parent deletion failed' );
+$after_delete_ids = $remaining_ids( $large_parent );
+mcp_divi_history_assert( count( $after_delete_ids ) >= 100 && count( $after_delete_ids ) <= 120, 'Single-request cleanup was not bounded to 100 snapshot posts' );
+$pending_flag = 'mcp_divi_history_cleanup_' . $large_parent;
+mcp_divi_history_assert( '1' === get_option( $pending_flag ), 'No persistent cleanup flag after bounded deletion' );
+mcp_divi_history_assert( false === wp_next_scheduled( 'mcp_divi_history_cleanup', array( $large_parent ) ), 'Simulated disabled WP-Cron unexpectedly scheduled a job' );
+mcp_divi_history_assert( get_post( $unrelated_root_id ) instanceof WP_Post, 'Large-history deletion affected an unrelated page' );
+mcp_divi_history_assert( current_user_can( 'manage_options' ), 'Administrator required to validate missed-cron recovery' );
+PageHistory::cleanup_admin();
+$after_first_resume = $remaining_ids( $large_parent );
+mcp_divi_history_assert( count( $after_first_resume ) < count( $after_delete_ids ) && count( $after_first_resume ) > 0, 'Administrator fallback did not resume exactly one bounded cleanup batch' );
+PageHistory::cleanup_admin();
+mcp_divi_history_assert( array() === $remaining_ids( $large_parent ), 'Second administrator recovery did not finish stale snapshots' );
+mcp_divi_history_assert( false === get_option( $pending_flag, false ), 'Completed cleanup left its persistent recovery marker' );
+PageHistory::cleanup_scheduled( $large_parent );
+PageHistory::cleanup_admin();
+mcp_divi_history_assert( array() === $remaining_ids( $large_parent ), 'Cleanup retry was not idempotent' );
+mcp_divi_history_assert( get_post( $unrelated_root_id ) instanceof WP_Post, 'Resumable cleanup removed a different page snapshot' );
+
+// A delayed cleanup for an owner that still exists is stale and must never
+// delete that owner's full-content snapshots.
+$stale_flag = 'mcp_divi_history_cleanup_' . $unrelated_parent;
+add_option( $stale_flag, '1', '', false );
+PageHistory::cleanup_scheduled( $unrelated_parent );
+mcp_divi_history_assert( false === get_option( $stale_flag, false ), 'Stale cleanup marker was not cleared' );
+mcp_divi_history_assert( get_post( $unrelated_root_id ) instanceof WP_Post, 'Stale delayed cleanup deleted a live page snapshot' );
+wp_delete_post( $unrelated_parent, true );
+mcp_divi_history_assert( null === get_post( $unrelated_root_id ), 'Normal unrelated page removal leaked a snapshot' );
+
+echo 'PASS resumable Divi history: bounded delete, missed-cron admin recovery, no cross-page deletes, idempotent completion' . PHP_EOL;
+
 echo 'PASS Divi history: full copy per commit, linear timeline, authorized frontend preview, stale checks, revert as new commit, no subscriber access' . PHP_EOL;
