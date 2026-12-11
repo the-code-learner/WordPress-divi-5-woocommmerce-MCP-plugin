@@ -11,9 +11,12 @@ namespace CodeLearner\Divi5WooCommerceMCP;
 
 use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
 use CodeLearner\Divi5WooCommerceMCP\Admin\PreviewStudio;
+use CodeLearner\Divi5WooCommerceMCP\Admin\DiviHistoryAdmin;
 use CodeLearner\Divi5WooCommerceMCP\Admin\AccessSettings;
 use CodeLearner\Divi5WooCommerceMCP\Divi\Abilities as DiviAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Divi\CleanBreakAbilities;
+use CodeLearner\Divi5WooCommerceMCP\Divi\PageHistory;
+use CodeLearner\Divi5WooCommerceMCP\Divi\PageHistoryAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Divi\NativeModuleAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Divi\RuntimeBridgeAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Divi\ScreenshotRenderer;
@@ -42,6 +45,9 @@ final class Plugin {
 		Settings::hooks();
 		AccessSettings::hooks();
 		PreviewStudio::hooks();
+		DiviHistoryAdmin::hooks();
+		PageHistory::hooks();
+		PageHistoryAbilities::hooks();
 		GitHubUpdater::boot();
 		Telemetry::boot();
 		TelemetryAbilities::hooks();
