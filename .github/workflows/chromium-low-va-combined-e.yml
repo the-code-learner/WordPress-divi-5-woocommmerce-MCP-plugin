@@ -6,6 +6,7 @@ on:
       - '.github/workflows/chromium-low-va-combined-e.yml'
       - 'scripts/chromium-low-va-combined-e-gn.sh'
       - 'tests/RendererBench/chromium-low-va-combined-e-smoke.sh'
+      - 'scripts/chromium-e-offline-raster.py'
   workflow_dispatch:
 
 permissions:
@@ -169,6 +170,15 @@ jobs:
           bash scripts/chromium-low-va-matrix.sh "$bin" "$RUNNER_TEMP/lowva-E/rlimit-as.csv"
           echo '### E combined low-VA version startup (RLIMIT_AS MiB)' >> "$GITHUB_STEP_SUMMARY"
           cat "$RUNNER_TEMP/lowva-E/rlimit-as.csv" >> "$GITHUB_STEP_SUMMARY"
+      - name: Test full E browser with OFFLINE CSS/PNG and JavaScript
+        shell: bash
+        timeout-minutes: 7
+        run: |
+          set -Eeuo pipefail
+          binary="$RUNNER_TEMP/chromium159/src/out/mcp-low-va-E/headless_shell"
+          python3 scripts/chromium-e-offline-raster.py "$binary" "$RUNNER_TEMP/lowva-E/raster"
+          echo '### E synthetic offline CSS PNG (390, 768, 1440) + V8 JS + RLIMIT_AS' >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/lowva-E/raster/results.csv" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload bounded E diagnostics only (no browser executable)
         if: always()
         uses: actions/upload-artifact@v4
@@ -178,5 +188,7 @@ jobs:
             ${{ runner.temp }}/lowva-E/status.txt
             ${{ runner.temp }}/lowva-E/rlimit-as.csv
             ${{ runner.temp }}/lowva-E/gdb.txt
+            ${{ runner.temp }}/lowva-E/raster/results.csv
+            ${{ runner.temp }}/lowva-E/raster/*.png
           retention-days: 7
           if-no-files-found: warn

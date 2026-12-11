@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 bash -n scripts/chromium-low-va-combined-e-gn.sh
 python3 scripts/chromium-compact-pa-patch.py --self-test | grep -qx 'compact_pa_source_smoke=passed'
+python3 scripts/chromium-e-offline-raster.py --self-test | grep -qx 'chromium_E_png_probe_self_test=passed'
 python3 - <<'PY'
 from pathlib import Path
 src = Path('scripts/chromium-low-va-combined-e-gn.sh').read_text()
@@ -27,5 +28,9 @@ assert 'actions/cache/save@v4' in workflow
 assert '--no-sandbox' not in workflow
 assert 'timeout-minutes: 295' not in workflow
 assert 'no browser executable' in workflow
+assert 'chromium-e-offline-raster.py' in workflow
+assert 'raster/results.csv' in workflow
+assert 'raster/*.png' in workflow
+assert '--no-sandbox' not in workflow
 print('chromium_E_offline_smoke=passed')
 PY
