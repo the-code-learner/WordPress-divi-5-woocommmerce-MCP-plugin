@@ -47,7 +47,8 @@ final class PhpCssRenderer {
 	 *
 	 * @return array<string,mixed>
 	 */
-	public static function render( int $post_id, int $width = 390, int $height = 800 ): array {
+	/** Optional historic content is selected only by the permission-gated history Ability. */
+	public static function render( int $post_id, int $width = 390, int $height = 800, ?string $historic_content = null ): array {
 		if ( $post_id < 1 || ! function_exists( 'current_user_can' ) || ! current_user_can( 'edit_post', $post_id ) ) {
 			return self::failure( 'permission_denied' );
 		}
@@ -66,10 +67,11 @@ final class PhpCssRenderer {
 		if ( ! is_object( $post ) || ! isset( $post->post_content ) ) {
 			return self::failure( 'post_not_found' );
 		}
-		if ( strlen( (string) $post->post_content ) > 1048576 ) {
+		$content = null === $historic_content ? (string) $post->post_content : $historic_content;
+		if ( strlen( $content ) > 1048576 ) {
 			return self::failure( 'post_content_too_large' );
 		}
-		$blocks = parse_blocks( (string) $post->post_content );
+		$blocks = parse_blocks( $content );
 		if ( ! is_array( $blocks ) ) {
 			return self::failure( 'wordpress_block_parser_failed' );
 		}
@@ -175,8 +177,8 @@ final class PhpCssRenderer {
 	}
 
 	/** @return array<string,mixed> JSON-safe MCP transport. */
-	public static function render_mcp( int $post_id, int $width = 390, int $height = 800 ): array {
-		$result = self::render( $post_id, $width, $height );
+	public static function render_mcp( int $post_id, int $width = 390, int $height = 800, ?string $historic_content = null ): array {
+		$result = self::render( $post_id, $width, $height, $historic_content );
 		if ( true !== ( $result['success'] ?? false ) ) {
 			return $result;
 		}
@@ -187,6 +189,11 @@ final class PhpCssRenderer {
 		$result['image_base64']    = base64_encode( $image ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Binary PNG in JSON.
 		$result['image_byte_size'] = strlen( $image );
 		return $result;
+	}
+
+	/** Render a checked historical post_content without altering the live post. */
+	public static function render_snapshot_mcp( int $post_id, string $post_content, int $width = 390, int $height = 800 ): array {
+		return self::render_mcp( $post_id, $width, $height, $post_content );
 	}
 
 	/** @return array<string,mixed> */
