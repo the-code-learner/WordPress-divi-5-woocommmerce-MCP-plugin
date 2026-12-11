@@ -59,6 +59,8 @@ snapshot posts in bounded batches.
    is identical to current content. Old commits remain intact.
    A stale preview cannot silently overwrite a page changed in the
    meantime: it receives a conflict/error and requires another review.
+   The frontend preview link has an **absolute 10-minute expiry** and
+   is bound to the authenticated WordPress user's nonce session.
 
 The frontend preview is only guaranteed to substitute the historical
 main-query post content/title/excerpt in that authenticated request.

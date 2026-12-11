@@ -80,6 +80,8 @@ $diff = PageHistoryAbilities::diff( array( 'post_id' => $post_id, 'revision_ref'
 mcp_divi_history_assert( true === ( $diff['success'] ?? false ) && true === $diff['content_changed'], 'Historical full-page diff failed' );
 $preview = PageHistoryAbilities::preview( array( 'post_id' => $post_id, 'revision_ref' => $root_ref ) );
 mcp_divi_history_assert( true === ( $preview['success'] ?? false ) && false !== strpos( $preview['preview_url'], 'mcp_divi_history_ref' ), 'Authenticated preview URL not generated' );
+mcp_divi_history_assert( false !== strpos( $preview['preview_url'], 'mcp_divi_history_exp' ), 'Time-bounded historical preview expiration missing' );
+mcp_divi_history_assert( false !== strpos( $preview['preview_url'], 'mcp_divi_history_nonce' ), 'User-session historical preview nonce missing' );
 
 $token = (string) PageHistory::current_token( $post_id );
 $fingerprint = (string) PageHistory::current_fingerprint( $post_id );

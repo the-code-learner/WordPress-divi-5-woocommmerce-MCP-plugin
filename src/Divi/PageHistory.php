@@ -199,10 +199,15 @@ final class PageHistory {
 			if ( 'revision' !== $post->post_type || ( function_exists( 'wp_is_post_autosave' ) && wp_is_post_autosave( $post ) ) ) {
 				return null;
 			}
+			$fields = self::fields( $post );
+			$serialized = wp_json_encode( $fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+			if ( ! is_string( $serialized ) || strlen( $serialized ) > self::MAX_BYTES ) {
+				return null;
+			}
 			return array(
 				'id'        => $reference,
-				'hash'      => hash( 'sha256', (string) wp_json_encode( self::fields( $post ) ) ),
-				'fields'    => self::fields( $post ),
+				'hash'      => hash( 'sha256', $serialized ),
+				'fields'    => $fields,
 				'source'    => 'wordpress_revision',
 				'author_id' => (int) $post->post_author,
 				'date_gmt'  => (string) $post->post_date_gmt,
@@ -353,31 +358,52 @@ final class PageHistory {
 		// The explicit full-copy commit below is always created, even if the
 		// selected historical content equals the current content.
 		self::$suppress_capture[ $post_id ] = true;
-		$result = wp_update_post(
-			array(
-				'ID'           => $post_id,
-				'post_title'   => wp_slash( $old['fields']['post_title'] ),
-				'post_content' => wp_slash( $old['fields']['post_content'] ),
-				'post_excerpt' => wp_slash( $old['fields']['post_excerpt'] ),
-			),
-			true
-		);
-		unset( self::$suppress_capture[ $post_id ] );
+		try {
+			$result = wp_update_post(
+				array(
+					'ID'           => $post_id,
+					'post_title'   => wp_slash( $old['fields']['post_title'] ),
+					'post_content' => wp_slash( $old['fields']['post_content'] ),
+					'post_excerpt' => wp_slash( $old['fields']['post_excerpt'] ),
+				),
+				true
+			);
+		} finally {
+			unset( self::$suppress_capture[ $post_id ] );
+		}
 		if ( is_wp_error( $result ) ) {
 			return array( 'success' => false, 'error_code' => 'restore_failed' );
 		}
 		$updated = get_post( $post_id );
-		if ( $updated instanceof \WP_Post ) {
-			$new_id = self::record( $updated, 'restore', 'Restored a previous complete snapshot', true, true );
-			if ( null === $new_id ) {
-				return array(
-					'success' => false,
-					'persisted' => true,
-					'error_code' => 'history_commit_failed',
-					'post_id' => $post_id,
-					'document_token' => self::current_token( $post_id ),
-				);
-			}
+		if ( ! ( $updated instanceof \WP_Post ) ) {
+			return array(
+				'success' => false,
+				'persisted' => true,
+				'error_code' => 'restore_verification_failed',
+			);
+		}
+		// Commit exactly what WordPress actually persisted. A plugin's
+		// content sanitization/filter can change the requested snapshot;
+		// such a restore must not be reported as a successful exact copy.
+		$new_id = self::record( $updated, 'restore', 'Restored a previous complete snapshot', true, true );
+		if ( null === $new_id ) {
+			return array(
+				'success' => false,
+				'persisted' => true,
+				'error_code' => 'history_commit_failed',
+				'post_id' => $post_id,
+				'document_token' => self::current_token( $post_id ),
+			);
+		}
+		if ( self::fields( $updated ) !== $old['fields'] ) {
+			return array(
+				'success' => false,
+				'persisted' => true,
+				'error_code' => 'restore_content_mismatch',
+				'post_id' => $post_id,
+				'new_commit' => 'snap:' . $new_id,
+				'document_token' => self::current_token( $post_id ),
+			);
 		}
 		$head = self::latest( $post_id );
 		return array(
@@ -402,11 +428,14 @@ final class PageHistory {
 		if ( ! is_string( $url ) || '' === $url ) {
 			return null;
 		}
+		$expires = time() + 600;
+		$nonce_action = 'mcp_divi_history_' . $post_id . '_' . $reference . '_' . $expires;
 		return add_query_arg(
 			array(
 				'mcp_divi_history_ref' => $reference,
 				'mcp_divi_history_post' => $post_id,
-				'_wpnonce' => wp_create_nonce( 'mcp_divi_history_' . $post_id . '_' . $reference ),
+				'mcp_divi_history_exp' => $expires,
+				'mcp_divi_history_nonce' => wp_create_nonce( $nonce_action ),
 			),
 			$url
 		);
@@ -424,10 +453,13 @@ final class PageHistory {
 		$reference = isset( $_GET['mcp_divi_history_ref'] ) && is_string( $_GET['mcp_divi_history_ref'] )
 			? wp_unslash( $_GET['mcp_divi_history_ref'] ) : '';
 		$post_id = isset( $_GET['mcp_divi_history_post'] ) ? absint( $_GET['mcp_divi_history_post'] ) : 0;
-		$nonce = isset( $_GET['_wpnonce'] ) && is_string( $_GET['_wpnonce'] ) ? wp_unslash( $_GET['_wpnonce'] ) : '';
+		$nonce = isset( $_GET['mcp_divi_history_nonce'] ) && is_string( $_GET['mcp_divi_history_nonce'] ) ?
+			wp_unslash( $_GET['mcp_divi_history_nonce'] ) : '';
+		$expires = isset( $_GET['mcp_divi_history_exp'] ) ? absint( $_GET['mcp_divi_history_exp'] ) : 0;
 		if ( ! $post_id || ! preg_match( '/^(snap|wp):[1-9][0-9]*$/D', $reference ) ||
+			$expires <= time() || $expires > time() + 600 ||
 			! current_user_can( 'edit_post', $post_id ) ||
-			! wp_verify_nonce( $nonce, 'mcp_divi_history_' . $post_id . '_' . $reference ) ) {
+			! wp_verify_nonce( $nonce, 'mcp_divi_history_' . $post_id . '_' . $reference . '_' . $expires ) ) {
 			return null;
 		}
 		$snapshot = self::snapshot( $post_id, $reference );

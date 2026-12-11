@@ -140,6 +140,9 @@ final class PageHistoryAbilities {
 		}
 		$before = $source['fields'];
 		$after = isset( $target['fields'] ) ? $target['fields'] : $target;
+		if ( strlen( $before['post_content'] ) > 8388608 || strlen( $after['post_content'] ) > 8388608 ) {
+			return array( 'success' => false, 'error_code' => 'history_diff_too_large' );
+		}
 		$old_blocks = function_exists( 'parse_blocks' ) ? parse_blocks( $before['post_content'] ) : array();
 		$new_blocks = function_exists( 'parse_blocks' ) ? parse_blocks( $after['post_content'] ) : array();
 		return array(
@@ -163,20 +166,38 @@ final class PageHistoryAbilities {
 
 	private static function count_blocks( array $blocks ): array {
 		$counts = array();
-		$walk = static function ( array $nodes ) use ( &$walk, &$counts ): void {
-			foreach ( $nodes as $node ) {
+		$pending = array( array( 'nodes' => $blocks, 'depth' => 0 ) );
+		$seen = 0;
+		$truncated = false;
+		while ( ! empty( $pending ) ) {
+			$frame = array_pop( $pending );
+			foreach ( $frame['nodes'] as $node ) {
+				if ( ! is_array( $node ) ) {
+					continue;
+				}
+				if ( ++$seen > 5000 ) {
+					$truncated = true;
+					break 2;
+				}
 				$name = (string) ( $node['blockName'] ?? '' );
 				if ( '' !== $name ) {
 					$counts[ $name ] = (int) ( $counts[ $name ] ?? 0 ) + 1;
 				}
 				if ( ! empty( $node['innerBlocks'] ) && is_array( $node['innerBlocks'] ) ) {
-					$walk( $node['innerBlocks'] );
+					if ( $frame['depth'] >= 32 ) {
+						$truncated = true;
+					} else {
+						$pending[] = array( 'nodes' => $node['innerBlocks'], 'depth' => $frame['depth'] + 1 );
+					}
 				}
 			}
-		};
-		$walk( $blocks );
+		}
 		ksort( $counts );
-		return array_slice( $counts, 0, 100, true );
+		$counts = array_slice( $counts, 0, 100, true );
+		if ( $truncated ) {
+			$counts['__truncated'] = 1;
+		}
+		return $counts;
 	}
 
 	public static function preview( array $input ): array {
