@@ -37,12 +37,13 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			$this->registered = $GLOBALS['divi5_test_registered_abilities'];
 		}
 
-		public function test_five_tools_use_exact_post_identity_and_correct_write_annotations(): void {
+		public function test_six_tools_use_exact_post_identity_and_correct_write_annotations(): void {
 			$names = array(
 				'divi-history-list',
 				'divi-history-get',
 				'divi-history-diff',
 				'divi-history-preview',
+				'divi-history-image-preview',
 				'divi-history-restore',
 			);
 			foreach ( $names as $name ) {
@@ -78,12 +79,27 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			self::assertSame( 'integer', $this->registered['divi5-woocommerce-mcp/divi-history-list']['input_schema']['properties']['before_id']['type'] );
 		}
 
+		public function test_historical_image_preview_is_bounded_and_not_a_browser_tool(): void {
+			$ability = $this->registered['divi5-woocommerce-mcp/divi-history-image-preview'];
+			$schema  = $ability['input_schema'];
+			self::assertSame( array( 'post_id', 'revision_ref' ), $schema['required'] );
+			self::assertSame( 240, $schema['properties']['width']['minimum'] );
+			self::assertSame( 1600, $schema['properties']['width']['maximum'] );
+			self::assertSame( 320, $schema['properties']['height']['minimum'] );
+			self::assertSame( 1200, $schema['properties']['height']['maximum'] );
+			self::assertFalse( $schema['additionalProperties'] );
+			self::assertTrue( $ability['meta']['annotations']['readonly'] );
+			self::assertFalse( $ability['meta']['annotations']['destructive'] );
+			self::assertSame( array( PageHistoryAbilities::class, 'image_preview' ), $ability['execute_callback'] );
+		}
+
 		public function test_unauthenticated_direct_callbacks_fail_closed(): void {
 			$input = array( 'post_id' => 99999, 'revision_ref' => 'snap:1' );
 			self::assertFalse( PageHistoryAbilities::can_read( $input ) );
 			self::assertFalse( PageHistoryAbilities::listing( $input )['success'] );
 			self::assertFalse( PageHistoryAbilities::get( $input )['success'] );
 			self::assertFalse( PageHistoryAbilities::diff( $input )['success'] );
+			self::assertFalse( PageHistoryAbilities::image_preview( $input )['success'] );
 		}
 	}
 }
