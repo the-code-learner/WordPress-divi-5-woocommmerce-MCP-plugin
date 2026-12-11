@@ -5,7 +5,8 @@ on:
     paths:
       - '.github/workflows/chromium-resumable-f.yml'
       - 'scripts/chromium-resumable-f-build.sh'
-      - 'tests/RendererBench/chromium-resumable-f-smoke.sh'\n      - 'scripts/chromium-complete-artifact-package.py'
+      - 'tests/RendererBench/chromium-resumable-f-smoke.sh'
+      - 'scripts/chromium-complete-artifact-package.py'
   workflow_dispatch:
 
 permissions:
