@@ -194,4 +194,21 @@ mcp_divi_history_assert( false === ( $denied_restore['success'] ?? true ), 'Subs
 wp_set_current_user( $actor );
 mcp_divi_history_assert( get_post( $post_id )->post_content === $original, 'Denied restore modified page' );
 
+// Removing the owning page must remove its raw, full-content history too,
+// not leave unrecoverable private content orphaned inside WordPress.
+$before_delete_refs = array_values( array_filter(
+	PageHistory::listing( $post_id, 50 ),
+	static function ( array $entry ): bool {
+		return 0 === strpos( $entry['id'], 'snap:' );
+	}
+) );
+mcp_divi_history_assert( count( $before_delete_refs ) >= 4, 'Missing snapshot fixture for deletion retention test' );
+$deleted = wp_delete_post( $post_id, true );
+mcp_divi_history_assert( $deleted instanceof WP_Post, 'Permanent fixture page deletion failed' );
+foreach ( $before_delete_refs as $entry ) {
+	$save_id = (int) substr( $entry['id'], 5 );
+	mcp_divi_history_assert( null === get_post( $save_id ), 'Deleted page left a full-content snapshot behind' );
+}
+
+
 echo 'PASS Divi history: full copy per commit, linear timeline, authorized frontend preview, stale checks, revert as new commit, no subscriber access' . PHP_EOL;

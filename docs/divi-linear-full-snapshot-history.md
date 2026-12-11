@@ -39,7 +39,8 @@ must report an unavailable/failed history capture rather than pretending
 the commit was saved. No automatic history pruning is enabled yet.
 Snapshots can therefore consume significant database/backup space on sites
 with many edits. Parent page permanent deletion removes its stored
-snapshot posts in bounded batches.
+snapshot posts in bounded batches; the ephemeral integration suite verifies
+the full-content copies are removed and cannot remain orphaned.
 
 ## WordPress dashboard flow
 

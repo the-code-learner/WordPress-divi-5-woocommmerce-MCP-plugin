@@ -25,10 +25,13 @@ final class DiviHistoryAdmin {
 	}
 
 	public static function menu(): void {
+		// Respect sites with custom page-only editing roles. Page contents
+		// are still checked against each actual post's edit_post capability.
+		$menu_capability = current_user_can( 'edit_posts' ) ? 'edit_posts' : 'edit_pages';
 		add_management_page(
 			__( 'Divi page versions', 'mcp-bridge-for-divi-woocommerce' ),
 			__( 'Divi page versions', 'mcp-bridge-for-divi-woocommerce' ),
-			'edit_posts',
+			$menu_capability,
 			self::SLUG,
 			array( self::class, 'page' )
 		);
