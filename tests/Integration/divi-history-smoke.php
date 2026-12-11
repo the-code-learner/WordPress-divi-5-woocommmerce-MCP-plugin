@@ -242,6 +242,39 @@ mcp_divi_history_assert( false === ( $denied_restore['success'] ?? true ), 'Subs
 wp_set_current_user( $actor );
 mcp_divi_history_assert( get_post( $post_id )->post_content === $original, 'Denied restore modified page' );
 
+// A storage filter can corrupt a newly written private snapshot. Such a
+// failed readback must not leave an unreadable latest commit behind or block
+// a later full save with matching content.
+$journal_before = array_values( array_filter(
+	PageHistory::listing( $post_id, 50 ),
+	static function ( array $entry ): bool {
+		return 0 === strpos( $entry['id'], 'snap:' );
+	}
+) );
+$damage_snapshot = static function ( array $data, array $postarr ): array {
+	if ( PageHistory::POST_TYPE === ( $data['post_type'] ?? '' ) ) {
+		$data['post_content'] = '%%%invalid-base64%%%';
+	}
+	return $data;
+};
+add_filter( 'wp_insert_post_data', $damage_snapshot, 10, 2 );
+try {
+	$failed_snapshot = PageHistory::record( get_post( $post_id ), 'ci-corrupt', 'Simulated damaged write', true, true );
+} finally {
+	remove_filter( 'wp_insert_post_data', $damage_snapshot, 10 );
+}
+mcp_divi_history_assert( null === $failed_snapshot, 'Corrupted snapshot was accepted as a commit' );
+$journal_after = array_values( array_filter(
+	PageHistory::listing( $post_id, 50 ),
+	static function ( array $entry ): bool {
+		return 0 === strpos( $entry['id'], 'snap:' );
+	}
+) );
+mcp_divi_history_assert(
+	array_column( $journal_before, 'id' ) === array_column( $journal_after, 'id' ),
+	'Unreadable snapshot was left in the page history after failed readback'
+);
+
 // Removing the owning page must remove its raw, full-content history too,
 // not leave unrecoverable private content orphaned inside WordPress.
 $before_delete_refs = array_values( array_filter(
