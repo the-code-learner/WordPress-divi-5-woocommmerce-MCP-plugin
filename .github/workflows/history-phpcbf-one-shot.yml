@@ -1,0 +1,57 @@
+# Temporary one-shot fixer, scoped to this trusted in-repository feature
+# branch only. Never triggered by PRs/forks. Delete after PHPCS is green.
+name: One-shot Divi history WordPress code-style autofix
+
+on:
+  push:
+    branches:
+      - feature/divi-linear-full-page-snapshot-history
+    paths:
+      - .github/workflows/history-phpcbf-one-shot.yml
+
+permissions:
+  contents: write
+
+jobs:
+  phpcbf-history:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+          tools: composer:v2
+      - name: Install only locked Composer tools
+        run: composer install --prefer-dist --no-interaction --no-progress
+      - name: Apply exact WordPress Coding Standards autofixes
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          vendor/bin/phpcbf --standard=phpcs.xml.dist \
+            src/Admin/DiviHistoryAdmin.php \
+            src/Divi/PageHistory.php \
+            src/Divi/PageHistoryAbilities.php \
+            src/Divi/LayoutManager.php \
+            src/Divi/NativeModuleManager.php \
+            src/Divi/RuntimeNativeWriter.php || true
+          git diff --check
+          git diff --stat
+      - name: Commit only the six scoped PHP source formatting changes
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- src/Admin/DiviHistoryAdmin.php src/Divi/PageHistory.php \
+            src/Divi/PageHistoryAbilities.php src/Divi/LayoutManager.php \
+            src/Divi/NativeModuleManager.php src/Divi/RuntimeNativeWriter.php
+          if git diff --cached --quiet; then
+            echo "No WPCS formatting changes required."
+          else
+            git commit -m "style: apply PHPCBF WordPress coding standards to Divi page history"
+            git push origin HEAD:feature/divi-linear-full-page-snapshot-history
+          fi
