@@ -144,6 +144,32 @@ mcp_divi_history_assert( $history_ids_before_image === array_column( PageHistory
 $missing_image = PageHistoryAbilities::image_preview( array( 'post_id' => $post_id, 'revision_ref' => 'snap:99999999' ) );
 mcp_divi_history_assert( 'snapshot_not_found' === ( $missing_image['error_code'] ?? '' ), 'Unknown historic image revision did not fail closed' );
 
+// A real snapshot belonging to a *different* editable page must never
+// produce pixels when combined with the requested page identity.
+$foreign_post_id = wp_insert_post(
+	array(
+		'post_type'    => 'page',
+		'post_status'  => 'draft',
+		'post_title'   => 'Foreign historical raster fixture',
+		'post_content' => wp_slash( $second ),
+	),
+	true
+);
+mcp_divi_history_assert( is_int( $foreign_post_id ) && $foreign_post_id > 0, 'Cannot create foreign history test page' );
+$foreign_versions = PageHistory::listing( $foreign_post_id, 10 );
+$foreign_ref = '';
+foreach ( $foreign_versions as $candidate ) {
+	if ( 0 === strpos( $candidate['id'], 'snap:' ) ) {
+		$foreign_ref = $candidate['id'];
+		break;
+	}
+}
+mcp_divi_history_assert( '' !== $foreign_ref, 'Missing foreign page snapshot for page-bound image test' );
+$cross_post_image = PageHistoryAbilities::image_preview( array( 'post_id' => $post_id, 'revision_ref' => $foreign_ref ) );
+mcp_divi_history_assert( 'snapshot_not_found' === ( $cross_post_image['error_code'] ?? '' ), 'Historical image leaked the other page snapshot' );
+wp_delete_post( $foreign_post_id, true );
+
+
 
 $historical_query = array();
 parse_str( (string) wp_parse_url( $preview['preview_url'], PHP_URL_QUERY ), $historical_query );
