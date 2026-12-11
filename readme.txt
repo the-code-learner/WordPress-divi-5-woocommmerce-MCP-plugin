@@ -123,6 +123,7 @@ The MCP `divi-screenshot` ability can return real viewport PNG image content fro
 == Changelog ==
 
 = 1.4.0-beta.108 =
+* Published: 2026-12-10 20:33:32 UTC. Hostinger verification confirmed the 2–4 GiB RLIMIT_AS bucket; Chromium still SIGTRAPs before startup, while Go and PHP/GD CSS-subset PNGs work.
 
 * Improve the bounded, privacy-safe Chromium diagnostic for restricted hosting. Report RLIMIT_AS in 256–512 MiB, 512 MiB–1 GiB, 1–2 GiB, 2–4 GiB, or 4–8 GiB categories instead of the previous broad 256 MiB–8 GiB category.
 * Preserve backwards-compatible parsing of older probe output and add CI tests of six fixed virtual-address limit boundaries. The diagnostic remains local to WordPress, maps no physical memory, and never changes the Chromium sandbox or the Go/PHP fallback renderers.
