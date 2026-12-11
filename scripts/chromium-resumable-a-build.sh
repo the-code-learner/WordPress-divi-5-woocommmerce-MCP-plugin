@@ -21,9 +21,9 @@ pack() {
 unpack() {
   local src="$1" input="$2"
   test -s "$input" && test -s "$input.sha256"
-  echo "$(cat "$input.sha256")  $input" | sha256sum -c --status
+  echo "$(cat "$input.sha256")  $input" | sha256sum -c --status || return 65
   mkdir -p "$src/out"
-  zstd -d -q -c "$input" | tar --no-same-owner -C "$src/out" -xf -
+  zstd -d -q -c "$input" | tar --no-same-owner -C "$src/out" -xf - || return 65
   test -s "$src/out/$name/build.ninja"
 }
 if test "$1" = --self-test; then
