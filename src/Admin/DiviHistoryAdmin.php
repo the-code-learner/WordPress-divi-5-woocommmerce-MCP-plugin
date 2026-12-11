@@ -99,8 +99,8 @@ final class DiviHistoryAdmin {
 			? sanitize_key( wp_unslash( $_GET['history_notice'] ) ) : '';
 		if ( 'restored' === $notice ) {
 			echo '<div class="notice notice-success"><p>' . esc_html__( 'Version restored as a new complete page commit. All previous versions remain in history.', 'mcp-bridge-for-divi-woocommerce' ) . '</p></div>';
-		} elseif ( 'stale_document_token' === $notice || 'draft_required' === $notice || 'restore_failed' === $notice ) {
-			echo '<div class="notice notice-error"><p>' . esc_html__( 'The page changed, is not an editable draft, or the restore failed. Review the current page and select the snapshot again.', 'mcp-bridge-for-divi-woocommerce' ) . '</p></div>';
+		} elseif ( 'stale_document_token' === $notice || 'draft_required' === $notice || 'restore_failed' === $notice || 'history_commit_failed' === $notice ) {
+			echo '<div class="notice notice-error"><p>' . esc_html__( 'The page changed, is not an editable draft, or the restore/history commit failed. Review the current page before retrying; a failed history commit may still have changed the page.', 'mcp-bridge-for-divi-woocommerce' ) . '</p></div>';
 		}
 		echo '<p><strong>' . esc_html( get_the_title( $post_id ) ) . '</strong> — #' . esc_html( (string) $post_id ) . '</p>';
 		echo '<p>' . esc_html__( 'Select a full snapshot to preview. Nothing changes until you explicitly confirm a restore.', 'mcp-bridge-for-divi-woocommerce' ) . '</p>';
@@ -175,9 +175,9 @@ final class DiviHistoryAdmin {
 			? sanitize_text_field( wp_unslash( $_POST['expected_document_token'] ) ) : '';
 		$expected_sha = isset( $_POST['expected_fields_sha'] ) && is_string( $_POST['expected_fields_sha'] )
 			? sanitize_text_field( wp_unslash( $_POST['expected_fields_sha'] ) ) : '';
-		$result = PageHistory::restore( $post_id, $reference, $expected_token, $expected_sha );
+		$result = PageHistory::restore( $post_id, $reference, $expected_token, $expected_sha, false );
 		$code = true === ( $result['success'] ?? false ) ? 'restored' : (string) ( $result['error_code'] ?? 'restore_failed' );
-		if ( ! in_array( $code, array( 'restored', 'stale_document_token', 'draft_required' ), true ) ) {
+		if ( ! in_array( $code, array( 'restored', 'stale_document_token', 'draft_required', 'history_commit_failed' ), true ) ) {
 			$code = 'restore_failed';
 		}
 		wp_safe_redirect( add_query_arg( 'history_notice', $code, self::admin_url( $post_id ) ) );

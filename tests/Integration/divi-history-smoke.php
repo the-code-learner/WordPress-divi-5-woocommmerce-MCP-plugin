@@ -40,7 +40,15 @@ $root_ref = $initial[0]['id'];
 $root = PageHistory::snapshot( $post_id, $root_ref );
 mcp_divi_history_assert( is_array( $root ) && $root['fields']['post_content'] === $original, 'Original exact native Divi content not stored' );
 
+$editor_id = wp_create_user( 'history-ci-editor-' . $post_id, 'ci-editor-test', 'editor-' . $post_id . '@example.invalid' );
+mcp_divi_history_assert( is_int( $editor_id ), 'Cannot create second authorized editor' );
+$editor = get_user_by( 'id', $editor_id );
+$editor->set_role( 'editor' );
 foreach ( array( $second, $third ) as $index => $content ) {
+	if ( 1 === $index ) {
+		wp_set_current_user( $editor_id );
+	}
+
 	$updated = wp_update_post(
 		array(
 			'ID'           => $post_id,
@@ -51,6 +59,7 @@ foreach ( array( $second, $third ) as $index => $content ) {
 	);
 	mcp_divi_history_assert( ! is_wp_error( $updated ), 'Cannot edit Divi test page' );
 }
+wp_set_current_user( $actor );
 $history = PageHistory::listing( $post_id, 50 );
 $snapshots = array_values( array_filter( $history, static function ( array $i ): bool {
 	return 0 === strpos( $i['id'], 'snap:' );
@@ -60,6 +69,7 @@ mcp_divi_history_assert( count( array_unique( array_column( $snapshots, 'id' ) )
 $head_before = $snapshots[0]['id'];
 $last = PageHistory::snapshot( $post_id, $head_before );
 mcp_divi_history_assert( null !== $last && $last['fields']['post_content'] === $third, 'Newest commit does not contain entire third page' );
+mcp_divi_history_assert( (int) $last['author_id'] === $editor_id, 'Second editor full snapshot missing from shared linear history' );
 mcp_divi_history_assert( $root['fields']['post_content'] === $original, 'Original snapshot overwritten by later edits' );
 
 $registered = wp_get_ability( 'divi5-woocommerce-mcp/divi-history-list' );
@@ -110,6 +120,17 @@ $after_refs = array_column( $after, 'id' );
 mcp_divi_history_assert( in_array( $root_ref, $after_refs, true ), 'Restore erased old snapshot' );
 mcp_divi_history_assert( in_array( $head_before, $after_refs, true ), 'Restore erased previous active snapshot' );
 mcp_divi_history_assert( in_array( $restore['new_commit'], $after_refs, true ), 'New revert commit not in page history' );
+$copy_again = PageHistoryAbilities::restore(
+	array(
+		'post_id' => $post_id,
+		'revision_ref' => $root_ref,
+		'expected_document_token' => (string) PageHistory::current_token( $post_id ),
+		'expected_fields_sha' => (string) PageHistory::current_fingerprint( $post_id ),
+	)
+);
+mcp_divi_history_assert( true === ( $copy_again['success'] ?? false ), 'Restoring identical content must still create a copy commit' );
+mcp_divi_history_assert( $copy_again['new_commit'] !== $restore['new_commit'], 'Repeated restore reused a previous commit rather than copying the full snapshot' );
+
 
 $subscriber_id = wp_create_user( 'history-ci-subscriber-' . $post_id, 'ci-secret-only', 'history-' . $post_id . '@example.invalid' );
 mcp_divi_history_assert( is_int( $subscriber_id ), 'Cannot create temporary subscriber' );

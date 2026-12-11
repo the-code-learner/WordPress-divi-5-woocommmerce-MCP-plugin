@@ -27,6 +27,33 @@ final class PageHistory {
 		add_action( 'post_updated', array( self::class, 'post_updated' ), 20, 3 );
 		add_action( 'wp_after_insert_post', array( self::class, 'post_inserted' ), 20, 4 );
 		add_action( 'init', array( self::class, 'prepare_preview' ), 20 );
+		add_action( 'before_delete_post', array( self::class, 'delete_page_history' ), 10, 2 );
+	}
+
+	/** Remove private historical copies when the owning page is permanently deleted. */
+	public static function delete_page_history( int $post_id, \WP_Post $post ): void {
+		if ( ! in_array( $post->post_type, array( 'page', 'post' ), true ) ) {
+			return;
+		}
+		// Bounded batches prevent reading the full page history into memory.
+		for ( $batch = 0; $batch < 100; ++$batch ) {
+			$entries = get_posts(
+				array(
+					'post_type' => self::POST_TYPE,
+					'post_status' => 'publish',
+					'post_parent' => $post_id,
+					'posts_per_page' => 100,
+					'fields' => 'ids',
+					'suppress_filters' => true,
+				)
+			);
+			if ( ! is_array( $entries ) || empty( $entries ) ) {
+				break;
+			}
+			foreach ( $entries as $entry ) {
+				wp_delete_post( (int) ( $entry instanceof \WP_Post ? $entry->ID : $entry ), true );
+			}
+		}
 	}
 
 	public static function register_type(): void {
@@ -296,8 +323,9 @@ final class PageHistory {
 	}
 
 	/** Restoring is a new complete copy, not a destructive history rewrite. */
-	public static function restore( int $post_id, string $reference, string $expected_token, string $expected_fields_sha ): array {
-		if ( ! DelegatedPermissions::can_edit_post( array( 'post_id' => $post_id ) ) ) {
+	public static function restore( int $post_id, string $reference, string $expected_token, string $expected_fields_sha, bool $via_mcp = true ): array {
+		$can_edit = $via_mcp ? DelegatedPermissions::can_edit_post( array( 'post_id' => $post_id ) ) : current_user_can( 'edit_post', $post_id );
+		if ( ! $can_edit ) {
 			return array( 'success' => false, 'error_code' => 'forbidden' );
 		}
 		$post = get_post( $post_id );
@@ -340,7 +368,16 @@ final class PageHistory {
 		}
 		$updated = get_post( $post_id );
 		if ( $updated instanceof \WP_Post ) {
-			self::record( $updated, 'restore', 'Restored a previous complete snapshot', true, true );
+			$new_id = self::record( $updated, 'restore', 'Restored a previous complete snapshot', true, true );
+			if ( null === $new_id ) {
+				return array(
+					'success' => false,
+					'persisted' => true,
+					'error_code' => 'history_commit_failed',
+					'post_id' => $post_id,
+					'document_token' => self::current_token( $post_id ),
+				);
+			}
 		}
 		$head = self::latest( $post_id );
 		return array(
