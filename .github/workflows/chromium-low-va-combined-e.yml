@@ -1,0 +1,194 @@
+name: Experimental Chromium 159 combined low-VA E (NOT for distribution)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/chromium-low-va-combined-e.yml'
+      - 'scripts/chromium-low-va-combined-e-gn.sh'
+      - 'tests/RendererBench/chromium-low-va-combined-e-smoke.sh'
+      - 'scripts/chromium-e-offline-raster.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromium159-combined-e-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  offline-e:
+    name: Validate experimental E settings offline
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/RendererBench/chromium-low-va-combined-e-smoke.sh
+
+  research-e:
+    name: Build Chromium 159 E and measure full-browser low-VA
+    needs: offline-e
+    runs-on: ubuntu-22.04
+    env:
+      DEPOT_TOOLS_UPDATE: '0'
+      GCLIENT_PY3: '1'
+      CCACHE_DIR: /tmp/chromium159-e-ccache
+      CCACHE_COMPRESS: 'true'
+      CCACHE_MAXSIZE: '1800M'
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Recover space on standard public free runner
+        run: |
+          set -Eeuo pipefail
+          bash scripts/chromium-free-runner-capacity.sh
+          test "$(df -Pk / | awk 'END {print $4}')" -ge 104857600
+      - name: Bootstrap upstream Chromium depot_tools
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$RUNNER_TEMP/depot_tools"
+          export PATH="$RUNNER_TEMP/depot_tools:$PATH"
+          "$RUNNER_TEMP/depot_tools/ensure_bootstrap"
+          test -s "$RUNNER_TEMP/depot_tools/python3_bin_reldir.txt"
+          echo "$RUNNER_TEMP/depot_tools" >> "$GITHUB_PATH"
+      - name: Exact Chromium 159 pinned full source
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/chromium159"
+          cd "$RUNNER_TEMP/chromium159"
+          gclient config --name src https://chromium.googlesource.com/chromium/src.git
+          gclient sync --no-history --nohooks --jobs 4 --revision src@feb46ee808abee961e9321277b70b55697d3f8ad
+          test "$(git -C src rev-parse HEAD)" = feb46ee808abee961e9321277b70b55697d3f8ad
+      - name: Install build dependencies, initialize GN and diagnostics
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cd "$RUNNER_TEMP/chromium159/src"
+          sudo ./build/install-build-deps.sh --no-prompt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ccache gdb
+          cd ..
+          gclient runhooks
+          cd src
+          bash "$GITHUB_WORKSPACE/scripts/chromium-depot-tools-bootstrap.sh" "$RUNNER_TEMP/depot_tools" --check-gn
+          command -v ccache
+          command -v autoninja
+          command -v gdb
+      - name: Recover previous E compiler cache if present
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/chromium159-e-ccache
+          key: chromium159-e-ccache-v1-${{ github.run_id }}
+          restore-keys: chromium159-e-ccache-v1-
+      - name: Patch compact PA, generate exact reduced-VA GN settings
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          src="$RUNNER_TEMP/chromium159/src"
+          cd "$src"
+          python3 "$GITHUB_WORKSPACE/scripts/chromium-compact-pa-patch.py" "$src"
+          bash "$GITHUB_WORKSPACE/scripts/chromium-low-va-combined-e-gn.sh" "$src"
+          bash "$GITHUB_WORKSPACE/scripts/chromium-depot-tools-bootstrap.sh" "$RUNNER_TEMP/depot_tools" --check-gn
+          gn gen out/mcp-low-va-E --fail-on-unused-args
+          ccache --max-size 1800M
+          echo 'E is a reduced-defense diagnostic experiment. PA as malloc, BRP, allocation token and V8 security cages are disabled: never ship this executable.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Compile isolated V8 mksnapshot FIRST, record exact failure
+        id: snapshot
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/lowva-E"
+          src="$RUNNER_TEMP/chromium159/src"
+          cd "$src"
+          workers="$(nproc)"
+          if test "$workers" -gt 4; then workers=4; fi
+          echo "worker_count=$workers" > "$RUNNER_TEMP/lowva-E/status.txt"
+          set +e
+          autoninja -j "$workers" -C out/mcp-low-va-E v8:run_mksnapshot_default \
+            > "$RUNNER_TEMP/lowva-E/snapshot.log" 2>&1
+          code=$?
+          set -e
+          printf 'snapshot_exit=%s\n' "$code" >> "$RUNNER_TEMP/lowva-E/status.txt"
+          if test "$code" -ne 0; then
+            tail -n 75 "$RUNNER_TEMP/lowva-E/snapshot.log"
+            if test -x out/mcp-low-va-E/mksnapshot; then
+              ( cd out/mcp-low-va-E && timeout -k 5s 90s gdb --batch -q \
+                -ex 'set pagination off' -ex run -ex 'bt 32' \
+                -ex 'info registers rdi rsi rdx rip rsp' -ex 'info proc status' \
+                -ex 'thread apply all bt 16' -ex 'x/12i $pc' \
+                --args ./mksnapshot --turbo_instruction_scheduling \
+                --target_os=linux --target_arch=x64 \
+                --embedded_src gen/v8/embedded.S --predictable --no-use-ic \
+                --builtins-effects-src gen/v8/src/builtins/builtins-effects.cc \
+                --turbo-elide-frames --embedded_variant Default \
+                --random-seed 314159265 --startup_blob snapshot_blob.bin \
+                --no-native-code-counters --no-turbo-verify-allocation \
+                --no-turbo-rewrite-far-jumps ) \
+                > "$RUNNER_TEMP/lowva-E/gdb.txt" 2>&1 || true
+            fi
+            exit "$code"
+          fi
+      - name: Save first-phase E compilation checkpoint
+        if: always() && steps.snapshot.outcome != 'skipped'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/chromium159-e-ccache
+          key: chromium159-e-ccache-v1-snapshot-${{ github.run_id }}
+      - name: Compile complete headless_shell after successful V8 preflight
+        id: browser
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cd "$RUNNER_TEMP/chromium159/src"
+          workers="$(nproc)"
+          if test "$workers" -gt 4; then workers=4; fi
+          autoninja -j "$workers" -C out/mcp-low-va-E headless_shell
+          test -x out/mcp-low-va-E/headless_shell
+          test -s out/mcp-low-va-E/icudtl.dat
+          echo "full_chromium_E=compiled" >> "$RUNNER_TEMP/lowva-E/status.txt"
+      - name: Save second-phase E checkpoint
+        if: always() && steps.browser.outcome != 'skipped'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/chromium159-e-ccache
+          key: chromium159-e-ccache-v1-browser-${{ github.run_id }}
+      - name: Measure normal startup and RLIMIT_AS (no process sandbox bypass)
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bin="$RUNNER_TEMP/chromium159/src/out/mcp-low-va-E/headless_shell"
+          set +e
+          (ulimit -c 0; timeout -k 1s 15s "$bin" --version > "$RUNNER_TEMP/lowva-E/version.stdout" 2> "$RUNNER_TEMP/lowva-E/version.stderr")
+          baseline=$?
+          set -e
+          printf 'baseline_version_exit=%s\n' "$baseline" >> "$RUNNER_TEMP/lowva-E/status.txt"
+          bash scripts/chromium-low-va-matrix.sh "$bin" "$RUNNER_TEMP/lowva-E/rlimit-as.csv"
+          echo '### E combined low-VA version startup (RLIMIT_AS MiB)' >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/lowva-E/rlimit-as.csv" >> "$GITHUB_STEP_SUMMARY"
+      - name: Test full E browser with OFFLINE CSS/PNG and JavaScript
+        shell: bash
+        timeout-minutes: 7
+        run: |
+          set -Eeuo pipefail
+          binary="$RUNNER_TEMP/chromium159/src/out/mcp-low-va-E/headless_shell"
+          python3 scripts/chromium-e-offline-raster.py "$binary" "$RUNNER_TEMP/lowva-E/raster"
+          echo '### E synthetic offline CSS PNG (390, 768, 1440) + V8 JS + RLIMIT_AS' >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/lowva-E/raster/results.csv" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload bounded E diagnostics only (no browser executable)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium159-E-combined-lowva-diagnostics-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/lowva-E/status.txt
+            ${{ runner.temp }}/lowva-E/rlimit-as.csv
+            ${{ runner.temp }}/lowva-E/gdb.txt
+            ${{ runner.temp }}/lowva-E/raster/results.csv
+            ${{ runner.temp }}/lowva-E/raster/*.png
+          retention-days: 7
+          if-no-files-found: warn

@@ -85,6 +85,11 @@ jobs:
       - name: Offline Chromium low-virtual-address matrix test
         run: bash tests/RendererBench/chromium-low-va-smoke.sh
 
+      - name: Chromium E offline raster pixel verifier (stdlib, no browser)
+        run: |
+          python3 -m py_compile scripts/chromium-e-offline-raster.py
+          python3 scripts/chromium-e-offline-raster.py --self-test
+
       - name: Diagnostic-only mmap/mmap64 interposer redaction smoke
         run: bash tests/RendererBench/chromium-mmap-probe-smoke.sh
 
