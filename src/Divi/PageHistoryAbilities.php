@@ -77,6 +77,11 @@ final class PageHistoryAbilities {
 				'maximum' => 1200,
 				'default' => 800,
 			);
+			$properties['engine'] = array(
+				'type'    => 'string',
+				'enum'    => array( 'php', 'go' ),
+				'default' => 'php',
+			);
 		} elseif ( $write ) {
 			$properties['expected_document_token'] = array(
 				'type'    => 'string',
@@ -292,8 +297,16 @@ final class PageHistoryAbilities {
 		if ( ! self::can_read( $input ) ) {
 			return self::denied( $input );
 		}
-		$id       = (int) $input['post_id'];
-		$ref      = (string) $input['revision_ref'];
+		$id     = (int) $input['post_id'];
+		$ref    = (string) $input['revision_ref'];
+		$engine = (string) ( $input['engine'] ?? 'php' );
+		if ( ! in_array( $engine, array( 'php', 'go' ), true ) ) {
+			return array(
+				'success'                => false,
+				'error_code'             => 'unsupported_history_image_engine',
+				'agent_pixels_available' => false,
+			);
+		}
 		$snapshot = PageHistory::snapshot( $id, $ref );
 		if ( null === $snapshot ) {
 			return array(
@@ -302,13 +315,15 @@ final class PageHistoryAbilities {
 				'agent_pixels_available' => false,
 			);
 		}
-		$result = PhpCssRenderer::render_snapshot_mcp(
+		$renderer = 'go' === $engine ? GoCssRenderer::class : PhpCssRenderer::class;
+		$result   = $renderer::render_snapshot_mcp(
 			$id,
 			$snapshot['fields']['post_content'],
 			(int) ( $input['width'] ?? 390 ),
 			(int) ( $input['height'] ?? 800 )
 		);
 
+		$result['image_engine']           = $engine;
 		$result['revision_ref']           = $ref;
 		$result['snapshot_fields_sha256'] = $snapshot['hash'];
 		$result['image_source']           = 'saved_native_divi_snapshot';
