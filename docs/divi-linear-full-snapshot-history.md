@@ -1,6 +1,6 @@
 # Divi 5 linear full-page history (merged PR #123)
 
-**Status:** complete-snapshot history (PR #123) and agent-visible historical PHP/GD PNGs (PR #129) are integrated in `main` after green CI and ephemeral WordPress/Divi integration. **Neither has been installed in published beta.108 on Hostinger.** Historical Go CSS-subset rasterization is under development on a separate branch; the real Chromium rendering blocker remains open.
+**Status (11 December 2026):** complete-snapshot history (PR #123), historical PHP/GD PNGs (PR #129) and optional SHA-256 verified Go CSS-subset PNGs (PR #130) shipped in official **beta.109**, installed via `update-self` on Hostinger after green CI. Live draft #259 confirmed three full commits, an independent copy-commit restore (`snap:266` from `snap:260`) and historical PNGs distinct from current-page PNGs. The real Chromium rendering blocker remains open; journal capture is not transactionally crash-proof and >10,000-entry cleanup is tracked in issue #128.
 
 ## Core rule: a commit is a full copy, never a patch or branch
 

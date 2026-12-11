@@ -20,7 +20,7 @@ MCP Bridge for Divi 5 and WooCommerce is a WordPress plugin that exposes careful
 * Updates: Settings > MCP Bridge selects stable-only or latest-including-beta GitHub Releases. The built-in updater and permission-gated update-self Ability accept only this plugin's official versioned ZIP and require the exact expected version. Since 1.4.0-beta.90, candidate selection uses semantic version comparison rather than alphabetic GitHub release ordering.
 * Telemetry: optional, pseudonymous weekly heartbeat and bounded lifecycle/diagnostic events, with acknowledgment, retry limits, settings and opt-out. The event collector is separate from the local browser; it is not a screenshot or rendering service.
 
-Visual previews use a real Chromium headless-shell bundled inside official beta plugin ZIPs and executed on the SAME WordPress hosting server, never in the visitor's browser or a remote screenshot service. The current implementation supports fixed viewport PNG only. Hosting process/sandbox restrictions can prevent execution: on the verified Hostinger beta.108 installation, Chromium still fails with local_browser_sigtrap before producing pixels (the hosting account has a 2-4 GiB virtual-address limit). Server-side divi-render is working but must not be presented as a screenshot or browser computed-style inspection. See docs/local-browser-and-release-qa.md.
+Visual previews use a real Chromium headless-shell bundled inside official beta plugin ZIPs and executed on the SAME WordPress hosting server, never in the visitor's browser or a remote screenshot service. The current implementation supports fixed viewport PNG only. Hosting process/sandbox restrictions can prevent execution: on the verified Hostinger beta.109 installation, Chromium still fails with local_browser_sigtrap before producing pixels (the hosting account has a 2-4 GiB virtual-address limit). Server-side divi-render is working but must not be presented as a screenshot or browser computed-style inspection. See docs/local-browser-and-release-qa.md.
 
 Screenshots are derived only from a WordPress post_id. The plugin checks same-site targets, uses time-limited HMAC authorization for non-published previews and validates image bytes and dimensions. MCP callers cannot provide arbitrary page URLs.
 
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 48 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 49 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -78,15 +78,15 @@ Use the clean-break runtime/document abilities plus the generic runtime bridge: 
 
 = What happens if the bundled on-host Chromium cannot start? =
 
-Use the separately labelled CSS-subset renderers: `divi-go-css-preview` (bundled on-host Go executable when the host permits local processes), or `divi-php-css-preview` (Dompdf/GD with PHP DOM/GD, without spawning a child process). Both return PNGs derived from native Divi attributes, not real frontend CSS/JavaScript pixels. For a structural-only mode without GD or a browser, `divi-wireframe-preview` and `divi-layout-approximation` use PHP/zlib. The Preview Studio offers these options independently; `divi-screenshot` NEVER silently substitutes an approximation. Real Hostinger beta.108 tests generated Go 390x1588 and PHP/GD 390x800 PNGs on an editable Divi QA draft. A true browser screenshot has not yet passed on Hostinger.
+Use the separately labelled CSS-subset renderers: `divi-go-css-preview` (bundled on-host Go executable when the host permits local processes), or `divi-php-css-preview` (Dompdf/GD with PHP DOM/GD, without spawning a child process). Both return PNGs derived from native Divi attributes, not real frontend CSS/JavaScript pixels. For a structural-only mode without GD or a browser, `divi-wireframe-preview` and `divi-layout-approximation` use PHP/zlib. The Preview Studio offers these options independently; `divi-screenshot` NEVER silently substitutes an approximation. Real Hostinger beta.109 tests generated Go 390x1588 and PHP/GD 390x800 PNGs on an editable Divi QA draft. A true browser screenshot has not yet passed on Hostinger.
 
 = Does divi-screenshot always work? =
 
-No. Current official beta.108 packages bundle Chromium 159 headless-shell, its matching private GNU loader and runtime libraries. It runs only if WordPress hosting permits process execution and enough virtual address space. The Hostinger test account currently fails with local_browser_sigtrap before it can return --version. Fixed-viewport PNG renders only if PHP can launch a compatible sandboxed process and dependencies are present. JPEG and automatic full-page capture are currently explicitly unsupported. Other modes never fabricate image pixels.
+No. Current official beta.109 packages bundle Chromium 159 headless-shell, its matching private GNU loader and runtime libraries. It runs only if WordPress hosting permits process execution and enough virtual address space. The Hostinger test account currently fails with local_browser_sigtrap before it can return --version. Fixed-viewport PNG renders only if PHP can launch a compatible sandboxed process and dependencies are present. JPEG and automatic full-page capture are currently explicitly unsupported. Other modes never fabricate image pixels.
 
 = Does the plugin bundle a browser or send pages to a screenshot SaaS? =
 
-The official beta.108 release ZIP bundles Google Chrome for Testing 159 headless-shell plus a private Linux loader/runtime. PHP launches it on the SAME WordPress host. It does not send preview pages to any external browser or screenshot SaaS, need API credentials, or request screen-sharing from the site visitor. If hosting disallows local executable processes, a WordPress plugin cannot override that restriction.
+The official beta.109 release ZIP bundles Google Chrome for Testing 159 headless-shell plus a private Linux loader/runtime. PHP launches it on the SAME WordPress host. It does not send preview pages to any external browser or screenshot SaaS, need API credentials, or request screen-sharing from the site visitor. If hosting disallows local executable processes, a WordPress plugin cannot override that restriction.
 
 = Can divi-screenshot capture draft/private content? =
 
@@ -118,11 +118,12 @@ No. Current beta versions retain conservative draft-first runtime authoring and 
 
 == Screenshots ==
 
-The MCP `divi-screenshot` ability can return real viewport PNG image content from the Chromium binary bundled in current official release ZIPs if the hosting environment permits successful browser execution. The verified Hostinger beta.108 installation currently cannot start Chromium; Go/PHP previews are deliberately separate and never count as a real screenshot. This section is not a WordPress.org marketing screenshot gallery.
+The MCP `divi-screenshot` ability can return real viewport PNG image content from the Chromium binary bundled in current official release ZIPs if the hosting environment permits successful browser execution. The verified Hostinger beta.109 installation currently cannot start Chromium; Go/PHP previews are deliberately separate and never count as a real screenshot. This section is not a WordPress.org marketing screenshot gallery.
 
 == Changelog ==
 
 = 1.4.0-beta.109 =
+* Published: 2026-12-11 19:07:02 UTC. Official prerelease installed through WordPress update-self on Hostinger; full Divi page journal, conflict-safe copy-commit restore and both historic CSS-subset PNG renderers passed real draft QA, while Chromium SIGTRAP remains.
 * Add complete immutable Divi page snapshots on every captured editor/MCP save with a linear, paginated history, checksummed readback and WordPress revision compatibility. Restoring a saved draft requires current content hashes and creates a new full-copy commit, retaining all prior versions.
 * Add authenticated historical page previews for human editors, plus a separate MCP Ability for agent-visible PNGs of selected historical native Divi content via the in-process PHP/GD CSS-subset renderer. These are not Chromium or visitor-browser screenshots.
 * Let authorized agents choose the optional SHA-256 verified bundled Go CSS-subset renderer with engine=go; preserve engine=php as the backward-compatible default. Both modes are on the WordPress host, bound to the exact post and saved snapshot, and never write the current page.
