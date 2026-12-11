@@ -38,8 +38,6 @@ jobs:
     env:
       DEPOT_TOOLS_UPDATE: '0'
       GCLIENT_PY3: '1'
-      CCACHE_DIR: ${{ runner.temp }}/chromium-ccache/${{ matrix.variant }}
-      CCACHE_BASEDIR: ${{ runner.temp }}/chromium159/src
       CCACHE_COMPRESS: 'true'
       CCACHE_MAXSIZE: '1800M'
       CCACHE_COMPILERCHECK: content
@@ -116,6 +114,9 @@ jobs:
       - name: Compile real A/B/C or preflight D with a bounded worker pool
         id: compile
         shell: bash
+        env:
+          CCACHE_DIR: ${{ runner.temp }}/chromium-ccache/${{ matrix.variant }}
+          CCACHE_BASEDIR: ${{ runner.temp }}/chromium159/src
         run: |
           set -Eeuo pipefail
           src="$RUNNER_TEMP/chromium159/src"
