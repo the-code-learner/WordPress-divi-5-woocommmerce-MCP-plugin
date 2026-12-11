@@ -1,7 +1,6 @@
-# Divi 5 linear full-page history (feature PR #123)
+# Divi 5 linear full-page history (merged PR #123)
 
-**Status:** implementation in an unmerged feature PR, **not installed in
-1.4.0-beta.108**. The official Hostinger installation is unchanged.
+**Status:** integrated in the repository's `main` branch after green PHP and disposable WordPress/Divi integration. **Not installed in the published 1.4.0-beta.108**; the official Hostinger installation is unchanged. The agent-side historical PHP/GD image tool described below is a separate, unmerged follow-up feature.
 
 ## Core rule: a commit is a full copy, never a patch or branch
 
@@ -76,7 +75,14 @@ A theme, Divi global preset, external file or third-party component can
 read its own *current* global state. It is not a time machine for the
 entire site and should not be misrepresented as a standalone screenshot
 returned to an MCP agent. The site's real Chromium on-host renderer
-currently fails under Hostinger's virtual-address ceiling.
+currently fails under Hostinger's virtual-address ceiling. A separate
+agent-visible image mode can render the **saved** native Divi attributes
+via the bundled Dompdf/GD PHP CSS subset (when GD/DOM are available),
+without fetching the authenticated human preview URL or editing the live
+page. It includes the selected full-content SHA-256, revision reference,
+Base64 PNG and explicit `css_subset_only`/`is_browser_screenshot=false`
+metadata. Rendering a revision does not append a history commit. Images
+from the PHP CSS subset are not visual-fidelity acceptance for Chromium.
 
 The first version restricts **restoration to draft/pending pages**,
 consistent with existing MCP authoring constraints; it can list and
@@ -96,6 +102,7 @@ per ordinary action, or mandatory design style catalogue is introduced.
 | `divi-history-get` | `post_id`, `revision_ref`, optional `include_content=true` | Complete saved Divi document if specifically requested, otherwise bounded metadata |
 | `divi-history-diff` | `post_id`, `revision_ref`, optional `compare_to_ref` | Read-only title/excerpt/content change flags, SHA hashes, byte counts and per-module-type counts |
 | `divi-history-preview` | `post_id`, `revision_ref` | Short-lived authenticated frontend URL **for a human**; not server-generated pixels for the agent |
+| `divi-history-image-preview` (follow-up PR) | `post_id`, `revision_ref`, optional bounded `width`/`height` | Agent-visible JSON-safe Base64 PNG rendered **from the saved native Divi content** using in-process PHP/GD CSS-subset; not browser pixels, no live page mutation |
 | `divi-history-restore` | `post_id`, `revision_ref`, `expected_document_token`, `expected_fields_sha` | Draft-only full copy and a new commit ID; previously saved snapshots preserved |
 
 Version listings read only ID/date/author metadata and snapshot postmeta,
@@ -146,7 +153,7 @@ commits, and subscriber access denial. It is included in ephemeral
 WordPress/Divi/WooCommerce workflows before and after the pinned WP 7.2
 upgrade. Core CI covers PHP syntax, unit tests, WPCS and plugin packaging.
 
-This version is **not deployed to Hostinger** while CI, administrator
+The historical image follow-up is **not deployed to Hostinger** while CI, administrator
 UX, WordPress storage integrity/security, source compatibility and
 plugin review are pending. It does not modify any ongoing A/B/C/D
 Chromium compilation workflow or release updater.
