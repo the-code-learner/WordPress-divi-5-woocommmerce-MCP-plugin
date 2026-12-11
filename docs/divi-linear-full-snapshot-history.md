@@ -1,6 +1,6 @@
 # Divi 5 linear full-page history (merged PR #123)
 
-**Status:** integrated in the repository's `main` branch after green PHP and disposable WordPress/Divi integration. **Not installed in the published 1.4.0-beta.108**; the official Hostinger installation is unchanged. The agent-side historical PHP/GD image tool described below is a separate, unmerged follow-up feature.
+**Status:** complete-snapshot history (PR #123) and agent-visible historical PHP/GD PNGs (PR #129) are integrated in `main` after green CI and ephemeral WordPress/Divi integration. **Neither has been installed in published beta.108 on Hostinger.** Historical Go CSS-subset rasterization is under development on a separate branch; the real Chromium rendering blocker remains open.
 
 ## Core rule: a commit is a full copy, never a patch or branch
 
@@ -81,8 +81,18 @@ via the bundled Dompdf/GD PHP CSS subset (when GD/DOM are available),
 without fetching the authenticated human preview URL or editing the live
 page. It includes the selected full-content SHA-256, revision reference,
 Base64 PNG and explicit `css_subset_only`/`is_browser_screenshot=false`
-metadata. Rendering a revision does not append a history commit. Images
-from the PHP CSS subset are not visual-fidelity acceptance for Chromium.
+metadata. The new historical Go mode can also render the selected saved
+native Divi content, but only when the hash-pinned bundled Go executable
+can run on the WordPress host. Its response is labelled
+`render_method=bundled-go-webengine`, `css_subset_only`,
+`is_browser_screenshot=false` and `requires_native_process=true`.
+The caller selects `engine=php` (default, no native process) or `engine=go`;
+unsupported engine values fail closed, and unavailable Go explicitly
+reports its capability failure rather than falling back without consent.
+Both renderers reject native content above their 1 MiB input budget;
+the journal can preserve larger 8 MiB entries without claiming images
+are available. Rendering a revision does not append a history commit.
+Neither CSS subset image is visual-fidelity acceptance for Chromium.
 
 The first version restricts **restoration to draft/pending pages**,
 consistent with existing MCP authoring constraints; it can list and
@@ -102,7 +112,7 @@ per ordinary action, or mandatory design style catalogue is introduced.
 | `divi-history-get` | `post_id`, `revision_ref`, optional `include_content=true` | Complete saved Divi document if specifically requested, otherwise bounded metadata |
 | `divi-history-diff` | `post_id`, `revision_ref`, optional `compare_to_ref` | Read-only title/excerpt/content change flags, SHA hashes, byte counts and per-module-type counts |
 | `divi-history-preview` | `post_id`, `revision_ref` | Short-lived authenticated frontend URL **for a human**; not server-generated pixels for the agent |
-| `divi-history-image-preview` (follow-up PR) | `post_id`, `revision_ref`, optional bounded `width`/`height` | Agent-visible JSON-safe Base64 PNG rendered **from the saved native Divi content** using in-process PHP/GD CSS-subset; not browser pixels, no live page mutation |
+| `divi-history-image-preview` | `post_id`, `revision_ref`, optional bounded `width`/`height`, `engine=php` (default) or `engine=go` (new follow-up) | Agent-visible Base64 PNG from the saved Divi content. PHP/GD never spawns a native process; Go uses the pinned on-host binary. Both are CSS-subset approximations, never Chromium screenshots or live-page writes. |
 | `divi-history-restore` | `post_id`, `revision_ref`, `expected_document_token`, `expected_fields_sha` | Draft-only full copy and a new commit ID; previously saved snapshots preserved |
 
 Version listings read only ID/date/author metadata and snapshot postmeta,
