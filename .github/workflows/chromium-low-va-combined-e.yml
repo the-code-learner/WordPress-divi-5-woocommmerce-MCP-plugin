@@ -118,7 +118,8 @@ jobs:
             if test -x out/mcp-low-va-E/mksnapshot; then
               ( cd out/mcp-low-va-E && timeout -k 5s 90s gdb --batch -q \
                 -ex 'set pagination off' -ex run -ex 'bt 32' \
-                -ex 'info registers rip rsp' -ex 'x/12i $pc' \
+                -ex 'info registers rdi rsi rdx rip rsp' -ex 'info proc status' \
+                -ex 'thread apply all bt 16' -ex 'x/12i $pc' \
                 --args ./mksnapshot --turbo_instruction_scheduling \
                 --target_os=linux --target_arch=x64 \
                 --embedded_src gen/v8/embedded.S --predictable --no-use-ic \
@@ -126,8 +127,7 @@ jobs:
                 --turbo-elide-frames --embedded_variant Default \
                 --random-seed 314159265 --startup_blob snapshot_blob.bin \
                 --no-native-code-counters --no-turbo-verify-allocation \
-                --no-turbo-rewrite-far-jumps --concurrent-builtin-generation \
-                --concurrent-turbofan-max-threads=0 ) \
+                --no-turbo-rewrite-far-jumps ) \
                 > "$RUNNER_TEMP/lowva-E/gdb.txt" 2>&1 || true
             fi
             exit "$code"

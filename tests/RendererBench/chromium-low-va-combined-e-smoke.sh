@@ -6,6 +6,7 @@ python3 - <<'PY'
 from pathlib import Path
 src = Path('scripts/chromium-low-va-combined-e-gn.sh').read_text()
 for expected in (
+    'v8_enable_concurrent_mksnapshot = false',
     'v8_enable_sandbox = false',
     'v8_enable_pointer_compression = false',
     'v8_enable_external_code_space = false',

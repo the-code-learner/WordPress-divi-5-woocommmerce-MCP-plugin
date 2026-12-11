@@ -13,6 +13,7 @@ is_debug = false
 is_component_build = false
 symbol_level = 0
 cc_wrapper = "ccache"
+v8_enable_concurrent_mksnapshot = false
 v8_enable_sandbox = false
 v8_enable_pointer_compression = false
 v8_enable_external_code_space = false
