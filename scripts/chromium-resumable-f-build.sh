@@ -38,7 +38,7 @@ if test "$1" = --self-test; then
   cmp "$d/a/out/$name/gen/partial.o" "$d/b/out/$name/gen/partial.o"
   printf 'tamper' >> "$d/state.tar.zst"
   if unpack "$d/b" "$d/state.tar.zst" 2>/dev/null; then exit 67; fi
-  echo 'chromium_A_full_ninja_checkpoint_self_test=passed'
+  echo 'chromium_F_full_ninja_checkpoint_self_test=passed'
   exit 0
 fi
 stage="$1"
