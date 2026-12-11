@@ -101,7 +101,7 @@ final class LayoutManager {
 		$native_content = self::ensure_placeholder_wrapper( $native_content );
 		$revision_id    = self::save_revision( $post_id );
 		PageHistory::mark_mcp_save( $post_id, 'divi-layout-edit' );
-		$updated_id     = wp_update_post(
+		$updated_id = wp_update_post(
 			array(
 				'ID'           => $post_id,
 				'post_content' => wp_slash( $native_content ),
@@ -167,7 +167,7 @@ final class LayoutManager {
 		$serialized         = serialize_blocks( $blocks );
 		$revision_id        = self::save_revision( $post_id );
 		PageHistory::mark_mcp_save( $post_id, 'divi-layout-edit' );
-		$updated_id         = wp_update_post(
+		$updated_id = wp_update_post(
 			array(
 				'ID'           => $post_id,
 				'post_content' => wp_slash( $serialized ),
@@ -405,7 +405,7 @@ final class LayoutManager {
 
 		$revision_id = self::save_revision( $post_id );
 		PageHistory::mark_mcp_save( $post_id, 'divi-layout-edit' );
-		$updated_id  = wp_update_post(
+		$updated_id = wp_update_post(
 			array(
 				'ID'           => $post_id,
 				'post_content' => wp_slash( $serialized ),

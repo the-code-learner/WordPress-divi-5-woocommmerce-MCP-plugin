@@ -12,7 +12,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
 
 final class PageHistoryAbilities {
-	private const PREFIX = 'divi5-woocommerce-mcp/';
+	private const PREFIX      = 'divi5-woocommerce-mcp/';
 	private const REF_PATTERN = '^(snap|wp):[1-9][0-9]*$';
 
 	public static function hooks(): void {
@@ -29,24 +29,47 @@ final class PageHistoryAbilities {
 
 	private static function register( string $name, string $label, string $description, string $method, bool $need_ref, bool $write ): void {
 		$properties = array(
-			'post_id' => array( 'type' => 'integer', 'minimum' => 1 ),
+			'post_id' => array(
+				'type'    => 'integer',
+				'minimum' => 1,
+			),
 		);
-		$required = array( 'post_id' );
+		$required   = array( 'post_id' );
 		if ( $need_ref ) {
-			$properties['revision_ref'] = array( 'type' => 'string', 'pattern' => self::REF_PATTERN );
-			$required[] = 'revision_ref';
+			$properties['revision_ref'] = array(
+				'type'    => 'string',
+				'pattern' => self::REF_PATTERN,
+			);
+			$required[]                 = 'revision_ref';
 		}
 		if ( 'divi-history-list' === $name ) {
-			$properties['limit'] = array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 50, 'default' => 25 );
+			$properties['limit'] = array(
+				'type'    => 'integer',
+				'minimum' => 1,
+				'maximum' => 50,
+				'default' => 25,
+			);
 		} elseif ( 'divi-history-get' === $name ) {
-			$properties['include_content'] = array( 'type' => 'boolean', 'default' => false );
+			$properties['include_content'] = array(
+				'type'    => 'boolean',
+				'default' => false,
+			);
 		} elseif ( 'divi-history-diff' === $name ) {
-			$properties['compare_to_ref'] = array( 'type' => 'string', 'pattern' => self::REF_PATTERN );
+			$properties['compare_to_ref'] = array(
+				'type'    => 'string',
+				'pattern' => self::REF_PATTERN,
+			);
 		} elseif ( $write ) {
-			$properties['expected_document_token'] = array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' );
-			$properties['expected_fields_sha'] = array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' );
-			$required[] = 'expected_document_token';
-			$required[] = 'expected_fields_sha';
+			$properties['expected_document_token'] = array(
+				'type'    => 'string',
+				'pattern' => '^[a-f0-9]{64}$',
+			);
+			$properties['expected_fields_sha']     = array(
+				'type'    => 'string',
+				'pattern' => '^[a-f0-9]{64}$',
+			);
+			$required[]                            = 'expected_document_token';
+			$required[]                            = 'expected_fields_sha';
 		}
 		wp_register_ability(
 			self::PREFIX . $name,
@@ -67,10 +90,13 @@ final class PageHistoryAbilities {
 					'additionalProperties' => true,
 					'properties'           => array( 'success' => array( 'type' => 'boolean' ) ),
 				),
-				'meta' => array(
+				'meta'                => array(
 					'public'       => true,
 					'show_in_rest' => false,
-					'mcp'          => array( 'public' => true, 'type' => 'tool' ),
+					'mcp'          => array(
+						'public' => true,
+						'type'   => 'tool',
+					),
 					'annotations'  => array(
 						'readonly'    => ! $write,
 						'destructive' => $write,
@@ -95,12 +121,12 @@ final class PageHistoryAbilities {
 		}
 		$id = (int) $input['post_id'];
 		return array(
-			'success'        => true,
-			'post_id'        => $id,
-			'versions'       => PageHistory::listing( $id, (int) ( $input['limit'] ?? 25 ) ),
-			'current_token'  => PageHistory::current_token( $id ),
+			'success'            => true,
+			'post_id'            => $id,
+			'versions'           => PageHistory::listing( $id, (int) ( $input['limit'] ?? 25 ) ),
+			'current_token'      => PageHistory::current_token( $id ),
 			'current_fields_sha' => PageHistory::current_fingerprint( $id ),
-			'storage_model'  => 'linear_complete_snapshots',
+			'storage_model'      => 'linear_complete_snapshots',
 		);
 	}
 
@@ -110,15 +136,18 @@ final class PageHistoryAbilities {
 		}
 		$snapshot = PageHistory::snapshot( (int) $input['post_id'], (string) $input['revision_ref'] );
 		if ( null === $snapshot ) {
-			return array( 'success' => false, 'error_code' => 'snapshot_not_found' );
+			return array(
+				'success'    => false,
+				'error_code' => 'snapshot_not_found',
+			);
 		}
 		$fields = $snapshot['fields'];
 		$result = array(
-			'success' => true,
-			'post_id' => (int) $input['post_id'],
-			'version' => array_diff_key( $snapshot, array( 'fields' => true ) ),
+			'success'       => true,
+			'post_id'       => (int) $input['post_id'],
+			'version'       => array_diff_key( $snapshot, array( 'fields' => true ) ),
 			'content_bytes' => strlen( $fields['post_content'] ),
-			'title' => $fields['post_title'],
+			'title'         => $fields['post_title'],
 		);
 		if ( true === ( $input['include_content'] ?? false ) ) {
 			$result['fields'] = $fields;
@@ -130,44 +159,55 @@ final class PageHistoryAbilities {
 		if ( ! self::can_read( $input ) ) {
 			return self::denied( $input );
 		}
-		$id = (int) $input['post_id'];
+		$id     = (int) $input['post_id'];
 		$source = PageHistory::snapshot( $id, (string) $input['revision_ref'] );
 		$target = isset( $input['compare_to_ref'] ) ?
 			PageHistory::snapshot( $id, (string) $input['compare_to_ref'] ) :
 			PageHistory::current_fields( $id );
 		if ( null === $source || null === $target ) {
-			return array( 'success' => false, 'error_code' => 'snapshot_not_found' );
+			return array(
+				'success'    => false,
+				'error_code' => 'snapshot_not_found',
+			);
 		}
 		$before = $source['fields'];
-		$after = isset( $target['fields'] ) ? $target['fields'] : $target;
+		$after  = isset( $target['fields'] ) ? $target['fields'] : $target;
 		if ( strlen( $before['post_content'] ) > 8388608 || strlen( $after['post_content'] ) > 8388608 ) {
-			return array( 'success' => false, 'error_code' => 'history_diff_too_large' );
+			return array(
+				'success'    => false,
+				'error_code' => 'history_diff_too_large',
+			);
 		}
 		$old_blocks = function_exists( 'parse_blocks' ) ? parse_blocks( $before['post_content'] ) : array();
 		$new_blocks = function_exists( 'parse_blocks' ) ? parse_blocks( $after['post_content'] ) : array();
 		return array(
-			'success' => true,
-			'post_id' => $id,
-			'source' => (string) $input['revision_ref'],
-			'target' => (string) ( $input['compare_to_ref'] ?? 'HEAD' ),
-			'changed' => $before !== $after,
-			'title_changed' => $before['post_title'] !== $after['post_title'],
-			'excerpt_changed' => $before['post_excerpt'] !== $after['post_excerpt'],
-			'content_changed' => $before['post_content'] !== $after['post_content'],
+			'success'               => true,
+			'post_id'               => $id,
+			'source'                => (string) $input['revision_ref'],
+			'target'                => (string) ( $input['compare_to_ref'] ?? 'HEAD' ),
+			'changed'               => $before !== $after,
+			'title_changed'         => $before['post_title'] !== $after['post_title'],
+			'excerpt_changed'       => $before['post_excerpt'] !== $after['post_excerpt'],
+			'content_changed'       => $before['post_content'] !== $after['post_content'],
 			'before_content_sha256' => hash( 'sha256', $before['post_content'] ),
-			'after_content_sha256' => hash( 'sha256', $after['post_content'] ),
-			'before_content_bytes' => strlen( $before['post_content'] ),
-			'after_content_bytes' => strlen( $after['post_content'] ),
-			'before_modules' => self::count_blocks( $old_blocks ),
-			'after_modules' => self::count_blocks( $new_blocks ),
-			'note' => 'Full native Divi snapshots are preserved; the summary is not a browser screenshot.',
+			'after_content_sha256'  => hash( 'sha256', $after['post_content'] ),
+			'before_content_bytes'  => strlen( $before['post_content'] ),
+			'after_content_bytes'   => strlen( $after['post_content'] ),
+			'before_modules'        => self::count_blocks( $old_blocks ),
+			'after_modules'         => self::count_blocks( $new_blocks ),
+			'note'                  => 'Full native Divi snapshots are preserved; the summary is not a browser screenshot.',
 		);
 	}
 
 	private static function count_blocks( array $blocks ): array {
-		$counts = array();
-		$pending = array( array( 'nodes' => $blocks, 'depth' => 0 ) );
-		$seen = 0;
+		$counts    = array();
+		$pending   = array(
+			array(
+				'nodes' => $blocks,
+				'depth' => 0,
+			),
+		);
+		$seen      = 0;
 		$truncated = false;
 		while ( ! empty( $pending ) ) {
 			$frame = array_pop( $pending );
@@ -187,7 +227,10 @@ final class PageHistoryAbilities {
 					if ( $frame['depth'] >= 32 ) {
 						$truncated = true;
 					} else {
-						$pending[] = array( 'nodes' => $node['innerBlocks'], 'depth' => $frame['depth'] + 1 );
+						$pending[] = array(
+							'nodes' => $node['innerBlocks'],
+							'depth' => $frame['depth'] + 1,
+						);
 					}
 				}
 			}
@@ -204,19 +247,22 @@ final class PageHistoryAbilities {
 		if ( ! self::can_read( $input ) ) {
 			return self::denied( $input );
 		}
-		$id = (int) $input['post_id'];
+		$id  = (int) $input['post_id'];
 		$url = PageHistory::preview_url( $id, (string) $input['revision_ref'] );
 		if ( null === $url ) {
-			return array( 'success' => false, 'error_code' => 'preview_unavailable' );
+			return array(
+				'success'    => false,
+				'error_code' => 'preview_unavailable',
+			);
 		}
 		return array(
-			'success'       => true,
-			'post_id'       => $id,
-			'revision_ref'  => (string) $input['revision_ref'],
-			'preview_url'   => $url,
-			'preview_kind'  => 'authenticated_frontend_for_human',
+			'success'                => true,
+			'post_id'                => $id,
+			'revision_ref'           => (string) $input['revision_ref'],
+			'preview_url'            => $url,
+			'preview_kind'           => 'authenticated_frontend_for_human',
 			'agent_pixels_available' => false,
-			'note'          => 'An authenticated preview URL is not an image rendered for an MCP agent.',
+			'note'                   => 'An authenticated preview URL is not an image rendered for an MCP agent.',
 		);
 	}
 

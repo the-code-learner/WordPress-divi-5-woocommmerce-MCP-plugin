@@ -64,9 +64,9 @@ final class DiviHistoryAdmin {
 	private static function admin_url( int $post_id, string $reference = '', int $width = 768 ): string {
 		$url = add_query_arg(
 			array(
-				'page' => self::SLUG,
+				'page'    => self::SLUG,
 				'post_id' => $post_id,
-				'width' => $width,
+				'width'   => $width,
 			),
 			admin_url( 'tools.php' )
 		);
@@ -105,8 +105,8 @@ final class DiviHistoryAdmin {
 		}
 		$reference = isset( $_GET['revision_ref'] ) && is_string( $_GET['revision_ref'] )
 			? sanitize_text_field( wp_unslash( $_GET['revision_ref'] ) ) : '';
-		$snapshot = '' !== $reference ? PageHistory::snapshot( $post_id, $reference ) : null;
-		$width = isset( $_GET['width'] ) ? absint( $_GET['width'] ) : 768;
+		$snapshot  = '' !== $reference ? PageHistory::snapshot( $post_id, $reference ) : null;
+		$width     = isset( $_GET['width'] ) ? absint( $_GET['width'] ) : 768;
 		if ( ! in_array( $width, array( 390, 768, 1440 ), true ) ) {
 			$width = 768;
 		}
@@ -137,12 +137,16 @@ final class DiviHistoryAdmin {
 		if ( null === $snapshot ) {
 			echo '<h2>' . esc_html__( 'Select a version', 'mcp-bridge-for-divi-woocommerce' ) . '</h2><p>' . esc_html__( 'The saved page preview and differences appear here.', 'mcp-bridge-for-divi-woocommerce' ) . '</p>';
 		} else {
-			$fields = $snapshot['fields'];
+			$fields  = $snapshot['fields'];
 			$current = PageHistory::current_fields( $post_id );
 			echo '<h2>' . esc_html__( 'Full snapshot preview', 'mcp-bridge-for-divi-woocommerce' ) . ' — ' . esc_html( $reference ) . '</h2>';
 			echo '<p>' . esc_html__( 'Authenticated in-browser preview of saved Divi content. External global presets/assets may reflect their current site state.', 'mcp-bridge-for-divi-woocommerce' ) . '</p>';
 			echo '<p>';
-			foreach ( array( 390 => 'Phone', 768 => 'Tablet', 1440 => 'Desktop' ) as $size => $label ) {
+			foreach ( array(
+				390  => 'Phone',
+				768  => 'Tablet',
+				1440 => 'Desktop',
+			) as $size => $label ) {
 				echo '<a style="margin-right:12px;" href="' . esc_url( self::admin_url( $post_id, $reference, $size ) ) . '">' . esc_html( $label ) . '</a>';
 			}
 			echo '</p>';
@@ -178,7 +182,7 @@ final class DiviHistoryAdmin {
 	}
 
 	public static function restore(): void {
-		$post_id = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
+		$post_id   = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
 		$reference = isset( $_POST['revision_ref'] ) && is_string( $_POST['revision_ref'] ) ?
 			sanitize_text_field( wp_unslash( $_POST['revision_ref'] ) ) : '';
 		if ( ! $post_id || ! current_user_can( 'edit_post', $post_id ) ||
@@ -188,10 +192,10 @@ final class DiviHistoryAdmin {
 		check_admin_referer( 'mcp_divi_restore_' . $post_id . '_' . $reference );
 		$expected_token = isset( $_POST['expected_document_token'] ) && is_string( $_POST['expected_document_token'] )
 			? sanitize_text_field( wp_unslash( $_POST['expected_document_token'] ) ) : '';
-		$expected_sha = isset( $_POST['expected_fields_sha'] ) && is_string( $_POST['expected_fields_sha'] )
+		$expected_sha   = isset( $_POST['expected_fields_sha'] ) && is_string( $_POST['expected_fields_sha'] )
 			? sanitize_text_field( wp_unslash( $_POST['expected_fields_sha'] ) ) : '';
-		$result = PageHistory::restore( $post_id, $reference, $expected_token, $expected_sha, false );
-		$code = true === ( $result['success'] ?? false ) ? 'restored' : (string) ( $result['error_code'] ?? 'restore_failed' );
+		$result         = PageHistory::restore( $post_id, $reference, $expected_token, $expected_sha, false );
+		$code           = true === ( $result['success'] ?? false ) ? 'restored' : (string) ( $result['error_code'] ?? 'restore_failed' );
 		if ( ! in_array( $code, array( 'restored', 'stale_document_token', 'draft_required', 'history_commit_failed' ), true ) ) {
 			$code = 'restore_failed';
 		}

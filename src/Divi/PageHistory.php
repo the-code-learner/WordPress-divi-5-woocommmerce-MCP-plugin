@@ -15,11 +15,11 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
 
 final class PageHistory {
-	const POST_TYPE = 'mcp_divi_snapshot';
-	const MAX_BYTES = 8388608;
-	const MAX_LIST = 50;
-	private static bool $recording = false;
-	private static array $mcp_sources = array();
+	const POST_TYPE                        = 'mcp_divi_snapshot';
+	const MAX_BYTES                        = 8388608;
+	const MAX_LIST                         = 50;
+	private static bool $recording         = false;
+	private static array $mcp_sources      = array();
 	private static array $suppress_capture = array();
 
 	public static function hooks(): void {
@@ -39,11 +39,11 @@ final class PageHistory {
 		for ( $batch = 0; $batch < 100; ++$batch ) {
 			$entries = get_posts(
 				array(
-					'post_type' => self::POST_TYPE,
-					'post_status' => 'publish',
-					'post_parent' => $post_id,
-					'posts_per_page' => 100,
-					'fields' => 'ids',
+					'post_type'        => self::POST_TYPE,
+					'post_status'      => 'publish',
+					'post_parent'      => $post_id,
+					'posts_per_page'   => 100,
+					'fields'           => 'ids',
 					'suppress_filters' => true,
 				)
 			);
@@ -95,7 +95,7 @@ final class PageHistory {
 		if ( ! self::is_divi( $before ) && ! self::is_divi( $after ) && null === self::latest( $id ) ) {
 			return;
 		}
-		$source = self::$mcp_sources[ $id ] ?? ( defined( 'REST_REQUEST' ) && REST_REQUEST ? 'rest' : 'wordpress' );
+		$source = self::$mcp_sources[ $id ] ?? ( defined( 'REST_REQUEST' ) && REST_REQUEST ? 'rest' : 'WordPress' );
 		unset( self::$mcp_sources[ $id ] );
 		// Record the initial unsaved baseline when a page enters history.
 		if ( null === self::latest( $id ) ) {
@@ -120,19 +120,19 @@ final class PageHistory {
 			return null;
 		}
 		$fields = self::fields( $post );
-		$json = wp_json_encode( $fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		$json   = wp_json_encode( $fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 		if ( ! is_string( $json ) || strlen( $json ) > self::MAX_BYTES ) {
 			return null;
 		}
-		$hash = hash( 'sha256', $json );
+		$hash   = hash( 'sha256', $json );
 		$latest = self::latest( (int) $post->ID );
 		if ( ! $always_new && $latest && hash_equals( $latest['hash'], $hash ) ) {
 			return $latest['id'];
 		}
 		$compressed = function_exists( 'gzencode' ) ? gzencode( $json, 6 ) : false;
-		$format = is_string( $compressed ) ? 'gzip' : 'plain';
-		$bytes = is_string( $compressed ) ? $compressed : $json;
-		$payload = base64_encode( $bytes );
+		$format     = is_string( $compressed ) ? 'gzip' : 'plain';
+		$bytes      = is_string( $compressed ) ? $compressed : $json;
+		$payload    = base64_encode( $bytes );
 		if ( strlen( $payload ) > self::MAX_BYTES * 2 ) {
 			return null;
 		}
@@ -187,8 +187,8 @@ final class PageHistory {
 				'post_parent'      => $post_id,
 				'post_status'      => 'publish',
 				'posts_per_page'   => 1,
-				'orderby'         => 'ID',
-				'order'           => 'DESC',
+				'orderby'          => 'ID',
+				'order'            => 'DESC',
 				'suppress_filters' => true,
 			)
 		);
@@ -205,7 +205,7 @@ final class PageHistory {
 		if ( ! preg_match( '/^(snap|wp):([1-9][0-9]*)$/D', $reference, $match ) ) {
 			return null;
 		}
-		$id = (int) $match[2];
+		$id   = (int) $match[2];
 		$post = 'wp' === $match[1] && function_exists( 'wp_get_post_revision' )
 			? wp_get_post_revision( $id ) : get_post( $id );
 		if ( ! ( $post instanceof \WP_Post ) || (int) $post->post_parent !== $post_id ) {
@@ -215,7 +215,7 @@ final class PageHistory {
 			if ( 'revision' !== $post->post_type || ( function_exists( 'wp_is_post_autosave' ) && wp_is_post_autosave( $post ) ) ) {
 				return null;
 			}
-			$fields = self::fields( $post );
+			$fields     = self::fields( $post );
 			$serialized = wp_json_encode( $fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 			if ( ! is_string( $serialized ) || strlen( $serialized ) > self::MAX_BYTES ) {
 				return null;
@@ -233,7 +233,7 @@ final class PageHistory {
 			return null;
 		}
 		$format = (string) get_post_meta( $id, '_mcp_divi_history_format', true );
-		$bytes = base64_decode( (string) $post->post_content, true );
+		$bytes  = base64_decode( (string) $post->post_content, true );
 		if ( false === $bytes ) {
 			return null;
 		}
@@ -267,31 +267,38 @@ final class PageHistory {
 
 	/** A bounded timeline also exposes native WP revisions already on site. */
 	public static function listing( int $post_id, int $limit = 25 ): array {
-		$limit = min( self::MAX_LIST, max( 1, $limit ) );
+		$limit   = min( self::MAX_LIST, max( 1, $limit ) );
 		$commits = get_posts(
 			array(
 				'post_type'        => self::POST_TYPE,
 				'post_parent'      => $post_id,
 				'post_status'      => 'publish',
 				'posts_per_page'   => $limit,
-				'orderby'         => 'ID',
-				'order'           => 'DESC',
+				'orderby'          => 'ID',
+				'order'            => 'DESC',
 				'suppress_filters' => true,
 			)
 		);
-		$items = array();
+		$items   = array();
 		foreach ( $commits as $commit ) {
 			$items[] = array(
-				'id'       => 'snap:' . (int) $commit->ID,
-				'date_gmt' => (string) $commit->post_date_gmt,
-				'author_id'=> (int) $commit->post_author,
-				'hash'     => (string) get_post_meta( (int) $commit->ID, '_mcp_divi_history_hash', true ),
-				'source'   => (string) get_post_meta( (int) $commit->ID, '_mcp_divi_history_source', true ),
-				'message'  => (string) get_post_meta( (int) $commit->ID, '_mcp_divi_history_message', true ),
+				'id'        => 'snap:' . (int) $commit->ID,
+				'date_gmt'  => (string) $commit->post_date_gmt,
+				'author_id' => (int) $commit->post_author,
+				'hash'      => (string) get_post_meta( (int) $commit->ID, '_mcp_divi_history_hash', true ),
+				'source'    => (string) get_post_meta( (int) $commit->ID, '_mcp_divi_history_source', true ),
+				'message'   => (string) get_post_meta( (int) $commit->ID, '_mcp_divi_history_message', true ),
 			);
 		}
 		if ( function_exists( 'wp_get_post_revisions' ) ) {
-			$revisions = wp_get_post_revisions( $post_id, array( 'posts_per_page' => $limit, 'orderby' => 'ID', 'order' => 'DESC' ) );
+			$revisions    = wp_get_post_revisions(
+				$post_id,
+				array(
+					'posts_per_page' => $limit,
+					'orderby'        => 'ID',
+					'order'          => 'DESC',
+				)
+			);
 			$saved_hashes = array();
 			foreach ( $items as $item ) {
 				$saved_hashes[ $item['hash'] ] = true;
@@ -306,21 +313,24 @@ final class PageHistory {
 					continue;
 				}
 				$saved_hashes[ $revision_hash ] = true;
-				$items[] = array(
-					'id' => 'wp:' . (int) $revision->ID,
-					'date_gmt' => (string) $revision->post_date_gmt,
+				$items[]                        = array(
+					'id'        => 'wp:' . (int) $revision->ID,
+					'date_gmt'  => (string) $revision->post_date_gmt,
 					'author_id' => (int) $revision->post_author,
-					'hash' => $revision_hash,
-					'source' => 'wordpress_revision',
-					'message' => 'Existing WordPress revision',
+					'hash'      => $revision_hash,
+					'source'    => 'wordpress_revision',
+					'message'   => 'Existing WordPress revision',
 				);
 			}
 		}
-		usort( $items, static function ( array $left, array $right ): int {
-			$a = (int) substr( $left['id'], strpos( $left['id'], ':' ) + 1 );
-			$b = (int) substr( $right['id'], strpos( $right['id'], ':' ) + 1 );
-			return $b <=> $a;
-		} );
+		usort(
+			$items,
+			static function ( array $left, array $right ): int {
+				$a = (int) substr( $left['id'], strpos( $left['id'], ':' ) + 1 );
+				$b = (int) substr( $right['id'], strpos( $right['id'], ':' ) + 1 );
+				return $b <=> $a;
+			}
+		);
 		return array_slice( $items, 0, $limit );
 	}
 
@@ -347,25 +357,40 @@ final class PageHistory {
 	public static function restore( int $post_id, string $reference, string $expected_token, string $expected_fields_sha, bool $via_mcp = true ): array {
 		$can_edit = $via_mcp ? DelegatedPermissions::can_edit_post( array( 'post_id' => $post_id ) ) : current_user_can( 'edit_post', $post_id );
 		if ( ! $can_edit ) {
-			return array( 'success' => false, 'error_code' => 'forbidden' );
+			return array(
+				'success'    => false,
+				'error_code' => 'forbidden',
+			);
 		}
 		$post = get_post( $post_id );
 		if ( ! ( $post instanceof \WP_Post ) || ! in_array( $post->post_status, array( 'draft', 'pending' ), true ) ) {
-			return array( 'success' => false, 'error_code' => 'draft_required' );
+			return array(
+				'success'    => false,
+				'error_code' => 'draft_required',
+			);
 		}
 		if ( ! hash_equals( (string) self::current_token( $post_id ), $expected_token ) ||
 			! hash_equals( (string) self::current_fingerprint( $post_id ), $expected_fields_sha ) ) {
-			return array( 'success' => false, 'error_code' => 'stale_document_token' );
+			return array(
+				'success'    => false,
+				'error_code' => 'stale_document_token',
+			);
 		}
 		$old = self::snapshot( $post_id, $reference );
 		if ( null === $old ) {
-			return array( 'success' => false, 'error_code' => 'snapshot_not_found' );
+			return array(
+				'success'    => false,
+				'error_code' => 'snapshot_not_found',
+			);
 		}
 		// A second guard immediately before the post update. Other native WP
 		// writers are not transactionally locked by this best-effort check.
 		if ( ! hash_equals( (string) self::current_token( $post_id ), $expected_token ) ||
 			! hash_equals( (string) self::current_fingerprint( $post_id ), $expected_fields_sha ) ) {
-			return array( 'success' => false, 'error_code' => 'stale_document_token' );
+			return array(
+				'success'    => false,
+				'error_code' => 'stale_document_token',
+			);
 		}
 		if ( null === self::latest( $post_id ) ) {
 			self::record( $post, 'baseline', 'Page state before first restore', true );
@@ -388,13 +413,16 @@ final class PageHistory {
 			unset( self::$suppress_capture[ $post_id ] );
 		}
 		if ( is_wp_error( $result ) ) {
-			return array( 'success' => false, 'error_code' => 'restore_failed' );
+			return array(
+				'success'    => false,
+				'error_code' => 'restore_failed',
+			);
 		}
 		$updated = get_post( $post_id );
 		if ( ! ( $updated instanceof \WP_Post ) ) {
 			return array(
-				'success' => false,
-				'persisted' => true,
+				'success'    => false,
+				'persisted'  => true,
 				'error_code' => 'restore_verification_failed',
 			);
 		}
@@ -404,20 +432,20 @@ final class PageHistory {
 		$new_id = self::record( $updated, 'restore', 'Restored a previous complete snapshot', true, true );
 		if ( null === $new_id ) {
 			return array(
-				'success' => false,
-				'persisted' => true,
-				'error_code' => 'history_commit_failed',
-				'post_id' => $post_id,
+				'success'        => false,
+				'persisted'      => true,
+				'error_code'     => 'history_commit_failed',
+				'post_id'        => $post_id,
 				'document_token' => self::current_token( $post_id ),
 			);
 		}
 		if ( self::fields( $updated ) !== $old['fields'] ) {
 			return array(
-				'success' => false,
-				'persisted' => true,
-				'error_code' => 'restore_content_mismatch',
-				'post_id' => $post_id,
-				'new_commit' => 'snap:' . $new_id,
+				'success'        => false,
+				'persisted'      => true,
+				'error_code'     => 'restore_content_mismatch',
+				'post_id'        => $post_id,
+				'new_commit'     => 'snap:' . $new_id,
 				'document_token' => self::current_token( $post_id ),
 			);
 		}
@@ -444,13 +472,13 @@ final class PageHistory {
 		if ( ! is_string( $url ) || '' === $url ) {
 			return null;
 		}
-		$expires = time() + 600;
+		$expires      = time() + 600;
 		$nonce_action = 'mcp_divi_history_' . $post_id . '_' . $reference . '_' . $expires;
 		return add_query_arg(
 			array(
-				'mcp_divi_history_ref' => $reference,
-				'mcp_divi_history_post' => $post_id,
-				'mcp_divi_history_exp' => $expires,
+				'mcp_divi_history_ref'   => $reference,
+				'mcp_divi_history_post'  => $post_id,
+				'mcp_divi_history_exp'   => $expires,
 				'mcp_divi_history_nonce' => wp_create_nonce( $nonce_action ),
 			),
 			$url
@@ -471,10 +499,10 @@ final class PageHistory {
 	private static function requested_preview(): ?array {
 		$reference = isset( $_GET['mcp_divi_history_ref'] ) && is_string( $_GET['mcp_divi_history_ref'] )
 			? wp_unslash( $_GET['mcp_divi_history_ref'] ) : '';
-		$post_id = isset( $_GET['mcp_divi_history_post'] ) ? absint( $_GET['mcp_divi_history_post'] ) : 0;
-		$nonce = isset( $_GET['mcp_divi_history_nonce'] ) && is_string( $_GET['mcp_divi_history_nonce'] ) ?
+		$post_id   = isset( $_GET['mcp_divi_history_post'] ) ? absint( $_GET['mcp_divi_history_post'] ) : 0;
+		$nonce     = isset( $_GET['mcp_divi_history_nonce'] ) && is_string( $_GET['mcp_divi_history_nonce'] ) ?
 			wp_unslash( $_GET['mcp_divi_history_nonce'] ) : '';
-		$expires = isset( $_GET['mcp_divi_history_exp'] ) ? absint( $_GET['mcp_divi_history_exp'] ) : 0;
+		$expires   = isset( $_GET['mcp_divi_history_exp'] ) ? absint( $_GET['mcp_divi_history_exp'] ) : 0;
 		if ( ! $post_id || ! preg_match( '/^(snap|wp):[1-9][0-9]*$/D', $reference ) ||
 			$expires <= time() || $expires > time() + 600 ||
 			! current_user_can( 'edit_post', $post_id ) ||
@@ -482,7 +510,10 @@ final class PageHistory {
 			return null;
 		}
 		$snapshot = self::snapshot( $post_id, $reference );
-		return null === $snapshot ? null : array( 'post_id' => $post_id, 'snapshot' => $snapshot );
+		return null === $snapshot ? null : array(
+			'post_id'  => $post_id,
+			'snapshot' => $snapshot,
+		);
 	}
 
 	public static function reject_invalid_preview(): void {
