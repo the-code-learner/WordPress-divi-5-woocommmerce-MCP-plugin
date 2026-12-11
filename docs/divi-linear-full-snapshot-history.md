@@ -39,11 +39,20 @@ single-request storage and decompression; pages beyond that budget
 must report an unavailable/failed history capture rather than pretending
 the commit was saved. No automatic history pruning is enabled yet.
 Snapshots can therefore consume significant database/backup space on sites
-with many edits. Permanent page deletion currently removes snapshots in a bounded synchronous
-loop (up to 100 batches of 100). Tests verify normal deletion, but **very
-long timelines exceeding 10,000 entries could leave orphaned private
-snapshots**. Durable resumable cleanup, missed WP-Cron recovery and capture
-gap reconciliation are tracked in [issue #128](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/issues/128). Do not advertise unlimited orphan cleanup or crash-proof atomic capture.
+with many edits. **Published beta.109** currently removes at most 10,000
+snapshots synchronously during permanent page deletion; very long timelines
+can leave private orphaned copies. **Development PR #133, not yet included
+in the beta.109 release**, replaces that bound with one 100-ID synchronous
+batch, a durable per-page pending marker and repeated 100-ID cleanup via
+local WP-Cron. If scheduled tasks are disabled/missed, an administrator's
+next dashboard requests resume one batch each; an inactive site without
+working cron or administrator visits still needs operational intervention.
+Stale events must not remove history for an existing page. Existing
+orphaned copies from deletions before the new marker existed cannot be
+automatically recovered by this queue. Further fault-injection, concurrent
+cleanup and capture-gap reconciliation remain in [issue #128](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/issues/128).
+Do not claim crash-proof atomic capture or automatic recovery without a
+future administrator visit when WP-Cron is unavailable.
 
 ## WordPress dashboard flow
 
