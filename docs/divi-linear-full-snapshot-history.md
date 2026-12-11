@@ -7,7 +7,9 @@
 
 Each successful WordPress/Divi page edit is recorded with the **complete
 serialized native `post_content`**, title and excerpt, as a new independent
-snapshot. A commit has a unique ID, SHA-256 checksum, timestamp, actor,
+snapshot. Once a page has a version history, ordinary edits continue to be
+recorded even when the editor removes *all* Divi blocks: the transitional
+plain/empty page remains a valid complete snapshot. A commit has a unique ID, SHA-256 checksum, timestamp, actor,
 source Ability/editor where known, and pointer to the previous snapshot.
 The page's current content is the most recently saved version.
 

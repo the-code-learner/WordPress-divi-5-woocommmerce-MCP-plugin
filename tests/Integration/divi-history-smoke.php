@@ -122,6 +122,30 @@ try {
 }
 
 
+// Once a page was Divi, both removal of all modules and subsequent
+// ordinary-content edits must still create full, linear snapshots.
+$plain_a = 'Removed every Divi module; full page is now plain content A';
+$plain_b = 'Another complete plain page edit, still without any Divi blocks';
+foreach ( array( $plain_a, $plain_b ) as $plain_content ) {
+	$plain_result = wp_update_post(
+		array(
+			'ID' => $post_id,
+			'post_content' => wp_slash( $plain_content ),
+		),
+		true
+	);
+	mcp_divi_history_assert( ! is_wp_error( $plain_result ), 'Could not save plain content after removing Divi modules' );
+}
+$plain_versions = array_values( array_filter(
+	PageHistory::listing( $post_id, 50 ),
+	static function ( array $entry ): bool {
+		return 0 === strpos( $entry['id'], 'snap:' );
+	}
+) );
+mcp_divi_history_assert( count( $plain_versions ) >= 5, 'Full page history stopped after removing Divi blocks' );
+$plain_head = PageHistory::snapshot( $post_id, $plain_versions[0]['id'] );
+mcp_divi_history_assert( null !== $plain_head && $plain_head['fields']['post_content'] === $plain_b, 'Post-Divi plain-content snapshot missing full page state' );
+
 $token = (string) PageHistory::current_token( $post_id );
 $fingerprint = (string) PageHistory::current_fingerprint( $post_id );
 $stale = PageHistoryAbilities::restore(

@@ -86,7 +86,13 @@ final class PageHistory {
 	}
 
 	public static function post_updated( int $id, \WP_Post $after, \WP_Post $before ): void {
-		if ( self::$recording || isset( self::$suppress_capture[ $id ] ) || ( ! self::is_divi( $before ) && ! self::is_divi( $after ) ) ) {
+		if ( self::$recording || isset( self::$suppress_capture[ $id ] ) ) {
+			return;
+		}
+		// Once a page has Divi history, continue recording its full content
+		// even if an editor removes all Divi blocks in a later save. That
+		// blank/plain intermediate state must remain restorable too.
+		if ( ! self::is_divi( $before ) && ! self::is_divi( $after ) && null === self::latest( $id ) ) {
 			return;
 		}
 		$source = self::$mcp_sources[ $id ] ?? ( defined( 'REST_REQUEST' ) && REST_REQUEST ? 'rest' : 'wordpress' );
