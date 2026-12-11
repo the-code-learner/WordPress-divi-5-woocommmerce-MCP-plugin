@@ -194,6 +194,103 @@ ambiguity. Fall back to a strictly bounded textual diff rather than
 guessing which node moved. Diff must avoid exposing non-public post
 content to unauthorized callers.
 
+### WordPress administrator UX: click a snapshot, preview, confirm
+
+This requirement is **not optional**, and it is distinct from optional
+approval of an ordinary MCP edit. The site user must be able to inspect
+the actual historical version before restoring it.
+
+Under **Pages → Edit → Divi version history** (or a scoped WordPress admin
+metabox, subject to UI feasibility), show a descending per-page timeline:
+
+- Commit/hash, timestamp, actor name (only when permission allows), source
+  (`MCP ability`, Visual Builder, REST, manual, or unknown), description,
+  parent/branch, summary of module/attribute changes and whether a complete
+  snapshot is available. Label legacy WordPress revisions as such rather
+  than inventing authoring/agent provenance.
+- Clicking any version opens a read-only **snapshot inspector**. Show an
+  authenticated Divi frontend preview of *that exact saved version*
+  alongside the currently active page (switchable desktop/tablet/mobile);
+  a module-level/text diff pane lists added, removed and changed settings.
+- Present an explicit and accurate fidelity label:
+  **real frontend in user's browser** for an authenticated isolated draft/
+  preview (when WordPress/Divi can render it), **server-side full browser
+  screenshot** only when a secure on-host Chromium renderer actually passes,
+  and **CSS subset / structural representation** for Go/PHP fallback.
+  CSS subset output must never be sold as an actual screenshot.
+- The historic preview must **not overwrite the current page** or expose
+  nonpublic draft content. Use a short-lived access-checked preview route
+  or a private temporary preview draft with strict author, page and
+  expiry binding, excluding it from version history and cleaning it up.
+  Do not display the live page with a transient global content filter
+  that could leak across requests.
+- Only after choosing a snapshot, display **Ripristina questa versione**
+  and a *separate* confirmation dialog with current HEAD, target commit,
+  a bounded change summary and a warning when a newer commit exists.
+  The UI confirmation belongs to the **requested restore action**; no
+  extra administrator approval for ordinary MCP mutations is introduced.
+- On confirmation, recheck native `edit_post` rights plus the same
+  per-WordPress-user MCP policy ceiling where an MCP Ability is used,
+  the current head/hash and draft-only policy; then create a new revert
+  commit. Do **not** delete or rewrite historical commits. Update list and
+  preview with the new HEAD, or display a conflict and ask the user to
+  review the changed HEAD if another edit landed during preview.
+
+Snapshot viewing should also be possible through MCP:
+`divi-history-list`, `divi-history-get` (structured document metadata
+or permitted native payload), `divi-history-diff`, and
+`divi-history-preview` (a server-generated PNG when browser rendering is
+supported, else explicitly identified CSS-subset/structural preview and
+a time-limited authenticated URL if appropriate). An MCP agent can
+inspect *actual pixels* only when an image is returned to it. A frontend
+preview URL alone does not grant visual perception to the agent.
+
+### Concurrent agents: preserve both versions as siblings, not just last-writer-wins
+
+The user prioritizes historical recovery and visibility of **both**
+branches over silent overwrite or mandatory pre-save approval. Full
+Git-style ancestry requires each proposed write to carry the
+`base_commit_id` and the existing `document_token`.
+
+Illustrative fork:
+
+```text
+             A2 (agent A's changes)  ← active HEAD
+            /
+    BASE B1
+            \
+             B2 (agent B's changes)  ← preserved candidate branch
+```
+
+If A and B independently start from B1:
+
+1. A validates and commits A2; HEAD advances from B1 to A2.
+2. B submits its already-validated candidate built from B1. The server
+   detects that HEAD is now A2. B's *complete candidate* (or enough
+   instructions and original snapshot to materialize it) is recorded
+   as a separate **non-active** child B2 of B1 **before returning the
+   conflict**, without changing the displayed WordPress page.
+3. Both A2 and B2 remain visible to the user and agent in the same page
+   timeline/branch view. They can preview, compare, choose which to
+   activate via a safe revert commit, or later merge non-conflicting
+   operations. Never silently replace A2 with B2.
+
+**Important distinction:** versioning by itself does *not* eliminate a
+lost-update race. If the second writer blindly calls `wp_update_post`
+against a stale base, the first writer's result can disappear from the
+active page and may not have a durable post-save snapshot. We therefore
+preserve both histories through optimistic HEAD comparison and explicit
+branch commits, but avoid the blanket rejection *without retention*.
+Proof needs atomic/concurrency integration testing under actual WordPress
+database semantics, not just a PHP-side hash check followed by a normal
+`wp_update_post` call.
+
+Other WordPress/Visual Builder writers may not send `base_commit_id`;
+record their before/after state and source conservatively, and keep a
+complete successful-change snapshot when available. They cannot be
+promised a correctly reconstructed fork when their original editing
+base is unknown. This limitation must appear honestly in the UI.
+
 ### Restore = revert commit, never destructive reset
 
 Proposed user-facing pipeline:
@@ -245,10 +342,13 @@ publish action, no mandatory extra admin approval.
 | Same content persisted twice or WordPress hook double-called | One history commit (dedupe), not duplicate |
 | Invalid runtime change rejected | No new content or commit |
 | No WordPress revision support / auto-draft / revision pruning | Clear capability state; durable history only if plugin-owned retention is present |
-| Second agent modifies page after first agent reads token | Stale token, no restore or lost update |
+| Second agent modifies page after first agent reads token | Preserve both independently created candidate states as sibling commits if the base and proposed content are available; only the first winner becomes active HEAD; never silently lose one |
 | Editor loses `edit_post` while page is open | List/diff/restore denied according to current rights and MCP ceiling |
 | Existing published page | Read if authorized; write/revert requires draft workflow, not publish or direct published overwrite |
 | Revert old version | New revert commit; original and intervening commits remain intact |
+| Human clicks snapshot from a page's version list | Authorized authenticated frontend preview/diff first; no live-page writes; confirm creates new revert commit and refreshes the timeline |
+| Human opens a historic snapshot while agent changes active page | Preview stays bound to selected commit, confirmation detects the new HEAD, and requires review of the refreshed diff |
+| Agent requests a preview PNG on a host where Chromium SIGTRAP persists | Clearly labeled Go/PHP CSS-subset result (if supported), never claimed to be a real screenshot |
 | Huge text/module trees, malformed blocks, invalid UTF-8 | Bounded and fail-closed; never fatal allocation or unbounded diff |
 | Page with shared/global Divi components | Warn that page-content rollback does not revert external globals |
 | WordPress delete/erase of a page/user | No orphaned private history or stale personal attribution |
@@ -271,11 +371,17 @@ publish action, no mandatory extra admin approval.
    per-page on-host history ledger with confirmed commit semantics, explicit
    actor and operation metadata, deduplication, deletion/retention; ship
    migrations/backups only with integration coverage.
-4. **Phase 3 — safe revert/checkpoints:** add read-only preview and
+4. **Phase 3 — human snapshot browser and safe revert/checkpoints:**
+   build the per-page version list, authenticated *real frontend* preview
+   panel for the person, structured MCP version inspection, visual fidelity
+   labels and click-preview-then-confirm flow. Add read-only preview and
    draft-only CAS revert which creates a new commit; test retries,
    two simultaneous agents, rollback integrity, and whole-page vs
    per-module diff. No mandatory approval gate.
-5. **Phase 4 — optional draft branches:** clone draft, compare,
+5. **Phase 4 — automatic conflict branches and optional draft branches:**
+   retain a stale but complete agent candidate as a sibling snapshot instead
+   of overwriting active HEAD, and expose the fork to users/agents;
+   optionally clone draft, compare,
    cherry-pick/merge with conflicts and a separate explicit publish path.
 
 The MVP should **not** introduce a mandatory design recipe library, fixed
