@@ -65,7 +65,7 @@ final class PageHistoryAbilities {
 				'pattern' => self::REF_PATTERN,
 			);
 		} elseif ( 'divi-history-image-preview' === $name ) {
-			$properties['width'] = array(
+			$properties['width']  = array(
 				'type'    => 'integer',
 				'minimum' => 240,
 				'maximum' => 1600,
