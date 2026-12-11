@@ -283,7 +283,19 @@ jobs:
           # Bind at precisely the same absolute path as the patched ELF
           # interpreter; this exercises older Ubuntu without privileged chroot
           # and without any network/browser dependency installation.
-          docker run --rm --network none \
+          # Docker Hub authentication can temporarily return 500/timeouts;
+          # retry the exact official Ubuntu 20.04 CI image, never a mirror.
+          for attempt in 1 2 3 4 5; do
+            if docker pull --quiet ubuntu:20.04; then
+              break
+            fi
+            if [[ "${attempt}" -eq 5 ]]; then
+              echo '::error::Official Ubuntu 20.04 CI image unavailable after bounded retries.'
+              exit 1
+            fi
+            sleep "$((attempt * 15))"
+          done
+          docker run --pull never --rm --network none \
             --mount "type=bind,src=$bundle,dst=$bundle,readonly" \
             --mount "type=bind,src=$scratch,dst=/out" \
             -e "LD_LIBRARY_PATH=$bundle/runtime-libs" \
