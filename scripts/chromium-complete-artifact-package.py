@@ -130,7 +130,7 @@ def main(argv):
         self_test()
         return 0
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variant", choices=("A", "B", "C", "D"), required=True)
+    parser.add_argument("--variant", choices=("A", "B", "C", "D", "F"), required=True)
     parser.add_argument("--src", type=Path, required=True)
     parser.add_argument("--destination", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -186,7 +186,7 @@ def main(argv):
         "Chromium 159.0.8154.59 complete, pinned Linux x64 build.\n"
         "Contains actual executable, native runtime resources, matched Ubuntu\n"
         "22.04 glibc/ELF loader, non-glibc dependencies and per-file hashes.\n"
-        "A/B/C disable the V8 heap sandbox. D reduces allocator reservations.\n"
+        "A/B/C/F disable the V8 heap sandbox. F enables V8 Lite Mode. D reduces allocator reservations.\n"
         "NOT PRODUCTION-SAFE. Do not visit untrusted URLs or serve user pages.\n"
         "Never install over the site's existing beta.108 automatically.\n"
         "The binary has the same PT_INTERP staging placeholder as the official\n"
@@ -202,8 +202,9 @@ def main(argv):
         "variant": args.variant,
         "research_only": True,
         "production_approved": False,
-        "v8_heap_sandbox_disabled": args.variant in ("A", "B", "C"),
+        "v8_heap_sandbox_disabled": args.variant in ("A", "B", "C", "F"),
         "partitionalloc_compact_1g_pools": args.variant == "D",
+        "v8_lite_mode_enabled": args.variant == "F",
         "source_binary_sha256": original_binary_sha256,
         "bundled_binary_sha256": sha256(exe),
         "gn_args_sha256": sha256(gn),
