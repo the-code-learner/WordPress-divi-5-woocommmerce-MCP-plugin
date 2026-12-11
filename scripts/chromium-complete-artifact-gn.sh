@@ -22,6 +22,7 @@ case "$variant" in
 is_debug = false
 is_component_build = false
 symbol_level = 0
+cc_wrapper = "ccache"
 v8_enable_sandbox = false
 GN
   ;;
@@ -30,6 +31,7 @@ GN
 is_debug = false
 is_component_build = false
 symbol_level = 0
+cc_wrapper = "ccache"
 v8_enable_sandbox = false
 use_partition_alloc_as_malloc = false
 enable_backup_ref_ptr_support = false
@@ -41,6 +43,7 @@ GN
 is_debug = false
 is_component_build = false
 symbol_level = 0
+cc_wrapper = "ccache"
 v8_enable_sandbox = false
 v8_enable_pointer_compression = false
 GN
@@ -50,6 +53,7 @@ GN
 is_debug = false
 is_component_build = false
 symbol_level = 0
+cc_wrapper = "ccache"
 GN
   ;;
 esac

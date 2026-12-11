@@ -19,5 +19,12 @@ for expected in ("v8_enable_sandbox = false",
                  "v8_enable_pointer_compression = false"):
     assert expected in src
 assert 'case "$variant" in A|B|C|D)' in src
+assert src.count('cc_wrapper = "ccache"') == 4
+workflow = Path(".github/workflows/chromium-complete-binaries.yml").read_text()
+assert 'timeout-minutes: 295' not in workflow
+assert 'autoninja -j "$workers" -C "$out" headless_shell' in workflow
+assert 'v8:run_mksnapshot_default' in workflow
+assert 'actions/cache/save@v4' in workflow
+assert 'v8-snapshot-D-gdb.log' in workflow
 print("complete_artifacts_gn_smoke=passed")
 PY

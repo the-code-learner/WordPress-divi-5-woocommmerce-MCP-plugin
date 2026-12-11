@@ -31,7 +31,6 @@ jobs:
     needs: offline-archive-tests
     name: Chromium 159 / ${{ matrix.variant }} / full portable runtime archive
     runs-on: ubuntu-22.04
-    timeout-minutes: 355
     strategy:
       fail-fast: false
       matrix:
@@ -39,6 +38,11 @@ jobs:
     env:
       DEPOT_TOOLS_UPDATE: '0'
       GCLIENT_PY3: '1'
+      CCACHE_DIR: ${{ runner.temp }}/chromium-ccache/${{ matrix.variant }}
+      CCACHE_BASEDIR: ${{ runner.temp }}/chromium159/src
+      CCACHE_COMPRESS: 'true'
+      CCACHE_MAXSIZE: '1800M'
+      CCACHE_COMPILERCHECK: content
     steps:
       - uses: actions/checkout@v4
       - name: Python 3.11 for Chromium depot_tools
@@ -94,9 +98,24 @@ jobs:
             "$RUNNER_TEMP/depot_tools" --check-gn
           command -v autoninja
           command -v patchelf
-      - name: Compile real, unchanged A/B/C settings or compact-pool D
+          if ! command -v ccache >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ccache
+          fi
+          if test '${{ matrix.variant }}' = D && ! command -v gdb >/dev/null; then
+            sudo apt-get install -y -qq gdb
+          fi
+          command -v ccache
+      - name: Restore per-variant C/C++ compiler cache from earlier attempts
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/chromium-ccache/${{ matrix.variant }}
+          key: chromium159-ccache-v1-${{ matrix.variant }}-${{ github.run_id }}
+          restore-keys: |
+            chromium159-ccache-v1-${{ matrix.variant }}-
+      - name: Compile real A/B/C or preflight D with a bounded worker pool
+        id: compile
         shell: bash
-        timeout-minutes: 295
         run: |
           set -Eeuo pipefail
           src="$RUNNER_TEMP/chromium159/src"
@@ -112,12 +131,56 @@ jobs:
             '${{ matrix.variant }}' "$src"
           out="out/mcp-complete-${{ matrix.variant }}"
           gn gen "$out" --fail-on-unused-args
-          # Never make successful version startup a condition of preserving
-          # a compiled executable; it is the very bug we are investigating.
-          autoninja -j 2 -C "$out" headless_shell
+          # Use available free-runner cores without oversubscribing smaller VMs.
+          workers="$(nproc)"
+          if test "$workers" -gt 4; then workers=4; fi
+          ram_mib="$(awk '/MemTotal:/ {printf "%d", $2/1024}' /proc/meminfo)"
+          if test "$ram_mib" -lt 12000 && test "$workers" -gt 2; then workers=2; fi
+          printf 'compile_workers=%s ram_mib=%s\n' "$workers" "$ram_mib" >> "$GITHUB_STEP_SUMMARY"
+          ccache --max-size 1800M
+          mkdir -p "$RUNNER_TEMP/complete-output"
+          ulimit -c 0
+          if test '${{ matrix.variant }}' = D; then
+            # Target the precise V8 action that failed after 3h37m previously.
+            set +e
+            autoninja -j "$workers" -C "$out" v8:run_mksnapshot_default \
+              > "$RUNNER_TEMP/complete-output/v8-snapshot-D.log" 2>&1
+            snapshot_code=$?
+            set -e
+            if test "$snapshot_code" -ne 0; then
+              tail -n 90 "$RUNNER_TEMP/complete-output/v8-snapshot-D.log"
+              if test -x "$out/mksnapshot" && command -v gdb >/dev/null; then
+                ( cd "$out" && timeout -k 5s 90s gdb --batch -q \
+                  -ex 'set pagination off' -ex run -ex 'bt 32' \
+                  -ex 'info registers rip rsp' -ex 'x/12i $pc' \
+                  --args ./mksnapshot --turbo_instruction_scheduling \
+                  --target_os=linux --target_arch=x64 \
+                  --embedded_src gen/v8/embedded.S --predictable --no-use-ic \
+                  --builtins-effects-src gen/v8/src/builtins/builtins-effects.cc \
+                  --turbo-elide-frames --embedded_variant Default \
+                  --random-seed 314159265 --startup_blob snapshot_blob.bin \
+                  --no-native-code-counters --no-turbo-verify-allocation \
+                  --no-turbo-rewrite-far-jumps --concurrent-builtin-generation \
+                  --concurrent-turbofan-max-threads=0 ) \
+                  > "$RUNNER_TEMP/complete-output/v8-snapshot-D-gdb.log" 2>&1 || true
+                tail -n 80 "$RUNNER_TEMP/complete-output/v8-snapshot-D-gdb.log"
+              fi
+              echo 'v8_snapshot_preflight=failed' >> "$GITHUB_STEP_SUMMARY"
+              exit "$snapshot_code"
+            fi
+            echo 'v8_snapshot_preflight=passed' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # Do not require version startup to preserve the resulting browser.
+          autoninja -j "$workers" -C "$out" headless_shell
           test -x "$out/headless_shell"
           test -s "$out/icudtl.dat"
           echo "full_chromium_compilation=passed" >> "$GITHUB_STEP_SUMMARY"
+      - name: Save bounded compiler cache for the next run
+        if: always() && steps.compile.outcome != 'skipped'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/chromium-ccache/${{ matrix.variant }}
+          key: chromium159-ccache-v1-${{ matrix.variant }}-${{ github.run_id }}
       - name: Record actual RLIMIT_AS version test results, even if they fail
         shell: bash
         timeout-minutes: 5
@@ -170,5 +233,7 @@ jobs:
           path: |
             ${{ runner.temp }}/complete-output/rlimit-as-${{ matrix.variant }}.csv
             ${{ runner.temp }}/complete-output/package-${{ matrix.variant }}.txt
-          retention-days: 14
+            ${{ runner.temp }}/complete-output/v8-snapshot-D.log
+            ${{ runner.temp }}/complete-output/v8-snapshot-D-gdb.log
+          retention-days: 7
           if-no-files-found: ignore
