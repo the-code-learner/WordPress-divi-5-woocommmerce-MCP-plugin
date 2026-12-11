@@ -120,7 +120,7 @@ $historical_image = PageHistoryAbilities::image_preview(
 		'height'       => 800,
 	)
 );
-$php_image_capability = \\CodeLearner\\Divi5WooCommerceMCP\\Divi\\PhpCssRenderer::capability();
+$php_image_capability = \CodeLearner\Divi5WooCommerceMCP\Divi\PhpCssRenderer::capability();
 if ( true === $php_image_capability['available'] ) {
 	mcp_divi_history_assert( true === ( $historical_image['success'] ?? false ), 'Authorized historical PHP/GD image generation failed: ' . ( $historical_image['error_code'] ?? 'unknown' ) );
 	mcp_divi_history_assert( true === $historical_image['agent_pixels_available'], 'Agent historical PNG availability missing' );
@@ -131,8 +131,8 @@ if ( true === $php_image_capability['available'] ) {
 	mcp_divi_history_assert( 'base64' === $historical_image['encoding'], 'Historical PNG is not JSON-safe for MCP' );
 	// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Decode only bounded PNG returned by our own test renderer.
 	$decoded_historical_png = base64_decode( $historical_image['image_base64'], true );
-	mcp_divi_history_assert( is_string( $decoded_historical_png ) && "\\x89PNG\\r\\n\\x1a\\n" === substr( $decoded_historical_png, 0, 8 ), 'Historical CSS image is not a real PNG' );
-	$current_image = \\CodeLearner\\Divi5WooCommerceMCP\\Divi\\PhpCssRenderer::render_mcp( $post_id, 390, 800 );
+	mcp_divi_history_assert( is_string( $decoded_historical_png ) && "\x89PNG\r\n\x1a\n" === substr( $decoded_historical_png, 0, 8 ), 'Historical CSS image is not a real PNG' );
+	$current_image = \CodeLearner\Divi5WooCommerceMCP\Divi\PhpCssRenderer::render_mcp( $post_id, 390, 800 );
 	mcp_divi_history_assert( true === ( $current_image['success'] ?? false ), 'Comparison current-page PNG did not render' );
 	mcp_divi_history_assert( $historical_image['image_base64'] !== $current_image['image_base64'], 'Historical image accidentally rendered current live content' );
 } else {
