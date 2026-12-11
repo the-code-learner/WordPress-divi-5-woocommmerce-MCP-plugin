@@ -20,6 +20,7 @@ final class PageHistory {
 	const MAX_LIST = 50;
 	private static bool $recording = false;
 	private static array $mcp_sources = array();
+	private static array $suppress_capture = array();
 
 	public static function hooks(): void {
 		add_action( 'init', array( self::class, 'register_type' ), 0 );
@@ -58,7 +59,7 @@ final class PageHistory {
 	}
 
 	public static function post_updated( int $id, \WP_Post $after, \WP_Post $before ): void {
-		if ( self::$recording || ( ! self::is_divi( $before ) && ! self::is_divi( $after ) ) ) {
+		if ( self::$recording || isset( self::$suppress_capture[ $id ] ) || ( ! self::is_divi( $before ) && ! self::is_divi( $after ) ) ) {
 			return;
 		}
 		$source = self::$mcp_sources[ $id ] ?? ( defined( 'REST_REQUEST' ) && REST_REQUEST ? 'rest' : 'wordpress' );
@@ -81,7 +82,7 @@ final class PageHistory {
 	}
 
 	/** A complete page snapshot is preserved, independently of WP revision pruning. */
-	public static function record( \WP_Post $post, string $source, string $message, bool $force = false ): ?int {
+	public static function record( \WP_Post $post, string $source, string $message, bool $force = false, bool $always_new = false ): ?int {
 		if ( self::$recording || ( ! $force && ! self::is_divi( $post ) && null === self::latest( (int) $post->ID ) ) ) {
 			return null;
 		}
@@ -92,7 +93,7 @@ final class PageHistory {
 		}
 		$hash = hash( 'sha256', $json );
 		$latest = self::latest( (int) $post->ID );
-		if ( $latest && hash_equals( $latest['hash'], $hash ) ) {
+		if ( ! $always_new && $latest && hash_equals( $latest['hash'], $hash ) ) {
 			return $latest['id'];
 		}
 		$compressed = function_exists( 'gzencode' ) ? gzencode( $json, 6 ) : false;
@@ -107,7 +108,7 @@ final class PageHistory {
 			$created = wp_insert_post(
 				array(
 					'post_type'    => self::POST_TYPE,
-					'post_status'  => 'private',
+					'post_status'  => 'publish',
 					'post_parent'  => (int) $post->ID,
 					'post_author'  => get_current_user_id(),
 					'post_title'   => 'Divi page snapshot',
@@ -141,7 +142,7 @@ final class PageHistory {
 			array(
 				'post_type'        => self::POST_TYPE,
 				'post_parent'      => $post_id,
-				'post_status'      => 'private',
+				'post_status'      => 'publish',
 				'posts_per_page'   => 1,
 				'orderby'         => 'ID',
 				'order'           => 'DESC',
@@ -180,7 +181,7 @@ final class PageHistory {
 				'date_gmt'  => (string) $post->post_date_gmt,
 			);
 		}
-		if ( self::POST_TYPE !== $post->post_type || 'private' !== $post->post_status ) {
+		if ( self::POST_TYPE !== $post->post_type || 'publish' !== $post->post_status ) {
 			return null;
 		}
 		$format = (string) get_post_meta( $id, '_mcp_divi_history_format', true );
@@ -223,7 +224,7 @@ final class PageHistory {
 			array(
 				'post_type'        => self::POST_TYPE,
 				'post_parent'      => $post_id,
-				'post_status'      => 'private',
+				'post_status'      => 'publish',
 				'posts_per_page'   => $limit,
 				'orderby'         => 'ID',
 				'order'           => 'DESC',
@@ -243,15 +244,25 @@ final class PageHistory {
 		}
 		if ( function_exists( 'wp_get_post_revisions' ) ) {
 			$revisions = wp_get_post_revisions( $post_id, array( 'posts_per_page' => $limit, 'orderby' => 'ID', 'order' => 'DESC' ) );
+			$saved_hashes = array();
+			foreach ( $items as $item ) {
+				$saved_hashes[ $item['hash'] ] = true;
+			}
 			foreach ( $revisions as $revision ) {
 				if ( ! ( $revision instanceof \WP_Post ) || ( function_exists( 'wp_is_post_autosave' ) && wp_is_post_autosave( $revision ) ) ) {
 					continue;
 				}
+				$revision_json = wp_json_encode( self::fields( $revision ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+				$revision_hash = is_string( $revision_json ) ? hash( 'sha256', $revision_json ) : '';
+				if ( '' === $revision_hash || isset( $saved_hashes[ $revision_hash ] ) ) {
+					continue;
+				}
+				$saved_hashes[ $revision_hash ] = true;
 				$items[] = array(
 					'id' => 'wp:' . (int) $revision->ID,
 					'date_gmt' => (string) $revision->post_date_gmt,
 					'author_id' => (int) $revision->post_author,
-					'hash' => hash( 'sha256', (string) $revision->post_content ),
+					'hash' => $revision_hash,
 					'source' => 'wordpress_revision',
 					'message' => 'Existing WordPress revision',
 				);
@@ -307,7 +318,13 @@ final class PageHistory {
 			! hash_equals( (string) self::current_fingerprint( $post_id ), $expected_fields_sha ) ) {
 			return array( 'success' => false, 'error_code' => 'stale_document_token' );
 		}
-		self::mark_mcp_save( $post_id, 'divi-history-restore' );
+		if ( null === self::latest( $post_id ) ) {
+			self::record( $post, 'baseline', 'Page state before first restore', true );
+		}
+		// Suppress the ordinary post_updated history hook for this one write.
+		// The explicit full-copy commit below is always created, even if the
+		// selected historical content equals the current content.
+		self::$suppress_capture[ $post_id ] = true;
 		$result = wp_update_post(
 			array(
 				'ID'           => $post_id,
@@ -317,12 +334,13 @@ final class PageHistory {
 			),
 			true
 		);
+		unset( self::$suppress_capture[ $post_id ] );
 		if ( is_wp_error( $result ) ) {
 			return array( 'success' => false, 'error_code' => 'restore_failed' );
 		}
 		$updated = get_post( $post_id );
 		if ( $updated instanceof \WP_Post ) {
-			self::record( $updated, 'restore', 'Restored a previous complete snapshot' );
+			self::record( $updated, 'restore', 'Restored a previous complete snapshot', true, true );
 		}
 		$head = self::latest( $post_id );
 		return array(

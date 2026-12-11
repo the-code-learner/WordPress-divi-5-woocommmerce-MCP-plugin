@@ -51,8 +51,8 @@ final class PageHistoryAbilities {
 		wp_register_ability(
 			self::PREFIX . $name,
 			array(
-				'label'               => __( $label, 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( $description, 'mcp-bridge-for-divi-woocommerce' ),
+				'label'               => $label,
+				'description'         => $description,
 				'category'            => 'divi5-woocommerce-mcp',
 				'execute_callback'    => array( self::class, $method ),
 				'permission_callback' => array( self::class, 'can_read' ),
