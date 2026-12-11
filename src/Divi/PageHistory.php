@@ -65,7 +65,7 @@ final class PageHistory {
 		unset( self::$mcp_sources[ $id ] );
 		// Record the initial unsaved baseline when a page enters history.
 		if ( null === self::latest( $id ) ) {
-			self::record( $before, 'baseline', 'Original page state' );
+			self::record( $before, 'baseline', 'Original page state', true );
 		}
 		self::record( $after, $source, 'Complete page snapshot' );
 	}
@@ -81,8 +81,8 @@ final class PageHistory {
 	}
 
 	/** A complete page snapshot is preserved, independently of WP revision pruning. */
-	public static function record( \WP_Post $post, string $source, string $message ): ?int {
-		if ( self::$recording || ! self::is_divi( $post ) ) {
+	public static function record( \WP_Post $post, string $source, string $message, bool $force = false ): ?int {
+		if ( self::$recording || ( ! $force && ! self::is_divi( $post ) && null === self::latest( (int) $post->ID ) ) ) {
 			return null;
 		}
 		$fields = self::fields( $post );
@@ -265,13 +265,27 @@ final class PageHistory {
 		return array_slice( $items, 0, $limit );
 	}
 
+	public static function current_fields( int $post_id ): ?array {
+		$post = get_post( $post_id );
+		return $post instanceof \WP_Post ? self::fields( $post ) : null;
+	}
+
+	public static function current_fingerprint( int $post_id ): ?string {
+		$fields = self::current_fields( $post_id );
+		if ( null === $fields ) {
+			return null;
+		}
+		$json = wp_json_encode( $fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		return is_string( $json ) ? hash( 'sha256', $json ) : null;
+	}
+
 	public static function current_token( int $post_id ): ?string {
 		$post = get_post( $post_id );
 		return $post instanceof \WP_Post ? hash( 'sha256', $post_id . '|' . (string) $post->post_content ) : null;
 	}
 
 	/** Restoring is a new complete copy, not a destructive history rewrite. */
-	public static function restore( int $post_id, string $reference, string $expected_token ): array {
+	public static function restore( int $post_id, string $reference, string $expected_token, string $expected_fields_sha ): array {
 		if ( ! DelegatedPermissions::can_edit_post( array( 'post_id' => $post_id ) ) ) {
 			return array( 'success' => false, 'error_code' => 'forbidden' );
 		}
@@ -279,7 +293,8 @@ final class PageHistory {
 		if ( ! ( $post instanceof \WP_Post ) || ! in_array( $post->post_status, array( 'draft', 'pending' ), true ) ) {
 			return array( 'success' => false, 'error_code' => 'draft_required' );
 		}
-		if ( ! hash_equals( (string) self::current_token( $post_id ), $expected_token ) ) {
+		if ( ! hash_equals( (string) self::current_token( $post_id ), $expected_token ) ||
+			! hash_equals( (string) self::current_fingerprint( $post_id ), $expected_fields_sha ) ) {
 			return array( 'success' => false, 'error_code' => 'stale_document_token' );
 		}
 		$old = self::snapshot( $post_id, $reference );
@@ -288,7 +303,8 @@ final class PageHistory {
 		}
 		// A second guard immediately before the post update. Other native WP
 		// writers are not transactionally locked by this best-effort check.
-		if ( ! hash_equals( (string) self::current_token( $post_id ), $expected_token ) ) {
+		if ( ! hash_equals( (string) self::current_token( $post_id ), $expected_token ) ||
+			! hash_equals( (string) self::current_fingerprint( $post_id ), $expected_fields_sha ) ) {
 			return array( 'success' => false, 'error_code' => 'stale_document_token' );
 		}
 		self::mark_mcp_save( $post_id, 'divi-history-restore' );
