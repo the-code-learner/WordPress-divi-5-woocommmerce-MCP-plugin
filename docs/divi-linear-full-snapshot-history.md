@@ -62,8 +62,9 @@ snapshot posts in bounded batches.
    The frontend preview link has an **absolute 10-minute expiry** and
    is bound to the authenticated WordPress user's nonce session.
 
-The frontend preview is only guaranteed to substitute the historical
-main-query post content/title/excerpt in that authenticated request.
+The frontend preview substitutes the historical main-query post
+content/title/excerpt and (before WordPress `do_blocks()`) the
+main-page `the_content` filter in that authenticated request.
 A theme, Divi global preset, external file or third-party component can
 read its own *current* global state. It is not a time machine for the
 entire site and should not be misrepresented as a standalone screenshot

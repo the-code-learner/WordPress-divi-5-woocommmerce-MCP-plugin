@@ -83,6 +83,43 @@ mcp_divi_history_assert( true === ( $preview['success'] ?? false ) && false !== 
 mcp_divi_history_assert( false !== strpos( $preview['preview_url'], 'mcp_divi_history_exp' ), 'Time-bounded historical preview expiration missing' );
 mcp_divi_history_assert( false !== strpos( $preview['preview_url'], 'mcp_divi_history_nonce' ), 'User-session historical preview nonce missing' );
 
+$historical_query = array();
+parse_str( (string) wp_parse_url( $preview['preview_url'], PHP_URL_QUERY ), $historical_query );
+$previous_get = $_GET;
+$previous_main = $GLOBALS['wp_the_query'] ?? null;
+$previous_query = $GLOBALS['wp_query'] ?? null;
+$previous_post = $GLOBALS['post'] ?? null;
+$_GET = array_merge( $previous_get, $historical_query );
+$history_query = new WP_Query();
+$history_query->in_the_loop = true;
+$GLOBALS['wp_the_query'] = $history_query;
+$GLOBALS['wp_query'] = $history_query;
+$GLOBALS['post'] = get_post( $post_id );
+try {
+	$live_page = get_post( $post_id );
+	$preview_pages = PageHistory::preview_posts( array( $live_page ), $history_query );
+	mcp_divi_history_assert( 1 === count( $preview_pages ) && $preview_pages[0]->post_content === $original, 'Historical frontend main-query post did not show selected original content' );
+	mcp_divi_history_assert( $live_page->post_content === $third, 'Historical preview must not modify the live database page' );
+	$rendered = PageHistory::preview_content( $third );
+	mcp_divi_history_assert( $rendered === $original, 'Historical frontend the_content fallback must produce exact saved native Divi markup' );
+	$_GET['mcp_divi_history_exp'] = (string) ( time() - 1 );
+	mcp_divi_history_assert( array() === PageHistory::preview_posts( array( $live_page ), $history_query ), 'Expired frontend preview was accepted' );
+	mcp_divi_history_assert( PageHistory::preview_content( $third ) === $third, 'Expired frontend preview altered the live content output' );
+	$_GET = array_merge( $previous_get, $historical_query );
+	$unrelated_page = clone $live_page;
+	$unrelated_page->ID = $post_id + 100000;
+	$unrelated = PageHistory::preview_content( $third );
+	mcp_divi_history_assert( $unrelated === $original, 'Frontend preview query unexpectedly changed before unrelated-post check' );
+	$GLOBALS['post'] = $unrelated_page;
+	mcp_divi_history_assert( PageHistory::preview_content( $third ) === $third, 'Historical preview altered unrelated main-query post content' );
+} finally {
+	$_GET = $previous_get;
+	$GLOBALS['wp_the_query'] = $previous_main;
+	$GLOBALS['wp_query'] = $previous_query;
+	$GLOBALS['post'] = $previous_post;
+}
+
+
 $token = (string) PageHistory::current_token( $post_id );
 $fingerprint = (string) PageHistory::current_fingerprint( $post_id );
 $stale = PageHistoryAbilities::restore(

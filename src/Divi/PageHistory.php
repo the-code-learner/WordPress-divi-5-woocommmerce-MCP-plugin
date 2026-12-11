@@ -446,6 +446,9 @@ final class PageHistory {
 			return;
 		}
 		add_filter( 'the_posts', array( self::class, 'preview_posts' ), 99, 2 );
+		// Divi themes may construct content from a separately loaded post.
+		// Run before WordPress do_blocks() to preserve the saved native tree.
+		add_filter( 'the_content', array( self::class, 'preview_content' ), 0 );
 		add_action( 'template_redirect', array( self::class, 'reject_invalid_preview' ), 0 );
 	}
 
@@ -493,6 +496,22 @@ final class PageHistory {
 			}
 		}
 		return $posts;
+	}
+
+	/**
+	 * Ensure the visible main-page content uses the selected snapshot even
+	 * when the frontend renderer fetched the live post through get_post().
+	 * Do not change unrelated posts, sidebars, AJAX or WordPress database.
+	 */
+	public static function preview_content( string $content ): string {
+		if ( ! is_main_query() || ! in_the_loop() ) {
+			return $content;
+		}
+		$request = self::requested_preview();
+		if ( null === $request || (int) get_the_ID() !== $request['post_id'] ) {
+			return $content;
+		}
+		return $request['snapshot']['fields']['post_content'];
 	}
 
 	private function __construct() {}
