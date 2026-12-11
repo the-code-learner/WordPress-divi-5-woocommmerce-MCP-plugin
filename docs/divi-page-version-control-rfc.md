@@ -86,6 +86,20 @@ that the plugin is vulnerable**. Provenance: locally inspected
   user** and their optional per-user MCP ceiling. No mandatory extra
   per-action approval or separate per-client privilege profile.
 
+## Live read-only baseline on the authorized Hostinger test site
+
+As part of this RFC (11 December 2026), a **read-only** call through the
+connected WordPress `hostinger-ai/revisions-list` endpoint for existing
+Divi 5 draft page **#231** (REST base `pages`) returned **27 distinct
+native WordPress revisions** (IDs 232 through 258). This confirms that
+WordPress already has useful versioned page content on this particular
+installation; no history record, page content, settings, or status was
+changed. The result does **not** prove these 27 revisions each map to one
+individual MCP agent operation, nor that all metadata needed for a Git-like
+commit exists. A read-only History MVP can immediately expose existing
+revisions, while carefully labeling unknown source/commit metadata.
+Other sites may have revision retention limits or disabled revisions.
+
 ## Versioning model
 
 ### Commit and HEAD
