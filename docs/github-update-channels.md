@@ -1,5 +1,13 @@
 # GitHub release channels, MCP self-update and site identity
 
+> **Historical incident, not a current upgrade instruction.** The
+> beta.9 → beta.90 recovery below was completed on 9 December 2026.
+> As verified 11 December 2026, the latest plugin prerelease is
+> **1.4.0-beta.108**, installed on the authorized Hostinger development site;
+> the last stable release is **1.3.0**. The update channel and available
+> version must be checked afresh with `get-update-status` before invoking
+> `update-self`. Never pass a historical expected version blindly.
+
 ## 1.4.0-beta.90 — semantic updater recovery for two-digit beta versions
 
 Observed: GitHub's releases listing placed `v1.4.0-beta.10` **after `v1.4.0-beta.2`**, even though beta.10 was published later. The previous PUC GitHub strategy selected the **first** matching release; installed beta.9 therefore returned `no_update_available` for beta.10 despite the valid GitHub Release and ZIP.

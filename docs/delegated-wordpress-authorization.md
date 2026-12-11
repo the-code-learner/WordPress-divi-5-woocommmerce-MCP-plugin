@@ -54,12 +54,16 @@ token/consent policy and binding are implemented and tested end-to-end.
 Likewise, a real multi-client OAuth connect/revoke browser E2E and network
 auth attack suite are separate acceptance milestones.
 
-The filesystem, WordPress Core/theme/package management, WooCommerce writes
-and associated approval workflows remain in the broader
-[full scope](full-wordpress-control-mcp-scope.md). User capabilities alone
-must never be treated as permission to expose secrets or arbitrary PHP
-execution. Host filesystem permissions and explicit confirmations remain
-independent requirements.
+The filesystem, WordPress Core/theme/package management and WooCommerce
+write workflows remain distinct milestones in the
+[full scope](full-wordpress-control-mcp-scope.md). **There is no product
+requirement for separate per-OAuth-client privilege profiles or mandatory
+administrator confirmations on each action.** The authenticated WordPress
+user's effective capabilities and optional user-level MCP permission ceilings
+remain the governing access rules. Capabilities alone do not authorize
+secrets exposure or arbitrary PHP execution; filesystem scope, ownership,
+path allowlists, ETags, idempotency, and other relevant preflight safeguards
+must still be enforced independently.
 
 No release version bump or deployment to the `divi5` test site is part of
 this change. A later tagged release will be needed to install these updates
