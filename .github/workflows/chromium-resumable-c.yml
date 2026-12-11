@@ -1,0 +1,140 @@
+name: Checkpointed Chromium 159 C across 3 FREE runners (research only)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/chromium-resumable-c.yml'
+      - 'scripts/chromium-resumable-c-build.sh'
+      - 'tests/RendererBench/chromium-resumable-c-smoke.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromium159-resumable-a-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  offline:
+    name: Verify entire Ninja checkpoint integrity
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/RendererBench/chromium-resumable-c-smoke.sh
+
+  chunk-one:
+    name: C / stage 1 / checkpoint object tree
+    needs: offline
+    runs-on: ubuntu-22.04
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover over 100 GiB on FREE runner
+        run: |
+          bash scripts/chromium-free-runner-capacity.sh
+          test "$(df -Pk / | awk 'END {print $4}')" -ge 104857600
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build pinned Chromium and checkpoint after 210 min stage
+        run: bash scripts/chromium-resumable-c-build.sh 1 210
+      - name: Save sha256 verified full Ninja state (<=7 GiB free cache)
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/chromium159-C-ninja-checkpoint.tar.zst
+            ${{ runner.temp }}/chromium159-C-ninja-checkpoint.tar.zst.sha256
+          key: chromium159-Ninja-C-1-${{ github.run_id }}
+      - name: Upload bounded stage status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium159-C-stage-1-status-${{ github.run_id }}
+          path: ${{ runner.temp }}/checkpoint-log/C-stage-1.txt
+          retention-days: 7
+
+  chunk-two:
+    name: C / stage 2 / checkpoint object tree
+    needs: chunk-one
+    runs-on: ubuntu-22.04
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore verified prior complete Ninja state
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/chromium159-C-ninja-checkpoint.tar.zst
+            ${{ runner.temp }}/chromium159-C-ninja-checkpoint.tar.zst.sha256
+          key: chromium159-Ninja-C-1-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - name: Recover over 100 GiB on FREE runner
+        run: |
+          bash scripts/chromium-free-runner-capacity.sh
+          test "$(df -Pk / | awk 'END {print $4}')" -ge 104857600
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build pinned Chromium and checkpoint after 210 min stage
+        run: bash scripts/chromium-resumable-c-build.sh 2 210
+      - name: Save sha256 verified full Ninja state (<=7 GiB free cache)
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/chromium159-C-ninja-checkpoint.tar.zst
+            ${{ runner.temp }}/chromium159-C-ninja-checkpoint.tar.zst.sha256
+          key: chromium159-Ninja-C-2-${{ github.run_id }}
+      - name: Upload bounded stage status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium159-C-stage-2-status-${{ github.run_id }}
+          path: ${{ runner.temp }}/checkpoint-log/C-stage-2.txt
+          retention-days: 7
+
+  finish:
+    name: C / stage 3 / finish full Chromium
+    needs: chunk-two
+    runs-on: ubuntu-22.04
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore verified prior complete Ninja state
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/chromium159-C-ninja-checkpoint.tar.zst
+            ${{ runner.temp }}/chromium159-C-ninja-checkpoint.tar.zst.sha256
+          key: chromium159-Ninja-C-2-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - name: Recover over 100 GiB on FREE runner
+        run: |
+          bash scripts/chromium-free-runner-capacity.sh
+          test "$(df -Pk / | awk 'END {print $4}')" -ge 104857600
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build pinned Chromium and package after 245 min stage
+        run: bash scripts/chromium-resumable-c-build.sh 3 245
+      - name: Upload complete research-only browser with private ELF loader
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: chromium159-C-checkpointed-runtime-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/checkpoint-log/package-work/chromium159-C-complete-runtime.tar.gz
+            ${{ runner.temp }}/checkpoint-log/package-work/chromium159-C-complete-runtime.tar.gz.sha256
+            ${{ runner.temp }}/checkpoint-log/rlimit-as-C.csv
+            ${{ runner.temp }}/checkpoint-log/package-C.txt
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+      - name: Upload bounded stage status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium159-C-stage-3-status-${{ github.run_id }}
+          path: ${{ runner.temp }}/checkpoint-log/C-stage-3.txt
+          retention-days: 7
