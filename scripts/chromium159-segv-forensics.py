@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""Forensic run of OFFICIAL PREBUILT Chromium 159, not a Chromium build.
+
+Determine whether the first SIGSEGV accesses:
+  1. a 64 KiB returned mapping still PROT_NONE,
+  2. the logical but UNMAPPED remainder of a 32 GiB reservation,
+  3. a completely different native address,
+and capture the faulting instruction + module-relative offset.
+Everything is ephemeral on GitHub runner. Only bounded, sanitized JSON is uploaded.
+"""
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import resource
+import signal
+import struct
+import subprocess
+import sys
+import urllib.parse
+
+PINNED = Path("scripts/chromium-prebuilt-hostinger-probe.py")
+SHIM = Path("scripts/chromium159-segv-window-diagnostic.c")
+LIMITS = (2048, 4096)
+URL = "data:text/html," + urllib.parse.quote(
+    '<!doctype html><meta charset="utf-8"><style>'
+    'body{background:#d30000;color:white;font:36px sans-serif}</style>'
+    '<body>INERT PNG<script>document.body.dataset.ready="1"</script></body>',
+    safe="")
+WINDOW_RE = re.compile(
+    r"divi_forensics_window base=0x([0-9a-f]{1,16}) "
+    r"logical_mib=(\d{1,7}) native_kib=64")
+STOP_RE = re.compile(r"(?:received signal|Program terminated with signal) "
+                     r"(SIGSEGV|SIGTRAP|SIGABRT|SIGBUS)")
+FAULT_RE = re.compile(r"__FAULT_ADDR__\s*\$\d+ =\s*(0x[0-9a-f]+)")
+RIP_RE = re.compile(r"^\s*rip\s+0x([0-9a-f]+)\b", re.MULTILINE)
+X_RE = re.compile(r"^=>?\s*0x[0-9a-f]+(?:\s+<[^>]*>)?:\s*(.+)$")
+MODE_BASELINE = ("audit", "version", 2048)
+CASES = (
+    MODE_BASELINE,
+    ("window", "version", 2048),
+    ("window", "version", 4096),
+    ("window", "raster", 2048),
+)
+
+
+def classify_address(address, windows):
+    if address is None:
+        return {"relation": "fault_address_not_captured"}
+    for base, logical in windows:
+        if base <= address < base + 65536:
+            return {"relation": "inside_returned_64k_window",
+                    "offset_from_window_bytes": address - base,
+                    "logical_reservation_mib": logical}
+    for base, logical in windows:
+        # IMPORTANT: this is a *fictional* interval inferred from the
+        # requested length, not a real reserved virtual region.
+        if base + 65536 <= address < base + logical * 1048576:
+            return {"relation": "inside_advertised_but_unmapped_interval",
+                    "offset_from_window_bytes": address - base,
+                    "logical_reservation_mib": logical}
+    return {"relation": "outside_all_recorded_logical_windows"}
+
+
+def parse_inferior_mappings(output, rip):
+    if rip is None:
+        return None
+    bases = []
+    for line in output.splitlines():
+        # GDB "info proc mappings" reports: Start Addr End Addr Size Offset objfile
+        parts = line.strip().split()
+        if (len(parts) >= 5 and "chrome-headless-shell" in line
+                and all(part.startswith("0x") for part in parts[:4])
+                and parts[3] == "0x0"):
+            bases.append(int(parts[0], 16))
+    if not bases:
+        return None
+    base = min(bases)
+    delta = rip - base
+    return hex(delta) if delta >= 0 else None
+
+
+def analyze(raw, mode, kind, cap, code):
+    matches = WINDOW_RE.findall(raw)
+    windows = [(int(addr, 16), int(size)) for addr, size in matches[:32]]
+    last_signal = STOP_RE.findall(raw)
+    addr_match = FAULT_RE.search(raw)
+    rip_match = RIP_RE.search(raw)
+    fault = int(addr_match.group(1), 16) if addr_match else None
+    rip = int(rip_match.group(1), 16) if rip_match else None
+    instructions = [X_RE.match(line.strip()) for line in raw.splitlines()]
+    instructions = [m.group(1)[:130] for m in instructions if m]
+    recorded = {"case": f"{mode}-{kind}-{cap}",
+                "rlimit_as_mib": cap, "kind": kind, "mode": mode,
+                "gdb_exit": code, "signals_seen": last_signal[:4],
+                "recorded_window_count": len(windows),
+                "fault": classify_address(fault, windows),
+                "rip_module_offset": parse_inferior_mappings(raw, rip),
+                "instruction": instructions[0] if instructions else None,
+                "fault_address_observed": fault is not None}
+    # Do NOT persist absolute ASLR addresses, raw gdb output,
+    # user environment, profiles or any screenshot.
+    return recorded
+
+
+def load_source():
+    spec = importlib.util.spec_from_file_location("prebuilt_source", PINNED)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def run_gdb(binary, shim, root, mode, kind, cap):
+    folder = root / f"case-{mode}-{kind}-{cap}"
+    folder.mkdir()
+    target = folder / "inert.png"
+    execargs = [str(binary)]
+    if kind == "version":
+        execargs += ["--version"]
+    else:
+        execargs += ["--headless", "--disable-gpu",
+                     "--disable-background-networking", "--disable-extensions",
+                     "--no-first-run", "--no-default-browser-check",
+                     "--user-data-dir=" + str(folder / "profile"),
+                     "--window-size=390,360", "--screenshot=" + str(target),
+                     URL]
+
+    # Debug the child of prlimit. GDB itself retains the runner's ample virtual
+    # address space; ONLY the exec'ed Chromium inferior receives RLIMIT_AS.
+    gdb = ["gdb", "--nx", "--quiet", "--batch",
+           "-ex", "set pagination off",
+           "-ex", "set confirm off",
+           "-ex", "set print thread-events off",
+           "-ex", "set debuginfod enabled off",
+           "-ex", "set follow-exec-mode same",
+           "-ex", "set follow-fork-mode parent",
+           "-ex", "set detach-on-fork on",
+           "-ex", "set disable-randomization off",
+           "-ex", f"set environment LD_PRELOAD {shim}",
+           "-ex", f"set environment DIVI_LOVA_WINDOW_MODE {mode}",
+           "-ex", f"set environment HOME {folder}",
+           "-ex", f"set environment XDG_CONFIG_HOME {folder}",
+           "-ex", "set environment LANG C",
+           "-ex", "handle SIGTRAP stop print nopass" if mode == "audit"
+                  else "handle SIGTRAP nostop noprint pass",
+           "-ex", "handle SIGSEGV stop print nopass",
+           "-ex", "run",
+           "-ex", 'printf "__FAULT_ADDR__"',
+           "-ex", "p/x $_siginfo._sifields._sigfault.si_addr",
+           "-ex", "info registers rip rsp rax rdi rsi rdx",
+           "-ex", "x/i $pc",
+           "-ex", "bt 6",
+           "-ex", "info proc mappings",
+           "--args", "/usr/bin/prlimit",
+           f"--as={cap*1048576}:{cap*1048576}", "--", *execargs]
+
+    process = subprocess.Popen(
+        gdb, cwd=folder, env={"PATH": "/usr/bin:/bin", "LANG": "C",
+                              "HOME": str(folder)},
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        stdin=subprocess.DEVNULL, start_new_session=True)
+    try:
+        # Do not keep arbitrarily large debugger output in memory/files.
+        output, _ = process.communicate(timeout=28)
+        code = process.returncode
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        output, _ = process.communicate()
+        code = 124
+    raw = output[:500000].decode("utf-8", errors="replace")
+    result = analyze(raw, mode, kind, cap, code)
+    if kind == "raster" and target.is_file() and target.stat().st_size < 4000000:
+        data = target.read_bytes()
+        result["valid_png"] = (
+            len(data) >= 24 and data[:8] == b"\x89PNG\r\n\x1a\n"
+            and struct.unpack_from(">II", data, 16) == (390, 360))
+    else:
+        result["valid_png"] = False
+    target.unlink(missing_ok=True)
+    return result
+
+
+def self_test():
+    assert classify_address(0x1000, [(0x1000, 32768)])["relation"] == "inside_returned_64k_window"
+    hit = classify_address(0x20000, [(0x1000, 32768)])
+    assert hit["relation"] == "inside_advertised_but_unmapped_interval"
+    assert hit["offset_from_window_bytes"] == 0x1f000
+    assert classify_address(1, [(0x1000, 32768)])["relation"] == "outside_all_recorded_logical_windows"
+    mock = ('divi_forensics_window base=0x70000000 logical_mib=32768 native_kib=64\n'
+            'Program received signal SIGSEGV\n'
+            '__FAULT_ADDR__$1 = 0x70020000\n'
+            'rip            0x55555557a123\n'
+            '=> 0x55555557a123:\tmov    (%rax),%rcx\n'
+            '0x555555554000 0x555556000000 0xabc000 0x0 /tmp/chrome-headless-shell\n')
+    parsed = analyze(mock, "window", "version", 2048, 0)
+    assert parsed["fault"]["relation"] == "inside_advertised_but_unmapped_interval"
+    assert parsed["rip_module_offset"] == "0x26123"
+    assert "mov" in parsed["instruction"]
+    assert parsed["signals_seen"] == ["SIGSEGV"]
+    print("chromium159_sigsegv_forensics_self_test=passed")
+
+
+def main():
+    if sys.argv[1:] == ["--self-test"]:
+        self_test()
+        return 0
+    if len(sys.argv) != 1:
+        return 64
+    repo = Path.cwd()
+    root = Path(os.environ["RUNNER_TEMP"]) / "chromium159-segv-forensics"
+    root.mkdir(exist_ok=True)
+    report = {"research_only": True, "hostinger_test": False,
+              "browser_executable_unmodified": True,
+              "method": "gdb_first_fault_on_stock_159_plus_tiny_shim",
+              "results": [], "setup": "not_run"}
+    report_dir = root / "report"
+    report_dir.mkdir(exist_ok=True)
+    try:
+        check = subprocess.run(["gdb", "--version"], stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, check=False)
+        if check.returncode:
+            raise RuntimeError("gdb_unavailable")
+        shim = root / "libwindow-forensics.so"
+        subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+                        "-fPIC", "-shared", "-pthread",
+                        str((repo / SHIM).resolve()), "-o", str(shim)],
+                       stdout=subprocess.DEVNULL, check=True)
+        executable = load_source().setup("official159", root, report).resolve()
+        report["setup"] = "passed"
+        for mode, kind, cap in CASES:
+            result = run_gdb(executable, shim.resolve(), root, mode, kind, cap)
+            report["results"].append(result)
+            print("segv_forensics case=" + result["case"] +
+                  " signal=" + ",".join(result["signals_seen"]) +
+                  " mapped_windows=" + str(result["recorded_window_count"]) +
+                  " fault_relation=" + result["fault"]["relation"] +
+                  " rip_elf=" + str(result["rip_module_offset"]) +
+                  " valid_png=" + str(result["valid_png"]).lower())
+    except Exception as exc:
+        report["setup"] = "failed"
+        report["error_class"] = type(exc).__name__
+        raise
+    finally:
+        (report_dir / "results.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                summary.write("### Chromium 159 first SIGSEGV: actual pointer-vs-window correlation\n\n")
+                for row in report["results"]:
+                    summary.write(row["case"] + ": " +
+                                  row["fault"]["relation"] + ", " +
+                                  str(row["rip_module_offset"]) + "\n\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
