@@ -4,6 +4,9 @@ Only runner-local binaries and inert data HTML; never upload the browser image.
 Host RLIMIT_AS <= 2/4 GiB; guest has its own genuine x86-64 virtual memory.
 """
 import hashlib
+import struct
+import urllib.parse
+import zlib
 import json
 import os
 from pathlib import Path
@@ -158,7 +161,7 @@ int main(int argc, char **argv) {
   if(!strcmp(argv[1],"version")) {
     execl(B,B,"--version",(char*)NULL);
   } else if(!strcmp(argv[1],"raster") || !strcmp(argv[1],"js")) {
-    const char *fixture="data:text/html,%3C!doctype%20html%3E%3Cstyle%3Ebody%7Bbackground%3A%23d30000%3Bcolor%3Awhite%7D%3C%2Fstyle%3E%3Cbody%3EMCP%3Cscript%3Edocument.body.dataset.ready%3D%271%27%3C%2Fscript%3E";
+    const char *fixture="data:text/html,%3C!doctype%20html%3E%3Cmeta%20charset%3D%22utf-8%22%3E%3Cstyle%3Ebody%7Bbackground%3A%23d30000%3Bcolor%3Awhite%7D%3C%2Fstyle%3E%3Cbody%3EMCP%3Cscript%3Edocument.body.dataset.ready%3D'1'%3Bdocument.body.style.backgroundColor%3D'%2300a050'%3B%3C%2Fscript%3E";
     if(!strcmp(argv[1],"js")) {
       execl(B,B,"--headless","--disable-gpu",
             "--disable-background-networking","--disable-extensions",
@@ -263,6 +266,79 @@ echo GUEST_SWITCH_ROOT_FAILED
         raise RuntimeError("minimal_initramfs_unexpectedly_large")
     return destination
 
+
+def validate_png_js_pixel(image):
+    """Decode bounded synthetic PNG and assert inline JavaScript changed RGB."""
+    content = image.read_bytes()
+    if len(content) > 4_000_000 or content[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("synthetic_png_header_invalid")
+    offset, idat, meta = 8, [], None
+    while offset + 12 <= len(content):
+        n = struct.unpack(">I", content[offset:offset+4])[0]
+        if n > 4_000_000 or offset + 12 + n > len(content):
+            raise ValueError("synthetic_png_chunk_invalid")
+        kind = content[offset+4:offset+8]
+        payload = content[offset+8:offset+8+n]
+        offset += 12 + n
+        if kind == b"IHDR":
+            meta = struct.unpack(">IIBBBBB", payload)
+        if kind == b"IDAT":
+            idat.append(payload)
+        if kind == b"IEND":
+            break
+    if not meta or meta[:2] != (390, 360) or meta[2] != 8 or meta[5] != 0:
+        raise ValueError("synthetic_png_format_unsupported")
+    channels = {2:3, 6:4}.get(meta[3])
+    if not channels or meta[4] != 0:
+        raise ValueError("synthetic_png_format_unsupported")
+    stride = 390 * channels
+    raw = zlib.decompress(b"".join(idat))
+    if len(raw) != 360 * (stride+1):
+        raise ValueError("synthetic_png_scanline_length_invalid")
+    before = bytearray(stride)
+    offset = 0
+    for y in range(181):
+        filter_kind = raw[offset]
+        current = bytearray(raw[offset+1:offset+1+stride])
+        offset += 1+stride
+        if filter_kind not in (0,1,2,3,4):
+            raise ValueError("synthetic_png_filter_unsupported")
+        for i in range(stride):
+            left = current[i-channels] if i >= channels else 0
+            above = before[i]
+            upper_left = before[i-channels] if i >= channels else 0
+            if filter_kind == 1: predictor = left
+            elif filter_kind == 2: predictor = above
+            elif filter_kind == 3: predictor = (left+above)//2
+            elif filter_kind == 4:
+                p = left+above-upper_left
+                d = (abs(p-left),abs(p-above),abs(p-upper_left))
+                predictor = (left,above,upper_left)[d.index(min(d))]
+            else: predictor = 0
+            current[i] = (current[i]+predictor)&255
+        before = current
+    rgb = tuple(before[100*channels:100*channels+3])
+    return {"center_pixel_rgb": list(rgb), "js_pixel_proof_pass": rgb == (0,160,80),
+            "image_bytes": len(content), "png_size": [390,360]}
+
+def extract_and_verify_guest_screenshot():
+    # debugfs reads our disposable offline virtual ext4 disk only after QEMU exits.
+    # No screenshot or browsing content ever leaves the Actions runner.
+    dest = ROOT / "synthetic-pixel-validation.png"
+    out = subprocess.run(["debugfs", "-R", "dump -p /tmp/inert.png " + str(dest),
+                          str(DISK)], text=True, capture_output=True, timeout=16)
+    if not dest.is_file():
+        return {"js_pixel_proof_pass": False, "extraction_status":
+                "guest_screenshot_unavailable", "debugfs_exit": out.returncode}
+    try:
+        row = validate_png_js_pixel(dest)
+        row["extraction_status"] = "passed"
+        return row
+    except Exception as exc:
+        return {"js_pixel_proof_pass": False, "extraction_status": type(exc).__name__}
+    finally:
+        dest.unlink(missing_ok=True)
+
 def qemu_test(initrd, kernel, cap, ram_mib, tb_mib):
     cmd = ["timeout", "220s", "/usr/bin/time", "-v",
            "prlimit", f"--as={cap*1048576}:{cap*1048576}", "--",
@@ -291,7 +367,10 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib):
         startup_hint = (candidates[0] if candidates else "no_stderr")[:170]
         startup_hint = startup_hint.replace(str(ROOT), "[runner_temp]")
         startup_hint = re.sub(r"/(?:[A-Za-z0-9._+\-]+/){2,}[A-Za-z0-9._+\-]+", "[path]", startup_hint)
+    pixel_result = extract_and_verify_guest_screenshot()
     result = {"host_rlimit_as_mib": cap, "guest_ram_mib": ram_mib,
+              "pixel_js_verification": pixel_result,
+              "pixel_js_proof": pixel_result["js_pixel_proof_pass"],
               "cpu_model": "max",
               "host_wall_sec": host_wall_sec,
               "tcg_tb_size_mib": tb_mib,
@@ -329,12 +408,13 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib):
               "observed_sigtrap_diagnostic": "Trace/breakpoint trap" in console or "SIGTRAP" in console,
               "observed_sandbox_failure": "No usable sandbox!" in console,
               "timed_out": p.returncode == 124}
-    print("qemu_chromium_tuned cap=%d ram=%d tb_mib=%d boot=%s early_init=%s mounted=%s version=%s raster=%s png=%s js=%s rss_kib=%s elapsed_s=%.2f exit=%d kernel_visible=%s startup=%s" %
+    print("qemu_chromium_pixel cap=%d ram=%d tb_mib=%d boot=%s early_init=%s mounted=%s version=%s raster=%s png=%s js_dom=%s js_pixel=%s center_rgb=%s rss_kib=%s elapsed_s=%.2f exit=%d startup=%s" %
           (cap, ram_mib, tb_mib, result["guest_booted"], result["early_init_reached"],
            result["ext4_root_mounted"], result["chromium_version_exit"],
            result["chromium_raster_exit"], result["valid_390x360_png"],
-           result["js_dom_updated"], result["host_peak_rss_kib"], host_wall_sec, p.returncode,
-           result["kernel_boot_visible"], result["startup_hint"]))
+           result["js_dom_updated"], result["pixel_js_proof"],
+           pixel_result.get("center_pixel_rgb"), result["host_peak_rss_kib"],
+           host_wall_sec, p.returncode, result["startup_hint"]))
     return result
 
 def main():
@@ -374,7 +454,7 @@ def main():
                 result = qemu_test(initrd, kernel, cap, ram_mib, tb_mib)
                 report["results"].append(result)
                 if (result["valid_390x360_png"] and
-                    result["chromium_version_exit"] == 0 and result["js_dom_updated"]):
+                    result["chromium_version_exit"] == 0 and result["pixel_js_proof"]):
                     break
     except Exception as e:
         report["setup"] = "failed"
