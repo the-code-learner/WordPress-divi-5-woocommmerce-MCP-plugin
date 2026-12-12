@@ -1,4 +1,4 @@
-name: Official Chromium 159 sparse-ext4 disk boot under 2/4-GiB host VA (research)
+name: Full Chromium 159 tuned TCG 128/256-MiB cache under 2-GiB host VA (research)
 
 on:
   pull_request:
@@ -17,7 +17,7 @@ concurrency:
 jobs:
   guest-real-browser:
     runs-on: ubuntu-22.04
-    timeout-minutes: 16
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v4
       - name: Install isolated software-emulation runtime on FREE runner
