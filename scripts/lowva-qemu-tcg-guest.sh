@@ -9,6 +9,10 @@ sudo apt-get install -y --no-install-recommends \
   qemu-system-x86 linux-image-virtual busybox-static cpio >/dev/null
 kernel="$(find /boot -maxdepth 1 -name 'vmlinuz-*' -type f | sort -V | tail -n 1)"
 test -n "$kernel" && test -s "$kernel"
+# Azure runner kernel images can be root-only (mode 0600). Make a private
+# disposable readable copy, never alter system /boot permissions.
+sudo install -m 0644 "$kernel" "$root/guest-vmlinuz"
+kernel="$root/guest-vmlinuz"
 cc -static -O2 -Wall -Wextra -Werror scripts/lowva-qemu-guest-virtual-space.c \
   -o "$root/va_probe"
 prlimit --as=2147483648:2147483648 -- "$root/va_probe" --host-control \
