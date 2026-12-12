@@ -40,8 +40,8 @@ final class Abilities {
 		wp_register_ability(
 			'divi5-woocommerce-mcp/divi-browser-diagnostics',
 			array(
-				'label'               => __( 'Run private on-host Chromium startup diagnostics', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Admin-only local version and fixed inert PNG probes for the bundled browser. Returns safe failure codes; no page URL, user data, binary paths, or raw logs.', 'mcp-bridge-for-divi-woocommerce' ),
+				'label'               => __( 'Run on-host QEMU Chromium diagnostics (legacy MCP alias)', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Backward-compatible alias for the offline QEMU Chromium probe. The discontinued native Chromium binary is not installed.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'browser_diagnostics' ),
 				'permission_callback' => array( self::class, 'can_run_browser_diagnostics' ),
@@ -368,7 +368,7 @@ final class Abilities {
 		if ( ! self::can_run_browser_diagnostics() ) {
 			return DelegatedPermissions::forbidden();
 		}
-		return LocalBrowserProbe::run();
+		return QemuBrowserProbe::run();
 	}
 
 	/**
