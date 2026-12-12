@@ -11,7 +11,7 @@ assert 'timeout-minutes: 40' in w and 'cancel-in-progress: false' in w
 assert '175781202ddace36fc99c5f7ea3d610bb43a6e0bebe318ac61fd4480b0d3f693' in s
 assert 'chromedp/headless-shell:159.0.8154.59' in s
 assert 'chromedp-157.0.8103.27' in s
-assert '(2048, 3072, 4096, 8192)' in s
+assert '(2048, 3072, 4096, 8192, 16384, 32768, 65536)' in s
 assert 'data:text/html,' in s
 assert '"hostinger_test": False' in s
 assert '--no-sandbox' not in s and '--no-sandbox' not in w
