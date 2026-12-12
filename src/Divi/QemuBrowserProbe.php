@@ -64,6 +64,9 @@ final class QemuBrowserProbe {
             'network_enabled' => false,
             'probe_type' => 'paused_microvm_startup',
             'host_address_space_limit' => self::address_space_bucket(),
+            'host_process_limit' => self::process_limit_bucket(),
+            'seccomp_mode' => self::seccomp_mode_bucket(),
+            'cgroup_pid_utilization' => self::cgroup_pid_utilization_bucket(),
             'temporary_directory_writable' => is_dir(sys_get_temp_dir()) && is_writable(sys_get_temp_dir()),
             'stages' => array(),
         );
@@ -131,9 +134,44 @@ final class QemuBrowserProbe {
                 'error_class'=>self::classify_runtime_output($probe['output']),
                 'exit_code'=>self::safe_exit_code($probe['exit_code']),
                 'termination_signal'=>$probe['termination_signal'],
+                'safe_failure_tags'=>self::safe_failure_tags($probe['output']),
             );
-            // Later stages only help if the 128MiB microvm actually starts.
+            // If the minimal microvm fails, isolate machine initialization
+            // from TCG CPU selection. These fixed CPU-paused configurations
+            // cannot touch any WordPress content or access the network.
             if ($stage['name'] === 'microvm_128_no_disk' && !$probe['timed_out']) {
+                $isolations = array(
+                    array('name'=>'machine_none_paused',
+                        'args'=>array($launcher, '-machine', 'none',
+                            '-nodefaults', '-display', 'none', '-monitor', 'none', '-S')),
+                    array('name'=>'microvm_128_cpu_qemu64_tcg16',
+                        'args'=>array($launcher, '-machine', 'microvm',
+                            '-accel', 'tcg,thread=single,tb-size=16',
+                            '-cpu', 'qemu64', '-smp', '1', '-m', '128M',
+                            '-nodefaults', '-nic', 'none', '-display', 'none',
+                            '-monitor', 'none', '-S',
+                            '-kernel', $kernel, '-initrd', $initrd,
+                            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=6 panic=5')),
+                    array('name'=>'pc_128_cpu_qemu64_tcg16',
+                        'args'=>array($launcher, '-machine', 'pc',
+                            '-accel', 'tcg,thread=single,tb-size=16',
+                            '-cpu', 'qemu64', '-smp', '1', '-m', '128M',
+                            '-nodefaults', '-nic', 'none', '-display', 'none',
+                            '-monitor', 'none', '-S',
+                            '-kernel', $kernel, '-initrd', $initrd,
+                            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=6 panic=5')),
+                );
+                $result['isolation_stages'] = array();
+                foreach ($isolations as $isolation) {
+                    $isolated = self::spawn($isolation['args'], 2, $env);
+                    $result['isolation_stages'][] = array(
+                        'name'=>$isolation['name'],
+                        'status'=>$isolated['timed_out'] ? 'machine_started' : 'exited',
+                        'error_class'=>self::classify_runtime_output($isolated['output']),
+                        'termination_signal'=>$isolated['termination_signal'],
+                        'safe_failure_tags'=>self::safe_failure_tags($isolated['output']),
+                    );
+                }
                 break;
             }
         }
@@ -184,6 +222,85 @@ final class QemuBrowserProbe {
             return 'qemu_other_error';
         }
         return $output === '' ? 'no_output' : 'unclassified_output';
+    }
+
+    /**
+     * Report only constant diagnostic tags from raw QEMU output.
+     * Raw output may contain host paths, domain names or credentials and must
+     * never be included in an MCP response.
+     */
+    public static function safe_failure_tags(string $output): array {
+        $patterns = array(
+            'qemu_thread' => '/qemu_thread(?:_create|_join)?/i',
+            'pthread' => '/pthread|g_thread_/i',
+            'glib_assert' => '/(?:GLib.*(?:assertion|critical|fatal)|g_assert)/i',
+            'libc_abort' => '/(?:glibc|libc|free\(\)|malloc\(\)|double free|corruption)/i',
+            'thread_resource' => '/Resource temporarily unavailable|EAGAIN/i',
+            'mmap' => '/mmap|mprotect|failed to reserve/i',
+            'out_of_memory' => '/Out of memory|Cannot allocate memory|ENOMEM/i',
+            'host_permission' => '/Permission denied|Operation not permitted|EPERM|EACCES/i',
+            'seccomp' => '/seccomp|SIGSYS|bad system call/i',
+            'clone' => '/clone3?\b|fork\b/i',
+            'mutex' => '/mutex|futex|semaphore|cond_wait/i',
+            'event_loop' => '/main.loop|eventfd|epoll|aio|iothread/i',
+            'tcg' => '/\bTCG\b|tb-size|translation block/i',
+            'memory_backend' => '/memory.region|RAMBlock|memory backend|guest RAM/i',
+            'assertion' => '/assertion|assert failed|aborted/i',
+            'temp_storage' => '/temporary file|No space left|quota exceeded/i',
+            'kernel' => '/kernel|initrd|firmware/i',
+        );
+        $tags = array();
+        foreach ($patterns as $tag => $pattern) {
+            if (preg_match($pattern, $output)) {
+                $tags[] = $tag;
+            }
+        }
+        return $tags;
+    }
+
+    /** Expose resource availability only in coarse, fixed buckets. */
+    private static function process_limit_bucket(): string {
+        $txt = @file_get_contents('/proc/self/limits', false, null, 0, 16384);
+        if (!is_string($txt) || !preg_match('/^Max processes\s+(\S+)/m', $txt, $m)) {
+            return 'unknown';
+        }
+        if ($m[1] === 'unlimited') {
+            return 'unlimited';
+        }
+        if (!ctype_digit($m[1])) {
+            return 'unknown';
+        }
+        $n = (float) $m[1];
+        return $n < 32 ? 'under_32' : ($n < 128 ? '32_to_127' :
+            ($n < 512 ? '128_to_511' : '512_or_more'));
+    }
+
+    private static function seccomp_mode_bucket(): string {
+        $txt = @file_get_contents('/proc/self/status', false, null, 0, 16384);
+        if (!is_string($txt) || !preg_match('/^Seccomp:\s+(\d+)/m', $txt, $m)) {
+            return 'unknown';
+        }
+        return $m[1] === '0' ? 'disabled' :
+            ($m[1] === '1' ? 'strict' : ($m[1] === '2' ? 'filter' : 'unknown'));
+    }
+
+    private static function cgroup_pid_utilization_bucket(): string {
+        $current = @file_get_contents('/sys/fs/cgroup/pids.current', false, null, 0, 64);
+        $maximum = @file_get_contents('/sys/fs/cgroup/pids.max', false, null, 0, 64);
+        if (!is_string($current) || !is_string($maximum)) {
+            return 'unknown';
+        }
+        $current = trim($current);
+        $maximum = trim($maximum);
+        if ($maximum === 'max') {
+            return 'unlimited';
+        }
+        if (!ctype_digit($current) || !ctype_digit($maximum) || (float)$maximum <= 0) {
+            return 'unknown';
+        }
+        $fraction = (float)$current / (float)$maximum;
+        return $fraction < 0.5 ? 'below_half' :
+            ($fraction < 0.9 ? 'half_to_ninety_percent' : 'ninety_percent_or_more');
     }
 
     private static function safe_signal($signal): ?string {
@@ -306,6 +423,7 @@ final class QemuBrowserProbe {
         $result['qemu_host_error_class'] = self::classify_runtime_output($out);
         $result['qemu_exit_code'] = self::safe_exit_code($guest['exit_code']);
         $result['qemu_termination_signal'] = $guest['termination_signal'];
+        $result['safe_failure_tags'] = self::safe_failure_tags($out);
         $result['kernel_boot_visible'] = strpos($out, 'Linux version ') !== false;
         $result['early_init_reached'] = strpos($out, 'GUEST_EARLY_INIT_STARTED') !== false;
         $result['ext4_root_mounted'] = strpos($out, 'GUEST_EXT4_ROOT_MOUNTED') !== false;
