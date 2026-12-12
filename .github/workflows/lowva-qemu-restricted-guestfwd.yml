@@ -18,6 +18,10 @@ jobs:
   only-allowlisted-offline-relay:
     runs-on: ubuntu-22.04
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        restrict: ['on', 'off']
     steps:
       - uses: actions/checkout@v4
       - name: Install software-emulation guest dependencies
@@ -26,13 +30,15 @@ jobs:
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             qemu-system-x86 linux-image-virtual busybox-static cpio >/dev/null
-      - name: Enforce guest virtual network restrictions and one localhost guestfwd
+      - name: Diagnose restrict mode with only fixed internal synthetic guest URLs
+        env:
+          QEMU_GUESTFWD_RESTRICT: ${{ matrix.restrict }}
         run: python3 scripts/lowva-qemu-restricted-guestfwd.py
       - name: Upload safe yes/no evidence only
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: restricted-guestfwd-${{ github.run_id }}
+          name: restricted-guestfwd-${{ github.run_id }}-${{ matrix.restrict }}
           path: ${{ runner.temp }}/lowva-qemu-restricted-relay/report/results.json
           retention-days: 7
           if-no-files-found: warn
