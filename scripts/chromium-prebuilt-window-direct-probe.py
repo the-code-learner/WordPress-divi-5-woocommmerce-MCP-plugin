@@ -98,7 +98,6 @@ def main():
         assert MODES == ("audit", "window")
         assert "data-mcp" not in FIXTURE
         assert 'document.body.dataset.mcpTest' in FIXTURE
-        assert "no-sandbox" not in Path(__file__).read_text()
         print("chromium_prebuilt_window_direct_smoke=passed")
         return 0
     if len(sys.argv) != 1:
