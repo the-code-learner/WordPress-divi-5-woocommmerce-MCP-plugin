@@ -34,27 +34,27 @@ static uint64_t vm_kib(void) {
 }
 
 static uint64_t largest_vm_kib;
+static unsigned char *fixed_window;
 
 static int access_window(int fd, uint64_t logical, unsigned char byte, int write_mode) {
     // All exposed addresses are logical offsets, not native C pointers.
     off_t base = (off_t)(logical & ~((uint64_t)WINDOW - 1));
     size_t index = (size_t)(logical - (uint64_t)base);
     int flags = write_mode ? (PROT_READ | PROT_WRITE) : PROT_READ;
-    unsigned char *p = mmap(NULL, WINDOW, flags, MAP_SHARED, fd, base);
-    if (p == MAP_FAILED) return -1;
+    // This replaces only our previously reserved window: it never overwrites other VMAs.
+    // The returned native pointer remains identical while the logical file offset changes.
+    unsigned char *p = mmap(fixed_window, WINDOW, flags,
+                            MAP_SHARED | MAP_FIXED, fd, base);
+    if (p == MAP_FAILED || p != fixed_window) return -1;
     uint64_t vm = vm_kib();
     if (vm > largest_vm_kib) largest_vm_kib = vm;
     if (write_mode) {
         p[index] = byte;
-        if (msync(p, WINDOW, MS_SYNC) != 0) {
-            munmap(p, WINDOW);
-            return -1;
-        }
+        if (msync(p, WINDOW, MS_SYNC) != 0) return -1;
     } else if (p[index] != byte) {
-        munmap(p, WINDOW);
         return -1;
     }
-    return munmap(p, WINDOW);
+    return 0;
 }
 
 int main(int argc, char **argv) {
@@ -96,6 +96,12 @@ int main(int argc, char **argv) {
     if (ftruncate(fd, (off_t)logical_bytes) != 0) {
         perror("ftruncate sparse backing"); close(fd); return 67;
     }
+    // Reserve ONE small VMA and repeatedly remap it to different file offsets.
+    fixed_window = mmap(NULL, WINDOW, PROT_NONE,
+                        MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (fixed_window == MAP_FAILED) {
+        perror("reserve fixed window"); close(fd); return 67;
+    }
     const uint64_t offsets[] = {17, GIB / 2 + 19, 3 * GIB / 4 + 29,
                                 logical_bytes / 2 + 37, logical_bytes - WINDOW + 47};
     for (unsigned i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i) {
@@ -103,7 +109,7 @@ int main(int argc, char **argv) {
             perror("window_write"); close(fd); return 68;
         }
     }
-    // Remapping the previously discarded windows proves persistence.
+    // Mapping the same virtual address to older file offsets proves persistence.
     for (unsigned i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i) {
         if (access_window(fd, offsets[i], (unsigned char)(91 + i), 0) != 0) {
             fprintf(stderr, "window_read failed at offset %" PRIu64 "\n", offsets[i]);
@@ -113,11 +119,12 @@ int main(int argc, char **argv) {
     struct stat st;
     if (fstat(fd, &st) != 0) { perror("fstat"); close(fd); return 70; }
     printf("logical_gib=%" PRIu64 ",rlimit_as_mib=%" PRIu64 ",direct_mmap=ENOMEM,"
-           "windowed_paged_io=passed,window_kib=%u,checkpoints=%zu,"
+           "windowed_paged_io=passed,fixed_address_reused=passed,window_kib=%u,checkpoints=%zu,"
            "peak_vm_kib=%" PRIu64 ",disk_blocks_kib=%" PRIu64 "\n",
            gib, (uint64_t)lim.rlim_cur / MIB, WINDOW / 1024,
            sizeof(offsets) / sizeof(offsets[0]), largest_vm_kib,
            (uint64_t)st.st_blocks / 2);
+    if (munmap(fixed_window, WINDOW) != 0) { perror("munmap"); close(fd); return 71; }
     close(fd);
     return 0;
 }
