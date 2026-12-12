@@ -341,9 +341,10 @@ def extract_and_verify_guest_screenshot():
     finally:
         dest.unlink(missing_ok=True)
 
-def qemu_test(initrd, kernel, cap, ram_mib, tb_mib):
+def qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib):
     cmd = ["timeout", "220s", "/usr/bin/time", "-v",
-           "prlimit", f"--as={cap*1048576}:{cap*1048576}", "--",
+           "prlimit", f"--as={cap*1048576}:{cap*1048576}",
+           f"--stack={stack_kib*1024}:{stack_kib*1024}", "--",
            "qemu-system-x86_64", "-machine", "microvm", "-accel", "tcg,thread=single,tb-size=" + str(tb_mib),
            "-cpu", "max", "-smp", "1", "-m", str(ram_mib) + "M", "-nodefaults",
            "-nic", "none", "-display", "none", "-serial", "stdio",
@@ -383,6 +384,7 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib):
               "cpu_model": "max",
               "host_wall_sec": host_wall_sec,
               "tcg_tb_size_mib": tb_mib,
+              "host_rlimit_stack_kib": stack_kib,
               "kernel_boot_visible": "Linux version " in console,
               "kernel_early_console_visible": "Booting Linux" in console,
               "guest_oom_marker": "Out of memory: Killed process" in console,
@@ -417,8 +419,8 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib):
               "observed_sigtrap_diagnostic": "Trace/breakpoint trap" in console or "SIGTRAP" in console,
               "observed_sandbox_failure": "No usable sandbox!" in console,
               "timed_out": p.returncode == 124}
-    print("qemu_chromium_pixel cap=%d ram=%d tb_mib=%d boot=%s early_init=%s mounted=%s version=%s raster=%s png=%s js_dom=%s js_pixel=%s center_rgb=%s rss_kib=%s elapsed_s=%.2f exit=%d startup=%s shutdown=%s" %
-          (cap, ram_mib, tb_mib, result["guest_booted"], result["early_init_reached"],
+    print("qemu_chromium_pixel cap=%d ram=%d tb_mib=%d stack_kib=%d boot=%s early_init=%s mounted=%s version=%s raster=%s png=%s js_dom=%s js_pixel=%s center_rgb=%s rss_kib=%s elapsed_s=%.2f exit=%d startup=%s shutdown=%s" %
+          (cap, ram_mib, tb_mib, stack_kib, result["guest_booted"], result["early_init_reached"],
            result["ext4_root_mounted"], result["chromium_version_exit"],
            result["chromium_raster_exit"], result["valid_390x360_png"],
            result["js_dom_updated"], result["pixel_js_proof"],
@@ -458,12 +460,15 @@ def main():
         # under 2GiB host VA using the now-verified low-memory TCG cache.
         # Full-browser cache sizes chosen from measured VmPeak under 2GiB:
         # 1024MiB guest+256MiB TCG=>1692508KiB; 1280+128=>1823608KiB.
-        # Repeat the best independently proven 2-GiB configuration three
-        # times, with fresh Chrome user profiles each guest boot.
-        for cap, candidates in ((2048, ((1280, 128), (1280, 128), (1280, 128))),
-                                (4096, ((1280, 256),))):
-            for sample_no, (ram_mib, tb_mib) in enumerate(candidates, 1):
-                result = qemu_test(initrd, kernel, cap, ram_mib, tb_mib)
+        # Under 2GiB host VA, Linux pthread 8MiB default stack can make
+        # qemu_thread_create fail with EAGAIN even though guest RAM is sparse.
+        # Test smaller 2MiB stacks and configurations with spare host VA.
+        for cap, candidates in (
+                (2048, ((1024, 128, 2048), (1024, 256, 2048),
+                        (1280, 128, 2048), (896, 256, 2048))),
+                (4096, ((1280, 256, 8192),))):
+            for sample_no, (ram_mib, tb_mib, stack_kib) in enumerate(candidates, 1):
+                result = qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib)
                 result["sample_no"] = sample_no
                 result["full_acceptance_pass"] = bool(
                     result["valid_390x360_png"] and
@@ -477,9 +482,12 @@ def main():
                 print("full_chromium_sample cap=%d rep=%d acceptance=%s" %
                       (cap, sample_no, result["full_acceptance_pass"]))
                 report["results"].append(result)
-        report["all_2g_replicates_pass"] = all(
-            row["full_acceptance_pass"] for row in report["results"]
-            if row["host_rlimit_as_mib"] == 2048)
+        report["2g_passed_configurations"] = [
+            {"guest_ram_mib": row["guest_ram_mib"],
+             "tcg_tb_size_mib": row["tcg_tb_size_mib"],
+             "host_rlimit_stack_kib": row["host_rlimit_stack_kib"]}
+            for row in report["results"] if row["host_rlimit_as_mib"] == 2048
+            and row["full_acceptance_pass"]]
     except Exception as e:
         report["setup"] = "failed"
         report["error_class"] = type(e).__name__
