@@ -1,0 +1,29 @@
+name: Real V8 JavaScript with disk-backed bounded mmap windows (research only)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/chromium-v8-disk-window.yml'
+      - 'scripts/chromium-v8-disk-window-addon.c'
+      - 'tests/RendererBench/chromium-v8-disk-window-test.js'
+      - 'tests/RendererBench/chromium-v8-disk-window-smoke.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  v8-disk-window:
+    name: 1/8/32 GiB V8 TypedArrays through 64 KiB windows at 2-4 GiB RLIMIT_AS
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Native Node-API addon and six actual V8 JavaScript tests
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash tests/RendererBench/chromium-v8-disk-window-smoke.sh | tee -a "$GITHUB_STEP_SUMMARY"
