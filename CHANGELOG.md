@@ -16,6 +16,14 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.111] - 2026-12-12
+
+### Changed (candidate; Hostinger acceptance required)
+
+- Remove the direct/native Chromium headless-shell and its private GNU loader/library payload from the official WordPress ZIP; package only the proven offline QEMU Chromium 159 guest, plus the separate Go and PHP CSS-subset fallbacks.
+- Retire native Chromium from screenshot registration and route the legacy browser diagnostics Ability to the QEMU-only probe, with status clearly distinguishing offline synthetic proof from real Divi page screenshots.
+- Add CI and release gates that reject any native Chromium executable or retired loader PHP class in the ZIP and enforce a smaller 250 MB maximum asset size.
+
 ## [1.4.0-beta.110] - 2026-12-12
 
 ### Added (candidate; Hostinger acceptance required)
