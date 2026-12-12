@@ -1,0 +1,44 @@
+name: Research stock Chromium 159 one literal patch versus low VA (no rebuild)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/chromium159-direct-immediate.yml'
+      - 'scripts/chromium159-direct-immediate-probe.py'
+      - 'tests/RendererBench/chromium159-direct-immediate-smoke.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromium159-direct-immediate-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  offline:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/RendererBench/chromium159-direct-immediate-smoke.sh
+
+  single-literal:
+    name: 256/512/1024 MiB replacement, actual inert PNG at 2-4 GiB
+    needs: offline
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hash-pin official 159 and change ONLY one mmap size immediate
+        run: |
+          set -Eeuo pipefail
+          python3 scripts/chromium159-direct-immediate-probe.py
+      - name: Upload structured results only (no-executable-uploads)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium159-one-immediate-research-${{ github.run_id }}
+          path: ${{ runner.temp }}/chromium159-direct-immediate/report/results.json
+          retention-days: 7
+          if-no-files-found: warn
