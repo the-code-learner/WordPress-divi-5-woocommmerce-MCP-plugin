@@ -4,6 +4,8 @@ Only runner-local binaries and inert data HTML; never upload the browser image.
 Host RLIMIT_AS <= 2/4 GiB; guest has its own genuine x86-64 virtual memory.
 """
 import hashlib
+import http.server
+import threading
 import struct
 import urllib.parse
 import zlib
@@ -204,16 +206,62 @@ echo GUEST_CHROMIUM_TESTS_DONE
 /bin/busybox poweroff -f
 /bin/busybox sleep 2
 """
+
+class RelayHTTPHandler(http.server.BaseHTTPRequestHandler):
+    hits = {"/": 0, "/fixture.css": 0, "/fixture.js": 0}
+    assets = {
+        "/": (b"text/html", b'<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/fixture.css"><body>MCP<script src="/fixture.js"></script>'),
+        "/fixture.css": (b"text/css", b"body { background: #d30000; color: white; }\n"),
+        "/fixture.js": (b"application/javascript", b"document.body.dataset.ready='1';document.body.style.backgroundColor='#00a050';\n"),
+    }
+
+    def do_GET(self):
+        if self.path not in self.assets:
+            self.send_error(404)
+            return
+        RelayHTTPHandler.hits[self.path] += 1
+        mime, data = self.assets[self.path]
+        self.send_response(200)
+        self.send_header("Content-Type", mime.decode("ascii"))
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, fmt, *args):
+        return
+
 def prepare_disk_and_tiny_initramfs():
     source = ROOT / "chrome-launch.c"
-    source.write_text(LAUNCHER)
+    launcher_source = LAUNCHER
+    if os.environ.get("CHROMIUM_QEMU_RELAY_SMOKE") == "1":
+        launcher_source = re.sub(
+            r'const char \*fixture="[^"]+";',
+            'const char *fixture="http://10.0.2.100:8080/";',
+            launcher_source, count=1)
+        if launcher_source == LAUNCHER:
+            raise RuntimeError("relay_fixture_launcher_patch_missing")
+    source.write_text(launcher_source)
     run(["cc", "-static", "-O2", "-Wall", "-Wextra", "-Werror",
          str(source), "-o", str(GUEST / "bin/chrome-launch")])
     # The full official Chromium binary and libraries reside ONLY on this
     # guest block disk, not in QEMU's mapped initrd. Sparse ext4: no loop mount,
     # no root permissions required for mkfs -d, and no browser payload artifact.
     guest_init = GUEST / "init"
-    guest_init.write_text(INIT)
+    init_script = INIT
+    if os.environ.get("CHROMIUM_QEMU_RELAY_SMOKE") == "1":
+        init_script = init_script.replace(
+            "echo GUEST_CHROME_BOOTED",
+            """echo GUEST_CHROME_BOOTED
+/bin/busybox ifconfig eth0 10.0.2.15 netmask 255.255.255.0 up
+if [ "$?" -ne 0 ]; then
+  echo GUEST_CHROME_RELAY_NETWORK_FAILED
+  /bin/busybox poweroff -f
+  /bin/busybox sleep 2
+fi
+/bin/busybox route add default gw 10.0.2.2
+echo GUEST_CHROME_RELAY_NETWORK_READY""", 1)
+    guest_init.write_text(init_script)
     guest_init.chmod(0o755)
     run(["truncate", "-s", "1536M", str(DISK)])
     run(["mkfs.ext4", "-F", "-q", "-m", "0", "-d", str(GUEST), str(DISK)])
@@ -348,12 +396,24 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib):
         candidate = Path(qemu_launcher)
         if not candidate.is_absolute() or not candidate.is_file():
             raise ValueError("portable_qemu_launcher_missing")
+    relay = os.environ.get("CHROMIUM_QEMU_RELAY_SMOKE") == "1"
+    relay_server = None
+    relay_network = ["-nic", "none"]
+    if relay:
+        RelayHTTPHandler.hits = {k: 0 for k in RelayHTTPHandler.assets}
+        relay_server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), RelayHTTPHandler)
+        port = relay_server.server_address[1]
+        threading.Thread(target=relay_server.serve_forever, daemon=True).start()
+        relay_network = [
+            "-netdev", "user,id=n0,restrict=on,ipv6=off,"
+            "guestfwd=tcp:10.0.2.100:8080-tcp:127.0.0.1:%d" % port,
+            "-device", "virtio-net-device,netdev=n0"]
     cmd = ["timeout", "220s", "/usr/bin/time", "-v",
            "prlimit", f"--as={cap*1048576}:{cap*1048576}",
            f"--stack={stack_kib*1024}:{stack_kib*1024}", "--",
            qemu_launcher, "-machine", "microvm", "-accel", "tcg,thread=single,tb-size=" + str(tb_mib),
-           "-cpu", "max", "-smp", "1", "-m", str(ram_mib) + "M", "-nodefaults",
-           "-nic", "none", "-display", "none", "-serial", "stdio",
+           "-cpu", "max", "-smp", "1", "-m", str(ram_mib) + "M", "-nodefaults"] + relay_network + [
+           "-display", "none", "-serial", "stdio",
            "-monitor", "none", "-no-reboot",
            "-drive", "if=none,id=rootdisk,format=raw,cache=writeback,file=" + str(DISK),
            "-device", "virtio-blk-device,drive=rootdisk",
@@ -361,8 +421,13 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib):
            "-initrd", str(initrd),
            "-append", "console=ttyS0,115200 rdinit=/init loglevel=6 panic=5"]
     started = time.monotonic()
-    p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                       text=True, errors="replace", timeout=235)
+    try:
+        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           text=True, errors="replace", timeout=235)
+    finally:
+        if relay_server:
+            relay_server.shutdown()
+            relay_server.server_close()
     host_wall_sec = round(time.monotonic() - started, 2)
     console = p.stdout[-300000:]
     rss = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", p.stderr)
@@ -389,7 +454,14 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib):
         # Fixed disposable synthetic guest: still omit raw kernel pointers.
         reason = re.sub(r"0x[0-9a-fA-F]+", "[addr]", panic_match.group(1))
         panic_reason = re.sub(r"[^A-Za-z0-9_ .:\\[\\]-]", "", reason)[:100]
+    hits = dict(RelayHTTPHandler.hits) if relay else {}
+    relay_ok = relay and all(hits.get(k, 0) >= 1 for k in RelayHTTPHandler.assets)
     result = {"host_rlimit_as_mib": cap, "guest_ram_mib": ram_mib,
+              "relay_enabled": relay,
+              "relay_guest_network_restricted": relay,
+              "relay_css_and_js_loaded": bool(relay_ok),
+              "relay_asset_hit_counts": hits,
+              "relay_guest_nic_ready": "GUEST_CHROME_RELAY_NETWORK_READY" in console,
               "kernel_panic_reason_sanitized": panic_reason,
               "qemu_shutdown_error_class": shutdown_error,
               "pixel_js_verification": pixel_result,
@@ -475,7 +547,10 @@ def main():
         # 1024MiB guest+256MiB TCG=>1692508KiB; 1280+128=>1823608KiB.
         # The portable runtime gate asks for precisely one complete
         # 2GiB test and one 4GiB control, avoiding redundant 6x runs.
-        if os.environ.get("CHROMIUM_QEMU_PORTABLE_SMOKE") == "1":
+        if os.environ.get("CHROMIUM_QEMU_RELAY_SMOKE") == "1":
+            tests = ((2048, ((1024, 256, 2048),)),
+                     (4096, ((1280, 256, 8192),)))
+        elif os.environ.get("CHROMIUM_QEMU_PORTABLE_SMOKE") == "1":
             tests = ((2048, ((896, 256, 2048), (896, 256, 2048),
                              (1024, 256, 2048), (1024, 256, 2048))),
                      (4096, ((1280, 256, 8192),)))
@@ -497,7 +572,10 @@ def main():
                     result["js_dom_updated"] and
                     result["pixel_js_proof"] and
                     result["guest_tests_finished"] and
-                    result["qemu_exit_code"] == 0)
+                    result["qemu_exit_code"] == 0 and
+                    (not result["relay_enabled"] or
+                     (result["relay_css_and_js_loaded"] and
+                      result["relay_guest_nic_ready"])))
                 print("full_chromium_sample cap=%d rep=%d acceptance=%s" %
                       (cap, sample_no, result["full_acceptance_pass"]))
                 report["results"].append(result)
