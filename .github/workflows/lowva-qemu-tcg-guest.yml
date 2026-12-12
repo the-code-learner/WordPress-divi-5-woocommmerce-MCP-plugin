@@ -1,0 +1,34 @@
+name: QEMU TCG 32-GiB guest address space under 2/4-GiB host RLIMIT_AS (research)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/lowva-qemu-tcg-guest.yml'
+      - 'scripts/lowva-qemu-tcg-guest.sh'
+      - 'scripts/lowva-qemu-guest-virtual-space.c'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lowva-qemu-guest-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  guest-native-va:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Boot isolated offline Linux under QEMU TCG and probe 32 GiB guest native VA
+        shell: bash
+        run: bash scripts/lowva-qemu-tcg-guest.sh
+      - name: Upload bounded classifications only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lowva-qemu-tcg-guest-${{ github.run_id }}
+          path: ${{ runner.temp }}/lowva-qemu-guest/report/results.json
+          retention-days: 7
+          if-no-files-found: warn
