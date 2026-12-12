@@ -1,4 +1,4 @@
-name: Official Chromium 159 in isolated QEMU TCG 2/4-GiB host VA (research)
+name: Official Chromium 159 sparse-ext4 disk boot under 2/4-GiB host VA (research)
 
 on:
   pull_request:
@@ -11,13 +11,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: lowva-qemu-chromium-${{ github.ref }}
+  group: lowva-qemu-chromium-disk-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   guest-real-browser:
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
       - name: Install isolated software-emulation runtime on FREE runner
