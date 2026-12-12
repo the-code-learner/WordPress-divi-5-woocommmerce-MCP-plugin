@@ -17,7 +17,7 @@ fi
 python3 "$ROOT_DIR/scripts/package-lowva-qemu-runtime.py" \
   "$QEMU_BUILD" "$RUNNER_TEMP/lowva-qemu-hostinger-package.json"
 export CHROMIUM_QEMU_LAUNCHER="$QEMU_BUILD/run-qemu"
-export CHROMIUM_QEMU_PORTABLE_SMOKE=1
+export CHROMIUM_QEMU_DISTRIBUTION_SMOKE=1
 python3 "$ROOT_DIR/scripts/lowva-qemu-chromium159.py"
 RESEARCH_ROOT="$RUNNER_TEMP/lowva-qemu-chromium159"
 python3 - "$RESEARCH_ROOT/report/results.json" <<'PY'
@@ -38,7 +38,7 @@ test -s "$OUT/guest-root.qcow2"
 # research-only raw image, with the same flags as the on-host PHP probe.
 CONSOLE="$RUNNER_TEMP/qemu-distribution-smoke-console.txt"
 set +e
-timeout 110 "$OUT/qemu/run-qemu" \
+timeout 110 prlimit --as=2147483648:2147483648 --stack=2097152:2097152 -- "$OUT/qemu/run-qemu" \
   -machine microvm -accel tcg,thread=single,tb-size=128 \
   -cpu max -smp 1 -m 896M -nodefaults -nic none \
   -display none -serial stdio -monitor none -no-reboot -snapshot \
