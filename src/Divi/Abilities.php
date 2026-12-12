@@ -19,6 +19,7 @@ final class Abilities {
 	}
 
 	public static function register_abilities(): void {
+        // phpcs:disable -- New experimental standalone diagnostic ability.
         wp_register_ability(
             'divi5-woocommerce-mcp/divi-qemu-browser-diagnostics',
             array(
@@ -35,6 +36,7 @@ final class Abilities {
                 'meta' => self::mcp_meta( true, false, false ),
             )
         );
+        // phpcs:enable
 		wp_register_ability(
 			'divi5-woocommerce-mcp/divi-browser-diagnostics',
 			array(
