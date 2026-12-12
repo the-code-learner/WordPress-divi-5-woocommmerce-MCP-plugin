@@ -185,6 +185,8 @@ exec </dev/console >/dev/console 2>&1
 /bin/busybox mount -t sysfs sysfs /sys
 /bin/busybox mount -t tmpfs -o size=64m tmpfs /dev/shm
 echo GUEST_CHROME_BOOTED
+# Each reboot starts a fresh browser session, not a reused profile.
+/bin/busybox rm -rf /tmp/chrome-profile /tmp/chrome-js-profile /tmp/inert.png
 /bin/busybox timeout -s KILL 95 /bin/chrome-launch version
 v=$?
 echo "GUEST_CHROMIUM_VERSION_EXIT=$v"
@@ -325,7 +327,7 @@ def extract_and_verify_guest_screenshot():
     # debugfs reads our disposable offline virtual ext4 disk only after QEMU exits.
     # No screenshot or browsing content ever leaves the Actions runner.
     dest = ROOT / "synthetic-pixel-validation.png"
-    out = subprocess.run(["debugfs", "-R", "dump -p /tmp/inert.png " + str(dest),
+    out = subprocess.run(["debugfs", "-R", "dump /tmp/inert.png " + str(dest),
                           str(DISK)], text=True, capture_output=True, timeout=16)
     if not dest.is_file():
         return {"js_pixel_proof_pass": False, "extraction_status":
@@ -368,7 +370,14 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib):
         startup_hint = startup_hint.replace(str(ROOT), "[runner_temp]")
         startup_hint = re.sub(r"/(?:[A-Za-z0-9._+\-]+/){2,}[A-Za-z0-9._+\-]+", "[path]", startup_hint)
     pixel_result = extract_and_verify_guest_screenshot()
+    errors = [x.strip()[:250] for x in p.stderr.splitlines()
+              if x.strip().startswith(("qemu-system-x86_64:", "qemu:",
+                                        "GLib:", "free():", "malloc():"))]
+    shutdown_error = errors[-1] if errors and p.returncode else None
+    if shutdown_error:
+        shutdown_error = shutdown_error.replace(str(ROOT), "[runner_temp]")
     result = {"host_rlimit_as_mib": cap, "guest_ram_mib": ram_mib,
+              "qemu_shutdown_error_class": shutdown_error,
               "pixel_js_verification": pixel_result,
               "pixel_js_proof": pixel_result["js_pixel_proof_pass"],
               "cpu_model": "max",
@@ -408,13 +417,14 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib):
               "observed_sigtrap_diagnostic": "Trace/breakpoint trap" in console or "SIGTRAP" in console,
               "observed_sandbox_failure": "No usable sandbox!" in console,
               "timed_out": p.returncode == 124}
-    print("qemu_chromium_pixel cap=%d ram=%d tb_mib=%d boot=%s early_init=%s mounted=%s version=%s raster=%s png=%s js_dom=%s js_pixel=%s center_rgb=%s rss_kib=%s elapsed_s=%.2f exit=%d startup=%s" %
+    print("qemu_chromium_pixel cap=%d ram=%d tb_mib=%d boot=%s early_init=%s mounted=%s version=%s raster=%s png=%s js_dom=%s js_pixel=%s center_rgb=%s rss_kib=%s elapsed_s=%.2f exit=%d startup=%s shutdown=%s" %
           (cap, ram_mib, tb_mib, result["guest_booted"], result["early_init_reached"],
            result["ext4_root_mounted"], result["chromium_version_exit"],
            result["chromium_raster_exit"], result["valid_390x360_png"],
            result["js_dom_updated"], result["pixel_js_proof"],
            pixel_result.get("center_pixel_rgb"), result["host_peak_rss_kib"],
-           host_wall_sec, p.returncode, result["startup_hint"]))
+           host_wall_sec, p.returncode, result["startup_hint"],
+           result["qemu_shutdown_error_class"]))
     return result
 
 def main():
@@ -448,14 +458,28 @@ def main():
         # under 2GiB host VA using the now-verified low-memory TCG cache.
         # Full-browser cache sizes chosen from measured VmPeak under 2GiB:
         # 1024MiB guest+256MiB TCG=>1692508KiB; 1280+128=>1823608KiB.
-        for cap, candidates in ((2048, ((1024, 256), (1280, 128), (896, 256))),
+        # Repeat the best independently proven 2-GiB configuration three
+        # times, with fresh Chrome user profiles each guest boot.
+        for cap, candidates in ((2048, ((1280, 128), (1280, 128), (1280, 128))),
                                 (4096, ((1280, 256),))):
-            for ram_mib, tb_mib in candidates:
+            for sample_no, (ram_mib, tb_mib) in enumerate(candidates, 1):
                 result = qemu_test(initrd, kernel, cap, ram_mib, tb_mib)
+                result["sample_no"] = sample_no
+                result["full_acceptance_pass"] = bool(
+                    result["valid_390x360_png"] and
+                    result["chromium_version_exit"] == 0 and
+                    result["chromium_raster_exit"] == 0 and
+                    result["chromium_js_exit"] == 0 and
+                    result["js_dom_updated"] and
+                    result["pixel_js_proof"] and
+                    result["guest_tests_finished"] and
+                    result["qemu_exit_code"] == 0)
+                print("full_chromium_sample cap=%d rep=%d acceptance=%s" %
+                      (cap, sample_no, result["full_acceptance_pass"]))
                 report["results"].append(result)
-                if (result["valid_390x360_png"] and
-                    result["chromium_version_exit"] == 0 and result["pixel_js_proof"]):
-                    break
+        report["all_2g_replicates_pass"] = all(
+            row["full_acceptance_pass"] for row in report["results"]
+            if row["host_rlimit_as_mib"] == 2048)
     except Exception as e:
         report["setup"] = "failed"
         report["error_class"] = type(e).__name__
