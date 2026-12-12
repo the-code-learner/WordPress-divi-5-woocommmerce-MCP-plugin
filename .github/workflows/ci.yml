@@ -213,8 +213,7 @@ jobs:
           with zipfile.ZipFile(p) as z:
               members=z.namelist()
               assert any('/browser/qemu-chromium159/guest-root.qcow2' in n for n in members)
-              assert not any('/browser/chrome-headless-shell-' in n or
-                             for n in members)
+              assert not any('/browser/chrome-headless-shell-' in n for n in members)
           import os
           n=os.path.getsize(p)
           assert n < 250_000_000, f"QEMU-only ZIP budget exceeded: {n}"
