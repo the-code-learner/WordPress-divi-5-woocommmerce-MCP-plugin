@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: lowva-qemu-chromium-relay-${{ github.ref }}
+  group: lowva-qemu-chromium-relay-perconnection-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
