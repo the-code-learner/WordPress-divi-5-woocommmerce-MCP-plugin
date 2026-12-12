@@ -74,11 +74,27 @@ def probe(mode):
                 ["MiniBrowser","--version"],
                 capture_output=True, timeout=8, check=False)
             rc = test.returncode
+            report["minibrowser_exit_code"] = rc
             report["minibrowser_version"] = (
                 "passed" if rc == 0 else
                 "sigtrap" if rc == -5 else
                 "sigsegv" if rc == -11 else
                 "sigabrt" if rc == -6 else "failed")
+            # No raw stderr or environment, only fixed failure categories.
+            private_version_log = test.stderr[-4096:].lower()
+            report["minibrowser_error_categories"] = [
+                label for label, marker in (
+                    ("permission", b"permission"),
+                    ("automation", b"automation"),
+                    ("sandbox", b"sandbox"),
+                    ("platform", b"platform"),
+                    ("egl", b"egl"),
+                    ("display", b"display"),
+                    ("missing_library", b"shared librar"),
+                    ("fatal", b"fatal"),
+                    ("error", b"error"),
+                    ("assertion", b"assert"),
+                ) if marker in private_version_log]
         except subprocess.TimeoutExpired:
             report["minibrowser_version"] = "timeout"
         except OSError:
@@ -116,10 +132,11 @@ def probe(mode):
         # WPE_PLATFORM=headless. Keep the W3C handshake minimal: optional
         # vendor-specific startup arguments can prevent MiniBrowser creation
         # even when the WebDriver listener itself is healthy.
-        report["session_capabilities"] = "w3c_minimal_minibrowser"
+        report["session_capabilities"] = "wpe_explicit_automation_headless"
         try:
             status, data = req("POST","/session",
-                {"capabilities":{"alwaysMatch":{"browserName":"MiniBrowser"}}},
+                {"capabilities":{"alwaysMatch":{"browserName":"MiniBrowser",
+                    "wpe:browserOptions":{"args":["--automation","--headless"]}}}},
                 timeout=23)
         except (OSError,http.client.HTTPException,ValueError) as err:
             report["session"] = category(err)
@@ -188,11 +205,17 @@ def probe(mode):
                     ("sandbox", b"sandbox"),
                     ("namespace", b"namespace"),
                     ("headless", b"headless"),
+                    ("automation", b"automation"),
+                    ("permission", b"permission"),
                     ("egl", b"egl"),
                     ("display", b"display"),
                     ("crashed", b"crash"),
                     ("assertion", b"assert"),
                     ("not_found", b"not found"),
+                    ("connection", b"connect"),
+                    ("launch", b"launch"),
+                    ("fatal", b"fatal"),
+                    ("error", b"error"),
                 ) if pattern in private_tail]
         shutil.rmtree("/tmp/wpe-probe-private",ignore_errors=True)
         (result/"result.json").write_text(json.dumps(report,indent=2,sort_keys=True)+"\n")
