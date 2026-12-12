@@ -36,7 +36,7 @@ STOP_RE = re.compile(r"(?:received signal|Program terminated with signal) "
                      r"(SIGSEGV|SIGTRAP|SIGABRT|SIGBUS)")
 FAULT_RE = re.compile(r"__FAULT_ADDR__\s*\$\d+ =\s*(0x[0-9a-f]+)")
 RIP_RE = re.compile(r"^\s*rip\s+0x([0-9a-f]+)\b", re.MULTILINE)
-X_RE = re.compile(r"^=>?\s*0x[0-9a-f]+(?:\s+<[^>]*>)?:\s*(.+)$")
+X_RE = re.compile(r"^(?:=>\s*)?0x[0-9a-f]+(?:\s+<[^>]*>)?:\s*(.+)$")
 MODE_BASELINE = ("audit", "version", 2048)
 CASES = (
     MODE_BASELINE,
@@ -73,7 +73,7 @@ def parse_inferior_mappings(output, rip):
         parts = line.strip().split()
         if (len(parts) >= 5 and "chrome-headless-shell" in line
                 and all(part.startswith("0x") for part in parts[:4])
-                and parts[3] == "0x0"):
+                and int(parts[3], 16) == 0):
             bases.append(int(parts[0], 16))
     if not bases:
         return None
