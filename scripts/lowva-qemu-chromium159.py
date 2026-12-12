@@ -342,10 +342,16 @@ def extract_and_verify_guest_screenshot():
         dest.unlink(missing_ok=True)
 
 def qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib):
+    qemu_launcher = os.environ.get("CHROMIUM_QEMU_LAUNCHER",
+                                   "qemu-system-x86_64")
+    if qemu_launcher != "qemu-system-x86_64":
+        candidate = Path(qemu_launcher)
+        if not candidate.is_absolute() or not candidate.is_file():
+            raise ValueError("portable_qemu_launcher_missing")
     cmd = ["timeout", "220s", "/usr/bin/time", "-v",
            "prlimit", f"--as={cap*1048576}:{cap*1048576}",
            f"--stack={stack_kib*1024}:{stack_kib*1024}", "--",
-           "qemu-system-x86_64", "-machine", "microvm", "-accel", "tcg,thread=single,tb-size=" + str(tb_mib),
+           qemu_launcher, "-machine", "microvm", "-accel", "tcg,thread=single,tb-size=" + str(tb_mib),
            "-cpu", "max", "-smp", "1", "-m", str(ram_mib) + "M", "-nodefaults",
            "-nic", "none", "-display", "none", "-serial", "stdio",
            "-monitor", "none", "-no-reboot",
@@ -460,13 +466,18 @@ def main():
         # under 2GiB host VA using the now-verified low-memory TCG cache.
         # Full-browser cache sizes chosen from measured VmPeak under 2GiB:
         # 1024MiB guest+256MiB TCG=>1692508KiB; 1280+128=>1823608KiB.
-        # Stability acceptance: 3 clean, independent boots for EACH of the
-        # two fastest 2GiB configurations; restart guest on each test.
-        for cap, candidates in (
+        # The portable runtime gate asks for precisely one complete
+        # 2GiB test and one 4GiB control, avoiding redundant 6x runs.
+        if os.environ.get("CHROMIUM_QEMU_PORTABLE_SMOKE") == "1":
+            tests = ((2048, ((1024, 256, 2048),)),
+                     (4096, ((1280, 256, 8192),)))
+        else:
+            tests = (
                 (2048, ((1024, 256, 2048), (1024, 256, 2048),
                         (1024, 256, 2048), (896, 256, 2048),
                         (896, 256, 2048), (896, 256, 2048))),
-                (4096, ((1280, 256, 8192),))):
+                (4096, ((1280, 256, 8192),)))
+        for cap, candidates in tests:
             for sample_no, (ram_mib, tb_mib, stack_kib) in enumerate(candidates, 1):
                 result = qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib)
                 result["sample_no"] = sample_no
