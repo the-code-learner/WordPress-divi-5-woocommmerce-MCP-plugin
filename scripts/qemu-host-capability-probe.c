@@ -1,0 +1,84 @@
+/*
+ * Fixed, offline shared-host capability probe for bundled QEMU.
+ * No arguments, filesystem writes, external sockets, credentials or URLs.
+ * Each result is one of a small number of public status tokens.
+ */
+#define _GNU_SOURCE
+#include <errno.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <sys/epoll.h>
+#include <sys/eventfd.h>
+#include <sys/mman.h>
+#include <sys/prctl.h>
+#include <sys/resource.h>
+#include <sys/timerfd.h>
+#include <time.h>
+#include <unistd.h>
+
+static const char *status(int code) {
+    if (code == 0) return "ok";
+    if (code == EAGAIN) return "eagain";
+    if (code == EPERM || code == EACCES) return "eperm";
+    if (code == ENOMEM) return "enomem";
+    if (code == ENOSYS) return "enosys";
+    if (code == EMFILE || code == ENFILE) return "fd_limit";
+    return "other";
+}
+
+static void *noop_thread(void *value) {
+    (void)value;
+    return NULL;
+}
+
+int main(int argc, char **argv) {
+    (void)argv;
+    if (argc != 1) return 64;
+
+    pthread_t tid;
+    int err = pthread_create(&tid, NULL, noop_thread, NULL);
+    if (err == 0) {
+        err = pthread_join(tid, NULL);
+    }
+    printf("pthread=%s\n", status(err));
+
+    int fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+    err = fd < 0 ? errno : 0;
+    if (fd >= 0) close(fd);
+    printf("eventfd=%s\n", status(err));
+
+    fd = epoll_create1(EPOLL_CLOEXEC);
+    err = fd < 0 ? errno : 0;
+    if (fd >= 0) close(fd);
+    printf("epoll=%s\n", status(err));
+
+    fd = timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK);
+    err = fd < 0 ? errno : 0;
+    if (fd >= 0) close(fd);
+    printf("timerfd=%s\n", status(err));
+
+    void *p = mmap(NULL, 16u * 1024u * 1024u,
+                   PROT_READ | PROT_WRITE,
+                   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    err = p == MAP_FAILED ? errno : 0;
+    if (p != MAP_FAILED) munmap(p, 16u * 1024u * 1024u);
+    printf("mmap16m=%s\n", status(err));
+
+    int sc = prctl(PR_GET_SECCOMP, 0, 0, 0, 0);
+    const char *seccomp = sc == 0 ? "disabled" :
+                          sc == 1 ? "strict" :
+                          sc == 2 ? "filtered" : "unknown";
+    printf("seccomp=%s\n", seccomp);
+
+    struct rlimit nproc;
+    const char *bucket = "unknown";
+    if (getrlimit(RLIMIT_NPROC, &nproc) == 0) {
+        if (nproc.rlim_cur == RLIM_INFINITY) bucket = "unlimited";
+        else if (nproc.rlim_cur < 32) bucket = "under32";
+        else if (nproc.rlim_cur < 128) bucket = "32to127";
+        else if (nproc.rlim_cur < 1024) bucket = "128to1023";
+        else bucket = "1024plus";
+    }
+    printf("nproc=%s\n", bucket);
+    return 0;
+}
