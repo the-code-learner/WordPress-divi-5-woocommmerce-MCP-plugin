@@ -17,3 +17,10 @@ phpunit.xml.dist
 composer.lock
 package-lock.json
 package.json
+# Preserve historical native-browser source in Git for research and unit tests,
+# but never ship its abandoned execution/ELF loader code in WordPress releases.
+/src/Divi/LocalBrowserEngine.php
+/src/Divi/LocalBrowserProbe.php
+/src/Divi/LocalElfInterpreter.php
+/browser/chrome-headless-shell-linux64
+/browser/chrome-headless-shell-linux-arm64
