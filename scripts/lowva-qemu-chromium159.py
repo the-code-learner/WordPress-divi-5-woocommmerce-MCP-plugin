@@ -383,7 +383,14 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib):
     shutdown_error = errors[-1] if errors and p.returncode else None
     if shutdown_error:
         shutdown_error = shutdown_error.replace(str(ROOT), "[runner_temp]")
+    panic_match = re.search(r"Kernel panic - not syncing:\\s*([^\\r\\n]+)", console)
+    panic_reason = "not_observed"
+    if panic_match:
+        # Fixed disposable synthetic guest: still omit raw kernel pointers.
+        reason = re.sub(r"0x[0-9a-fA-F]+", "[addr]", panic_match.group(1))
+        panic_reason = re.sub(r"[^A-Za-z0-9_ .:\\[\\]-]", "", reason)[:100]
     result = {"host_rlimit_as_mib": cap, "guest_ram_mib": ram_mib,
+              "kernel_panic_reason_sanitized": panic_reason,
               "qemu_shutdown_error_class": shutdown_error,
               "pixel_js_verification": pixel_result,
               "pixel_js_proof": pixel_result["js_pixel_proof_pass"],
@@ -425,14 +432,14 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib):
               "observed_sigtrap_diagnostic": "Trace/breakpoint trap" in console or "SIGTRAP" in console,
               "observed_sandbox_failure": "No usable sandbox!" in console,
               "timed_out": p.returncode == 124}
-    print("qemu_chromium_pixel cap=%d ram=%d tb_mib=%d stack_kib=%d boot=%s early_init=%s mounted=%s version=%s raster=%s png=%s js_dom=%s js_pixel=%s center_rgb=%s rss_kib=%s elapsed_s=%.2f exit=%d startup=%s shutdown=%s" %
+    print("qemu_chromium_pixel cap=%d ram=%d tb_mib=%d stack_kib=%d boot=%s early_init=%s mounted=%s version=%s raster=%s png=%s js_dom=%s js_pixel=%s center_rgb=%s rss_kib=%s elapsed_s=%.2f exit=%d startup=%s shutdown=%s panic=%s" %
           (cap, ram_mib, tb_mib, stack_kib, result["guest_booted"], result["early_init_reached"],
            result["ext4_root_mounted"], result["chromium_version_exit"],
            result["chromium_raster_exit"], result["valid_390x360_png"],
            result["js_dom_updated"], result["pixel_js_proof"],
            pixel_result.get("center_pixel_rgb"), result["host_peak_rss_kib"],
            host_wall_sec, p.returncode, result["startup_hint"],
-           result["qemu_shutdown_error_class"]))
+           result["qemu_shutdown_error_class"], result["kernel_panic_reason_sanitized"]))
     return result
 
 def main():
@@ -469,7 +476,8 @@ def main():
         # The portable runtime gate asks for precisely one complete
         # 2GiB test and one 4GiB control, avoiding redundant 6x runs.
         if os.environ.get("CHROMIUM_QEMU_PORTABLE_SMOKE") == "1":
-            tests = ((2048, ((1024, 256, 2048),)),
+            tests = ((2048, ((896, 256, 2048), (896, 256, 2048),
+                             (1024, 256, 2048), (1024, 256, 2048))),
                      (4096, ((1280, 256, 8192),)))
         else:
             tests = (
