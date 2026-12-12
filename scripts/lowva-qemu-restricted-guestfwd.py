@@ -61,19 +61,9 @@ if [ "$?" -eq 0 ]; then
 else
   echo GUEST_DEFAULT_ROUTE_FAILED
 fi
-/bin/busybox wget -T 8 -q -O /tmp/asset.css http://10.0.2.100:8080/fixture.css
-rc=$?
-echo "GUEST_ALLOWED_WGET_EXIT_$rc"
-if [ "$rc" -eq 0 ] && /bin/busybox grep -Fq 'rgb(0,160,80)' /tmp/asset.css; then
-  echo GUEST_ASSET_RELAY_OK
-fi
-# No guestfwd rule exists for this second local virtual IP. A successful
-# connection would indicate unexpected guest reachability.
-if /bin/busybox wget -T 3 -q -O /tmp/denied http://10.0.2.101:8080/fixture.css; then
-  echo GUEST_NON_FORWARDED_UNEXPECTED_SUCCESS
-else
-  echo GUEST_NON_FORWARDED_BLOCKED
-fi
+/bin/netprobe
+echo "GUEST_C_NETPROBE_EXIT_$?"
+
 echo GUEST_RELAY_TESTS_DONE
 /bin/busybox poweroff -f
 /bin/busybox sleep 2
@@ -86,6 +76,9 @@ def prepare_initrd():
     shutil.copyfile(b, BOOT / "bin/busybox")
     (BOOT / "bin/busybox").chmod(0o755)
     (BOOT / "bin/sh").symlink_to("busybox")
+    client = Path(__file__).with_name("lowva-qemu-guestfwd-client.c")
+    subprocess.run(["cc", "-static", "-O2", "-Wall", "-Wextra", "-Werror",
+                    str(client), "-o", str(BOOT / "bin/netprobe")], check=True)
     subprocess.run(["sudo", "mknod", "-m", "600", str(BOOT / "dev/console"),
                     "c", "5", "1"], check=True)
     init = BOOT / "init"
@@ -140,14 +133,16 @@ def main():
         console = p.stdout[-50000:]
         rss = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", p.stderr)
         markers = ("GUEST_RELAY_BOOTED", "GUEST_NET_DEVICE_READY",
-                   "GUEST_ASSET_RELAY_OK", "GUEST_NON_FORWARDED_BLOCKED",
-                   "GUEST_RELAY_TESTS_DONE")
-        wget_match = re.search(r"GUEST_ALLOWED_WGET_EXIT_(\d+)", console)
+                   "GUEST_C_ALLOWED_HTTP_PASS", "GUEST_C_NON_FORWARDED_BLOCKED",
+                   "GUEST_C_NETWORK_PROBE_DONE", "GUEST_RELAY_TESTS_DONE")
+        client_match = re.search(r"GUEST_C_NETPROBE_EXIT_(\d+)", console)
         report.update({"guest_events": [x for x in markers if x in console],
                        "default_route_added": "GUEST_DEFAULT_ROUTE_ADDED" in console,
-                       "allowed_wget_exit": int(wget_match.group(1)) if wget_match else None,
+                       "client_probe_exit": int(client_match.group(1)) if client_match else None,
                        "host_http_requests_total": Handler.requests_total,
-                       "forbidden_rule_reached": "GUEST_NON_FORWARDED_UNEXPECTED_SUCCESS" in console,
+                       "forbidden_rule_reached": "GUEST_C_NON_FORWARDED_CONNECTED_UNEXPECTEDLY" in console,
+                       "tcp_connect_error": "GUEST_C_ALLOWED_CONNECT_FAILED" in console,
+                       "tcp_http_error": "GUEST_C_ALLOWED_HTTP_FAILED" in console,
                        "allowed_local_hits": Handler.hits,
                        "guest_exit_code": p.returncode,
                        "host_peak_rss_kib": int(rss.group(1)) if rss else None,
@@ -156,11 +151,12 @@ def main():
         report["success"] = (all(x in console for x in markers)
                              and not report["forbidden_rule_reached"]
                              and Handler.hits == 1 and p.returncode == 0)
-        print("qemu_restricted_guestfwd restrict=%s success=%s guest_markers=%s allowed_hits=%d host_total=%d route=%s wget_exit=%s "
+        print("qemu_restricted_guestfwd restrict=%s success=%s guest_markers=%s allowed_hits=%d host_total=%d route=%s c_probe_exit=%s tcp_connect_error=%s "
               "denied=%s rss_kib=%s exit=%d" %
               (restrict, report["success"], ",".join(report["guest_events"]),
                Handler.hits, Handler.requests_total, report["default_route_added"],
-               report["allowed_wget_exit"], not report["forbidden_rule_reached"],
+               report["client_probe_exit"], report["tcp_connect_error"],
+               not report["forbidden_rule_reached"],
                report["host_peak_rss_kib"], p.returncode))
         if not report["success"]:
             raise RuntimeError("restricted_relay_acceptance_failed")
