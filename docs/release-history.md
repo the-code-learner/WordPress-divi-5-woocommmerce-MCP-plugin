@@ -6,6 +6,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 
 | Published (UTC) | Plugin release | Type | Main change |
 | --- | --- | --- | --- |
+| 2026-12-12 22:41:30 | [`v1.4.0-beta.112`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.112) | Beta | Added sanitized QEMU host preflight and kernel milestones; installed via MCP on Hostinger. QEMU --version passes; full guest still fails before kernel boot. Preflight no-disk stage was incomplete because microvm requires a kernel. |
 | 2026-12-12 21:51:11 | [`v1.4.0-beta.111`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.111) | Beta | Removed native Chromium payload and reduced ZIP to 193844860 bytes; installed via MCP update-self on Hostinger. QEMU --version passes but the guest fails before boot (`qemu_guest_acceptance_failed`); WordPress/MCP remain operational. |
 | 2026-12-12 20:47:42 | [`v1.4.0-beta.110`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.110) | Beta | Bundled a verified offline Chromium 159/QEMU microvm with a compressed guest and diagnostic MCP Ability, but retained the redundant native Chromium payload. Hostinger `update-self` failed with HTTP 503 maintenance; no successful QEMU test on Hostinger was confirmed. |
 | 2026-12-11 19:07:02 | [`v1.4.0-beta.109`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.109) | Beta | Released after full `main` CI and WordPress/Divi/WooCommerce integration; installed on Hostinger through `update-self`. Real draft #259 verified complete linear snapshots, stale-hash refusal and restoring an older version as a new independent full commit. Agent-visible PHP/GD and Go historical CSS-subset PNGs passed; Chromium still SIGTRAPs. |
@@ -58,7 +59,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 | 2026-08-30 01:40:27 | [`v0.1.4`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.4) | Stable | Add OAuth MCP endpoint with PKCE S256 and token rotation. |
 | 2026-08-29 23:40:46 | [`v0.1.3`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.3) | Stable | Initial published plugin release; MCP-scoped updater and early platform bootstrap. |
 
-**Total: 51 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
+**Total: 52 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
 
 ## Chronology versus version numbers
 

@@ -19,6 +19,15 @@ final class QemuBrowserProbeTest extends TestCase {
         self::assertSame( 0, $method->getNumberOfParameters() );
     }
 
+    public function test_termination_signal_is_a_fixed_enum(): void {
+        $method = new \ReflectionMethod( QemuBrowserProbe::class, 'safe_signal' );
+        $method->setAccessible( true );
+        self::assertSame( 'sigsys', $method->invoke( null, 31 ) );
+        self::assertSame( 'sigtrap', $method->invoke( null, 5 ) );
+        self::assertSame( 'sigabrt', $method->invoke( null, 6 ) );
+        self::assertNull( $method->invoke( null, 999 ) );
+    }
+
     public function test_redacted_error_classifier_never_exposes_paths_or_tokens(): void {
         $cases = array(
             array( 'qemu-system-x86_64: Cannot allocate memory /home/private/wp-config.php?token=SECRET', 'address_space_or_memory' ),
@@ -27,6 +36,7 @@ final class QemuBrowserProbeTest extends TestCase {
             array( 'Could not create temporary file /tmp/private-token', 'snapshot_temporary_file_failure' ),
             array( 'No space left on device /home/secret', 'temporary_storage_exhausted' ),
             array( 'qemu-system-x86_64: unknown fatal state /home/secret', 'qemu_other_error' ),
+            array( 'qemu-system-x86_64: microvm requires a kernel', 'microvm_kernel_required' ),
             array( '', 'no_output' ),
         );
         foreach ( $cases as $case ) {

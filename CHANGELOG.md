@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 51-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 52-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,17 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.113] - 2026-12-12
+
+### Fixed (candidate; Hostinger acceptance required)
+
+- Fix the bounded QEMU paused-vCPU preflight by supplying the verified kernel/initramfs and repairing executable permission stripped by WordPress ZIP extraction.
+- Return only enumerated termination signals, distinguish firmware/kernel requirements, and CI-test the actual shipped PHP preflight against the QEMU microvm.
+- Keep the QEMU-only Chromium backend and separate PHP/Go renderers; real Divi screenshots remain disabled pending authenticated relay.
+
 ## [1.4.0-beta.112] - 2026-12-12
 
-### Added (candidate; Hostinger acceptance required)
+### Added (published 2026-12-12 22:41:30 UTC; Hostinger confirmed failure before boot)
 
 - Add an admin-only bounded offline QEMU host preflight with paused virtual CPU (128/896 MiB; no disk, read-only disk, snapshot disk) that classifies startup failures without exposing logs, URLs, credentials or paths.
 - Include sanitized QEMU full-probe host error, exit code and guest kernel/early-init milestones; retain QEMU-only Chromium and separate PHP/Go rendering fallbacks.
