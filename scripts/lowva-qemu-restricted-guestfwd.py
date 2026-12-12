@@ -23,7 +23,10 @@ REPORT = ROOT / "report" / "results.json"
 class Handler(http.server.BaseHTTPRequestHandler):
     hits = 0
 
+    requests_total = 0
+
     def do_GET(self):
+        Handler.requests_total += 1
         if self.path != "/fixture.css":
             self.send_error(404)
             return
@@ -53,8 +56,15 @@ if [ "$?" -ne 0 ]; then
 fi
 echo GUEST_NET_DEVICE_READY
 /bin/busybox route add default gw 10.0.2.2
+if [ "$?" -eq 0 ]; then
+  echo GUEST_DEFAULT_ROUTE_ADDED
+else
+  echo GUEST_DEFAULT_ROUTE_FAILED
+fi
 /bin/busybox wget -T 8 -q -O /tmp/asset.css http://10.0.2.100:8080/fixture.css
-if [ "$?" -eq 0 ] && /bin/busybox grep -Fq 'rgb(0,160,80)' /tmp/asset.css; then
+rc=$?
+echo "GUEST_ALLOWED_WGET_EXIT_$rc"
+if [ "$rc" -eq 0 ] && /bin/busybox grep -Fq 'rgb(0,160,80)' /tmp/asset.css; then
   echo GUEST_ASSET_RELAY_OK
 fi
 # No guestfwd rule exists for this second local virtual IP. A successful
@@ -128,7 +138,11 @@ def main():
         markers = ("GUEST_RELAY_BOOTED", "GUEST_NET_DEVICE_READY",
                    "GUEST_ASSET_RELAY_OK", "GUEST_NON_FORWARDED_BLOCKED",
                    "GUEST_RELAY_TESTS_DONE")
+        wget_match = re.search(r"GUEST_ALLOWED_WGET_EXIT_(\\d+)", console)
         report.update({"guest_events": [x for x in markers if x in console],
+                       "default_route_added": "GUEST_DEFAULT_ROUTE_ADDED" in console,
+                       "allowed_wget_exit": int(wget_match.group(1)) if wget_match else None,
+                       "host_http_requests_total": Handler.requests_total,
                        "forbidden_rule_reached": "GUEST_NON_FORWARDED_UNEXPECTED_SUCCESS" in console,
                        "allowed_local_hits": Handler.hits,
                        "guest_exit_code": p.returncode,
@@ -138,10 +152,11 @@ def main():
         report["success"] = (all(x in console for x in markers)
                              and not report["forbidden_rule_reached"]
                              and Handler.hits == 1 and p.returncode == 0)
-        print("qemu_restricted_guestfwd success=%s guest_markers=%s allowed_hits=%d "
+        print("qemu_restricted_guestfwd success=%s guest_markers=%s allowed_hits=%d host_total=%d route=%s wget_exit=%s "
               "denied=%s rss_kib=%s exit=%d" %
               (report["success"], ",".join(report["guest_events"]),
-               Handler.hits, not report["forbidden_rule_reached"],
+               Handler.hits, Handler.requests_total, report["default_route_added"],
+               report["allowed_wget_exit"], not report["forbidden_rule_reached"],
                report["host_peak_rss_kib"], p.returncode))
         if not report["success"]:
             raise RuntimeError("restricted_relay_acceptance_failed")
