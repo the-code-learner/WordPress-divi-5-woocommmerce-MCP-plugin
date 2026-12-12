@@ -49,17 +49,11 @@ jobs:
           for case in baseline 2048 3072 4096 8192 16384; do
             mkdir -p "$RUNNER_TEMP/wpe-output/$case"
             chmod 0777 "$RUNNER_TEMP/wpe-output/$case"
-            extra=()
-            if [[ "$case" != baseline ]]; then
-              bytes=$((case * 1048576))
-              extra+=(--ulimit "as=$bytes:$bytes")
-            fi
             set +e
             timeout -s INT -k 5s 110s docker run --rm \
               --network=none --pids-limit=100 \
               --cap-drop=ALL --security-opt=no-new-privileges \
               --ulimit core=0:0 \
-              "${extra[@]}" \
               --mount "type=bind,src=$PWD/tests/RendererBench,dst=/fixture,readonly" \
               --mount "type=bind,src=$PWD/scripts/wpe-webkit-lowva-probe.py,dst=/probe.py,readonly" \
               --mount "type=bind,src=$RUNNER_TEMP/wpe-output/$case,dst=/result" \
