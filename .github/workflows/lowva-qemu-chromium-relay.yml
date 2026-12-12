@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/lowva-qemu-chromium-relay.yml'
       - 'scripts/lowva-qemu-chromium159.py'
+      - 'scripts/lowva-qemu-host-guestfwd-relay.c'
       - 'scripts/package-lowva-qemu-runtime.py'
   workflow_dispatch:
 
