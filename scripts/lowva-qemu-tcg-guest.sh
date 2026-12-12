@@ -59,6 +59,11 @@ for cap in (2048, 4096):
     diagnostic = diagnostic_lines[-1][:400] if diagnostic_lines else "no_qemu_specific_stderr"
     diagnostic = diagnostic.replace(str(root), "[runner_temp]")
     diagnostic = re.sub(r"/(?:[A-Za-z0-9._+\-]+/){2,}[A-Za-z0-9._+\-]+", "[path]", diagnostic)
+    # QEMU does not always prefix diagnostics with its executable name.
+    # Preserve only sanitized, short stderr lines for ephemeral CI debugging.
+    stderr_sample = " | ".join(x.strip() for x in p.stderr.splitlines()[:9])[:900]
+    stderr_sample = stderr_sample.replace(str(root), "[runner_temp]")
+    stderr_sample = re.sub(r"/(?:[A-Za-z0-9._+\-]+/){2,}[A-Za-z0-9._+\-]+", "[path]", stderr_sample)
     max_rss = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", p.stderr)
     events = ["GUEST_INIT_STARTED", "GUEST_RESERVED_32_GIB",
               "GUEST_DISTANT_NATIVE_POINTERS_OK",
@@ -67,7 +72,8 @@ for cap in (2048, 4096):
     missing = [v for v in events if v not in console]
     passed = not missing
     if not passed:
-        print("qemu_guest_failure cap_mib=%d diagnostic=%s" % (cap, diagnostic))
+        print("qemu_guest_failure cap_mib=%d diagnostic=%s stderr_sample=%s" %
+              (cap, diagnostic, stderr_sample))
     row = {"host_rlimit_as_mib": cap, "outcome": "passed" if passed else "failed",
            "qemu_failure_summary": diagnostic if not passed else None,
            "guest_events_seen": [v for v in events if v in console],
