@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Strictly fixed-source, research-only browser startup comparison.
-No user URLs, no --no-sandbox, no WordPress runtime changes.
+No user URLs, no sandbox bypass, no WordPress runtime changes.
 """
 import hashlib
 import json
