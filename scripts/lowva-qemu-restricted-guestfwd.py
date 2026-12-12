@@ -21,19 +21,23 @@ BOOT = ROOT / "boot"
 REPORT = ROOT / "report" / "results.json"
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    hits = 0
-
+    hits = {"/": 0, "/fixture.css": 0, "/fixture.js": 0}
     requests_total = 0
+    assets = {
+        "/": (b"text/html", b"<html><body>MCP</body></html>"),
+        "/fixture.css": (b"text/css", b"body { background-color: rgb(0,160,80); }\n"),
+        "/fixture.js": (b"application/javascript", b"/* data-ready */ document.body.dataset.ready='1';\n"),
+    }
 
     def do_GET(self):
         Handler.requests_total += 1
-        if self.path != "/fixture.css":
+        if self.path not in Handler.assets:
             self.send_error(404)
             return
-        Handler.hits += 1
-        data = b"body { background-color: rgb(0,160,80); }\n"
+        Handler.hits[self.path] += 1
+        mime, data = Handler.assets[self.path]
         self.send_response(200)
-        self.send_header("Content-Type", "text/css")
+        self.send_header("Content-Type", mime.decode("ascii"))
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -133,8 +137,10 @@ def main():
         console = p.stdout[-50000:]
         rss = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", p.stderr)
         markers = ("GUEST_RELAY_BOOTED", "GUEST_NET_DEVICE_READY",
-                   "GUEST_C_ALLOWED_HTTP_PASS", "GUEST_C_NON_FORWARDED_BLOCKED",
-                   "GUEST_C_NETWORK_PROBE_DONE", "GUEST_RELAY_TESTS_DONE")
+                   "GUEST_C_HTML_HTTP_PASS", "GUEST_C_CSS_HTTP_PASS",
+                   "GUEST_C_JS_HTTP_PASS", "GUEST_C_THREE_SEQUENTIAL_REQUESTS_OK",
+                   "GUEST_C_NON_FORWARDED_BLOCKED", "GUEST_C_NETWORK_PROBE_DONE",
+                   "GUEST_RELAY_TESTS_DONE")
         client_match = re.search(r"GUEST_C_NETPROBE_EXIT_(\d+)", console)
         report.update({"guest_events": [x for x in markers if x in console],
                        "default_route_added": "GUEST_DEFAULT_ROUTE_ADDED" in console,
@@ -143,15 +149,17 @@ def main():
                        "forbidden_rule_reached": "GUEST_C_NON_FORWARDED_CONNECTED_UNEXPECTEDLY" in console,
                        "tcp_connect_error": "GUEST_C_ALLOWED_CONNECT_FAILED" in console,
                        "tcp_http_error": "GUEST_C_ALLOWED_HTTP_FAILED" in console,
-                       "allowed_local_hits": Handler.hits,
+                       "allowed_local_hits": dict(Handler.hits),
                        "guest_exit_code": p.returncode,
                        "host_peak_rss_kib": int(rss.group(1)) if rss else None,
                        "elapsed_seconds": round(time.monotonic()-started, 2),
                        "guest_initrd_bytes": initrd.stat().st_size})
         report["success"] = (all(x in console for x in markers)
                              and not report["forbidden_rule_reached"]
-                             and Handler.hits == 1 and p.returncode == 0)
-        print("qemu_restricted_guestfwd restrict=%s success=%s guest_markers=%s allowed_hits=%d host_total=%d route=%s c_probe_exit=%s tcp_connect_error=%s "
+                             and all(Handler.hits.get(k, 0) == 1
+                                     for k in Handler.assets)
+                             and Handler.requests_total == 3 and p.returncode == 0)
+        print("qemu_restricted_guestfwd restrict=%s success=%s guest_markers=%s allowed_hits=%s host_total=%d route=%s c_probe_exit=%s tcp_connect_error=%s "
               "denied=%s rss_kib=%s exit=%d" %
               (restrict, report["success"], ",".join(report["guest_events"]),
                Handler.hits, Handler.requests_total, report["default_route_added"],
