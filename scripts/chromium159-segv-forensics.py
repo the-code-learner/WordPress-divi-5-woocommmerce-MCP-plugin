@@ -75,7 +75,8 @@ def rip_window_provenance(rip, raw):
     is not proof of pointer ownership. Never persist ASLR bases or raw pointers.
     """
     if rip is None:
-        return {"candidate_count": 0, "nearest": None, "candidates": []}
+        return {"candidate_count": 0, "equidistant_count": 0,
+                "nearest": None, "candidates": []}
     candidates = []
     for index, m in enumerate(WINDOW_CALLER_RE.finditer(raw), 1):
         base, logical, module, offset = m.groups()
@@ -91,9 +92,41 @@ def rip_window_provenance(rip, raw):
                 "caller_module_offset": hex(int(offset, 16)) if module == "chromium" else None,
             })
     candidates.sort(key=lambda c: c["rip_offset_from_window_bytes"])
+    min_distance = candidates[0]["rip_offset_from_window_bytes"] if candidates else None
+    tied = sum(c["rip_offset_from_window_bytes"] == min_distance for c in candidates)
+    # A synthetic address can be returned for several successive reservations.
+    # Never attribute pointer ownership to the first of tied candidates.
     return {"candidate_count": len(candidates),
-            "nearest": candidates[0] if candidates else None,
+            "equidistant_count": tied,
+            "nearest": candidates[0] if tied == 1 else None,
             "candidates": candidates[:8]}
+
+
+def bounded_stack_callsite_disassembly(binary, normalized_sites):
+    """Only tiny fixed-length public ELF disassembly around observed return sites."""
+    rows = []
+    for site in normalized_sites[:4]:
+        if not (64 <= site <= 0x20000000):
+            continue
+        command = ["objdump", "-D", "--no-show-raw-insn",
+                   f"--start-address=0x{site - 48:x}",
+                   f"--stop-address=0x{site + 24:x}", str(binary)]
+        proc = subprocess.run(command, check=False, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, text=True, timeout=15)
+        if proc.returncode:
+            rows.append({"module_return_offset": hex(site), "status": "objdump_failed"})
+            continue
+        instructions = []
+        for line in proc.stdout.splitlines():
+            match = re.match(r"^\s*([0-9a-f]{1,16}):\s+(.+)$", line)
+            if match and len(instructions) < 48:
+                instructions.append({"offset": "0x" + match.group(1),
+                                     "asm": match.group(2).strip()[:100]})
+        rows.append({"module_return_offset": hex(site),
+                     "status": "disassembled" if instructions else "no_instructions",
+                     "candidate_only_not_confirmed_caller": True,
+                     "instructions": instructions})
+    return rows
 
 
 def parse_inferior_mappings(output, rip):
@@ -442,6 +475,15 @@ def self_test():
     assert matched["nearest"]["rip_offset_from_window_bytes"] == 0x30000
     assert matched["nearest"]["caller_module_offset"] == "0x48df407"
     assert not matched["nearest"]["in_actual_64k_mapping"]
+    assert matched["equidistant_count"] == 1
+    same_base = ("divi_forensics_window base=0x70000000 logical_mib=4096 native_kib=64 "
+                 "caller_module=chromium caller_offset=0x48df407\n"
+                 "divi_forensics_window base=0x70000000 logical_mib=32768 native_kib=64 "
+                 "caller_module=chromium caller_offset=0x48df7b9\n")
+    alias = rip_window_provenance(0x70030000, same_base)
+    assert alias["candidate_count"] == alias["equidistant_count"] == 2
+    assert alias["nearest"] is None
+    assert [x["caller_module_offset"] for x in alias["candidates"]] == ["0x48df407", "0x48df7b9"]
     assert rip_window_provenance(0x1234, origins)["nearest"] is None
     assert canonical_address(0x00007FFFFFFFFFFF, 48)
     assert not canonical_address(0x0000800000000000, 48)
@@ -501,12 +543,26 @@ def main():
                   " rip_relation=" + str(item.get("rip_address_relation", {}).get("relation", "none")) +
                   " rip_canonical48=" + str(item.get("rip_canonical_48bit", "unknown")) +
                   " windows=" + str(item["recorded_window_count"]) +
-                  " closest_window_caller=" +
-                  str((item.get("rip_window_provenance", {}).get("nearest") or {}).get("caller_module_offset", "none")) +
+                  " unique_window_caller=" +
+                  str((item.get("rip_window_provenance", {}).get("nearest") or {}).get("caller_module_offset", "ambiguous")) +
+                  " equidistant_candidates=" +
+                  str(item.get("rip_window_provenance", {}).get("equidistant_count", 0)) +
                   " rip_equals_rcx=" + str(item.get("rip_equals_rcx", "unknown")) +
                   " chromium_stack_offsets=" +
                   ",".join(str(x["module_offset"]) for x in
                            item.get("stack_chromium_executable_candidates", [])[:5]))
+        # Static disassembly of actual Chromium executable near the small,
+        # sanitized set of repeated stack candidates; no browser compilation.
+        site_sets = [
+            {int(x["module_offset"], 16) for x in item.get("stack_chromium_executable_candidates", [])}
+            for item in report["ptrace_results"] if item.get("captured")
+        ]
+        repeated_sites = sorted(set.intersection(*site_sets)) if site_sets else []
+        report["stack_return_site_disassembly"] = bounded_stack_callsite_disassembly(
+            executable, repeated_sites)
+        for row in report["stack_return_site_disassembly"]:
+            print("chromium_stack_disasm candidate=" + row["module_return_offset"] +
+                  " status=" + row["status"])
         report["strace_results"] = []
         for mode, kind, cap in CASES:
             item = run_strace(executable, shim.resolve(), root, mode, kind, cap)
