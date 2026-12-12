@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/chromium159-native-reservation-audit.yml'
       - 'scripts/chromium159-native-reservation-audit.py'
+      - 'scripts/chromium159-native-reservation-disassemble.py'
       - 'scripts/chromium159-lowva-callsite-audit.c'
       - 'tests/RendererBench/chromium159-native-reservation-audit-smoke.sh'
   workflow_dispatch:
@@ -36,11 +37,17 @@ jobs:
         run: |
           set -Eeuo pipefail
           python3 scripts/chromium159-native-reservation-audit.py
+      - name: Disassemble only bounded, verified caller and trap instruction windows
+        run: |
+          set -Eeuo pipefail
+          python3 scripts/chromium159-native-reservation-disassemble.py
       - name: Upload safe structured allocation results only
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: chromium159-native-reservation-audit-${{ github.run_id }}
-          path: ${{ runner.temp }}/chromium159-native-map-audit/report/results.json
+          path: |
+            ${{ runner.temp }}/chromium159-native-map-audit/report/results.json
+            ${{ runner.temp }}/chromium159-native-map-audit/report/bounded-disassembly.txt
           retention-days: 7
           if-no-files-found: warn
