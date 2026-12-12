@@ -138,7 +138,7 @@ def main():
         markers = ("GUEST_RELAY_BOOTED", "GUEST_NET_DEVICE_READY",
                    "GUEST_ASSET_RELAY_OK", "GUEST_NON_FORWARDED_BLOCKED",
                    "GUEST_RELAY_TESTS_DONE")
-        wget_match = re.search(r"GUEST_ALLOWED_WGET_EXIT_(\\d+)", console)
+        wget_match = re.search(r"GUEST_ALLOWED_WGET_EXIT_(\d+)", console)
         report.update({"guest_events": [x for x in markers if x in console],
                        "default_route_added": "GUEST_DEFAULT_ROUTE_ADDED" in console,
                        "allowed_wget_exit": int(wget_match.group(1)) if wget_match else None,
