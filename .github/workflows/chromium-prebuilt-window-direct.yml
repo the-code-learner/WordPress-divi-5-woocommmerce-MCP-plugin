@@ -1,0 +1,47 @@
+name: Real prebuilt Chromium 159 with disk-backed mmap window (NO Chromium build)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/chromium-prebuilt-window-direct.yml'
+      - 'scripts/chromium-prebuilt-window-direct-probe.py'
+      - 'scripts/chromium-prebuilt-mmap-window-shim.c'
+      - 'tests/RendererBench/chromium-prebuilt-window-direct-smoke.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromium159-prebuilt-mmap-direct-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  offline:
+    name: Validate 32 GiB native mmap substitution without Chromium
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/RendererBench/chromium-prebuilt-window-direct-smoke.sh
+
+  stock159:
+    name: Prebuilt official Chrome 159 screenshot under 2/4 GiB
+    needs: offline
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch SHA256-verified unmodified official Chromium and attempt real screenshot
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 scripts/chromium-prebuilt-window-direct-probe.py
+      - name: Upload bounded outcomes only, without browser, shim or screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium159-prebuilt-mmap-direct-${{ github.run_id }}
+          path: ${{ runner.temp }}/mmap-window-prebuilt159/report/results.json
+          retention-days: 7
+          if-no-files-found: warn
