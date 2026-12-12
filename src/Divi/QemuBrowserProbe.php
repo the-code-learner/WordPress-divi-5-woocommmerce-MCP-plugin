@@ -44,6 +44,166 @@ final class QemuBrowserProbe {
         );
     }
 
+    /**
+     * Short, fixed, privacy-safe host preflight. Each -S launch intentionally
+     * pauses the virtual CPU, so a watchdog termination means QEMU managed to
+     * create the requested machine, NOT that Linux/Chromium booted.
+     *
+     * @return array<string, mixed>
+     */
+    public static function preflight(): array {
+        $base = defined('DIVI5_WC_MCP_DIR') ? DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/' : '';
+        $launcher = $base . 'qemu/run-qemu';
+        $disk = $base . 'guest-root.qcow2';
+        $result = array(
+            'success' => false,
+            'backend' => 'qemu-microvm-chromium159',
+            'fixture_only' => true,
+            'network_enabled' => false,
+            'probe_type' => 'paused_microvm_startup',
+            'host_address_space_limit' => self::address_space_bucket(),
+            'temporary_directory_writable' => is_dir(sys_get_temp_dir()) && is_writable(sys_get_temp_dir()),
+            'stages' => array(),
+        );
+        if (PHP_OS_FAMILY !== 'Linux' || !in_array(php_uname('m'), array('x86_64', 'amd64'), true)) {
+            $result['error_code'] = 'qemu_platform_unsupported';
+            return $result;
+        }
+        if (!function_exists('proc_open') || !function_exists('proc_get_status') || !function_exists('proc_terminate')) {
+            $result['error_code'] = 'qemu_process_functions_unavailable';
+            return $result;
+        }
+        if (!is_file($launcher) || is_link($launcher) || !is_file($disk) || is_link($disk)) {
+            $result['error_code'] = 'qemu_package_missing';
+            return $result;
+        }
+        if (!is_executable($launcher)) {
+            $result['error_code'] = 'qemu_execution_permission_denied';
+            return $result;
+        }
+        $env = array('PATH'=>'/usr/bin:/bin', 'HOME'=>'/tmp', 'LANG'=>'C', 'TMPDIR'=>sys_get_temp_dir());
+        $version = self::spawn(array($launcher, '--version'), 8, $env);
+        $result['version_probe'] = $version['exit_code'] === 0 && strpos($version['output'], 'QEMU emulator version') !== false ? 'passed' : 'failed';
+        if ('passed' !== $result['version_probe']) {
+            $result['error_code'] = 'qemu_version_failed';
+            return $result;
+        }
+        $stages = array(
+            array('name'=>'microvm_128_no_disk', 'ram'=>'128M', 'disk'=>'none', 'snapshot'=>false),
+            array('name'=>'microvm_896_no_disk', 'ram'=>'896M', 'disk'=>'none', 'snapshot'=>false),
+            array('name'=>'microvm_896_readonly_disk', 'ram'=>'896M', 'disk'=>'readonly', 'snapshot'=>false),
+            array('name'=>'microvm_896_snapshot_disk', 'ram'=>'896M', 'disk'=>'writeback', 'snapshot'=>true),
+        );
+        foreach ($stages as $stage) {
+            $args = array(
+                $launcher, '-machine', 'microvm',
+                '-accel', 'tcg,thread=single,tb-size=128',
+                '-cpu', 'max', '-smp', '1', '-m', $stage['ram'],
+                '-nodefaults', '-nic', 'none', '-display', 'none',
+                '-monitor', 'none', '-S',
+            );
+            if ($stage['snapshot']) {
+                $args[] = '-snapshot';
+            }
+            if ($stage['disk'] !== 'none') {
+                $drive = 'if=none,id=rootdisk,format=qcow2,cache=writeback,file=' . $disk;
+                if ($stage['disk'] === 'readonly') {
+                    $drive .= ',read-only=on';
+                }
+                array_push($args, '-drive', $drive, '-device', 'virtio-blk-device,drive=rootdisk');
+            }
+            $probe = self::spawn($args, 3, $env);
+            $status = $probe['timed_out'] ? 'machine_started' : 'exited';
+            $result['stages'][] = array(
+                'name'=>$stage['name'],
+                'status'=>$status,
+                'error_class'=>self::classify_runtime_output($probe['output']),
+                'exit_code'=>self::safe_exit_code($probe['exit_code']),
+            );
+            // Later stages only help if the 128MiB microvm actually starts.
+            if ($stage['name'] === 'microvm_128_no_disk' && !$probe['timed_out']) {
+                break;
+            }
+        }
+        $last = end($result['stages']);
+        $result['success'] = is_array($last) &&
+            $last['name'] === 'microvm_896_snapshot_disk' &&
+            $last['status'] === 'machine_started';
+        $result['error_code'] = $result['success'] ? null : 'qemu_preflight_failed';
+        return $result;
+    }
+
+    /** Return a fixed enum, never raw QEMU stdout/stderr. */
+    public static function classify_runtime_output(string $output): string {
+        if (preg_match('/(?:qemu_thread_create|pthread_create|Resource temporarily unavailable)/i', $output)) {
+            return 'host_thread_creation_unavailable';
+        }
+        if (preg_match('/(?:Cannot allocate memory|Out of memory|failed to allocate|failed to reserve|mmap failed|ENOMEM)/i', $output)) {
+            return 'address_space_or_memory';
+        }
+        if (preg_match('/(?:No space left on device|Disk quota exceeded)/i', $output)) {
+            return 'temporary_storage_exhausted';
+        }
+        if (preg_match('/(?:Could not create temporary|Failed to create temporary|snapshot.*(?:failed|error))/i', $output)) {
+            return 'snapshot_temporary_file_failure';
+        }
+        if (preg_match('/(?:Permission denied|Operation not permitted|seccomp)/i', $output)) {
+            return 'host_permission_or_seccomp';
+        }
+        if (preg_match('/(?:Read-only file system|could not open disk|Could not open.*qcow2|Failed to get.*write lock)/i', $output)) {
+            return 'disk_access_failure';
+        }
+        if (preg_match('/(?:unsupported|unrecognized option|invalid option|Invalid parameter)/i', $output)) {
+            return 'qemu_option_unsupported';
+        }
+        if (preg_match('/(?:failed to load kernel|Could not load kernel|Error loading kernel)/i', $output)) {
+            return 'kernel_load_failure';
+        }
+        if (preg_match('/(?:Segmentation fault|SIGSEGV)/i', $output)) {
+            return 'qemu_sigsegv';
+        }
+        if (preg_match('/(?:Trace\/breakpoint trap|SIGTRAP)/i', $output)) {
+            return 'qemu_sigtrap';
+        }
+        if (preg_match('/(?:qemu-system-x86_64:|qemu:|error:|failed:)/i', $output)) {
+            return 'qemu_other_error';
+        }
+        return $output === '' ? 'no_output' : 'unclassified_output';
+    }
+
+    private static function safe_exit_code($code): ?int {
+        return is_int($code) && $code >= 0 && $code <= 255 ? $code : null;
+    }
+
+    /** Bucket /proc/self/limits without revealing raw process details. */
+    private static function address_space_bucket(): string {
+        $file = '/proc/self/limits';
+        if (!is_readable($file)) {
+            return 'unknown';
+        }
+        $limits = @file_get_contents($file, false, null, 0, 16384);
+        if (!is_string($limits) || !preg_match('/^Max address space\s+(\S+)/m', $limits, $m)) {
+            return 'unknown';
+        }
+        if ($m[1] === 'unlimited') {
+            return 'unlimited';
+        }
+        if (!ctype_digit($m[1])) {
+            return 'unknown';
+        }
+        $bytes = (float) $m[1];
+        if ($bytes < 1073741824) {
+            return 'under_1_gib';
+        }
+        if ($bytes < 2147483648) {
+            return '1_to_2_gib';
+        }
+        if ($bytes < 4294967296) {
+            return '2_to_4_gib';
+        }
+        return '4_gib_or_more';
+    }
+
     public static function run(): array {
         $base = defined('DIVI5_WC_MCP_DIR') ? DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/' : '';
         $paths = array(
@@ -122,6 +282,11 @@ final class QemuBrowserProbe {
         $result['js_dom_updated'] = strpos($out, 'GUEST_CHROMIUM_JS_DOM_PASS') !== false;
         $result['guest_finished'] = strpos($out, 'GUEST_CHROMIUM_TESTS_DONE') !== false;
         $result['qemu_exit_zero'] = $guest['exit_code'] === 0;
+        $result['qemu_host_error_class'] = self::classify_runtime_output($out);
+        $result['qemu_exit_code'] = self::safe_exit_code($guest['exit_code']);
+        $result['kernel_boot_visible'] = strpos($out, 'Linux version ') !== false;
+        $result['early_init_reached'] = strpos($out, 'GUEST_EARLY_INIT_STARTED') !== false;
+        $result['ext4_root_mounted'] = strpos($out, 'GUEST_EXT4_ROOT_MOUNTED') !== false;
         $result['success'] = $result['guest_booted'] && $result['version_exit_zero'] &&
             $result['raster_exit_zero'] && $result['png_valid'] && $result['js_exit_zero'] &&
             $result['js_dom_updated'] && $result['guest_finished'] && $result['qemu_exit_zero'];

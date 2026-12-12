@@ -21,6 +21,22 @@ final class Abilities {
 	public static function register_abilities(): void {
         // phpcs:disable -- New experimental standalone diagnostic ability.
         wp_register_ability(
+            'divi5-woocommerce-mcp/divi-qemu-host-preflight',
+            array(
+                'label' => __( 'Run bounded QEMU microVM host preflight', 'mcp-bridge-for-divi-woocommerce' ),
+                'description' => __( 'Admin-only offline paused-CPU QEMU tests at fixed memory sizes and disk modes, returning only sanitized failure classes.', 'mcp-bridge-for-divi-woocommerce' ),
+                'category' => self::CATEGORY,
+                'execute_callback' => static function (): array {
+                    return QemuBrowserProbe::preflight();
+                },
+                'permission_callback' => array( self::class, 'can_run_browser_diagnostics' ),
+                'input_schema' => array('type'=>'object','additionalProperties'=>false),
+                'output_schema' => array('type'=>'object','additionalProperties'=>true,
+                    'properties'=>array('success'=>array('type'=>'boolean'))),
+                'meta' => self::mcp_meta( true, false, false ),
+            )
+        );
+        wp_register_ability(
             'divi5-woocommerce-mcp/divi-qemu-browser-diagnostics',
             array(
                 'label' => __( 'Run fixed Chromium 159 inside bundled QEMU on this host', 'mcp-bridge-for-divi-woocommerce' ),

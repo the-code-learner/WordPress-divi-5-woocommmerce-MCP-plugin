@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.111
+Stable tag: 1.4.0-beta.112
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 50 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 51 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,8 +122,12 @@ The MCP `divi-screenshot` ability is currently unavailable for real-page renderi
 
 == Changelog ==
 
+= 1.4.0-beta.112 =
+* Candidate: 2026-12-12. A new admin-only divi-qemu-host-preflight tests fixed paused QEMU microVM startup and snapshot disk access, returning sanitized enums instead of private host paths or console output.
+* The existing QEMU Chromium test also returns redacted startup/error classes and kernel/early-init milestones; real Divi screenshots are not yet enabled.
+
 = 1.4.0-beta.111 =
-* Candidate: 2026-12-12. Hostinger acceptance required; the browser is not yet a production Divi screenshot backend.
+* Published: 2026-12-12 21:51:11 UTC. Installed on Hostinger; QEMU version passes, but the guest fixture fails before guest boot. Native Chromium removed; release ZIP 193844860 bytes.
 * Remove the redundant native Chromium executable and GNU loader/library bundle from the WordPress ZIP. Historical PHP classes remain for autoloader compatibility but are not registered or executed; retain QEMU Chromium 159 plus PHP/Go rendering fallbacks.
 * Disable native browser startup, preserve the legacy diagnostics Ability as a QEMU alias, and add strict release ZIP checks forbidding the old native executable.
 
