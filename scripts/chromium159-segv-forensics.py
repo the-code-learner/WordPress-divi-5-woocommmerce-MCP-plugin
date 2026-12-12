@@ -264,7 +264,8 @@ def run_strace(binary, shim, root, mode, kind, cap):
 PTRACE_RESULT = re.compile(
     r"ptrace_fault signal=(SIGSEGV|SIGTRAP) code=(-?\d+) "
     r"addr=0x([0-9a-f]+) rip=0x([0-9a-f]+) "
-    r"module_offset=0x([0-9a-f]+) "
+    r"module=(chromium|shim|loader|libc|other|unknown) "
+    r"module_offset=0x([0-9a-f]+) opcode_known=([01]) opcode=0x([0-9a-f]{16}) "
     r"rax=0x([0-9a-f]+) rbx=0x([0-9a-f]+) "
     r"rcx=0x([0-9a-f]+) rdx=0x([0-9a-f]+) "
     r"rdi=0x([0-9a-f]+) rsi=0x([0-9a-f]+)"
@@ -292,12 +293,14 @@ def parse_ptrace(raw, cap, status):
             else "no_fault_captured")
         return result
     groups = matched.groups()
-    signal_name, code, addr, rip, offset = groups[:5]
+    signal_name, code, addr, rip, module, offset, opcode_known, opcode = groups[:8]
     registers = dict(zip(("rax", "rbx", "rcx", "rdx", "rdi", "rsi"),
-                         (int(v, 16) for v in groups[5:])))
+                         (int(v, 16) for v in groups[8:])))
     result.update({
         "signal": signal_name,
         "signal_code": int(code),
+        "rip_module": module,
+        "instruction_bytes_8": opcode if opcode_known == "1" else None,
         "module_offset": hex(int(offset, 16)) if int(offset, 16) else None,
         "kernel_fault_address_null": int(addr, 16) == 0,
         "fault_address_relation": classify_address(int(addr, 16), windows),
@@ -364,11 +367,12 @@ def self_test():
     assert traced["first_sigsegv"]["relation"]["relation"] == "inside_advertised_but_unmapped_interval"
     example = ("divi_forensics_window base=0x70000000 logical_mib=32768 native_kib=64\n"
                "ptrace_fault signal=SIGSEGV code=128 addr=0x0 rip=0x555555700000 "
-               "module_offset=0x1234 rax=0x70020000 rbx=0x2 rcx=0x3 "
+               "module=chromium module_offset=0x1234 opcode_known=1 opcode=0x0102030405060708 rax=0x70020000 rbx=0x2 rcx=0x3 "
                "rdx=0x4 rdi=0x5 rsi=0x6\n")
     caught = parse_ptrace(example, 2048, 0)
     assert caught["signal_code"] == 128 and caught["kernel_fault_address_null"]
-    assert caught["module_offset"] == "0x1234"
+    assert caught["module_offset"] == "0x1234" and caught["rip_module"] == "chromium"
+    assert caught["instruction_bytes_8"] == "0102030405060708"
     assert caught["registers_in_fictional_intervals"]["rax"]["relation"] == "inside_advertised_but_unmapped_interval"
     assert canonical_address(0x00007FFFFFFFFFFF, 48)
     assert not canonical_address(0x0000800000000000, 48)
@@ -423,7 +427,8 @@ def main():
                   " captured=" + str(item["captured"]).lower() +
                   " signal=" + str(item.get("signal", "none")) +
                   " code=" + str(item.get("signal_code", "none")) +
-                  " rip_elf=" + str(item.get("module_offset", "none")) +
+                  " rip_module=" + str(item.get("rip_module", "none")) +
+                  " rip_offset=" + str(item.get("module_offset", "none")) +
                   " windows=" + str(item["recorded_window_count"]))
         report["strace_results"] = []
         for mode, kind, cap in CASES:
