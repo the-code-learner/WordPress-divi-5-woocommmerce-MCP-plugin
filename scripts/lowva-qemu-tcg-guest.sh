@@ -47,17 +47,21 @@ import time
 root, kernel = Path(sys.argv[1]), sys.argv[2]
 report = {"experiment": "qemu_microvm_guest_32g_native_virtual_pointers",
           "browser_build": False, "browser_executed": False, "hostinger_test": False,
-          "machine": "microvm", "tcg_tb_cache_mib": 16, "tests": []}
+          "machine": "microvm", "tcg_tb_cache_mib": "varies", "tests": []}
 # Repeat the proven 896-MiB guest with/without an empty sparse block
 # device to isolate QEMU's disk-device virtual address overhead.
-for cap, ram, disk_mib in ((2048, 896, 0), (2048, 896, 768),
-                           (2048, 896, 1536), (2048, 1024, 1536),
-                           (4096, 1024, 1536)):
+# Isolate TCG code-cache and x86 CPU-model address-space overhead
+# while holding the sparse virtio disk, guest RAM and host cap constant.
+for cap, ram, disk_mib, cpu, tcg_mb in (
+        (2048, 896, 1536, "qemu64", 16),
+        (2048, 896, 1536, "qemu64", 0),
+        (2048, 896, 1536, "max", 16),
+        (2048, 896, 1536, "max", 0)):
     cmd = ["timeout", "--signal=TERM", "30s", "/usr/bin/time", "-v",
            "prlimit", f"--as={cap*1048576}:{cap*1048576}", "--",
            "qemu-system-x86_64", "-machine", "microvm",
-           "-accel", "tcg,thread=single,tb-size=16",
-           "-cpu", "qemu64", "-smp", "1", "-m", str(ram) + "M",
+           "-accel", ("tcg,thread=single,tb-size=16" if tcg_mb else "tcg,thread=single"),
+           "-cpu", cpu, "-smp", "1", "-m", str(ram) + "M",
            "-nodefaults", "-nic", "none", "-display", "none",
            "-serial", "stdio", "-monitor", "none", "-no-reboot",
            "-kernel", kernel, "-initrd", str(root / "guest.cpio.gz"),
@@ -114,6 +118,7 @@ for cap, ram, disk_mib in ((2048, 896, 0), (2048, 896, 768),
     diagnostic = diagnostic.replace(str(root), "[runner_temp]")
     row = {"host_rlimit_as_mib": cap, "guest_ram_mib": ram,
            "attached_sparse_disk_mib": disk_mib,
+           "cpu_model": cpu, "tcg_tb_cache_mib": tcg_mb or "default",
            "guest_test_pass": passed, "elapsed_sec": sec,
            "sampled_host_vmpeak_kib": vm_peak or None,
            "sampled_host_rss_kib": rss_peak or None,
@@ -122,11 +127,11 @@ for cap, ram, disk_mib in ((2048, 896, 0), (2048, 896, 768),
            "diagnostic": None if passed else diagnostic,
            "guest_events": [x for x in events if x in console]}
     report["tests"].append(row)
-    print("qemu_vmspace_disk cap_mib=%d guest_ram_mib=%d disk_mib=%d pass=%s "
+    print("qemu_vmspace_tcg cap_mib=%d guest_ram_mib=%d disk_mib=%d cpu=%s tcg_mb=%s pass=%s "
           "host_vmpeak_kib=%s rss_kib=%s sec=%.2f qemu_exit=%d diagnostic=%s" %
-          (cap, ram, disk_mib, passed, row["sampled_host_vmpeak_kib"],
-           row["max_host_rss_kib"], sec, p.returncode,
-           row["diagnostic"]))
+          (cap, ram, disk_mib, cpu, row["tcg_tb_cache_mib"], passed,
+           row["sampled_host_vmpeak_kib"], row["max_host_rss_kib"],
+           sec, p.returncode, row["diagnostic"]))
 out = root / "report"
 out.mkdir(exist_ok=True)
 (out / "results.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
