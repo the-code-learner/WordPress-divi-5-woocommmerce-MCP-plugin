@@ -24,7 +24,7 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Identify safe, predefined QEMU RCU, membarrier, uninitialized mutex and pre-monitor assertion clues without exposing raw output.
 - Preserve QEMU-only Chromium 159, existing Go/PHP rendering fallbacks and permission checks; screenshot capability remains disabled pending an authorized browser relay.
 
-## [1.4.0-beta.114] - 2026-12-13
+## [1.4.0-beta.114] - 2026-12-12
 
 ### Added (published 2026-12-12 23:47:53 UTC; Hostinger QEMU SIGABRT persists)
 
