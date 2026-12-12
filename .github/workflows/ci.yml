@@ -143,7 +143,7 @@ jobs:
           grep -q "'bypass_shell' => true" src/Divi/GoCssRenderer.php
           grep -q "proc_open(" src/Divi/QemuBrowserProbe.php
           grep -q "bypass_shell" src/Divi/QemuBrowserProbe.php
-          ! grep -Eq -- '--no-sandbox|shell_exec|passthru\\(' src/Divi/QemuBrowserProbe.php
+          ! grep -Eq -- '--no-sandbox|shell_exec|passthru\(' src/Divi/QemuBrowserProbe.php
           ! grep -Eq -- '--no-sandbox|shell_exec|passthru\(' src/Divi/GoCssRenderer.php
 
       - name: Preload official MariaDB for WordPress Plugin Check
