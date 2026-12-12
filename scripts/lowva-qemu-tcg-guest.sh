@@ -48,9 +48,11 @@ root, kernel = Path(sys.argv[1]), sys.argv[2]
 report = {"experiment": "qemu_microvm_guest_32g_native_virtual_pointers",
           "browser_build": False, "browser_executed": False, "hostinger_test": False,
           "machine": "microvm", "tcg_tb_cache_mib": 16, "tests": []}
-for cap, ram in ((2048, 384), (2048, 512), (2048, 640),
-                 (2048, 768), (2048, 896), (2048, 1024),
-                 (4096, 1024)):
+# Repeat the proven 896-MiB guest with/without an empty sparse block
+# device to isolate QEMU's disk-device virtual address overhead.
+for cap, ram, disk_mib in ((2048, 896, 0), (2048, 896, 768),
+                           (2048, 896, 1536), (2048, 1024, 1536),
+                           (4096, 1024, 1536)):
     cmd = ["timeout", "--signal=TERM", "30s", "/usr/bin/time", "-v",
            "prlimit", f"--as={cap*1048576}:{cap*1048576}", "--",
            "qemu-system-x86_64", "-machine", "microvm",
@@ -60,6 +62,14 @@ for cap, ram in ((2048, 384), (2048, 512), (2048, 640),
            "-serial", "stdio", "-monitor", "none", "-no-reboot",
            "-kernel", kernel, "-initrd", str(root / "guest.cpio.gz"),
            "-append", "console=ttyS0,115200 rdinit=/init loglevel=3 panic=5"]
+    if disk_mib:
+        disk = root / ("dummy-%s.raw" % disk_mib)
+        if not disk.exists():
+            with disk.open("wb") as fd:
+                fd.truncate(disk_mib * 1048576)
+        cmd[cmd.index("-kernel"):cmd.index("-kernel")] = [
+            "-drive", "if=none,id=rootdisk,format=raw,cache=writeback,file=" + str(disk),
+            "-device", "virtio-blk-device,drive=rootdisk"]
     start = time.monotonic()
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE,
                          stderr=subprocess.PIPE, text=True, errors="replace")
@@ -103,6 +113,7 @@ for cap, ram in ((2048, 384), (2048, 512), (2048, 640),
     diagnostic = failures[-1][:200] if failures else "no_qemu_specific_stderr"
     diagnostic = diagnostic.replace(str(root), "[runner_temp]")
     row = {"host_rlimit_as_mib": cap, "guest_ram_mib": ram,
+           "attached_sparse_disk_mib": disk_mib,
            "guest_test_pass": passed, "elapsed_sec": sec,
            "sampled_host_vmpeak_kib": vm_peak or None,
            "sampled_host_rss_kib": rss_peak or None,
@@ -111,9 +122,9 @@ for cap, ram in ((2048, 384), (2048, 512), (2048, 640),
            "diagnostic": None if passed else diagnostic,
            "guest_events": [x for x in events if x in console]}
     report["tests"].append(row)
-    print("qemu_vmspace cap_mib=%d guest_ram_mib=%d pass=%s "
+    print("qemu_vmspace_disk cap_mib=%d guest_ram_mib=%d disk_mib=%d pass=%s "
           "host_vmpeak_kib=%s rss_kib=%s sec=%.2f qemu_exit=%d diagnostic=%s" %
-          (cap, ram, passed, row["sampled_host_vmpeak_kib"],
+          (cap, ram, disk_mib, passed, row["sampled_host_vmpeak_kib"],
            row["max_host_rss_kib"], sec, p.returncode,
            row["diagnostic"]))
 out = root / "report"
