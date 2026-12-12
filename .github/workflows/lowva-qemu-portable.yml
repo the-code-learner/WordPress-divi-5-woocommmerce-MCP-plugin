@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/lowva-qemu-portable.yml'
       - 'scripts/package-lowva-qemu-runtime.py'
+      - 'scripts/lowva-qemu-distribution-budget.py'
       - 'scripts/lowva-qemu-chromium159.py'
   workflow_dispatch:
 
@@ -58,6 +59,8 @@ jobs:
           print("PORTABLE_QEMU_STOCK159_2G_FOUR_OF_FOUR_ACCEPTANCE_PASS",
                 max(row["host_peak_rss_kib"] or 0 for row in low))
           PY
+      - name: Measure compressed QEMU and ext4 size, delete tarballs before artifacts
+        run: python3 scripts/lowva-qemu-distribution-budget.py
       - name: Upload diagnostic JSON only, never QEMU/guest/Chromium binaries
         if: always()
         uses: actions/upload-artifact@v4
@@ -66,5 +69,6 @@ jobs:
           path: |
             ${{ runner.temp }}/lowva-portable-report.json
             ${{ runner.temp }}/lowva-qemu-chromium159/report/results.json
+            ${{ runner.temp }}/lowva-qemu-distribution-budget.json
           retention-days: 7
           if-no-files-found: warn
