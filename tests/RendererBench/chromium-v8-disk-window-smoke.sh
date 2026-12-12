@@ -25,7 +25,7 @@ for cap in 2048 4096; do
     printf 'rlimit_as_mib=%s %s\n' "$cap" "$result"
     printf '%s\n' "$result" | grep -Eq \
       "^v8_actual_typed_arrays=passed logical_gib=$logical window_kib=64 vm_kib=[0-9]+ disk_blocks_kib=[0-9]+$"
-    printf '%s\n' "$result" | awk -v limit="$cap" -v limit_kib="$((cap * 1024))" '{
+    printf '%s\n' "$result" | grep '^v8_actual_typed_arrays=passed ' | awk -v limit="$cap" -v limit_kib="$((cap * 1024))" '{
       split($4, vm, "="); split($5, disk, "=");
       if (vm[2] == "" || vm[2] + 0 >= limit_kib) exit 1;
       if (disk[2] == "" || disk[2] + 0 >= 10240) exit 1;
