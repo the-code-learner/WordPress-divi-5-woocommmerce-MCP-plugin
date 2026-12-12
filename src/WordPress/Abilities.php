@@ -12,7 +12,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\WordPress;
 use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
 use CodeLearner\Divi5WooCommerceMCP\Divi\Detector as DiviDetector;
 use CodeLearner\Divi5WooCommerceMCP\Divi\LayoutManager as DiviLayoutManager;
-use CodeLearner\Divi5WooCommerceMCP\Divi\LocalBrowserEngine;
+use CodeLearner\Divi5WooCommerceMCP\Divi\QemuBrowserProbe;
 use CodeLearner\Divi5WooCommerceMCP\Updates\SelfUpdater;
 use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
 use CodeLearner\Divi5WooCommerceMCP\Version;
@@ -195,7 +195,7 @@ final class Abilities {
 			'divi_detected'           => DiviDetector::is_available(),
 			'divi_native_authoring'   => DiviLayoutManager::is_native_authoring_available(),
 			'woocommerce_detected'    => WooCommerceDetector::is_available(),
-			'local_browser'           => LocalBrowserEngine::diagnostics(),
+			'local_browser'           => QemuBrowserProbe::package_status(),
 		);
 	}
 
