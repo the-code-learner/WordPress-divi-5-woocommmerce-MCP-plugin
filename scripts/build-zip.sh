@@ -40,6 +40,12 @@ if [[ "${BUNDLE_GO_RENDERER:-0}" == "1" ]]; then
   test -s "${STAGE_DIR}/browser/go-webengine-linux-amd64/sha256.txt"
 fi
 
+if [[ "${BUNDLE_QEMU_BROWSER:-0}" == "1" ]]; then
+  bash "${ROOT_DIR}/scripts/bundle-qemu-browser.sh" "${STAGE_DIR}"
+  test -s "${STAGE_DIR}/browser/qemu-chromium159/guest-root.qcow2"
+  test -x "${STAGE_DIR}/browser/qemu-chromium159/qemu/run-qemu"
+fi
+
 (
   cd "${BUILD_DIR}"
   zip -qr "${SLUG}.zip" "${SLUG}"
