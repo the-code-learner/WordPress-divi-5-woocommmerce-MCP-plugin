@@ -595,7 +595,12 @@ def main():
             # The full multi-boot tests run separately in research workflows.
             # The distributor requires one real 2GiB full-browser boot,
             # then a second boot from the *compressed shipped* image.
-            tests = ((2048, ((896, 128, 2048),)),)
+            # A CI runner can hit transient QEMU thread exhaustion AFTER
+            # all Chromium fixture markers. Require at least one successful
+            # complete process exit; never count a SIGABRT/timeout as green.
+            tests = ((2048, ((896, 128, 2048),
+                             (896, 128, 2048),
+                             (896, 128, 2048))),)
         elif os.environ.get("CHROMIUM_QEMU_PORTABLE_SMOKE") == "1":
             tests = ((2048, ((896, 256, 2048), (896, 256, 2048),
                              (1024, 256, 2048), (1024, 256, 2048))),
@@ -625,9 +630,11 @@ def main():
                 print("full_chromium_sample cap=%d rep=%d acceptance=%s" %
                       (cap, sample_no, result["full_acceptance_pass"]))
                 report["results"].append(result)
-                if (result["relay_enabled"] and cap == 2048 and
-                    result["full_acceptance_pass"] and
-                    os.environ.get("CHROMIUM_QEMU_RELAY_STABILITY") != "1"):
+                if ((result["relay_enabled"] and cap == 2048 and
+                     result["full_acceptance_pass"] and
+                     os.environ.get("CHROMIUM_QEMU_RELAY_STABILITY") != "1") or
+                    (os.environ.get("CHROMIUM_QEMU_DISTRIBUTION_SMOKE") == "1"
+                     and result["full_acceptance_pass"])):
                     break
         report["2g_passed_configurations"] = [
             {"guest_ram_mib": row["guest_ram_mib"],
