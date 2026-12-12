@@ -37,6 +37,8 @@ final class QemuBrowserProbeTest extends TestCase {
             array( 'No space left on device /home/secret', 'temporary_storage_exhausted' ),
             array( 'qemu-system-x86_64: unknown fatal state /home/secret', 'qemu_other_error' ),
             array( 'qemu-system-x86_64: microvm requires a kernel', 'microvm_kernel_required' ),
+            array( 'GLib-ERROR **: assertion failed', 'glib_or_qemu_assertion' ),
+            array( 'qemu-system-x86_64: eventfd failed', 'host_event_loop_syscall_failure' ),
             array( '', 'no_output' ),
         );
         foreach ( $cases as $case ) {

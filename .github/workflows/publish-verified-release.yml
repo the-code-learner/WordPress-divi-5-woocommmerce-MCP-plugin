@@ -120,6 +120,7 @@ jobs:
           test -s build/mcp-bridge-for-divi-woocommerce.zip
           stage=build/mcp-bridge-for-divi-woocommerce
           test -x "$stage/browser/qemu-chromium159/qemu/run-qemu"
+          test -x "$stage/browser/qemu-chromium159/host-capabilities"
           test -s "$stage/browser/qemu-chromium159/guest-root.qcow2"
           test ! -e "$stage/browser/chrome-headless-shell-linux64"
           test ! -e "$stage/browser/chrome-headless-shell-linux-arm64"
