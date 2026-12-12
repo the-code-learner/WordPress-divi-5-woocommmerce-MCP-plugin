@@ -329,11 +329,11 @@ def run_ptrace(executable, shim, tracer, root, cap):
         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
         stdin=subprocess.DEVNULL, start_new_session=True)
     try:
-        stderr, _ = proc.communicate(timeout=25)
+        _, stderr = proc.communicate(timeout=25)
         status = proc.returncode
     except subprocess.TimeoutExpired:
         os.killpg(proc.pid, signal.SIGKILL)
-        stderr, _ = proc.communicate()
+        _, stderr = proc.communicate()
         status = 124
     # Raw ASLR addresses never leave this function except as local computations.
     return parse_ptrace(stderr[:100000].decode("utf-8", errors="replace"),
