@@ -418,9 +418,17 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib):
         relay_server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), RelayHTTPHandler)
         port = relay_server.server_address[1]
         threading.Thread(target=relay_server.serve_forever, daemon=True).start()
+        # Use the per-connection guestfwd CMD mode. The former direct
+        # -tcp:host:port mode is a one-shot QEMU chardev: root HTML loads,
+        # but the following Chrome CSS/JS sockets never get relayed.
+        helper_source = Path(__file__).with_name("lowva-qemu-host-guestfwd-relay.c")
+        helper = ROOT / "host-loopback-relay"
+        run(["cc", "-static", "-O2", "-Wall", "-Wextra", "-Werror",
+             str(helper_source), "-o", str(helper)])
+        helper.chmod(0o700)
         relay_network = [
             "-netdev", "user,id=n0,restrict=on,ipv6=off,"
-            "guestfwd=tcp:10.0.2.100:8080-tcp:127.0.0.1:%d" % port,
+            "guestfwd=tcp:10.0.2.100:8080-cmd:" + str(helper),
             "-device", "virtio-net-device,netdev=n0"]
     cmd = ["timeout", "220s", "/usr/bin/time", "-v",
            "prlimit", f"--as={cap*1048576}:{cap*1048576}",
@@ -435,9 +443,12 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib):
            "-initrd", str(initrd),
            "-append", "console=ttyS0,115200 rdinit=/init loglevel=6 panic=5"]
     started = time.monotonic()
+    env = dict(os.environ)
+    if relay:
+        env["QEMU_GUESTFWD_HOST_PORT"] = str(port)
     try:
         p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           text=True, errors="replace", timeout=235)
+                           text=True, errors="replace", timeout=235, env=env)
     finally:
         if relay_server:
             relay_server.shutdown()
@@ -476,6 +487,7 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib):
     result = {"host_rlimit_as_mib": cap, "guest_ram_mib": ram_mib,
               "relay_enabled": relay,
               "relay_guest_network_restricted": relay,
+              "relay_forward_method": "cmd_per_connection_fixed_localhost" if relay else "disabled",
               "relay_css_and_js_loaded": bool(relay_ok),
               "relay_asset_hit_counts": hits,
               "relay_requests_summary": relay_totals,
