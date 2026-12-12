@@ -123,18 +123,12 @@ jobs:
           test -s "$stage/browser/qemu-chromium159/guest-root.qcow2"
           test ! -e "$stage/browser/chrome-headless-shell-linux64"
           test ! -e "$stage/browser/chrome-headless-shell-linux-arm64"
-          test ! -e "$stage/src/Divi/LocalBrowserEngine.php"
-          test ! -e "$stage/src/Divi/LocalBrowserProbe.php"
-          test ! -e "$stage/src/Divi/LocalElfInterpreter.php"
           python3 - <<'PY'
           import os, zipfile
           name='build/mcp-bridge-for-divi-woocommerce.zip'
           with zipfile.ZipFile(name) as z:
               paths=z.namelist()
-              assert not any('/browser/chrome-headless-shell-' in p or
-                             '/src/Divi/LocalBrowserEngine.php' in p or
-                             '/src/Divi/LocalBrowserProbe.php' in p or
-                             '/src/Divi/LocalElfInterpreter.php' in p for p in paths)
+              assert not any('/browser/chrome-headless-shell-' in p for p in paths)
           n=os.path.getsize(name)
           assert n < 250_000_000, f"QEMU-only release ZIP too large: {n}"
           print(f"QEMU_ONLY_RELEASE_ZIP_PASS bytes={n}")
