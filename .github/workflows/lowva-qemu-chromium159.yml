@@ -1,0 +1,38 @@
+name: Official Chromium 159 in isolated QEMU TCG 2/4-GiB host VA (research)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/lowva-qemu-chromium159.yml'
+      - 'scripts/lowva-qemu-chromium159.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lowva-qemu-chromium-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  guest-real-browser:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install isolated software-emulation runtime on FREE runner
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            qemu-system-x86 linux-image-virtual busybox-static cpio >/dev/null
+      - name: SHA256-verified unmodified official159, guest version and inert PNG
+        run: python3 scripts/lowva-qemu-chromium159.py
+      - name: Upload bounded classifications, never executables or PNGs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lowva-qemu-chromium159-${{ github.run_id }}
+          path: ${{ runner.temp }}/lowva-qemu-chromium159/report/results.json
+          retention-days: 7
+          if-no-files-found: warn
