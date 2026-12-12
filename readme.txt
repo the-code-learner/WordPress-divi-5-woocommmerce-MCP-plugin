@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.114
+Stable tag: 1.4.0-beta.115
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 53 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 54 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,7 +122,12 @@ The MCP `divi-screenshot` ability is currently unavailable for real-page renderi
 
 == Changelog ==
 
+= 1.4.0-beta.115 =
+* Candidate: 2026-12-13. Investigate host QEMU pre-machine SIGABRT/GLib assertion by querying membarrier capabilities with a tiny fixed syscall-only helper; no host-wide barrier is executed.
+* Add non-identifying RCU, membarrier, uninitialized mutex and monitor-init diagnostic indicators to QEMU startup tests. No raw stderr or host data is returned; real Divi browser screenshots are not enabled.
+
 = 1.4.0-beta.114 =
+* Published: 2026-12-12 23:47:53 UTC. Installed on Hostinger after a transient update-self connection error. All native pthread, eventfd, epoll, timerfd and 16-MiB mmap probes passed, seccomp disabled; QEMU SIGABRT with GLib/QEMU assertion even for -machine none.
 * Candidate: 2026-12-13. Diagnostic-only: install a compact static host capability probe that tests a single native pthread, eventfd, epoll, timerfd, small anonymous mmap and bucketed process limits/seccomp mode without transmitting raw logs or user content.
 * Distinguish QEMU startup with no machine/CPU from a 64-MiB microvm with tiny TCG cache and the proven 128/896-MiB stages; repair QEMU private loader and binary executable permissions immediately after ZIP extraction.
 * The bundled browser remains Chromium 159 inside QEMU only. No real Divi page browser screenshots or external network access are enabled.

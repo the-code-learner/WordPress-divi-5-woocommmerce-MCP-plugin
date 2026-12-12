@@ -28,6 +28,21 @@ final class QemuBrowserProbeTest extends TestCase {
         self::assertNull( $method->invoke( null, 999 ) );
     }
 
+    public function test_rcu_assertion_indicators_are_only_safe_booleans(): void {
+        $reflect = new \ReflectionMethod( QemuBrowserProbe::class, 'classify_runtime_indicators' );
+        $reflect->setAccessible( true );
+        $raw = 'qemu: qemu_mutex_lock_impl: assertion mutex->initialized failed; ' .
+            'rcu_init smp_mb_global_init membarrier monitor_cur /home/secret/token=SECRET';
+        $actual = $reflect->invoke( null, $raw );
+        self::assertTrue( $actual['assertion'] );
+        self::assertTrue( $actual['membarrier'] );
+        self::assertTrue( $actual['rcu'] );
+        self::assertTrue( $actual['mutex_uninitialized'] );
+        self::assertTrue( $actual['early_monitor'] );
+        self::assertStringNotContainsString( 'SECRET', json_encode( $actual ) );
+        self::assertStringNotContainsString( '/home/', json_encode( $actual ) );
+    }
+
     public function test_redacted_error_classifier_never_exposes_paths_or_tokens(): void {
         $cases = array(
             array( 'qemu-system-x86_64: Cannot allocate memory /home/private/wp-config.php?token=SECRET', 'address_space_or_memory' ),

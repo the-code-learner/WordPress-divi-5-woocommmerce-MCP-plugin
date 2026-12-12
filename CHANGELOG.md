@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 53-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 54-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,17 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
-## [1.4.0-beta.114] - 2026-12-13
+## [1.4.0-beta.115] - 2026-12-13
 
 ### Added (candidate; Hostinger acceptance required)
+
+- Add read-only host membarrier QUERY capability checks to the statically linked syscall probe; expose only allowed result enums and supported-command booleans. Never execute a global membarrier syscall on shared hosting.
+- Identify safe, predefined QEMU RCU, membarrier, uninitialized mutex and pre-monitor assertion clues without exposing raw output.
+- Preserve QEMU-only Chromium 159, existing Go/PHP rendering fallbacks and permission checks; screenshot capability remains disabled pending an authorized browser relay.
+
+## [1.4.0-beta.114] - 2026-12-13
+
+### Added (published 2026-12-12 23:47:53 UTC; Hostinger QEMU SIGABRT persists)
 
 - Add a compact, offline static host capability helper testing one native pthread and fixed eventfd, epoll, timerfd and 16-MiB mmap calls, plus bucketed seccomp and NPROC status; never return raw stderr, paths, credentials or URLs.
 - Compare QEMU startup with no machine/CPU, a 64-MiB qemu64 microvm with 16-MiB TCG cache, and the 128/896-MiB production configurations; no guest network and no page data.
