@@ -216,7 +216,7 @@ def prepare_initramfs():
 def qemu_test(initrd, kernel, cap, ram_mib):
     cmd = ["timeout", "370s", "/usr/bin/time", "-v",
            "prlimit", f"--as={cap*1048576}:{cap*1048576}", "--",
-           "qemu-system-x86_64", "-machine", "pc", "-accel", "tcg,thread=single",
+           "qemu-system-x86_64", "-machine", "microvm", "-accel", "tcg,thread=single",
            "-cpu", "max", "-smp", "1", "-m", str(ram_mib) + "M", "-nodefaults",
            "-nic", "none", "-display", "none", "-serial", "stdio",
            "-monitor", "none", "-no-reboot", "-kernel", str(kernel),
@@ -229,7 +229,16 @@ def qemu_test(initrd, kernel, cap, ram_mib):
     version = re.search(r"GUEST_CHROMIUM_VERSION_EXIT=(\d+)", console)
     raster = re.search(r"GUEST_CHROMIUM_RASTER_EXIT=(\d+)", console)
     js = re.search(r"GUEST_CHROMIUM_JS_EXIT=(\d+)", console)
+    startup_hint = "none"
+    if "GUEST_CHROME_BOOTED" not in console:
+        candidates = [x.strip() for x in p.stderr.splitlines()
+                      if x.strip() and not x.startswith(("User time", "System time", "Elapsed"))]
+        startup_hint = (candidates[0] if candidates else "no_stderr")[:170]
+        startup_hint = startup_hint.replace(str(ROOT), "[runner_temp]")
+        startup_hint = re.sub(r"/(?:[A-Za-z0-9._+\-]+/){2,}[A-Za-z0-9._+\-]+", "[path]", startup_hint)
     result = {"host_rlimit_as_mib": cap, "guest_ram_mib": ram_mib,
+              "machine": "microvm",
+              "startup_hint": startup_hint,
               "qemu_exit_code": p.returncode,
               "guest_booted": "GUEST_CHROME_BOOTED" in console,
               "chromium_version_exit": int(version.group(1)) if version else None,
@@ -243,10 +252,11 @@ def qemu_test(initrd, kernel, cap, ram_mib):
               "observed_sigtrap_diagnostic": "Trace/breakpoint trap" in console or "SIGTRAP" in console,
               "observed_sandbox_failure": "No usable sandbox!" in console,
               "timed_out": p.returncode == 124}
-    print("qemu_stock159 cap=%d ram=%d guest_boot=%s version=%s raster=%s png=%s js_dom=%s rss_kib=%s qemu_exit=%d" %
+    print("qemu_microvm cap=%d ram=%d guest_boot=%s version=%s raster=%s png=%s js_dom=%s rss_kib=%s qemu_exit=%d startup=%s" %
           (cap, ram_mib, result["guest_booted"], result["chromium_version_exit"],
            result["chromium_raster_exit"], result["valid_390x360_png"],
-           result["js_dom_updated"], result["host_peak_rss_kib"], p.returncode))
+           result["js_dom_updated"], result["host_peak_rss_kib"], p.returncode,
+           result["startup_hint"]))
     return result
 
 def main():
@@ -267,7 +277,9 @@ def main():
         report["setup"] = "passed"
         # Try progressively smaller guest memory to fit the 2-GiB *host VA*
         # while retaining the browser's genuine 32-GiB in-guest virtual arena.
-        for cap, candidates in ((2048, (1024, 896)), (4096, (1280,))):
+        # Minimal microvm comparison; the traditional pc 4-GiB baseline is
+        # already proven in parent PR #149 and is not changed here.
+        for cap, candidates in ((2048, (1024, 896, 768)),):
             for ram_mib in candidates:
                 result = qemu_test(initrd, kernel, cap, ram_mib)
                 report["results"].append(result)
