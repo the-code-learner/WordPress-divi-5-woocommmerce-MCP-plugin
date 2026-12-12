@@ -28,6 +28,22 @@ final class QemuBrowserProbeTest extends TestCase {
         self::assertNull( $method->invoke( null, 999 ) );
     }
 
+    public function test_safe_failure_tags_only_return_fixed_non_secret_vocabulary(): void {
+        $raw = 'GLib assertion qemu_thread_create pthread_create Resource temporarily unavailable ' .
+            '/home/customer/private/wp-config.php?token=SECRET';
+        $actual = QemuBrowserProbe::safe_failure_tags( $raw );
+        self::assertContains( 'glib_assert', $actual );
+        self::assertContains( 'qemu_thread', $actual );
+        self::assertContains( 'pthread', $actual );
+        self::assertContains( 'thread_resource', $actual );
+        $serialized = json_encode( $actual );
+        self::assertStringNotContainsString( 'SECRET', $serialized );
+        self::assertStringNotContainsString( '/home/', $serialized );
+        self::assertSame( array(), QemuBrowserProbe::safe_failure_tags(
+            'https://private.example/?key=something-sensitive'
+        ) );
+    }
+
     public function test_redacted_error_classifier_never_exposes_paths_or_tokens(): void {
         $cases = array(
             array( 'qemu-system-x86_64: Cannot allocate memory /home/private/wp-config.php?token=SECRET', 'address_space_or_memory' ),

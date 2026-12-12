@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.113
+Stable tag: 1.4.0-beta.114
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 52 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 53 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,7 +122,13 @@ The MCP `divi-screenshot` ability is currently unavailable for real-page renderi
 
 == Changelog ==
 
+= 1.4.0-beta.114 =
+* Candidate: 2026-12-13. Compare QEMU minimal machine startup against alternate x86 CPU and 16-MiB TCG initialization to isolate Hostinger SIGABRT before guest boot.
+* Capture only allowlisted diagnostic tags and coarse process/seccomp/cgroup limit buckets; raw QEMU host output, credentials and paths are never exposed.
+* Chromium remains only inside QEMU. Actual Divi page browser screenshots are not enabled.
+
 = 1.4.0-beta.113 =
+* Published: 2026-12-12 23:25:22 UTC. Installed on Hostinger; full QEMU guest and 128-MiB/no-disk preflight still abort with SIGABRT before Linux kernel boot. GitHub CI acceptance passed.
 * Candidate: 2026-12-12. Fix paused microVM diagnostics to load the pinned kernel and initrd even when guest CPU is paused; normalize WordPress-stripped executable permissions before launching.
 * Capture fixed host QEMU signal enums (SIGSYS/SIGABRT/SIGTRAP etc.) without exposing raw logs or paths. Add GitHub CI smoke running the exact shipped PHP preflight against the packaged QEMU runtime.
 
