@@ -33,7 +33,7 @@ WINDOW_RE = re.compile(
     r"divi_forensics_window base=0x([0-9a-f]{1,16}) "
     r"logical_mib=(\d{1,7}) native_kib=64")
 STOP_RE = re.compile(r"(?:received signal|Program terminated with signal) "
-                     r"(SIGSEGV|SIGTRAP|SIGABRT|SIGBUS)")
+                     r"(SIGSEGV|SIGTRAP|SIGABRT|SIGBUS|SIGILL)")
 FAULT_RE = re.compile(r"__FAULT_ADDR__\s*\$\d+ =\s*(0x[0-9a-f]+)")
 RIP_RE = re.compile(r"^\s*rip\s+0x([0-9a-f]+)\b", re.MULTILINE)
 X_RE = re.compile(r"^(?:=>\s*)?0x[0-9a-f]+(?:\s+<[^>]*>)?:\s*(.+)$")
@@ -143,8 +143,7 @@ def run_gdb(binary, shim, root, mode, kind, cap):
            "-ex", f"set environment HOME {folder}",
            "-ex", f"set environment XDG_CONFIG_HOME {folder}",
            "-ex", "set environment LANG C",
-           "-ex", "handle SIGTRAP stop print nopass" if mode == "audit"
-                  else "handle SIGTRAP nostop noprint nopass",
+           "-ex", "handle SIGTRAP stop print nopass",
            "-ex", "handle SIGSEGV stop print nopass",
            "-ex", "run",
            "-ex", 'printf "__FAULT_ADDR__"',
@@ -154,7 +153,7 @@ def run_gdb(binary, shim, root, mode, kind, cap):
            "-ex", "bt 6",
            "-ex", "info proc mappings",
            "--args", "/usr/bin/prlimit",
-           f"--as={cap*1048576}:{cap*1048576}", "--", *execargs]
+           f"--as={cap*1048576}:{cap*1048576}", "--core=0:0", "--", *execargs]
 
     process = subprocess.Popen(
         gdb, cwd=folder, env={"PATH": "/usr/bin:/bin", "LANG": "C",
