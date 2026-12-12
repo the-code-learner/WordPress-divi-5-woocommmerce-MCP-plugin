@@ -12,9 +12,10 @@ for p in ('WPE_PLATFORM=headless','libwpewebkit-2.0-1','wpewebkit-webdriver','US
 for p in ('--network=none','--ulimit core=0:0','baseline 2048 3072 4096 8192 16384',
           'wpe-webkit-lowva-probe.py','--cap-drop=ALL','--security-opt=no-new-privileges'):
     assert p in w,p
-for p in ('"browserName":"MiniBrowser"','/screenshot','fixture.as_uri()',
+for p in ('"browserName":"MiniBrowser"','"session_capabilities"','w3c_minimal_minibrowser','/screenshot','fixture.as_uri()',
           'hostinger_test','WPE_PLATFORM','"sandbox_bypassed":False'):
     assert p in s,p
+assert '"wpe:browserOptions"' not in s
 assert '--no-sandbox' not in s and '--no-sandbox' not in w
 assert 'WEBKIT_DISABLE_SANDBOX' not in s
 assert 'resource.setrlimit(resource.RLIMIT_AS' in s

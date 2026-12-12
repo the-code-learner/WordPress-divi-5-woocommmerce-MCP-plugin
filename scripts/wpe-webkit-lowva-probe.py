@@ -112,18 +112,28 @@ def probe(mode):
             except (OSError,http.client.HTTPException):
                 time.sleep(.25)
         if report["webdriver"] != "passed": return
+        # The WPEPlatform headless backend is already selected through
+        # WPE_PLATFORM=headless. Keep the W3C handshake minimal: optional
+        # vendor-specific startup arguments can prevent MiniBrowser creation
+        # even when the WebDriver listener itself is healthy.
+        report["session_capabilities"] = "w3c_minimal_minibrowser"
         try:
             status, data = req("POST","/session",
-                {"capabilities":{"alwaysMatch":{
-                    "browserName":"MiniBrowser",
-                    "wpe:browserOptions":{"args":["--headless"]}
-                }}},timeout=23)
+                {"capabilities":{"alwaysMatch":{"browserName":"MiniBrowser"}}},
+                timeout=23)
         except (OSError,http.client.HTTPException,ValueError) as err:
             report["session"] = category(err)
             return
+        report["session_http_status"] = status
         value = data.get("value",{}) if isinstance(data,dict) else {}
         if status not in (200,201) or not isinstance(value,dict):
-            report["session"]="rejected"; return
+            # Report only fixed protocol classes, never raw driver messages.
+            error = value.get("error") if isinstance(value,dict) else None
+            report["session"] = (
+                "invalid_capabilities" if error == "invalid argument" else
+                "not_created" if error == "session not created" else "rejected"
+            )
+            return
         session = value.get("sessionId") or data.get("sessionId")
         if not isinstance(session,str) or not 1 <= len(session) <= 120:
             report["session"]="rejected"; return
