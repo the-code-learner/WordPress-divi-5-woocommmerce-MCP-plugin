@@ -205,6 +205,7 @@ jobs:
           go_binary="$PWD/$stage/browser/go-webengine-linux-amd64/render"
           test "$(sha256sum "$go_binary" | awk '{print $1}')" = "$(cat "$(dirname "$go_binary")/sha256.txt")"
           test -x "$stage/browser/qemu-chromium159/qemu/run-qemu"
+          test -x "$stage/browser/qemu-chromium159/host-capabilities"
           test -s "$stage/browser/qemu-chromium159/guest-root.qcow2"
           test -s "$stage/browser/qemu-chromium159/guest-vmlinuz"
           test -s "$stage/browser/qemu-chromium159/guest-small.cpio.gz"

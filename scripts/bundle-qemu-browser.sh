@@ -39,6 +39,21 @@ install -m 0644 "$RESEARCH_ROOT/guest-vmlinuz" "$OUT/guest-vmlinuz"
 install -m 0644 "$RESEARCH_ROOT/guest-small.cpio.gz" "$OUT/guest-small.cpio.gz"
 qemu-img convert -f raw -O qcow2 -c "$RESEARCH_ROOT/guest-root.ext4" "$OUT/guest-root.qcow2"
 test -s "$OUT/guest-root.qcow2"
+# A tiny fixed native helper distinguishes host syscall/thread restrictions
+# from QEMU-specific CPU, TCG, machine and disk initialization failures.
+# It creates one thread, no sockets, no external traffic, no host file writes.
+cc -static -pthread -O2 -Wall -Wextra -Werror \
+  "$ROOT_DIR/scripts/qemu-host-capability-probe.c" -o "$OUT/host-capabilities"
+chmod 0755 "$OUT/host-capabilities"
+CAP_RESULT="$RUNNER_TEMP/qemu-host-capability-smoke.txt"
+"$OUT/host-capabilities" >"$CAP_RESULT"
+for flag in pthread eventfd epoll timerfd mmap16m; do
+  grep -Fqx "$flag=ok" "$CAP_RESULT" || {
+    echo "Missing native host syscall probe acceptance: $flag" >&2
+    exit 1
+  }
+done
+rm -f -- "$CAP_RESULT"
 # Test the EXACT distributable compressed disk and private loader, not the
 # research-only raw image, with the same flags as the on-host PHP probe.
 CONSOLE="$RUNNER_TEMP/qemu-distribution-smoke-console.txt"

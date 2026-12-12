@@ -24,6 +24,7 @@ final class QemuBrowserProbe {
             'qemu/run-qemu', 'qemu/bin/qemu-system-x86_64',
             'qemu/lib/ld-linux-x86-64.so.2', 'qemu/manifest.json',
             'guest-vmlinuz', 'guest-small.cpio.gz', 'guest-root.qcow2',
+            'host-capabilities',
         );
         $ready = '' !== $base && PHP_OS_FAMILY === 'Linux'
             && in_array( php_uname( 'm' ), array( 'x86_64', 'amd64' ), true );
@@ -57,6 +58,9 @@ final class QemuBrowserProbe {
         $disk = $base . 'guest-root.qcow2';
         $kernel = $base . 'guest-vmlinuz';
         $initrd = $base . 'guest-small.cpio.gz';
+        $helper = $base . 'host-capabilities';
+        $binary = $base . 'qemu/bin/qemu-system-x86_64';
+        $loader = $base . 'qemu/lib/ld-linux-x86-64.so.2';
         $result = array(
             'success' => false,
             'backend' => 'qemu-microvm-chromium159',
@@ -75,44 +79,57 @@ final class QemuBrowserProbe {
             $result['error_code'] = 'qemu_process_functions_unavailable';
             return $result;
         }
-        if (!is_file($launcher) || is_link($launcher) || !is_file($disk) || is_link($disk) ||
-            !is_file($kernel) || is_link($kernel) || !is_file($initrd) || is_link($initrd)) {
-            $result['error_code'] = 'qemu_package_missing';
-            return $result;
+        foreach (array($launcher, $binary, $loader, $helper, $disk, $kernel, $initrd) as $path) {
+            if (!is_file($path) || is_link($path)) {
+                $result['error_code'] = 'qemu_package_missing';
+                return $result;
+            }
         }
-        if (!is_executable($launcher) && is_writable($launcher)) {
-            @chmod($launcher, 0755);
-            clearstatcache(true, $launcher);
-        }
-        if (!is_executable($launcher)) {
-            $result['error_code'] = 'qemu_execution_permission_denied';
-            return $result;
+        // WordPress ZIP extraction can strip executable bits from all three
+        // QEMU loader components, not only the top-level run-qemu launcher.
+        foreach (array($launcher, $binary, $loader, $helper) as $path) {
+            if (!is_executable($path) && is_writable($path)) {
+                @chmod($path, 0755);
+                clearstatcache(true, $path);
+            }
+            if (!is_executable($path)) {
+                $result['error_code'] = 'qemu_execution_permission_denied';
+                return $result;
+            }
         }
         $env = array('PATH'=>'/usr/bin:/bin', 'HOME'=>'/tmp', 'LANG'=>'C', 'TMPDIR'=>sys_get_temp_dir());
+        $result['host_syscall_probe'] = self::probe_host_capabilities($helper, $env);
         $version = self::spawn(array($launcher, '--version'), 8, $env);
         $result['version_probe'] = $version['exit_code'] === 0 && strpos($version['output'], 'QEMU emulator version') !== false ? 'passed' : 'failed';
         if ('passed' !== $result['version_probe']) {
             $result['error_code'] = 'qemu_version_failed';
             return $result;
         }
+        // None-machine isolates QEMU startup from x86 vCPU/TCG setup.
+        // TCG16 + 64MiB then isolates optional CPU/guest memory overhead
+        // before reproducing the exact 128/896MiB production configuration.
         $stages = array(
-            array('name'=>'microvm_128_no_disk', 'ram'=>'128M', 'disk'=>'none', 'snapshot'=>false),
-            array('name'=>'microvm_896_no_disk', 'ram'=>'896M', 'disk'=>'none', 'snapshot'=>false),
-            array('name'=>'microvm_896_readonly_disk', 'ram'=>'896M', 'disk'=>'readonly', 'snapshot'=>false),
-            array('name'=>'microvm_896_snapshot_disk', 'ram'=>'896M', 'disk'=>'writeback', 'snapshot'=>true),
+            array('name'=>'machine_none_paused', 'type'=>'none', 'ram'=>'0', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'', 'tb'=>16),
+            array('name'=>'microvm_64_tcg16_no_disk', 'type'=>'microvm', 'ram'=>'64M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'qemu64', 'tb'=>16),
+            array('name'=>'microvm_128_no_disk', 'type'=>'microvm', 'ram'=>'128M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'max', 'tb'=>128),
+            array('name'=>'microvm_896_no_disk', 'type'=>'microvm', 'ram'=>'896M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'max', 'tb'=>128),
+            array('name'=>'microvm_896_readonly_disk', 'type'=>'microvm', 'ram'=>'896M', 'disk'=>'readonly', 'snapshot'=>false, 'cpu'=>'max', 'tb'=>128),
+            array('name'=>'microvm_896_snapshot_disk', 'type'=>'microvm', 'ram'=>'896M', 'disk'=>'writeback', 'snapshot'=>true, 'cpu'=>'max', 'tb'=>128),
         );
         foreach ($stages as $stage) {
             $args = array(
-                $launcher, '-machine', 'microvm',
-                '-accel', 'tcg,thread=single,tb-size=128',
-                '-cpu', 'max', '-smp', '1', '-m', $stage['ram'],
+                $launcher, '-machine', $stage['type'] === 'none' ? 'none' : 'microvm',
                 '-nodefaults', '-nic', 'none', '-display', 'none',
                 '-monitor', 'none', '-S',
-                // microvm requires an explicit kernel even when its vCPU is
-                // paused; otherwise no-disk preflight fails for the wrong reason.
-                '-kernel', $kernel, '-initrd', $initrd,
-                '-append', 'console=ttyS0,115200 rdinit=/init loglevel=6 panic=5',
             );
+            if ($stage['type'] === 'microvm') {
+                array_push(
+                    $args, '-accel', 'tcg,thread=single,tb-size=' . $stage['tb'],
+                    '-cpu', $stage['cpu'], '-smp', '1', '-m', $stage['ram'],
+                    '-kernel', $kernel, '-initrd', $initrd,
+                    '-append', 'console=ttyS0,115200 rdinit=/init loglevel=6 panic=5'
+                );
+            }
             if ($stage['snapshot']) {
                 $args[] = '-snapshot';
             }
@@ -124,18 +141,17 @@ final class QemuBrowserProbe {
                 array_push($args, '-drive', $drive, '-device', 'virtio-blk-device,drive=rootdisk');
             }
             $probe = self::spawn($args, 3, $env);
-            $status = $probe['timed_out'] ? 'machine_started' : 'exited';
             $result['stages'][] = array(
                 'name'=>$stage['name'],
-                'status'=>$status,
+                'status'=>$probe['timed_out'] ? 'machine_started' : 'exited',
                 'error_class'=>self::classify_runtime_output($probe['output']),
+                'error_indicators'=>self::classify_runtime_indicators($probe['output']),
                 'exit_code'=>self::safe_exit_code($probe['exit_code']),
                 'termination_signal'=>$probe['termination_signal'],
             );
-            // Later stages only help if the 128MiB microvm actually starts.
-            if ($stage['name'] === 'microvm_128_no_disk' && !$probe['timed_out']) {
-                break;
-            }
+            // Keep every stage even after a failure: comparing the no-CPU
+            // model against different virtual CPU/memory settings is the
+            // entire purpose of this safe, bounded host diagnostic.
         }
         $last = end($result['stages']);
         $result['success'] = is_array($last) &&
@@ -145,10 +161,55 @@ final class QemuBrowserProbe {
         return $result;
     }
 
+    /**
+     * Execute one static OS capability sample and parse an allowlisted
+     * key=value vocabulary. The raw child output never leaves PHP.
+     */
+    private static function probe_host_capabilities(string $path, array $env): array {
+        $probe = self::spawn(array($path), 6, $env);
+        $result = array(
+            'available'=>$probe['exit_code'] === 0,
+            'termination_signal'=>$probe['termination_signal'],
+        );
+        $fields = array(
+            'pthread'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
+            'eventfd'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
+            'epoll'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
+            'timerfd'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
+            'mmap16m'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
+            'seccomp'=>'disabled|strict|filtered|unknown',
+            'nproc'=>'unlimited|under32|32to127|128to1023|1024plus|unknown',
+        );
+        foreach ($fields as $key=>$choices) {
+            $pattern = '/^' . preg_quote($key, '/') . '=(' . $choices . ')\\r?$/m';
+            $result[$key] = preg_match($pattern, $probe['output'], $m) ? $m[1] : 'unknown';
+        }
+        return $result;
+    }
+
+    /** Fixed safe indicators for errors not matched by a precise enum. */
+    private static function classify_runtime_indicators(string $output): array {
+        return array(
+            'thread'=>1===preg_match('/(?:thread|pthread|clone3?)/i', $output),
+            'glib'=>1===preg_match('/(?:GLib|GThread|GError|Bail out)/i', $output),
+            'assertion'=>1===preg_match('/(?:assertion|assert failed|g_assert)/i', $output),
+            'event_loop'=>1===preg_match('/(?:epoll|eventfd|timerfd|event_loop)/i', $output),
+            'memory'=>1===preg_match('/(?:mmap|ENOMEM|out of memory|allocation)/i', $output),
+            'seccomp'=>1===preg_match('/(?:seccomp|not permitted|permission denied)/i', $output),
+            'tcg'=>1===preg_match('/(?:TCG|accel|vCPU)/i', $output),
+        );
+    }
+
     /** Return a fixed enum, never raw QEMU stdout/stderr. */
     public static function classify_runtime_output(string $output): string {
-        if (preg_match('/(?:qemu_thread_create|pthread_create|Resource temporarily unavailable)/i', $output)) {
+        if (preg_match('/(?:qemu_thread_create|pthread_create|g_thread_new|clone3?|Resource temporarily unavailable)/i', $output)) {
             return 'host_thread_creation_unavailable';
+        }
+        if (preg_match('/(?:GLib-ERROR|GLib-CRITICAL|Bail out!|assertion.*failed|g_assert|qemu_mutex|qemu_cond)/i', $output)) {
+            return 'glib_or_qemu_assertion';
+        }
+        if (preg_match('/(?:eventfd|timerfd|epoll_create|event_notifier_init)/i', $output)) {
+            return 'host_event_loop_syscall_failure';
         }
         if (preg_match('/(?:Cannot allocate memory|Out of memory|failed to allocate|failed to reserve|mmap failed|ENOMEM)/i', $output)) {
             return 'address_space_or_memory';
@@ -304,6 +365,7 @@ final class QemuBrowserProbe {
         $result['guest_finished'] = strpos($out, 'GUEST_CHROMIUM_TESTS_DONE') !== false;
         $result['qemu_exit_zero'] = $guest['exit_code'] === 0;
         $result['qemu_host_error_class'] = self::classify_runtime_output($out);
+        $result['qemu_host_error_indicators'] = self::classify_runtime_indicators($out);
         $result['qemu_exit_code'] = self::safe_exit_code($guest['exit_code']);
         $result['qemu_termination_signal'] = $guest['termination_signal'];
         $result['kernel_boot_visible'] = strpos($out, 'Linux version ') !== false;

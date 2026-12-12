@@ -30,6 +30,7 @@ jobs:
           bash scripts/bundle-qemu-browser.sh "$RUNNER_TEMP/distribution"
           test -s "$RUNNER_TEMP/distribution/browser/qemu-chromium159/guest-root.qcow2"
           test -x "$RUNNER_TEMP/distribution/browser/qemu-chromium159/qemu/run-qemu"
+          test -x "$RUNNER_TEMP/distribution/browser/qemu-chromium159/host-capabilities"
           # This gate tests the exact QEMU runtime unchanged before integration.
       - name: Boot fixed paused QEMU preflight stages through the exact shipped PHP class
         run: |
@@ -37,7 +38,8 @@ jobs:
           define("DIVI5_WC_MCP_DIR", $argv[1] . "/");
           require "src/Divi/QemuBrowserProbe.php";
           $result = \CodeLearner\Divi5WooCommerceMCP\Divi\QemuBrowserProbe::preflight();
-          echo json_encode(array("success" => $result["success"], "stages" => $result["stages"])) . "\n";
+          echo json_encode(array("success" => $result["success"], "host_syscall_probe" => $result["host_syscall_probe"], "stages" => $result["stages"])) . "\n";
+          if (!$result["host_syscall_probe"]["available"] || $result["host_syscall_probe"]["pthread"] !== "ok") exit(1);
           exit($result["success"] ? 0 : 1);
           ' "$RUNNER_TEMP/distribution"
 
