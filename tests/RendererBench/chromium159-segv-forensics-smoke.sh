@@ -6,6 +6,8 @@ trap 'rm -rf "$tmp"' EXIT
 cc -std=c11 -O2 -Wall -Wextra -Werror -fPIC -shared -pthread \
   scripts/chromium159-segv-window-diagnostic.c \
   -o "$tmp/libwindow-forensics.so"
+cc -std=c11 -O2 -Wall -Wextra -Werror \
+  scripts/chromium159-first-fault-ptrace.c -o "$tmp/ptrace-first-fault"
 python3 -m py_compile scripts/chromium159-segv-forensics.py
 python3 scripts/chromium159-segv-forensics.py --self-test |
   grep -Fxq 'chromium159_sigsegv_forensics_self_test=passed'
@@ -19,6 +21,9 @@ assert 'chromium-prebuilt-hostinger-probe.py' in src
 assert 'setup("official159"' in src
 assert 'gdb' in src and 'info registers rip' in src
 assert 'strace' in src and 'si_code' in src and 'si_addr' in src
+assert 'chromium159-first-fault-ptrace.c' in src
+assert 'parse_ptrace' in src and 'PTRACE_RESULT' in src
+assert 'scripts/chromium159-first-fault-ptrace.c' in w
 assert 'SIGSEGV' in src and 'FAULT_RE' in src
 assert '2048, 4096' in src
 assert 'inside_advertised_but_unmapped_interval' in src
