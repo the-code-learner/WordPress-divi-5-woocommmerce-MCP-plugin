@@ -208,7 +208,14 @@ echo GUEST_CHROMIUM_TESTS_DONE
 """
 
 class RelayHTTPHandler(http.server.BaseHTTPRequestHandler):
+    # Chromium uses HTTP/1.1 keep-alive for subsequent subresources. The
+    # previous HTTP/1.0 relay delivered HTML only and left CSS/JS requests
+    # unobserved, which we must explicitly distinguish from a guest VA error.
+    protocol_version = "HTTP/1.1"
     hits = {"/": 0, "/fixture.css": 0, "/fixture.js": 0}
+    total_requests = 0
+    unknown_requests = 0
+    bytes_served = 0
     assets = {
         "/": (b"text/html", b'<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/fixture.css"><body>MCP<script src="/fixture.js"></script>'),
         "/fixture.css": (b"text/css", b"body { background: #d30000; color: white; }\n"),
@@ -216,7 +223,9 @@ class RelayHTTPHandler(http.server.BaseHTTPRequestHandler):
     }
 
     def do_GET(self):
+        RelayHTTPHandler.total_requests += 1
         if self.path not in self.assets:
+            RelayHTTPHandler.unknown_requests += 1
             self.send_error(404)
             return
         RelayHTTPHandler.hits[self.path] += 1
@@ -227,6 +236,8 @@ class RelayHTTPHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(data)
+        self.wfile.flush()
+        RelayHTTPHandler.bytes_served += len(data)
 
     def log_message(self, fmt, *args):
         return
@@ -401,6 +412,9 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib):
     relay_network = ["-nic", "none"]
     if relay:
         RelayHTTPHandler.hits = {k: 0 for k in RelayHTTPHandler.assets}
+        RelayHTTPHandler.total_requests = 0
+        RelayHTTPHandler.unknown_requests = 0
+        RelayHTTPHandler.bytes_served = 0
         relay_server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), RelayHTTPHandler)
         port = relay_server.server_address[1]
         threading.Thread(target=relay_server.serve_forever, daemon=True).start()
@@ -456,11 +470,15 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib):
         panic_reason = re.sub(r"[^A-Za-z0-9_ .:\\[\\]-]", "", reason)[:100]
     hits = dict(RelayHTTPHandler.hits) if relay else {}
     relay_ok = relay and all(hits.get(k, 0) >= 1 for k in RelayHTTPHandler.assets)
+    relay_totals = {"requests": RelayHTTPHandler.total_requests,
+                    "unknown_requests": RelayHTTPHandler.unknown_requests,
+                    "bytes_served": RelayHTTPHandler.bytes_served} if relay else {}
     result = {"host_rlimit_as_mib": cap, "guest_ram_mib": ram_mib,
               "relay_enabled": relay,
               "relay_guest_network_restricted": relay,
               "relay_css_and_js_loaded": bool(relay_ok),
               "relay_asset_hit_counts": hits,
+              "relay_requests_summary": relay_totals,
               "relay_guest_nic_ready": "GUEST_CHROME_RELAY_NETWORK_READY" in console,
               "kernel_panic_reason_sanitized": panic_reason,
               "qemu_shutdown_error_class": shutdown_error,
@@ -504,12 +522,13 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib):
               "observed_sigtrap_diagnostic": "Trace/breakpoint trap" in console or "SIGTRAP" in console,
               "observed_sandbox_failure": "No usable sandbox!" in console,
               "timed_out": p.returncode == 124}
-    print("qemu_chromium_pixel cap=%d ram=%d tb_mib=%d stack_kib=%d boot=%s early_init=%s mounted=%s version=%s raster=%s png=%s js_dom=%s js_pixel=%s center_rgb=%s rss_kib=%s elapsed_s=%.2f exit=%d startup=%s shutdown=%s panic=%s" %
+    print("qemu_chromium_pixel cap=%d ram=%d tb_mib=%d stack_kib=%d boot=%s early_init=%s mounted=%s version=%s raster=%s png=%s js_dom=%s js_pixel=%s center_rgb=%s relay_hits=%s relay_totals=%s rss_kib=%s elapsed_s=%.2f exit=%d startup=%s shutdown=%s panic=%s" %
           (cap, ram_mib, tb_mib, stack_kib, result["guest_booted"], result["early_init_reached"],
            result["ext4_root_mounted"], result["chromium_version_exit"],
            result["chromium_raster_exit"], result["valid_390x360_png"],
            result["js_dom_updated"], result["pixel_js_proof"],
-           pixel_result.get("center_pixel_rgb"), result["host_peak_rss_kib"],
+           pixel_result.get("center_pixel_rgb"), hits, relay_totals,
+           result["host_peak_rss_kib"],
            host_wall_sec, p.returncode, result["startup_hint"],
            result["qemu_shutdown_error_class"], result["kernel_panic_reason_sanitized"]))
     return result
