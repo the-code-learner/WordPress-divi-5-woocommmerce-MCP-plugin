@@ -39,7 +39,7 @@ def checksum_for(manifest, relative):
     if len(found) != 1:
         sample = manifest.decode("utf8").splitlines()
         # Only public checksum-format samples are shown; no secret/site content.
-        print("mozilla_checksum_format", repr(sample[:2]), "relative_path_found", sum(relative in v for v in sample) if (relative := expected_path) else 0, file=sys.stderr)
+        print("mozilla_checksum_format", repr(sample[:2]), "relative_path_found", sum(relative in v for v in sample), file=sys.stderr)
         raise ValueError("no unique official Mozilla checksum")
     return found[0]
 
