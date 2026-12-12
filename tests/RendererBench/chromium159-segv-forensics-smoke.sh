@@ -23,6 +23,7 @@ assert 'gdb' in src and 'info registers rip' in src
 assert 'strace' in src and 'si_code' in src and 'si_addr' in src
 assert 'chromium159-first-fault-ptrace.c' in src
 assert 'parse_ptrace' in src and 'PTRACE_RESULT' in src
+assert '_, stderr = proc.communicate' in src
 assert 'scripts/chromium159-first-fault-ptrace.c' in w
 assert 'SIGSEGV' in src and 'FAULT_RE' in src
 assert '2048, 4096' in src
