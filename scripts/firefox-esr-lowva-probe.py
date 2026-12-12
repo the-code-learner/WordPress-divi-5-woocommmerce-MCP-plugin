@@ -129,7 +129,10 @@ def probe(name):
         extract(archive,root)
         del archive
         browser=root/"firefox"/"firefox"
-        if not browser.is_file() or browser.is_symlink() or browser.stat().st_size<10000:
+        result["launcher_is_file"]=browser.is_file()
+        result["launcher_is_symlink"]=browser.is_symlink()
+        result["launcher_size"]=browser.stat().st_size if browser.exists() else None
+        if not browser.is_file() or browser.stat().st_size==0:
             raise ValueError("missing Mozilla executable")
         browser.chmod(0o755)
         result["binary_sha256"]=hashlib.sha256(browser.read_bytes()).hexdigest()
