@@ -54,6 +54,11 @@ for cap in (2048, 4096):
     p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                        text=True, errors="replace", timeout=175)
     console = p.stdout[-100000:]
+    diagnostic_lines = [x.strip() for x in p.stderr.splitlines()
+                        if x.strip().startswith("qemu-system-x86_64:")]
+    diagnostic = diagnostic_lines[-1][:400] if diagnostic_lines else "no_qemu_specific_stderr"
+    diagnostic = diagnostic.replace(str(root), "[runner_temp]")
+    diagnostic = re.sub(r"/(?:[A-Za-z0-9._+\-]+/){2,}[A-Za-z0-9._+\-]+", "[path]", diagnostic)
     max_rss = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", p.stderr)
     events = ["GUEST_INIT_STARTED", "GUEST_RESERVED_32_GIB",
               "GUEST_DISTANT_NATIVE_POINTERS_OK",
@@ -61,7 +66,10 @@ for cap in (2048, 4096):
               "GUEST_VA_PROBE_PASS", "GUEST_PROBE_EXIT_CODE=0"]
     missing = [v for v in events if v not in console]
     passed = not missing
+    if not passed:
+        print("qemu_guest_failure cap_mib=%d diagnostic=%s" % (cap, diagnostic))
     row = {"host_rlimit_as_mib": cap, "outcome": "passed" if passed else "failed",
+           "qemu_failure_summary": diagnostic if not passed else None,
            "guest_events_seen": [v for v in events if v in console],
            "missing_event_classes": missing, "qemu_exit_code": p.returncode,
            "peak_host_rss_kib": int(max_rss.group(1)) if max_rss else None,
