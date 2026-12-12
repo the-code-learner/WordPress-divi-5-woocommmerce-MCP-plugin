@@ -591,6 +591,11 @@ def main():
             # Compare a faster 256MiB TCG cache with 128MiB fallback.
             tests = ((2048, ((896, 256, 2048), (896, 128, 2048))),
                      (4096, ((1280, 256, 8192),)))
+        elif os.environ.get("CHROMIUM_QEMU_DISTRIBUTION_SMOKE") == "1":
+            # The full multi-boot tests run separately in research workflows.
+            # The distributor requires one real 2GiB full-browser boot,
+            # then a second boot from the *compressed shipped* image.
+            tests = ((2048, ((896, 128, 2048),)),)
         elif os.environ.get("CHROMIUM_QEMU_PORTABLE_SMOKE") == "1":
             tests = ((2048, ((896, 256, 2048), (896, 256, 2048),
                              (1024, 256, 2048), (1024, 256, 2048))),
