@@ -38,6 +38,22 @@ if (logicalGiB >= 8) {
   assert.equal(pager.directReservationFails(), true,
     'normal anonymous mmap must fail under strict RLIMIT_AS');
 }
+// Exercise repeated remaps under real V8; this measures overhead, not a
+// benchmark for Chromium's heap or a production throughput guarantee.
+if (logicalGiB === 32) {
+  const count = 2000;
+  let recycledView = previous;
+  const started = process.hrtime.bigint();
+  for (let i = 0; i < count; i++) {
+    const view = pager.view(slots[i % slots.length]);
+    if (recycledView !== null) assert.equal(recycledView.byteLength, 0);
+    view[31] = i & 255;
+    recycledView = view;
+  }
+  previous = recycledView;
+  const millis = Number(process.hrtime.bigint() - started) / 1e6;
+  console.log(`v8_window_stress=passed rounds=${count} elapsed_ms=${millis.toFixed(1)} windows_per_second=${Math.round(count * 1000 / millis)}`);
+}
 const stats = pager.stats();
 assert.equal(stats.logicalGiB, logicalGiB);
 assert.equal(stats.windowKiB, 64);
