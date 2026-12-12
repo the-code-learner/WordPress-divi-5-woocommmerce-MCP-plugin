@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.110
+Stable tag: 1.4.0-beta.111
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -20,9 +20,9 @@ MCP Bridge for Divi 5 and WooCommerce is a WordPress plugin that exposes careful
 * Updates: Settings > MCP Bridge selects stable-only or latest-including-beta GitHub Releases. The built-in updater and permission-gated update-self Ability accept only this plugin's official versioned ZIP and require the exact expected version. Since 1.4.0-beta.90, candidate selection uses semantic version comparison rather than alphabetic GitHub release ordering.
 * Telemetry: optional, pseudonymous weekly heartbeat and bounded lifecycle/diagnostic events, with acknowledgment, retry limits, settings and opt-out. The event collector is separate from the local browser; it is not a screenshot or rendering service.
 
-Visual previews use a real Chromium headless-shell bundled inside official beta plugin ZIPs and executed on the SAME WordPress hosting server, never in the visitor's browser or a remote screenshot service. The current implementation supports fixed viewport PNG only. Hosting process/sandbox restrictions can prevent execution: on the verified Hostinger beta.109 installation, Chromium still fails with local_browser_sigtrap before producing pixels (the hosting account has a 2-4 GiB virtual-address limit). Server-side divi-render is working but must not be presented as a screenshot or browser computed-style inspection. See docs/local-browser-and-release-qa.md.
+The direct/native Chromium executable has been retired from official ZIPs because it consistently fails with SIGTRAP on the tested Hostinger shared host. Chromium 159 now ships only inside an offline QEMU microvm for a fixed synthetic PNG and JavaScript diagnostic probe. The QEMU backend does not yet render real WordPress/Divi pages. The `divi-screenshot` Ability correctly reports unavailable until a permission-gated real-page QEMU relay has been implemented; do not confuse PHP/Go approximate previews with real browser screenshots.
 
-Screenshots are derived only from a WordPress post_id. The plugin checks same-site targets, uses time-limited HMAC authorization for non-published previews and validates image bytes and dimensions. MCP callers cannot provide arbitrary page URLs.
+Screenshots are derived only from a WordPress post_id. The plugin checks same-site targets, uses time-limited HMAC authorization for non-published previews and validates image bytes and dimensions whenever a compatible real screenshot backend is installed. MCP callers cannot provide arbitrary page URLs.
 
 The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured WordPress site. Authorization Code with PKCE S256, user-bound tokens, refresh rotation, revocation and protected-resource discovery are supported. Never place passwords, bearer tokens or authorization codes in the endpoint URL.
 
@@ -50,7 +50,7 @@ The plugin exposes bridge abilities through the WordPress MCP Adapter gateway, i
 * `divi5-woocommerce-mcp/divi-document-native-validate` - dry-run runtime-proven native set/unset, responsive/state, preset, and Custom Attribute operations.
 * `divi5-woocommerce-mcp/divi-document-native-mutate` - persist the same native operations after complete validation.
 * `divi5-woocommerce-mcp/divi-render` - server-side render and inspect HTML metadata, classes, IDs, inline CSS, warnings, and basic selectors.
-* `divi5-woocommerce-mcp/divi-screenshot` - obtain real PNG frontend pixels from the bundled on-host Chromium engine (fixed viewport, no external browser).
+* `divi5-woocommerce-mcp/divi-screenshot` - real frontend screenshots when an authorized backend exists; currently unavailable because the QEMU real-page relay is not implemented.
 * `divi5-woocommerce-mcp/divi-wireframe-preview` - return a JSON-safe Base64 PNG diagram of native block hierarchy with explicit structural-only metadata using PHP/zlib; NOT a real CSS/JS frontend screenshot.
 * `divi5-woocommerce-mcp/divi-layout-approximation` - return a separately labelled Base64 PNG approximate arrangement of native Divi sections, rows, columns, selected text and colors; never claim CSS/JS or real browser screenshot fidelity.
 * `divi5-woocommerce-mcp/divi-go-css-preview` - optional bundled Go CSS-subset PNG on this WordPress host, not a browser screenshot.
@@ -121,6 +121,11 @@ No. Current beta versions retain conservative draft-first runtime authoring and 
 The MCP `divi-screenshot` ability can return real viewport PNG image content from the Chromium binary bundled in current official release ZIPs if the hosting environment permits successful browser execution. The verified Hostinger beta.109 installation currently cannot start Chromium; Go/PHP previews are deliberately separate and never count as a real screenshot. This section is not a WordPress.org marketing screenshot gallery.
 
 == Changelog ==
+
+= 1.4.0-beta.111 =
+* Candidate: 2026-12-12. Hostinger acceptance required; the browser is not yet a production Divi screenshot backend.
+* Remove the redundant native Chromium headless-shell and GNU loader/library bundle from the WordPress ZIP. Only the QEMU Chromium 159 microvm is packaged, retaining PHP and Go rendering fallbacks.
+* Disable native browser startup, preserve the legacy diagnostics Ability as a QEMU alias, and add strict release ZIP checks forbidding the old executable and its PHP loader classes.
 
 = 1.4.0-beta.110 =
 * Candidate: 2026-12-12. Hostinger acceptance is required after installing the official GitHub beta via update-self; successful CI is not evidence that the actual shared host can boot QEMU.
