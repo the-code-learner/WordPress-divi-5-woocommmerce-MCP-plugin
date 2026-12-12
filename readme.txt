@@ -124,8 +124,8 @@ The MCP `divi-screenshot` ability is currently unavailable for real-page renderi
 
 = 1.4.0-beta.111 =
 * Candidate: 2026-12-12. Hostinger acceptance required; the browser is not yet a production Divi screenshot backend.
-* Remove the redundant native Chromium headless-shell and GNU loader/library bundle from the WordPress ZIP. Only the QEMU Chromium 159 microvm is packaged, retaining PHP and Go rendering fallbacks.
-* Disable native browser startup, preserve the legacy diagnostics Ability as a QEMU alias, and add strict release ZIP checks forbidding the old executable and its PHP loader classes.
+* Remove the redundant native Chromium executable and GNU loader/library bundle from the WordPress ZIP. Historical PHP classes remain for autoloader compatibility but are not registered or executed; retain QEMU Chromium 159 plus PHP/Go rendering fallbacks.
+* Disable native browser startup, preserve the legacy diagnostics Ability as a QEMU alias, and add strict release ZIP checks forbidding the old native executable.
 
 = 1.4.0-beta.110 =
 * Published: 2026-12-12 20:47:42 UTC. Hostinger `update-self` did not complete successfully; QEMU on-host acceptance was not confirmed. GitHub CI fixture tests passed.
