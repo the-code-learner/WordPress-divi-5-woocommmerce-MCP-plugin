@@ -47,10 +47,16 @@ jobs:
           p = Path(os.environ["RUNNER_TEMP"]) / "lowva-qemu-chromium159/report/results.json"
           data = json.loads(p.read_text())
           low = [x for x in data["results"] if x["host_rlimit_as_mib"] == 2048]
-          if len(low) != 1 or not low[0]["full_acceptance_pass"]:
-              raise SystemExit("Portable QEMU Chromium 2GiB real PNG+JS+pixels+exit FAILED")
-          print("PORTABLE_QEMU_STOCK159_2G_ALL_ACCEPTANCE_PASS",
-                low[0]["host_peak_rss_kib"])
+          if len(low) != 4 or not all(row["full_acceptance_pass"] for row in low):
+              failed = [{"guest_ram_mib": x["guest_ram_mib"],
+                         "panic": x["kernel_panic_reason_sanitized"],
+                         "kernel_panic": x["kernel_panic_marker"],
+                         "qemu_exit": x["qemu_exit_code"]}
+                        for x in low if not x["full_acceptance_pass"]]
+              print("Portable QEMU 2GiB failed classifications:", failed)
+              raise SystemExit("Portable QEMU Chromium 2GiB 4/4 PNG+JS+pixels+exit gate FAILED")
+          print("PORTABLE_QEMU_STOCK159_2G_FOUR_OF_FOUR_ACCEPTANCE_PASS",
+                max(row["host_peak_rss_kib"] or 0 for row in low))
           PY
       - name: Upload diagnostic JSON only, never QEMU/guest/Chromium binaries
         if: always()
