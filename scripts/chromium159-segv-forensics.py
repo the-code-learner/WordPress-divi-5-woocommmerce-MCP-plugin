@@ -144,7 +144,7 @@ def run_gdb(binary, shim, root, mode, kind, cap):
            "-ex", f"set environment XDG_CONFIG_HOME {folder}",
            "-ex", "set environment LANG C",
            "-ex", "handle SIGTRAP stop print nopass" if mode == "audit"
-                  else "handle SIGTRAP nostop noprint pass",
+                  else "handle SIGTRAP nostop noprint nopass",
            "-ex", "handle SIGSEGV stop print nopass",
            "-ex", "run",
            "-ex", 'printf "__FAULT_ADDR__"',
