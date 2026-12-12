@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 50-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 51-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,16 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.112] - 2026-12-12
+
+### Added (candidate; Hostinger acceptance required)
+
+- Add an admin-only bounded offline QEMU host preflight with paused virtual CPU (128/896 MiB; no disk, read-only disk, snapshot disk) that classifies startup failures without exposing logs, URLs, credentials or paths.
+- Include sanitized QEMU full-probe host error, exit code and guest kernel/early-init milestones; retain QEMU-only Chromium and separate PHP/Go rendering fallbacks.
+
 ## [1.4.0-beta.111] - 2026-12-12
 
-### Changed (candidate; Hostinger acceptance required)
+### Changed (published 2026-12-12 21:51:11 UTC; Hostinger guest boot failed)
 
 - Remove the direct/native Chromium headless-shell executable and its private GNU loader/library payload from the WordPress ZIP, retaining inert compatibility PHP classes required by Jetpack Autoloader; ship QEMU Chromium 159 plus Go/PHP CSS-subset fallbacks.
 - Retire native Chromium from screenshot registration and route the legacy browser diagnostics Ability to the QEMU-only probe, with status clearly distinguishing offline synthetic proof from real Divi page screenshots.
