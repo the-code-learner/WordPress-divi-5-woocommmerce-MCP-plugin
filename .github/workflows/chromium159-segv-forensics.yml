@@ -1,0 +1,56 @@
+name: Stock Chromium 159 first SIGSEGV pointer-vs-disk-window forensics (no rebuild)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/chromium159-segv-forensics.yml'
+      - 'scripts/chromium159-segv-window-diagnostic.c'
+      - 'scripts/chromium159-segv-forensics.py'
+      - 'tests/RendererBench/chromium159-segv-forensics-smoke.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromium159-segv-debug-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  offline:
+    name: Classifier and tiny diagnostic shim only
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/RendererBench/chromium159-segv-forensics-smoke.sh
+
+  first-fault:
+    name: GDB fault VA, caller and 64KiB windows at 2-4GiB (no-browser-rebuild)
+    needs: offline
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure debugger availability
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if ! command -v gdb >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends gdb
+          fi
+          gdb --version | head -n 1
+      - name: Download SHA256 verified stock Chromium 159 and capture first native fault
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 scripts/chromium159-segv-forensics.py
+      - name: Upload safe structured classifications only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium159-segv-window-forensics-${{ github.run_id }}
+          path: ${{ runner.temp }}/chromium159-segv-forensics/report/results.json
+          retention-days: 7
+          if-no-files-found: warn
