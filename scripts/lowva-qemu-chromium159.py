@@ -12,6 +12,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 import urllib.request
 import zipfile
 
@@ -266,7 +267,7 @@ def qemu_test(initrd, kernel, cap, ram_mib):
     cmd = ["timeout", "105s", "/usr/bin/time", "-v",
            "prlimit", f"--as={cap*1048576}:{cap*1048576}", "--",
            "qemu-system-x86_64", "-machine", "microvm", "-accel", "tcg,thread=single,tb-size=16",
-           "-cpu", ("qemu64" if cap <= 3072 else "max"), "-smp", "1", "-m", str(ram_mib) + "M", "-nodefaults",
+           "-cpu", "max", "-smp", "1", "-m", str(ram_mib) + "M", "-nodefaults",
            "-nic", "none", "-display", "none", "-serial", "stdio",
            "-monitor", "none", "-no-reboot",
            "-drive", "if=none,id=rootdisk,format=raw,cache=writeback,file=" + str(DISK),
@@ -274,8 +275,10 @@ def qemu_test(initrd, kernel, cap, ram_mib):
            "-kernel", str(kernel),
            "-initrd", str(initrd),
            "-append", "console=ttyS0,115200 rdinit=/init loglevel=6 panic=5"]
+    started = time.monotonic()
     p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                        text=True, errors="replace", timeout=120)
+    host_wall_sec = round(time.monotonic() - started, 2)
     console = p.stdout[-300000:]
     rss = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", p.stderr)
     version = re.search(r"GUEST_CHROMIUM_VERSION_EXIT=(\d+)", console)
@@ -289,7 +292,8 @@ def qemu_test(initrd, kernel, cap, ram_mib):
         startup_hint = startup_hint.replace(str(ROOT), "[runner_temp]")
         startup_hint = re.sub(r"/(?:[A-Za-z0-9._+\-]+/){2,}[A-Za-z0-9._+\-]+", "[path]", startup_hint)
     result = {"host_rlimit_as_mib": cap, "guest_ram_mib": ram_mib,
-              "cpu_model": "qemu64" if cap <= 3072 else "max",
+              "cpu_model": "max",
+              "host_wall_sec": host_wall_sec,
               "tcg_tb_size_mib": 16,
               "kernel_boot_visible": "Linux version " in console,
               "kernel_early_console_visible": "Booting Linux" in console,
@@ -325,11 +329,11 @@ def qemu_test(initrd, kernel, cap, ram_mib):
               "observed_sigtrap_diagnostic": "Trace/breakpoint trap" in console or "SIGTRAP" in console,
               "observed_sandbox_failure": "No usable sandbox!" in console,
               "timed_out": p.returncode == 124}
-    print("qemu_microvm_tcgsmall cap=%d ram=%d boot=%s early_init=%s mounted=%s version=%s raster=%s png=%s js=%s rss_kib=%s exit=%d kernel_visible=%s startup=%s" %
+    print("qemu_chromium_full_2g cap=%d ram=%d boot=%s early_init=%s mounted=%s version=%s raster=%s png=%s js=%s rss_kib=%s elapsed_s=%.2f exit=%d kernel_visible=%s startup=%s" %
           (cap, ram_mib, result["guest_booted"], result["early_init_reached"],
            result["ext4_root_mounted"], result["chromium_version_exit"],
            result["chromium_raster_exit"], result["valid_390x360_png"],
-           result["js_dom_updated"], result["host_peak_rss_kib"], p.returncode,
+           result["js_dom_updated"], result["host_peak_rss_kib"], host_wall_sec, p.returncode,
            result["kernel_boot_visible"], result["startup_hint"]))
     return result
 
@@ -360,14 +364,15 @@ def main():
         # already proven in parent PR #149 and is not changed here.
         # Force a much smaller TCG JIT cache (16 MiB) and test the
         # minimum guest working set. A 4-GiB baseline remains as control.
-        for cap, candidates in ((2048, (640, 512, 768)),
-                                (2560, (896,)),
-                                (3072, (1024,)),
+        # Precisely repeat the already-proven 4GiB full-browser configuration
+        # under 2GiB host VA using the now-verified low-memory TCG cache.
+        for cap, candidates in ((2048, (1280, 1024, 896)),
                                 (4096, (1280,))):
             for ram_mib in candidates:
                 result = qemu_test(initrd, kernel, cap, ram_mib)
                 report["results"].append(result)
-                if result["valid_390x360_png"] and result["chromium_version_exit"] == 0:
+                if (result["valid_390x360_png"] and
+                    result["chromium_version_exit"] == 0 and result["js_dom_updated"]):
                     break
     except Exception as e:
         report["setup"] = "failed"
