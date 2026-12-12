@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 49 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 50 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -82,11 +82,11 @@ Use the separately labelled CSS-subset renderers: `divi-go-css-preview` (bundled
 
 = Does divi-screenshot always work? =
 
-No. Current official beta.109 packages bundle Chromium 159 headless-shell, its matching private GNU loader and runtime libraries. It runs only if WordPress hosting permits process execution and enough virtual address space. The Hostinger test account currently fails with local_browser_sigtrap before it can return --version. Fixed-viewport PNG renders only if PHP can launch a compatible sandboxed process and dependencies are present. JPEG and automatic full-page capture are currently explicitly unsupported. Other modes never fabricate image pixels.
+No. QEMU-only builds ship Chromium 159 inside an offline microvm and a bounded diagnostic Ability, not an unrestricted browser. Previous native Chromium binaries failed with local_browser_sigtrap on the tested Hostinger shared hosting account; the native binary is no longer packaged in beta.111. Rendering actual WordPress/Divi frontend screenshots is not yet available through QEMU. The CSS-subset fallbacks remain separate and must not be presented as browser pixels. Other modes never fabricate image pixels.
 
 = Does the plugin bundle a browser or send pages to a screenshot SaaS? =
 
-The official beta.109 release ZIP bundles Google Chrome for Testing 159 headless-shell plus a private Linux loader/runtime. PHP launches it on the SAME WordPress host. It does not send preview pages to any external browser or screenshot SaaS, need API credentials, or request screen-sharing from the site visitor. If hosting disallows local executable processes, a WordPress plugin cannot override that restriction.
+QEMU-only packages contain verified Chromium 159 inside a local virtual machine, with a bundled QEMU executable and guest disk. The browser does not run natively on the WordPress host. The current QEMU diagnostic renders only inert test fixtures and does not relay real WordPress pages, request screen sharing or use third-party screenshot services.
 
 = Can divi-screenshot capture draft/private content? =
 
@@ -118,7 +118,7 @@ No. Current beta versions retain conservative draft-first runtime authoring and 
 
 == Screenshots ==
 
-The MCP `divi-screenshot` ability can return real viewport PNG image content from the Chromium binary bundled in current official release ZIPs if the hosting environment permits successful browser execution. The verified Hostinger beta.109 installation currently cannot start Chromium; Go/PHP previews are deliberately separate and never count as a real screenshot. This section is not a WordPress.org marketing screenshot gallery.
+The MCP `divi-screenshot` ability is currently unavailable for real-page rendering through QEMU: only the synthetic offline Chromium diagnostic has been proven on GitHub Actions. Earlier Hostinger beta.109 native Chromium attempts failed with SIGTRAP. Go/PHP previews are separate approximations and never count as real browser screenshots.
 
 == Changelog ==
 
@@ -128,7 +128,7 @@ The MCP `divi-screenshot` ability can return real viewport PNG image content fro
 * Disable native browser startup, preserve the legacy diagnostics Ability as a QEMU alias, and add strict release ZIP checks forbidding the old executable and its PHP loader classes.
 
 = 1.4.0-beta.110 =
-* Candidate: 2026-12-12. Hostinger acceptance is required after installing the official GitHub beta via update-self; successful CI is not evidence that the actual shared host can boot QEMU.
+* Published: 2026-12-12 20:47:42 UTC. Hostinger `update-self` did not complete successfully; QEMU on-host acceptance was not confirmed. GitHub CI fixture tests passed.
 * Bundle preverified official Chromium 159 inside an offline QEMU microvm using a private loader, compressed QCOW2 root disk and included Linux kernel/initrd, avoiding a direct Chromium launch on the shared host.
 * Add admin-only divi-qemu-browser-diagnostics for an inert synthetic PNG and JavaScript acceptance test. Real Divi page screenshots remain disabled in the QEMU backend until a separately permission-gated same-origin relay is implemented.
 
