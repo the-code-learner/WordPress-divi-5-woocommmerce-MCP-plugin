@@ -62,9 +62,27 @@ def probe(mode):
         if not report["version"].startswith("2.54."):
             report["package_version_unexpected"] = True
             return
-        report["rlimit_as_bytes"] = resource.getrlimit(resource.RLIMIT_AS)[0]
         fixture = Path("/fixture/offline-divi-like.html")
         if not fixture.is_file(): raise ValueError("missing fixture")
+        if mode != "baseline":
+            limit = int(mode) * 1048576
+            resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+        report["rlimit_as_bytes"] = resource.getrlimit(resource.RLIMIT_AS)[0]
+        # Verify the MiniBrowser launcher independently of WebDriver/session.
+        try:
+            test = subprocess.run(
+                ["MiniBrowser","--version"],
+                capture_output=True, timeout=8, check=False)
+            rc = test.returncode
+            report["minibrowser_version"] = (
+                "passed" if rc == 0 else
+                "sigtrap" if rc == -5 else
+                "sigsegv" if rc == -11 else
+                "sigabrt" if rc == -6 else "failed")
+        except subprocess.TimeoutExpired:
+            report["minibrowser_version"] = "timeout"
+        except OSError:
+            report["minibrowser_version"] = "launch_failed"
         private = Path("/tmp/wpe-probe-private")
         private.mkdir(mode=0o700, exist_ok=True)
         env = os.environ.copy()
@@ -149,6 +167,23 @@ def probe(mode):
                     os.killpg(driver.pid,signal.SIGKILL)
                     driver.wait()
             report["driver_exit"]=driver.returncode
+        # Inspect only fixed, non-sensitive failure categories; raw logs stay
+        # inside throwaway container and are never exported to GitHub.
+        trace = Path("/tmp/wpe-driver-private.log")
+        if trace.is_file():
+            private_tail = trace.read_bytes()[-16384:].lower()
+            report["driver_log_present"] = bool(private_tail.strip())
+            report["driver_log_categories"] = [
+                label for label,pattern in (
+                    ("sandbox", b"sandbox"),
+                    ("namespace", b"namespace"),
+                    ("headless", b"headless"),
+                    ("egl", b"egl"),
+                    ("display", b"display"),
+                    ("crashed", b"crash"),
+                    ("assertion", b"assert"),
+                    ("not_found", b"not found"),
+                ) if pattern in private_tail]
         shutil.rmtree("/tmp/wpe-probe-private",ignore_errors=True)
         (result/"result.json").write_text(json.dumps(report,indent=2,sort_keys=True)+"\n")
 
