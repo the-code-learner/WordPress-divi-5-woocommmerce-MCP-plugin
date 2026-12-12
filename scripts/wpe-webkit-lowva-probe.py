@@ -9,6 +9,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 from pathlib import Path
 import resource
 import shutil
@@ -44,6 +45,14 @@ def category(exc):
     if isinstance(exc, ValueError): return "invalid_response"
     return "failed"
 
+
+def missing_library_names(blob):
+    """Report only bare shared-library names from trusted engine diagnostics."""
+    matches = re.findall(
+        rb"(?<![A-Za-z0-9._+-])(lib[A-Za-z0-9._+-]{1,75}\.so(?:\.[0-9]{1,4}){0,3})(?:\s*=>\s*not found|\s*:\s*cannot open shared object file)",
+        blob[-16384:], flags=re.IGNORECASE)
+    return sorted(set(name.decode("ascii") for name in matches))[:12]
+
 def probe(mode):
     if mode not in ("baseline","2048","3072","4096","8192","16384"):
         raise ValueError("unknown memory case")
@@ -68,6 +77,15 @@ def probe(mode):
             limit = int(mode) * 1048576
             resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
         report["rlimit_as_bytes"] = resource.getrlimit(resource.RLIMIT_AS)[0]
+        # Check trusted packaged MiniBrowser dependencies with only bounded
+        # shared-library basenames in JSON (never paths or raw ldd output).
+        try:
+            deps = subprocess.run(["ldd","/usr/local/bin/MiniBrowser"],
+                                  capture_output=True, timeout=8, check=False)
+            report["minibrowser_ldd_missing_libraries"] = missing_library_names(
+                deps.stdout + deps.stderr)
+        except (OSError,subprocess.TimeoutExpired):
+            report["minibrowser_ldd_missing_libraries"] = []
         # Verify the MiniBrowser launcher independently of WebDriver/session.
         try:
             test = subprocess.run(
@@ -82,6 +100,7 @@ def probe(mode):
                 "sigabrt" if rc == -6 else "failed")
             # No raw stderr or environment, only fixed failure categories.
             private_version_log = test.stderr[-4096:].lower()
+            report["minibrowser_missing_libraries"] = missing_library_names(private_version_log)
             report["minibrowser_error_categories"] = [
                 label for label, marker in (
                     ("permission", b"permission"),
@@ -200,6 +219,7 @@ def probe(mode):
         if trace.is_file():
             private_tail = trace.read_bytes()[-16384:].lower()
             report["driver_log_present"] = bool(private_tail.strip())
+            report["driver_missing_libraries"] = missing_library_names(private_tail)
             report["driver_log_categories"] = [
                 label for label,pattern in (
                     ("sandbox", b"sandbox"),
@@ -224,6 +244,9 @@ if __name__=="__main__":
     if sys.argv[1:]==["--self-test"]:
         assert PNG[:4]==bytes([137,80,78,71])
         assert category(TimeoutError())=="timeout"
+        assert missing_library_names(b"libWPEPlatform-1.0.so.0 => not found") == ["libWPEPlatform-1.0.so.0"]
+        assert missing_library_names(b"libEGL.so.1: cannot open shared object file") == ["libEGL.so.1"]
+        assert missing_library_names(b"/private/file is unavailable") == []
         print("wpe_webkit_lowva_offline_smoke=passed")
     elif len(sys.argv)!=2:
         sys.exit("Specify fixed memory case")
