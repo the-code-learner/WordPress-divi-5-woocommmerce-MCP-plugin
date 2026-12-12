@@ -17,6 +17,10 @@ for p in ('"browserName":"MiniBrowser"','"session_capabilities"','wpe_explicit_a
     assert p in s,p
 assert '"wpe:browserOptions":{"args":["--automation","--headless"]}' in s
 assert '"minibrowser_exit_code"' in s
+for marker in ('missing_library_names','minibrowser_ldd_missing_libraries',
+               'minibrowser_missing_libraries','driver_missing_libraries'):
+    assert marker in s
+assert 'tee -a "$GITHUB_STEP_SUMMARY"' in w
 assert '--no-sandbox' not in s and '--no-sandbox' not in w
 assert 'WEBKIT_DISABLE_SANDBOX' not in s
 assert 'resource.setrlimit(resource.RLIMIT_AS' in s
