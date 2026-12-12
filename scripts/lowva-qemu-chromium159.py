@@ -263,7 +263,7 @@ echo GUEST_SWITCH_ROOT_FAILED
     return destination
 
 def qemu_test(initrd, kernel, cap, ram_mib):
-    cmd = ["timeout", "370s", "/usr/bin/time", "-v",
+    cmd = ["timeout", "105s", "/usr/bin/time", "-v",
            "prlimit", f"--as={cap*1048576}:{cap*1048576}", "--",
            "qemu-system-x86_64", "-machine", "microvm", "-accel", "tcg,thread=single",
            "-cpu", "max", "-smp", "1", "-m", str(ram_mib) + "M", "-nodefaults",
@@ -275,7 +275,7 @@ def qemu_test(initrd, kernel, cap, ram_mib):
            "-initrd", str(initrd),
            "-append", "console=ttyS0,115200 rdinit=/init loglevel=3 panic=5"]
     p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                       text=True, errors="replace", timeout=385)
+                       text=True, errors="replace", timeout=120)
     console = p.stdout[-300000:]
     rss = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", p.stderr)
     version = re.search(r"GUEST_CHROMIUM_VERSION_EXIT=(\d+)", console)
@@ -289,6 +289,15 @@ def qemu_test(initrd, kernel, cap, ram_mib):
         startup_hint = startup_hint.replace(str(ROOT), "[runner_temp]")
         startup_hint = re.sub(r"/(?:[A-Za-z0-9._+\-]+/){2,}[A-Za-z0-9._+\-]+", "[path]", startup_hint)
     result = {"host_rlimit_as_mib": cap, "guest_ram_mib": ram_mib,
+              "kernel_panic_marker": "Kernel panic" in console,
+              "vfs_mount_marker": "VFS: Cannot open root device" in console,
+              "guest_console_milestones": [
+                  event for event in ("GUEST_EARLY_INIT_STARTED",
+                    "GUEST_VIRTIO_BLOCK_NOT_FOUND", "GUEST_EXT4_ROOT_MOUNTED",
+                    "GUEST_EXT4_MOUNT_FAILED", "GUEST_SWITCH_ROOT_FAILED",
+                    "GUEST_CHROME_BOOTED", "GUEST_CHROMIUM_VALID_PNG",
+                    "GUEST_CHROMIUM_JS_DOM_PASS")
+                  if event in console],
               "machine": "microvm",
               "browser_storage": "ext4_virtual_block_disk",
               "early_init_reached": "GUEST_EARLY_INIT_STARTED" in console,
@@ -334,12 +343,15 @@ def main():
         kernel = sorted(Path("/boot").glob("vmlinuz-*"))[-1]
         run(["sudo", "install", "-m", "0644", str(kernel), str(ROOT / "guest-vmlinuz")])
         kernel = ROOT / "guest-vmlinuz"
+        report["kernel_flavor"] = "azure" if "azure" in str(sorted(Path("/boot").glob("vmlinuz-*"))[-1]) else "other"
+        print("lowva_disk_rootfs initrd_bytes=%d image_bytes=%d kernel_flavor=%s" %
+              (report["initrd_bytes"], report["disk_virtual_bytes"], report["kernel_flavor"]))
         report["setup"] = "passed"
         # Try progressively smaller guest memory to fit the 2-GiB *host VA*
         # while retaining the browser's genuine 32-GiB in-guest virtual arena.
         # Minimal microvm comparison; the traditional pc 4-GiB baseline is
         # already proven in parent PR #149 and is not changed here.
-        for cap, candidates in ((2048, (896, 768, 1024)), (4096, (1280,))):
+        for cap, candidates in ((2048, (896, 768)), (4096, (1280,))):
             for ram_mib in candidates:
                 result = qemu_test(initrd, kernel, cap, ram_mib)
                 report["results"].append(result)
