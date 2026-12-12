@@ -1,0 +1,134 @@
+name: Checkpointed Chromium 159 E synthetic PNG and JS (UNSAFE RESEARCH ONLY)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/chromium-e-checkpointed.yml'
+      - 'scripts/chromium-e-checkpointed-build.sh'
+      - 'tests/RendererBench/chromium-e-checkpointed-smoke.sh'
+      - 'scripts/chromium-e-offline-raster.py'
+      - 'scripts/chromium-low-va-combined-e-gn.sh'
+      - 'scripts/chromium-compact-pa-patch.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromium159-e-checkpointed-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  offline:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/RendererBench/chromium-e-checkpointed-smoke.sh
+
+  stage-1:
+    name: E / stage 1 / save exact Ninja object tree
+    needs: offline
+    runs-on: ubuntu-22.04
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover over 100 GiB on FREE runner
+        run: |
+          bash scripts/chromium-free-runner-capacity.sh
+          test "$(df -Pk / | awk 'END {print $4}')" -ge 104857600
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build E from pinned Chromium 159, checkpoint after 210 min
+        run: bash scripts/chromium-e-checkpointed-build.sh 1 210
+      - name: Save sha256 verified full Ninja state (<=7 GiB cache)
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/chromium159-E-ninja-checkpoint.tar.zst
+            ${{ runner.temp }}/chromium159-E-ninja-checkpoint.tar.zst.sha256
+          key: chromium159-Ninja-E-1-${{ github.run_id }}
+      - name: Upload bounded stage status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium159-E-stage-1-status-${{ github.run_id }}
+          path: ${{ runner.temp }}/checkpoint-log/E-stage-1.txt
+          retention-days: 7
+
+  stage-2:
+    name: E / stage 2 / restore and checkpoint Ninja
+    needs: stage-1
+    runs-on: ubuntu-22.04
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore EXACT verified stage-1 cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/chromium159-E-ninja-checkpoint.tar.zst
+            ${{ runner.temp }}/chromium159-E-ninja-checkpoint.tar.zst.sha256
+          key: chromium159-Ninja-E-1-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - name: Recover over 100 GiB on FREE runner
+        run: |
+          bash scripts/chromium-free-runner-capacity.sh
+          test "$(df -Pk / | awk 'END {print $4}')" -ge 104857600
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Continue E from stage 1, checkpoint after 210 min
+        run: bash scripts/chromium-e-checkpointed-build.sh 2 210
+      - name: Save sha256 verified full Ninja state (<=7 GiB cache)
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/chromium159-E-ninja-checkpoint.tar.zst
+            ${{ runner.temp }}/chromium159-E-ninja-checkpoint.tar.zst.sha256
+          key: chromium159-Ninja-E-2-${{ github.run_id }}
+      - name: Upload bounded stage status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium159-E-stage-2-status-${{ github.run_id }}
+          path: ${{ runner.temp }}/checkpoint-log/E-stage-2.txt
+          retention-days: 7
+
+  stage-3:
+    name: E / stage 3 / test real CSS PNG + V8 JS under 2-4 GiB
+    needs: stage-2
+    runs-on: ubuntu-22.04
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore EXACT verified stage-2 cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/chromium159-E-ninja-checkpoint.tar.zst
+            ${{ runner.temp }}/chromium159-E-ninja-checkpoint.tar.zst.sha256
+          key: chromium159-Ninja-E-2-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - name: Recover over 100 GiB on FREE runner
+        run: |
+          bash scripts/chromium-free-runner-capacity.sh
+          test "$(df -Pk / | awk 'END {print $4}')" -ge 104857600
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Complete E and test only fixed offline HTML/CSS/JS fixture
+        run: bash scripts/chromium-e-checkpointed-build.sh 3 245
+      - name: Upload fixed synthetic PNG and structured status (NO browser executable)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium159-E-offline-pixels-and-js-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/checkpoint-log/E-stage-3.txt
+            ${{ runner.temp }}/checkpoint-log/rlimit-as-E.csv
+            ${{ runner.temp }}/checkpoint-log/raster/results.csv
+            ${{ runner.temp }}/checkpoint-log/raster/*.png
+          retention-days: 7
+          if-no-files-found: warn
