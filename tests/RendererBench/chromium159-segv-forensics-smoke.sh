@@ -18,6 +18,7 @@ w = Path('.github/workflows/chromium159-segv-forensics.yml').read_text()
 assert 'chromium-prebuilt-hostinger-probe.py' in src
 assert 'setup("official159"' in src
 assert 'gdb' in src and 'info registers rip' in src
+assert 'strace' in src and 'si_code' in src and 'si_addr' in src
 assert 'SIGSEGV' in src and 'FAULT_RE' in src
 assert '2048, 4096' in src
 assert 'inside_advertised_but_unmapped_interval' in src
