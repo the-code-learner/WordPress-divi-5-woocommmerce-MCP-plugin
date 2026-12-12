@@ -90,6 +90,37 @@ less secure browser. The identical thresholds in versions 157 and
 
 Run: https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/actions/runs/48612889517
 
+## Free GitHub Actions runner discovery — December 10, 2026
+
+**Confirmed on actual standard, free-for-public GitHub-hosted runners**, not
+speculative disk sizes:
+
+| Runner | Free before cleanup | Free after bounded cleanup | Total root | RAM | CPUs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ubuntu-22.04 | 86 GiB | **114 GiB** | 145 GiB | 16 GiB | 4 |
+| ubuntu-24.04 | 84 GiB | **113 GiB** | 144 GiB | 16 GiB | 4 |
+
+Evidence: https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/actions/runs/48616682445
+
+Free Linux hosted runners have sufficient disk *at job start after cleanup*
+to attempt the >=100 GB recommended Chromium source build. This is measured
+availability, not a GitHub guarantee: hosted images change and a build may
+exceed disk, RAM or 6-hour per-job limits. Larger runners are billable even
+for public repositories and are not used in this experiment.
+
+Workflow chromium-free-build-a.yml performs an ACTUAL experimental
+Chromium source checkout + GN + headless_shell build for variant A on
+Ubuntu 22.04. It pins the source to the exact Chromium 159 tag commit
+feb46ee808abee961e9321277b70b55697d3f8ad, which contains V8
+f2f87d7723b08e31fde6cca9148937ce907309cf in DEPS. To limit
+build footprint it sets symbol_level = 0, compiles at most two
+translation units concurrently, and measures virtual-address startup.
+The output remains a private CI diagnostic, NOT a browser release.
+
+Because sandbox V8 is disabled in this variant, no compiled browser is
+automatically distributed or exposed to actual WordPress/Divi content.
+Hostinger stays on the official bundled Chromium with Go/PHP fallbacks.
+
 ## Phase 2 — manually provisioned source builder
 
 Compiling Chromium requires >=100 GiB of free disk according to
