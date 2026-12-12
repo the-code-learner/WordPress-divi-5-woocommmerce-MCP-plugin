@@ -135,6 +135,9 @@ final class QemuBrowserProbe {
 
     /** Return a fixed enum, never raw QEMU stdout/stderr. */
     public static function classify_runtime_output(string $output): string {
+        if (preg_match('/(?:qemu_thread_create|pthread_create|Resource temporarily unavailable)/i', $output)) {
+            return 'host_thread_creation_unavailable';
+        }
         if (preg_match('/(?:Cannot allocate memory|Out of memory|failed to allocate|failed to reserve|mmap failed|ENOMEM)/i', $output)) {
             return 'address_space_or_memory';
         }

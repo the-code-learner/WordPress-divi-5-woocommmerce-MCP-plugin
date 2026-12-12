@@ -23,6 +23,7 @@ final class QemuBrowserProbeTest extends TestCase {
         $cases = array(
             array( 'qemu-system-x86_64: Cannot allocate memory /home/private/wp-config.php?token=SECRET', 'address_space_or_memory' ),
             array( 'qemu: Permission denied /home/private/password.txt', 'host_permission_or_seccomp' ),
+            array( 'qemu: qemu_thread_create: Resource temporarily unavailable', 'host_thread_creation_unavailable' ),
             array( 'Could not create temporary file /tmp/private-token', 'snapshot_temporary_file_failure' ),
             array( 'No space left on device /home/secret', 'temporary_storage_exhausted' ),
             array( 'qemu-system-x86_64: unknown fatal state /home/secret', 'qemu_other_error' ),
