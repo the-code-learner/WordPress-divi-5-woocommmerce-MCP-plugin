@@ -84,7 +84,7 @@ def run_browser(binary, shim, root, kind, mode, cap, url):
     if kind == "raster":
         if target.is_file() and target.stat().st_size <= 4_000_000:
             data = target.read_bytes()
-            if (data[:8] == b"\\x89PNG\\r\\n\\x1a\\n"
+            if (data[:8] == b"\x89PNG\r\n\x1a\n"
                     and len(data) >= 24
                     and struct.unpack_from(">II", data, 16) == (390, 360)):
                 result = "valid_png" if rc == 0 else "png_with_error"
