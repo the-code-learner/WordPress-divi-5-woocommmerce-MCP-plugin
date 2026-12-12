@@ -21,6 +21,8 @@ BIN_SHA = "b133931445d6038cf0a929f82b9b8f10b67904366df54d294c09affcdd0bda61"
 SUBDIR = "chrome-headless-shell-linux64"
 ROOT = Path(os.environ["RUNNER_TEMP"]) / "lowva-qemu-chromium159"
 GUEST = ROOT / "guest"
+BOOT = ROOT / "boot-minimal"
+DISK = ROOT / "guest-root.ext4"
 BROWSER = ROOT / "download" / SUBDIR
 LIMITS = (2048, 4096)
 
@@ -196,34 +198,84 @@ echo GUEST_CHROMIUM_TESTS_DONE
 /bin/busybox poweroff -f
 /bin/busybox sleep 2
 """
-def prepare_initramfs():
+def prepare_disk_and_tiny_initramfs():
     source = ROOT / "chrome-launch.c"
     source.write_text(LAUNCHER)
     run(["cc", "-static", "-O2", "-Wall", "-Wextra", "-Werror",
          str(source), "-o", str(GUEST / "bin/chrome-launch")])
-    init = GUEST / "init"
-    init.write_text(INIT)
-    init.chmod(0o755)
-    destination = ROOT / "guest.cpio.gz"
+    # The full official Chromium binary and libraries reside ONLY on this
+    # guest block disk, not in QEMU's mapped initrd. Sparse ext4: no loop mount,
+    # no root permissions required for mkfs -d, and no browser payload artifact.
+    guest_init = GUEST / "init"
+    guest_init.write_text(INIT)
+    guest_init.chmod(0o755)
+    run(["truncate", "-s", "1536M", str(DISK)])
+    run(["mkfs.ext4", "-F", "-q", "-m", "0", "-d", str(GUEST), str(DISK)])
+
+    # Tiny initramfs (<~3 MiB) with only BusyBox, mount and pivot logic.
+    for folder in ("bin", "dev", "proc", "sys", "newroot"):
+        (BOOT / folder).mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(shutil.which("busybox"), BOOT / "bin/busybox")
+    (BOOT / "bin/busybox").chmod(0o755)
+    (BOOT / "bin/sh").symlink_to("busybox")
+    make_device(BOOT / "dev/console", 5, 1, 0o600)
+    early = BOOT / "init"
+    early.write_text("""#!/bin/sh
+exec </dev/console >/dev/console 2>&1
+/bin/busybox mount -t proc proc /proc
+/bin/busybox mount -t sysfs sysfs /sys
+/bin/busybox mount -t devtmpfs devtmpfs /dev
+echo GUEST_EARLY_INIT_STARTED
+tries=0
+while [ ! -b /dev/vda ] && [ "$tries" -lt 50 ]; do
+  /bin/busybox sleep 0.1
+  tries=$((tries + 1))
+done
+if [ ! -b /dev/vda ]; then
+  echo GUEST_VIRTIO_BLOCK_NOT_FOUND
+  /bin/busybox cat /proc/partitions
+  /bin/busybox poweroff -f
+  /bin/busybox sleep 2
+fi
+if ! /bin/busybox mount -t ext4 -o rw /dev/vda /newroot; then
+  echo GUEST_EXT4_MOUNT_FAILED
+  /bin/busybox poweroff -f
+  /bin/busybox sleep 2
+fi
+echo GUEST_EXT4_ROOT_MOUNTED
+/bin/busybox mount --move /dev /newroot/dev
+/bin/busybox mount --move /proc /newroot/proc
+/bin/busybox mount --move /sys /newroot/sys
+exec /bin/busybox switch_root /newroot /init
+echo GUEST_SWITCH_ROOT_FAILED
+/bin/busybox poweroff -f
+""")
+    early.chmod(0o755)
+    destination = ROOT / "guest-small.cpio.gz"
     with destination.open("wb") as output:
         make = subprocess.Popen(
             ["bash", "-c", "find . -print0 | cpio --null -o -H newc 2>/dev/null | gzip -1"],
-            cwd=GUEST, stdout=output, stderr=subprocess.DEVNULL)
-        if make.wait(timeout=210):
-            raise RuntimeError("initramfs_pack_failed")
+            cwd=BOOT, stdout=output, stderr=subprocess.DEVNULL)
+        if make.wait(timeout=120):
+            raise RuntimeError("minimal_initramfs_pack_failed")
+    if destination.stat().st_size > 8000000:
+        raise RuntimeError("minimal_initramfs_unexpectedly_large")
     return destination
 
 def qemu_test(initrd, kernel, cap, ram_mib):
-    cmd = ["timeout", "370s", "/usr/bin/time", "-v",
+    cmd = ["timeout", "105s", "/usr/bin/time", "-v",
            "prlimit", f"--as={cap*1048576}:{cap*1048576}", "--",
            "qemu-system-x86_64", "-machine", "microvm", "-accel", "tcg,thread=single",
            "-cpu", "max", "-smp", "1", "-m", str(ram_mib) + "M", "-nodefaults",
            "-nic", "none", "-display", "none", "-serial", "stdio",
-           "-monitor", "none", "-no-reboot", "-kernel", str(kernel),
+           "-monitor", "none", "-no-reboot",
+           "-drive", "if=none,id=rootdisk,format=raw,cache=writeback,file=" + str(DISK),
+           "-device", "virtio-blk-device,drive=rootdisk",
+           "-kernel", str(kernel),
            "-initrd", str(initrd),
            "-append", "console=ttyS0,115200 rdinit=/init loglevel=3 panic=5"]
     p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                       text=True, errors="replace", timeout=385)
+                       text=True, errors="replace", timeout=120)
     console = p.stdout[-300000:]
     rss = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", p.stderr)
     version = re.search(r"GUEST_CHROMIUM_VERSION_EXIT=(\d+)", console)
@@ -237,7 +289,22 @@ def qemu_test(initrd, kernel, cap, ram_mib):
         startup_hint = startup_hint.replace(str(ROOT), "[runner_temp]")
         startup_hint = re.sub(r"/(?:[A-Za-z0-9._+\-]+/){2,}[A-Za-z0-9._+\-]+", "[path]", startup_hint)
     result = {"host_rlimit_as_mib": cap, "guest_ram_mib": ram_mib,
+              "kernel_panic_marker": "Kernel panic" in console,
+              "vfs_mount_marker": "VFS: Cannot open root device" in console,
+              "guest_console_milestones": [
+                  event for event in ("GUEST_EARLY_INIT_STARTED",
+                    "GUEST_VIRTIO_BLOCK_NOT_FOUND", "GUEST_EXT4_ROOT_MOUNTED",
+                    "GUEST_EXT4_MOUNT_FAILED", "GUEST_SWITCH_ROOT_FAILED",
+                    "GUEST_CHROME_BOOTED", "GUEST_CHROMIUM_VALID_PNG",
+                    "GUEST_CHROMIUM_JS_DOM_PASS")
+                  if event in console],
               "machine": "microvm",
+              "browser_storage": "ext4_virtual_block_disk",
+              "early_init_reached": "GUEST_EARLY_INIT_STARTED" in console,
+              "virtio_block_missing": "GUEST_VIRTIO_BLOCK_NOT_FOUND" in console,
+              "ext4_root_mounted": "GUEST_EXT4_ROOT_MOUNTED" in console,
+              "ext4_mount_failed": "GUEST_EXT4_MOUNT_FAILED" in console,
+              "switch_root_failed": "GUEST_SWITCH_ROOT_FAILED" in console,
               "startup_hint": startup_hint,
               "qemu_exit_code": p.returncode,
               "guest_booted": "GUEST_CHROME_BOOTED" in console,
@@ -270,16 +337,21 @@ def main():
     try:
         binary = download_browser()
         report["dependency_library_count"] = create_guest(binary)
-        initrd = prepare_initramfs()
+        initrd = prepare_disk_and_tiny_initramfs()
+        report["initrd_bytes"] = initrd.stat().st_size
+        report["disk_virtual_bytes"] = DISK.stat().st_size
         kernel = sorted(Path("/boot").glob("vmlinuz-*"))[-1]
         run(["sudo", "install", "-m", "0644", str(kernel), str(ROOT / "guest-vmlinuz")])
         kernel = ROOT / "guest-vmlinuz"
+        report["kernel_flavor"] = "azure" if "azure" in str(sorted(Path("/boot").glob("vmlinuz-*"))[-1]) else "other"
+        print("lowva_disk_rootfs initrd_bytes=%d image_bytes=%d kernel_flavor=%s" %
+              (report["initrd_bytes"], report["disk_virtual_bytes"], report["kernel_flavor"]))
         report["setup"] = "passed"
         # Try progressively smaller guest memory to fit the 2-GiB *host VA*
         # while retaining the browser's genuine 32-GiB in-guest virtual arena.
         # Minimal microvm comparison; the traditional pc 4-GiB baseline is
         # already proven in parent PR #149 and is not changed here.
-        for cap, candidates in ((2048, (1024, 896, 768)),):
+        for cap, candidates in ((2048, (896, 768)), (4096, (1280,))):
             for ram_mib in candidates:
                 result = qemu_test(initrd, kernel, cap, ram_mib)
                 report["results"].append(result)
