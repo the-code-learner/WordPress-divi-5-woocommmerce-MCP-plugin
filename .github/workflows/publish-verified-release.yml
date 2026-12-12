@@ -95,12 +95,20 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends patchelf
 
+      - name: Install trusted QEMU microvm packaging prerequisites
+        if: steps.gate.outputs.publish == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            qemu-system-x86 qemu-utils linux-image-virtual busybox-static cpio e2fsprogs
+
       - name: Verify and build release ZIP
         if: steps.gate.outputs.publish == 'true'
         env:
           TAG_VERSION: ${{ steps.gate.outputs.version }}
           BUNDLE_LOCAL_BROWSER: '1'
           BUNDLE_GO_RENDERER: '1'
+          BUNDLE_QEMU_BROWSER: '1'
         shell: bash
         run: |
           set -Eeuo pipefail
