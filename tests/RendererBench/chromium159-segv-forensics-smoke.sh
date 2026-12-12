@@ -25,6 +25,8 @@ assert 'chromium159-first-fault-ptrace.c' in src
 assert 'parse_ptrace' in src and 'PTRACE_RESULT' in src
 assert 'rip_window_provenance' in src and 'WINDOW_CALLER_RE' in src
 assert 'rip_equals_rcx' in src
+assert 'ptrace_stack_candidate' in Path('scripts/chromium159-first-fault-ptrace.c').read_text()
+assert 'stack_chromium_executable_candidates' in src
 assert 'dladdr(caller' in c and 'caller_module=%s caller_offset=0x%zx' in c
 assert '_, stderr = proc.communicate' in src
 assert 'scripts/chromium159-first-fault-ptrace.c' in w

@@ -304,6 +304,11 @@ PTRACE_RESULT = re.compile(
 )
 
 
+PTRACE_STACK_RE = re.compile(
+    r"ptrace_stack_candidate index=(\d{1,2}) module=chromium "
+    r"module_offset=0x([0-9a-f]{1,16})")
+
+
 def canonical_address(value, bits):
     value &= (1 << 64) - 1
     sign = (value >> (bits - 1)) & 1
@@ -339,6 +344,10 @@ def parse_ptrace(raw, cap, status):
         "rip_address_relation": classify_address(int(rip, 16), windows),
         "rip_window_provenance": rip_window_provenance(int(rip, 16), raw),
         "rip_equals_rcx": int(rip, 16) == registers["rcx"],
+        "stack_chromium_executable_candidates": [
+            {"stack_word_index": int(index), "module_offset": hex(int(offset, 16))}
+            for index, offset in PTRACE_STACK_RE.findall(raw)[:16]
+        ],
         "rip_canonical_48bit": canonical_address(int(rip, 16), 48),
         "rip_canonical_57bit": canonical_address(int(rip, 16), 57),
         "registers_in_fictional_intervals": {
@@ -413,6 +422,15 @@ def self_test():
     assert caught["rip_address_relation"]["relation"] == "outside_all_recorded_logical_windows"
     assert caught["rip_canonical_48bit"]
     assert not caught["rip_equals_rcx"]
+    assert caught["stack_chromium_executable_candidates"] == []
+    sample_stack = example + ("ptrace_stack_candidate index=0 module=chromium "
+                              "module_offset=0x48df501\n"
+                              "ptrace_stack_candidate index=3 module=chromium "
+                              "module_offset=0x8406500\n")
+    stack_caught = parse_ptrace(sample_stack, 2048, 0)
+    assert stack_caught["stack_chromium_executable_candidates"] == [
+        {"stack_word_index": 0, "module_offset": "0x48df501"},
+        {"stack_word_index": 3, "module_offset": "0x8406500"}]
     assert caught["registers_in_fictional_intervals"]["rax"]["relation"] == "inside_advertised_but_unmapped_interval"
     origins = ("divi_forensics_window base=0x70000000 logical_mib=32768 native_kib=64 "
                "caller_module=chromium caller_offset=0x48df7b9\n"
@@ -485,7 +503,10 @@ def main():
                   " windows=" + str(item["recorded_window_count"]) +
                   " closest_window_caller=" +
                   str((item.get("rip_window_provenance", {}).get("nearest") or {}).get("caller_module_offset", "none")) +
-                  " rip_equals_rcx=" + str(item.get("rip_equals_rcx", "unknown")))
+                  " rip_equals_rcx=" + str(item.get("rip_equals_rcx", "unknown")) +
+                  " chromium_stack_offsets=" +
+                  ",".join(str(x["module_offset"]) for x in
+                           item.get("stack_chromium_executable_candidates", [])[:5]))
         report["strace_results"] = []
         for mode, kind, cap in CASES:
             item = run_strace(executable, shim.resolve(), root, mode, kind, cap)

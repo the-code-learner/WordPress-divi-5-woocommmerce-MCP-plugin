@@ -25,9 +25,10 @@ static void abandon(pid_t pid, const char *why) {
 struct module_site {
   const char *name;
   uintptr_t offset;
+  int executable;
 };
 static struct module_site module_for_rip(pid_t pid, uintptr_t rip) {
-  struct module_site result = {"unknown", 0};
+  struct module_site result = {"unknown", 0, 0};
   char file[80];
   snprintf(file, sizeof(file), "/proc/%ld/maps", (long)pid);
   FILE *fp = fopen(file, "r");
@@ -49,12 +50,33 @@ static struct module_site module_for_rip(pid_t pid, uintptr_t rip) {
       else if (strstr(path, "libc.so")) result.name = "libc";
       else result.name = "other";
     }
+    result.executable = strchr(perms, 'x') != NULL;
     if ((uintptr_t)start >= (uintptr_t)file_offset)
       result.offset = rip - ((uintptr_t)start - (uintptr_t)file_offset);
     break;
   }
   fclose(fp);
   return result;
+}
+
+// At a failed instruction fetch, a CALL through an invalid pointer may have
+// pushed its *valid* return RIP to the top of the stack. Read at most 16 words.
+// Report ONLY Chromium module-relative executable offsets, never raw stack
+// contents/absolute pointers. This is diagnostic, not proof of a CALL.
+static void report_stack_candidates(pid_t pid, uintptr_t rsp) {
+  for (unsigned index = 0; index < 16; ++index) {
+    if (rsp > UINTPTR_MAX - (uintptr_t)index * sizeof(uintptr_t)) break;
+    errno = 0;
+    long raw = ptrace(PTRACE_PEEKDATA, pid,
+                     (void *)(rsp + (uintptr_t)index * sizeof(uintptr_t)), 0);
+    if (errno) continue;
+    struct module_site site = module_for_rip(pid, (uintptr_t)(unsigned long)raw);
+    if (site.executable && strcmp(site.name, "chromium") == 0) {
+      fprintf(stderr,
+              "ptrace_stack_candidate index=%u module=chromium module_offset=0x%" PRIxPTR "\n",
+              index, site.offset);
+    }
+  }
 }
 
 static int report_fault(pid_t pid, int sig) {
@@ -80,6 +102,7 @@ static int report_fault(pid_t pid, int sig) {
     opcode_known, opcode_known ? (uint64_t)(unsigned long)opcode : 0,
     (uint64_t)reg.rax, (uint64_t)reg.rbx, (uint64_t)reg.rcx,
     (uint64_t)reg.rdx, (uint64_t)reg.rdi, (uint64_t)reg.rsi);
+  report_stack_candidates(pid, (uintptr_t)reg.rsp);
   return 0;
 }
 
