@@ -1,4 +1,4 @@
-name: Checkpointed Chromium 159 A across 3 FREE runners (research only)
+name: Superseded Chromium A 3-stage build (rescue runs separately)
 
 on:
   pull_request:
@@ -17,6 +17,8 @@ concurrency:
 
 jobs:
   offline:
+    # The original run reached stage3 and timed out. Resume existing cache in the rescue workflow.
+    if: false
     name: Verify entire Ninja checkpoint integrity
     runs-on: ubuntu-22.04
     timeout-minutes: 8
