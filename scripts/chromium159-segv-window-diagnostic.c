@@ -43,7 +43,7 @@ static void record_window_base(void *base, size_t logical) {
   if (number >= 32) return;
   char output[170];
   int n = snprintf(output, sizeof(output),
-                   "divi_forensics_window base=0x%zx logical_mib=%zu native_kib=64\\n",
+                   "divi_forensics_window base=0x%zx logical_mib=%zu native_kib=64\n",
                    (size_t)(uintptr_t)base, logical / 1048576);
   if (n > 0 && (size_t)n < sizeof(output))
     syscall(SYS_write, 2, output, (size_t)n);
