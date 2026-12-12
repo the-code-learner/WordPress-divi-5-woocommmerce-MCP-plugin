@@ -17,6 +17,11 @@ import urllib.request
 import zipfile
 
 OFFICIAL_SHA = "175781202ddace36fc99c5f7ea3d610bb43a6e0bebe318ac61fd4480b0d3f693"
+CHROMEDP_CONFIG_DIGEST = "sha256:073883f3bbc17f6fe79d20f9d123a4e6ad6432416a012596e9c97dc2eab5c00a"
+GABION_ASSET_SHA = {
+    "chromium-headless-shell-linux-amd64.tar.gz": "c41cf7dc1cd63be182f5058baf5abcc72f174c61835d8f96d80bdbc2a38f2597",
+    "chromium-headless-shell-libs-linux-amd64.tar.gz": "3ef71621514c99bcfc4842dae8cf611074c5a5a729138c54feed295f506dc66d",
+}
 ALLOWED = ("official159", "chromedp159", "gabion157")
 LIMITS_MIB = (2048, 3072, 4096, 8192, 16384, 32768, 65536)
 MAX_ARCHIVE = 240_000_000
@@ -109,6 +114,8 @@ def setup(candidate, root, report):
         subprocess.run(["docker", "pull", "--platform", "linux/amd64", image], check=True, stdout=subprocess.DEVNULL)
         report["source_image_id"] = subprocess.check_output(
             ["docker", "image", "inspect", "--format={{.Id}}", image], text=True).strip()
+        if report["source_image_id"] != CHROMEDP_CONFIG_DIGEST:
+            raise ValueError("chromedp image config digest mismatch")
         cid = subprocess.check_output(
             ["docker", "create", "--platform", "linux/amd64", image], text=True).strip()
         try:
@@ -127,7 +134,7 @@ def setup(candidate, root, report):
             download(stem + name, arc)
             download(stem + name + ".sha256", sig)
             expected = sig.read_text().split()[0].lower()
-            if len(expected) != 64 or checksum(arc) != expected:
+            if len(expected) != 64 or checksum(arc) != expected or expected != GABION_ASSET_SHA[name]:
                 raise ValueError("gabion asset SHA256 mismatch")
             extract_tar(arc, folder)
             report[name + "_sha256"] = expected
