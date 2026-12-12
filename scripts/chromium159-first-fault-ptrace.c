@@ -22,24 +22,36 @@ static void abandon(pid_t pid, const char *why) {
   if (pid > 0) kill(pid, SIGKILL);
 }
 
-static uintptr_t executable_base(pid_t pid) {
+struct module_site {
+  const char *name;
+  uintptr_t offset;
+};
+static struct module_site module_for_rip(pid_t pid, uintptr_t rip) {
+  struct module_site result = {"unknown", 0};
   char file[80];
   snprintf(file, sizeof(file), "/proc/%ld/maps", (long)pid);
   FILE *fp = fopen(file, "r");
-  if (!fp) return 0;
+  if (!fp) return result;
   char line[1024];
-  uintptr_t result = 0;
   while (fgets(line, sizeof(line), fp)) {
-    unsigned long start = 0, end = 0, offset = 0, inode = 0;
+    unsigned long start = 0, end = 0, file_offset = 0, inode = 0;
     unsigned maj = 0, min = 0;
     char perms[8] = {0}, path[512] = {0};
     int fields = sscanf(line, "%lx-%lx %7s %lx %x:%x %lu %511s",
-                        &start, &end, perms, &offset, &maj, &min, &inode, path);
-    if (fields == 8 && offset == 0 &&
-        (strstr(path, "chrome-headless-shell") || strstr(path, "/headless-shell"))) {
-      result = (uintptr_t)start;
-      break;
+                        &start, &end, perms, &file_offset,
+                        &maj, &min, &inode, path);
+    if (fields < 7 || rip < (uintptr_t)start || rip >= (uintptr_t)end)
+      continue;
+    if (fields == 8) {
+      if (strstr(path, "chrome-headless-shell")) result.name = "chromium";
+      else if (strstr(path, "libwindow-forensics")) result.name = "shim";
+      else if (strstr(path, "ld-linux")) result.name = "loader";
+      else if (strstr(path, "libc.so")) result.name = "libc";
+      else result.name = "other";
     }
+    if ((uintptr_t)start >= (uintptr_t)file_offset)
+      result.offset = rip - ((uintptr_t)start - (uintptr_t)file_offset);
+    break;
   }
   fclose(fp);
   return result;
@@ -52,16 +64,20 @@ static int report_fault(pid_t pid, int sig) {
   memset(&info, 0, sizeof(info));
   if (ptrace(PTRACE_GETREGS, pid, 0, &reg) == -1) return -1;
   if (ptrace(PTRACE_GETSIGINFO, pid, 0, &info) == -1) return -1;
-  uintptr_t base = executable_base(pid);
   uintptr_t rip = (uintptr_t)reg.rip;
-  uintptr_t module_offset = base && rip >= base ? rip - base : 0;
+  struct module_site module = module_for_rip(pid, rip);
+  errno = 0;
+  long opcode = ptrace(PTRACE_PEEKTEXT, pid, (void *)rip, 0);
+  unsigned opcode_known = errno == 0 ? 1U : 0U;
   fprintf(stderr,
     "ptrace_fault signal=%s code=%d addr=0x%" PRIxPTR
-    " rip=0x%" PRIxPTR " module_offset=0x%" PRIxPTR
+    " rip=0x%" PRIxPTR " module=%s module_offset=0x%" PRIxPTR
+    " opcode_known=%u opcode=0x%016" PRIx64
     " rax=0x%" PRIx64 " rbx=0x%" PRIx64 " rcx=0x%" PRIx64
     " rdx=0x%" PRIx64 " rdi=0x%" PRIx64 " rsi=0x%" PRIx64 "\n",
     sig == SIGSEGV ? "SIGSEGV" : sig == SIGTRAP ? "SIGTRAP" : "OTHER",
-    info.si_code, (uintptr_t)info.si_addr, rip, module_offset,
+    info.si_code, (uintptr_t)info.si_addr, rip, module.name, module.offset,
+    opcode_known, opcode_known ? (uint64_t)(unsigned long)opcode : 0,
     (uint64_t)reg.rax, (uint64_t)reg.rbx, (uint64_t)reg.rcx,
     (uint64_t)reg.rdx, (uint64_t)reg.rdi, (uint64_t)reg.rsi);
   return 0;
