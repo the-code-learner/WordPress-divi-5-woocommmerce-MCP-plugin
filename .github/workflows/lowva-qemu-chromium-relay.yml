@@ -1,0 +1,65 @@
+name: Stock Chromium 159 real CSS+JS via restricted QEMU guestfwd under 2GiB (research)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/lowva-qemu-chromium-relay.yml'
+      - 'scripts/lowva-qemu-chromium159.py'
+      - 'scripts/package-lowva-qemu-runtime.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lowva-qemu-chromium-relay-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  chrome-http-css-js-over-guestfwd:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install official QEMU plus tiny guest build tools
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            qemu-system-x86 linux-image-virtual busybox-static cpio e2fsprogs >/dev/null
+      - name: Package relocatable private-loader QEMU and verify ELF closure
+        run: |
+          set -Eeuo pipefail
+          python3 scripts/package-lowva-qemu-runtime.py \
+            "$RUNNER_TEMP/lowva-portable-qemu" "$RUNNER_TEMP/lowva-portable-report.json"
+      - name: Chromium loads external HTML CSS JS from a SINGLE restricted localhost relay
+        env:
+          CHROMIUM_QEMU_LAUNCHER: ${{ runner.temp }}/lowva-portable-qemu/run-qemu
+          CHROMIUM_QEMU_RELAY_SMOKE: '1'
+        run: |
+          set -Eeuo pipefail
+          python3 scripts/lowva-qemu-chromium159.py
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          p = Path(os.environ["RUNNER_TEMP"]) / "lowva-qemu-chromium159/report/results.json"
+          rows = json.loads(p.read_text())["results"]
+          for cap in (2048, 4096):
+              subset = [r for r in rows if r["host_rlimit_as_mib"] == cap]
+              if len(subset) != 1 or not subset[0]["full_acceptance_pass"]:
+                  raise SystemExit("restricted Chrome relay acceptance FAILED cap=" + str(cap))
+              row = subset[0]
+              print("CHROMIUM_RESTRICTED_CSS_JS_PNG_PASS cap=%d png=%s pixel=%s assets=%s qemu_exit=%s" %
+                    (cap, row["valid_390x360_png"], row["pixel_js_proof"],
+                     row["relay_asset_hit_counts"], row["qemu_exit_code"]))
+          PY
+      - name: Upload bounded classifications only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lowva-qemu-chromium-relay-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/lowva-portable-report.json
+            ${{ runner.temp }}/lowva-qemu-chromium159/report/results.json
+          retention-days: 7
+          if-no-files-found: warn
