@@ -141,9 +141,10 @@ def setup(candidate, root, report):
 
 
 def execute(args, limit_mib, root, name, seconds):
-    limit = limit_mib * 1024 * 1024
+    limit = None if limit_mib is None else limit_mib * 1024 * 1024
     def constrain():
-        resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+        if limit is not None:
+            resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     env = {"PATH": "/usr/bin:/bin", "LANG": "C", "HOME": str(root / "home"),
            "XDG_CONFIG_HOME": str(root / "home"), "LD_LIBRARY_PATH": str(root / "libs")}
@@ -165,6 +166,8 @@ def describe(code):
 
 def probe(candidate, root, binary, report):
     (root / "home").mkdir(exist_ok=True)
+    report["unlimited_version_exit"] = execute([str(binary), "--version"], None, root, "version-unlimited", 9)
+    report["unlimited_version_result"] = describe(report["unlimited_version_exit"])
     records = []
     for mib in LIMITS_MIB:
         version = execute([str(binary), "--version"], mib, root, "version-" + str(mib), 9)
