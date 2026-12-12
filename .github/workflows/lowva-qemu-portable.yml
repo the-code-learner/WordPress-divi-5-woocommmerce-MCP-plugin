@@ -1,0 +1,64 @@
+name: Test portable private-loader QEMU and unmodified Chromium 159 at 2 GiB (research)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/lowva-qemu-portable.yml'
+      - 'scripts/package-lowva-qemu-runtime.py'
+      - 'scripts/lowva-qemu-chromium159.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lowva-qemu-portable-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  portable-qemu-stock-browser:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install official Ubuntu QEMU and offline guest prerequisites
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            qemu-system-x86 linux-image-virtual busybox-static cpio e2fsprogs >/dev/null
+      - name: Package portable QEMU and verify private loader without host libraries
+        run: |
+          set -Eeuo pipefail
+          python3 scripts/package-lowva-qemu-runtime.py \
+            "$RUNNER_TEMP/lowva-portable-qemu" "$RUNNER_TEMP/lowva-portable-report.json"
+          env -i HOME=/tmp LANG=C PATH=/usr/bin:/bin \
+            "$RUNNER_TEMP/lowva-portable-qemu/run-qemu" --version | head -n 1
+      - name: Full stock Chromium PNG JS and pixel test with packaged QEMU under 2GiB
+        env:
+          CHROMIUM_QEMU_LAUNCHER: ${{ runner.temp }}/lowva-portable-qemu/run-qemu
+          CHROMIUM_QEMU_PORTABLE_SMOKE: '1'
+        run: |
+          set -Eeuo pipefail
+          python3 scripts/lowva-qemu-chromium159.py
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          p = Path(os.environ["RUNNER_TEMP"]) / "lowva-qemu-chromium159/report/results.json"
+          data = json.loads(p.read_text())
+          low = [x for x in data["results"] if x["host_rlimit_as_mib"] == 2048]
+          if len(low) != 1 or not low[0]["full_acceptance_pass"]:
+              raise SystemExit("Portable QEMU Chromium 2GiB real PNG+JS+pixels+exit FAILED")
+          print("PORTABLE_QEMU_STOCK159_2G_ALL_ACCEPTANCE_PASS",
+                low[0]["host_peak_rss_kib"])
+          PY
+      - name: Upload diagnostic JSON only, never QEMU/guest/Chromium binaries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lowva-qemu-portable-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/lowva-portable-report.json
+            ${{ runner.temp }}/lowva-qemu-chromium159/report/results.json
+          retention-days: 7
+          if-no-files-found: warn
