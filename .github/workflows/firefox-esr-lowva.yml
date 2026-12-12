@@ -1,0 +1,45 @@
+name: Firefox ESR Gecko headless vs Hostinger 2–4 GiB virtual-address limit
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/firefox-esr-lowva.yml'
+      - 'scripts/firefox-esr-lowva-probe.py'
+      - 'tests/RendererBench/firefox-esr-lowva-smoke.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firefox-esr-lowva-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  offline:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/RendererBench/firefox-esr-lowva-smoke.sh
+
+  test-firefox:
+    needs: offline
+    runs-on: ubuntu-22.04
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [esr140, esr128]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch SHA256-checked official Mozilla Firefox and test under RLIMIT_AS
+        run: python3 scripts/firefox-esr-lowva-probe.py '${{ matrix.version }}'
+      - name: Upload safe status only (no browser, logs, website data or PNG)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firefox-lowva-${{ matrix.version }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/firefox-lowva/${{ matrix.version }}/report/
+          retention-days: 7
+          if-no-files-found: warn
