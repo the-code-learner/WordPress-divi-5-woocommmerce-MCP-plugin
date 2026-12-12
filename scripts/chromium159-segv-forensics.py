@@ -260,6 +260,85 @@ def run_strace(binary, shim, root, mode, kind, cap):
     stderr.unlink(missing_ok=True)
     return result
 
+
+PTRACE_RESULT = re.compile(
+    r"ptrace_fault signal=(SIGSEGV|SIGTRAP) code=(-?\d+) "
+    r"addr=0x([0-9a-f]+) rip=0x([0-9a-f]+) "
+    r"module_offset=0x([0-9a-f]+) "
+    r"rax=0x([0-9a-f]+) rbx=0x([0-9a-f]+) "
+    r"rcx=0x([0-9a-f]+) rdx=0x([0-9a-f]+) "
+    r"rdi=0x([0-9a-f]+) rsi=0x([0-9a-f]+)"
+)
+
+
+def canonical_address(value, bits):
+    value &= (1 << 64) - 1
+    sign = (value >> (bits - 1)) & 1
+    upper = value >> bits
+    return upper == ((1 << (64 - bits)) - 1 if sign else 0)
+
+
+def parse_ptrace(raw, cap, status):
+    matched = PTRACE_RESULT.search(raw)
+    windows = [(int(addr, 16), int(size))
+               for addr, size in WINDOW_RE.findall(raw)[:32]]
+    result = {"case": f"window-version-{cap}",
+              "method": "PTRACE_GETSIGINFO_and_GETREGS_before_delivery",
+              "exit_code": status, "captured": bool(matched),
+              "recorded_window_count": len(windows)}
+    if not matched:
+        result["failure_class"] = (
+            "ptrace_setup_or_exec_failed" if "ptrace_status=failed" in raw
+            else "no_fault_captured")
+        return result
+    groups = matched.groups()
+    signal_name, code, addr, rip, offset = groups[:5]
+    registers = dict(zip(("rax", "rbx", "rcx", "rdx", "rdi", "rsi"),
+                         (int(v, 16) for v in groups[5:])))
+    result.update({
+        "signal": signal_name,
+        "signal_code": int(code),
+        "module_offset": hex(int(offset, 16)) if int(offset, 16) else None,
+        "kernel_fault_address_null": int(addr, 16) == 0,
+        "fault_address_relation": classify_address(int(addr, 16), windows),
+        "registers_in_fictional_intervals": {
+            name: classify_address(value, windows)
+            for name, value in registers.items()
+            if classify_address(value, windows)["relation"] in
+               ("inside_returned_64k_window", "inside_advertised_but_unmapped_interval")
+        },
+        "noncanonical_48bit_registers": [
+            name for name, value in registers.items()
+            if not canonical_address(value, 48)
+        ],
+        "noncanonical_57bit_registers": [
+            name for name, value in registers.items()
+            if not canonical_address(value, 57)
+        ],
+    })
+    return result
+
+
+def run_ptrace(executable, shim, tracer, root, cap):
+    folder = root / f"ptrace-{cap}"
+    folder.mkdir()
+    proc = subprocess.Popen(
+        [str(tracer), str(executable), str(shim), str(cap)],
+        cwd=folder, env={"PATH": "/usr/bin:/bin", "HOME": str(folder),
+                         "LANG": "C", "XDG_CONFIG_HOME": str(folder)},
+        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+        stdin=subprocess.DEVNULL, start_new_session=True)
+    try:
+        stderr, _ = proc.communicate(timeout=25)
+        status = proc.returncode
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        stderr, _ = proc.communicate()
+        status = 124
+    # Raw ASLR addresses never leave this function except as local computations.
+    return parse_ptrace(stderr[:100000].decode("utf-8", errors="replace"),
+                        cap, status)
+
 def self_test():
     assert classify_address(0x1000, [(0x1000, 32768)])["relation"] == "inside_returned_64k_window"
     hit = classify_address(0x20000, [(0x1000, 32768)])
@@ -283,6 +362,16 @@ def self_test():
     traced = trace_summary(sample, marks, "window", "version", 2048, 139)
     assert traced["first_sigsegv"]["code"] == "SEGV_MAPERR"
     assert traced["first_sigsegv"]["relation"]["relation"] == "inside_advertised_but_unmapped_interval"
+    example = ("divi_forensics_window base=0x70000000 logical_mib=32768 native_kib=64\n"
+               "ptrace_fault signal=SIGSEGV code=128 addr=0x0 rip=0x555555700000 "
+               "module_offset=0x1234 rax=0x70020000 rbx=0x2 rcx=0x3 "
+               "rdx=0x4 rdi=0x5 rsi=0x6\n")
+    caught = parse_ptrace(example, 2048, 0)
+    assert caught["signal_code"] == 128 and caught["kernel_fault_address_null"]
+    assert caught["module_offset"] == "0x1234"
+    assert caught["registers_in_fictional_intervals"]["rax"]["relation"] == "inside_advertised_but_unmapped_interval"
+    assert canonical_address(0x00007FFFFFFFFFFF, 48)
+    assert not canonical_address(0x0000800000000000, 48)
     print("chromium159_sigsegv_forensics_self_test=passed")
 
 
@@ -322,6 +411,20 @@ def main():
                   " fault_relation=" + result["fault"]["relation"] +
                   " rip_elf=" + str(result["rip_module_offset"]) +
                   " valid_png=" + str(result["valid_png"]).lower())
+        tracer = root / "ptrace-first-fault"
+        subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra",
+                        "-Werror", str((repo / "scripts/chromium159-first-fault-ptrace.c").resolve()),
+                        "-o", str(tracer)], check=True)
+        report["ptrace_results"] = []
+        for cap in LIMITS:
+            item = run_ptrace(executable, shim.resolve(), tracer.resolve(), root, cap)
+            report["ptrace_results"].append(item)
+            print("native_ptrace case=" + item["case"] +
+                  " captured=" + str(item["captured"]).lower() +
+                  " signal=" + str(item.get("signal", "none")) +
+                  " code=" + str(item.get("signal_code", "none")) +
+                  " rip_elf=" + str(item.get("module_offset", "none")) +
+                  " windows=" + str(item["recorded_window_count"]))
         report["strace_results"] = []
         for mode, kind, cap in CASES:
             item = run_strace(executable, shim.resolve(), root, mode, kind, cap)
