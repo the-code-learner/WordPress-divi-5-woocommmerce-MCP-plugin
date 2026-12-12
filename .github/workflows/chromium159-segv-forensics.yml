@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/chromium159-segv-forensics.yml'
       - 'scripts/chromium159-segv-window-diagnostic.c'
+      - 'scripts/chromium159-first-fault-ptrace.c'
       - 'scripts/chromium159-segv-forensics.py'
       - 'tests/RendererBench/chromium159-segv-forensics-smoke.sh'
   workflow_dispatch:
@@ -26,7 +27,7 @@ jobs:
       - run: bash tests/RendererBench/chromium159-segv-forensics-smoke.sh
 
   first-fault:
-    name: GDB fault VA, caller and 64KiB windows at 2-4GiB (no-browser-rebuild)
+    name: GDB, ptrace RIP and strace kernel SIGSEGV under 2-4GiB (no-browser-rebuild)
     needs: offline
     runs-on: ubuntu-22.04
     timeout-minutes: 30
