@@ -186,6 +186,9 @@ jobs:
         with:
           go-version: '1.27.4'
 
+      - name: Validate QEMU package script shell syntax
+        run: bash -n scripts/bundle-qemu-browser.sh
+
       - name: Install QEMU guest packaging dependencies (no native Chromium)
         run: |
           sudo apt-get update -qq
