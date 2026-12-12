@@ -1,0 +1,88 @@
+name: WPE WebKit 2.54 built-in headless vs Hostinger 2–4 GiB RLIMIT_AS
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/wpe-webkit-lowva.yml'
+      - 'scripts/wpe-webkit-lowva-probe.py'
+      - 'tests/RendererBench/wpe-webkit.Dockerfile'
+      - 'tests/RendererBench/wpe-webkit-lowva-smoke.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wpe-webkit-lowva-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/RendererBench/wpe-webkit-lowva-smoke.sh
+
+  wpe-headless:
+    needs: offline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 58
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build modern WPE WebKit 2.54 Debian snapshot (CI only)
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker build --pull --network=default \
+            --file tests/RendererBench/wpe-webkit.Dockerfile \
+            --tag wpe-lowva:research .
+          docker image inspect wpe-lowva:research \
+            --format='image_id={{.Id}}' >> "$GITHUB_STEP_SUMMARY"
+      - name: Test headless WebDriver and inert screenshot with bounded virtual memory
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/wpe-output"
+          chmod 0777 "$RUNNER_TEMP/wpe-output"
+          echo '### WPE WebKit (GitHub CI, NOT real Hostinger)' >> "$GITHUB_STEP_SUMMARY"
+          for case in baseline 2048 3072 4096 8192 16384; do
+            mkdir -p "$RUNNER_TEMP/wpe-output/$case"
+            chmod 0777 "$RUNNER_TEMP/wpe-output/$case"
+            extra=()
+            if [[ "$case" != baseline ]]; then
+              bytes=$((case * 1048576))
+              extra+=(--ulimit "as=$bytes:$bytes")
+            fi
+            set +e
+            timeout -s INT -k 5s 110s docker run --rm \
+              --network=none --pids-limit=100 \
+              --cap-drop=ALL --security-opt=no-new-privileges \
+              --ulimit core=0:0 \
+              "${extra[@]}" \
+              --mount "type=bind,src=$PWD/tests/RendererBench,dst=/fixture,readonly" \
+              --mount "type=bind,src=$PWD/scripts/wpe-webkit-lowva-probe.py,dst=/probe.py,readonly" \
+              --mount "type=bind,src=$RUNNER_TEMP/wpe-output/$case,dst=/result" \
+              wpe-lowva:research python3 /probe.py "$case"
+            rc=$?
+            set -e
+            if ! test -s "$RUNNER_TEMP/wpe-output/$case/result.json"; then
+              echo "case=$case docker_exit=$rc result=missing" >> "$GITHUB_STEP_SUMMARY"
+              printf '{"case":"%s","docker_exit":%s,"error":"no_probe_result","hostinger_test":false}\n' "$case" "$rc" > "$RUNNER_TEMP/wpe-output/$case/result.json"
+            fi
+            python3 - "$RUNNER_TEMP/wpe-output/$case/result.json" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json,sys
+          r=json.load(open(sys.argv[1]))
+          print(r.get('case'), 'WPE', r.get('version'), 'RLIMIT_AS',r.get('rlimit_as_bytes'),
+                'WebDriver',r.get('webdriver'),'session',r.get('session'),
+                'screenshot',r.get('png'),'setup',r.get('setup_failure','none'))
+          PY
+          done
+      - name: Upload safe structured results only (no binaries, PNG or logs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wpe-webkit-254-lowva-${{ github.run_id }}
+          path: ${{ runner.temp }}/wpe-output/*/result.json
+          retention-days: 7
+          if-no-files-found: warn
