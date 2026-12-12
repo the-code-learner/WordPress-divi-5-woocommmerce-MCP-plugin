@@ -1,0 +1,40 @@
+name: Hostinger QEMU Chromium distribution acceptance
+on:
+  pull_request:
+    paths:
+      - 'scripts/bundle-qemu-browser.sh'
+      - 'scripts/build-zip.sh'
+      - 'scripts/lowva-qemu-chromium159.py'
+      - 'scripts/package-lowva-qemu-runtime.py'
+      - 'src/Divi/QemuBrowserProbe.php'
+      - '.github/workflows/qemu-hostinger-plugin-package.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  packaged-offline-browser:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install trusted QEMU and Linux guest build dependencies
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            qemu-system-x86 qemu-utils linux-image-virtual busybox-static cpio e2fsprogs
+      - name: Build and verify exact distributed offline microvm package
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/distribution/browser"
+          bash scripts/bundle-qemu-browser.sh "$RUNNER_TEMP/distribution"
+          test -s "$RUNNER_TEMP/distribution/browser/qemu-chromium159/guest-root.qcow2"
+          test -x "$RUNNER_TEMP/distribution/browser/qemu-chromium159/qemu/run-qemu"
+          # A real plugin release also packages PHP, Chromium native, and Go.
+          # This gate tests the new QEMU runtime unchanged before integration.
+      - name: PHP syntax check
+        run: php -l src/Divi/QemuBrowserProbe.php && php -l src/Divi/Abilities.php
+      - name: Record sanitized distribution size
+        run: |
+          du -h "$RUNNER_TEMP/distribution/browser/qemu-chromium159/guest-root.qcow2"
+          du -sh "$RUNNER_TEMP/distribution/browser/qemu-chromium159"
