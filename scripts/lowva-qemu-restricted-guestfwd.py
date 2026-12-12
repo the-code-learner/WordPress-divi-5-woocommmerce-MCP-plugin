@@ -103,7 +103,8 @@ def main():
     restrict = os.environ.get("QEMU_GUESTFWD_RESTRICT", "on")
     if restrict not in ("on", "off"):
         raise ValueError("invalid_diagnostic_network_mode")
-    report = {"research_only": True, "outbound_internet_requested": False,
+    report = {"research_only": True, "forward_method": "cmd_per_connection_fixed_localhost",
+              "outbound_internet_requested": False,
               "control_guest_egress_capable": restrict == "off",
               "visited_real_site": False, "guest_network_restricted": restrict == "on",
               "host_rlimit_as_mib": 2048, "success": False}
@@ -118,8 +119,16 @@ def main():
         port = server.server_address[1]
         t = threading.Thread(target=server.serve_forever, daemon=True)
         t.start()
+        # A plain ...-tcp:host:port is a single chardev opened once during
+        # QEMU lifetime; subsequent guest TCP connections are lost. The
+        # documented ...-cmd:<fixed helper> spawns once PER guest connection.
+        helper_source = Path(__file__).with_name("lowva-qemu-host-guestfwd-relay.c")
+        helper = ROOT / "host-loopback-relay"
+        subprocess.run(["cc", "-static", "-O2", "-Wall", "-Wextra", "-Werror",
+                        str(helper_source), "-o", str(helper)], check=True)
+        helper.chmod(0o700)
         forward = ("user,id=n0,restrict=" + restrict + ",ipv6=off,"
-                   "guestfwd=tcp:10.0.2.100:8080-tcp:127.0.0.1:%d" % port)
+                   "guestfwd=tcp:10.0.2.100:8080-cmd:" + str(helper))
         cmd = ["timeout", "70s", "/usr/bin/time", "-v",
                "prlimit", "--as=2147483648:2147483648",
                "--stack=2097152:2097152", "--",
@@ -132,8 +141,10 @@ def main():
                "-initrd", str(initrd),
                "-append", "console=ttyS0,115200 rdinit=/init loglevel=3 panic=5"]
         started = time.monotonic()
+        env = dict(os.environ)
+        env["QEMU_GUESTFWD_HOST_PORT"] = str(port)
         p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           text=True, errors="replace", timeout=80)
+                           text=True, errors="replace", timeout=80, env=env)
         console = p.stdout[-50000:]
         rss = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", p.stderr)
         markers = ("GUEST_RELAY_BOOTED", "GUEST_NET_DEVICE_READY",
