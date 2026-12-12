@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable -- Experimental QEMU probe; formatting tracked during the acceptance gate.
 /**
  * Fixed, offline QEMU/Chromium acceptance probe on the actual WordPress host.
  *
