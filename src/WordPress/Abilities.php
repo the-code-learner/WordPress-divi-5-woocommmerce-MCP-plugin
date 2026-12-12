@@ -15,6 +15,7 @@ use CodeLearner\Divi5WooCommerceMCP\Divi\LayoutManager as DiviLayoutManager;
 use CodeLearner\Divi5WooCommerceMCP\Divi\LocalBrowserEngine;
 use CodeLearner\Divi5WooCommerceMCP\Updates\SelfUpdater;
 use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
+use CodeLearner\Divi5WooCommerceMCP\Security\SiteIdentity;
 use CodeLearner\Divi5WooCommerceMCP\Version;
 use CodeLearner\Divi5WooCommerceMCP\WooCommerce\Detector as WooCommerceDetector;
 
@@ -38,6 +39,37 @@ final class Abilities {
 
 	public static function register_abilities(): void {
 		wp_register_ability(
+			'divi5-woocommerce-mcp/site-describe',
+			array(
+				'label'               => __( 'Describe the connected WordPress site identity', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Returns a persistent site fingerprint, configured hosts and MCP endpoint. An alias is never claimed verified without independent evidence.', 'mcp-bridge-for-divi-woocommerce' ),
+				'category'            => self::CATEGORY,
+				'execute_callback'    => array( self::class, 'site_describe' ),
+				'permission_callback' => array( self::class, 'can_get_status' ),
+				'output_schema'       => array(
+					'type'                 => 'object',
+					'additionalProperties' => true,
+					'properties'           => array(
+						'site_id'          => array( 'type' => 'string' ),
+						'site_url'         => array( 'type' => 'string' ),
+						'wordpress_url'    => array( 'type' => 'string' ),
+						'site_host'        => array( 'type' => 'string' ),
+						'wordpress_host'   => array( 'type' => 'string' ),
+						'mcp_endpoint'     => array( 'type' => 'string' ),
+						'blog_id'          => array( 'type' => 'integer' ),
+						'is_multisite'     => array( 'type' => 'boolean' ),
+						'identity_status'  => array( 'type' => 'string' ),
+						'aliases_verified' => array( 'type' => 'boolean' ),
+						'success'          => array( 'type' => 'boolean' ),
+						'error_code'       => array( 'type' => 'string' ),
+						'error_message'    => array( 'type' => 'string' ),
+					),
+				),
+				'meta'                => self::mcp_meta( true, false, true ),
+			)
+		);
+
+		wp_register_ability(
 			'divi5-woocommerce-mcp/get-status',
 			array(
 				'label'               => __( 'Get integration status', 'mcp-bridge-for-divi-woocommerce' ),
@@ -47,9 +79,10 @@ final class Abilities {
 				'permission_callback' => array( self::class, 'can_get_status' ),
 				'output_schema'       => array(
 					'type'       => 'object',
-					'required'   => array( 'plugin_version', 'site_url', 'site_host', 'wordpress_url', 'mcp_endpoint', 'divi_detected', 'divi_native_authoring', 'woocommerce_detected' ),
+					'required'   => array( 'plugin_version', 'site_id', 'site_url', 'site_host', 'wordpress_url', 'mcp_endpoint', 'divi_detected', 'divi_native_authoring', 'woocommerce_detected' ),
 					'properties' => array(
 						'plugin_version'          => array( 'type' => 'string' ),
+						'site_id'                 => array( 'type' => 'string' ),
 						'installed_release_type'  => array( 'type' => 'string' ),
 						'installed_beta_number'   => array( 'type' => array( 'integer', 'null' ) ),
 						'selected_update_channel' => array( 'type' => 'string' ),
@@ -86,6 +119,7 @@ final class Abilities {
 						'success'       => array( 'type' => 'boolean' ),
 						'user_id'       => array( 'type' => 'integer' ),
 						'site_url'      => array( 'type' => 'string' ),
+						'site_id'       => array( 'type' => 'string' ),
 						'capabilities'  => array( 'type' => 'object' ),
 						'error_code'    => array( 'type' => array( 'string', 'null' ) ),
 						'error_message' => array( 'type' => array( 'string', 'null' ) ),
@@ -147,6 +181,10 @@ final class Abilities {
 							'minLength' => 5,
 							'maxLength' => 32,
 						),
+						'expected_site_id' => array(
+							'type'    => 'string',
+							'pattern' => '^[a-f0-9]{64}$',
+						),
 					),
 				),
 				'output_schema'       => array(
@@ -174,6 +212,19 @@ final class Abilities {
 	}
 
 	/**
+	 * Describe the authenticated WordPress site identity without asserting unverified domain aliases.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function site_describe(): array {
+		if ( ! self::can_get_status() ) {
+			return DelegatedPermissions::forbidden();
+		}
+
+		return SiteIdentity::describe();
+	}
+
+	/**
 	 * Return current integration status, including safe on-host browser diagnostics.
 	 *
 	 * @return array<string, mixed>
@@ -185,6 +236,7 @@ final class Abilities {
 
 		return array(
 			'plugin_version'          => Version::NUMBER,
+			'site_id'                 => SiteIdentity::id(),
 			'installed_release_type'  => Version::release_type(),
 			'installed_beta_number'   => Version::beta_number(),
 			'selected_update_channel' => Settings::get_release_channel(),

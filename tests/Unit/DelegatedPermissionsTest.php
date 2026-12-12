@@ -54,6 +54,28 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			self::assertSame( 'object', $profile['output_schema']['properties']['capabilities']['type'] );
 		}
 
+		public function test_site_describe_is_read_only_and_self_update_has_optional_site_id_guard(): void {
+			$GLOBALS['divi5_test_registered_abilities'] = array();
+			Abilities::register_abilities();
+
+			$site = $GLOBALS['divi5_test_registered_abilities']['divi5-woocommerce-mcp/site-describe'];
+			self::assertSame( array( Abilities::class, 'site_describe' ), $site['execute_callback'] );
+			self::assertSame( array( Abilities::class, 'can_get_status' ), $site['permission_callback'] );
+			self::assertTrue( $site['meta']['annotations']['readonly'] );
+			self::assertFalse( $site['meta']['annotations']['destructive'] );
+			self::assertArrayNotHasKey( 'input_schema', $site );
+			self::assertArrayHasKey( 'site_id', $site['output_schema']['properties'] );
+			self::assertArrayHasKey( 'aliases_verified', $site['output_schema']['properties'] );
+
+			$status = $GLOBALS['divi5_test_registered_abilities']['divi5-woocommerce-mcp/get-status'];
+			self::assertArrayHasKey( 'site_id', $status['output_schema']['properties'] );
+
+			$update = $GLOBALS['divi5_test_registered_abilities']['divi5-woocommerce-mcp/update-self'];
+			self::assertSame( array( 'expected_version' ), $update['input_schema']['required'] );
+			self::assertSame( '^[a-f0-9]{64}$', $update['input_schema']['properties']['expected_site_id']['pattern'] );
+			self::assertArrayHasKey( 'expected_site_id', $update['input_schema']['properties'] );
+		}
+
 		public function test_self_updater_retains_explicit_update_plugins_guard(): void {
 			$GLOBALS['divi5_test_registered_abilities'] = array();
 			Abilities::register_abilities();
