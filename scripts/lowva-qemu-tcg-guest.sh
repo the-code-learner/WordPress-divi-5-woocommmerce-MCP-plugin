@@ -52,15 +52,19 @@ report = {"experiment": "qemu_microvm_guest_32g_native_virtual_pointers",
 # device to isolate QEMU's disk-device virtual address overhead.
 # Isolate TCG code-cache and x86 CPU-model address-space overhead
 # while holding the sparse virtio disk, guest RAM and host cap constant.
+# The previous A/B verified the default oversized TCG reservation
+# causes low-VA failure. Find the largest practical *explicit* cache.
 for cap, ram, disk_mib, cpu, tcg_mb in (
-        (2048, 896, 1536, "qemu64", 16),
-        (2048, 896, 1536, "qemu64", 0),
-        (2048, 896, 1536, "max", 16),
-        (2048, 896, 1536, "max", 0)):
+        (2048, 1280, 1536, "max", 16),
+        (2048, 1280, 1536, "max", 64),
+        (2048, 1280, 1536, "max", 128),
+        (2048, 1280, 1536, "max", 256),
+        (2048, 1024, 1536, "max", 256),
+        (2048, 896, 1536, "max", 512)):
     cmd = ["timeout", "--signal=TERM", "30s", "/usr/bin/time", "-v",
            "prlimit", f"--as={cap*1048576}:{cap*1048576}", "--",
            "qemu-system-x86_64", "-machine", "microvm",
-           "-accel", ("tcg,thread=single,tb-size=16" if tcg_mb else "tcg,thread=single"),
+           "-accel", ("tcg,thread=single,tb-size=" + str(tcg_mb) if tcg_mb else "tcg,thread=single"),
            "-cpu", cpu, "-smp", "1", "-m", str(ram) + "M",
            "-nodefaults", "-nic", "none", "-display", "none",
            "-serial", "stdio", "-monitor", "none", "-no-reboot",
