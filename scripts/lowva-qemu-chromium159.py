@@ -583,7 +583,10 @@ def main():
         # The portable runtime gate asks for precisely one complete
         # 2GiB test and one 4GiB control, avoiding redundant 6x runs.
         if os.environ.get("CHROMIUM_QEMU_RELAY_SMOKE") == "1":
-            tests = ((2048, ((1024, 256, 2048),)),
+            # 1024MiB guest under 2GiB proved HTTP PNG+DOM worked but
+            # QEMU thread creation may EAGAIN at teardown. Compare more
+            # headroom: 896MiB guest TCG256 first, then TCG128 fallback.
+            tests = ((2048, ((896, 256, 2048), (896, 128, 2048))),
                      (4096, ((1280, 256, 8192),)))
         elif os.environ.get("CHROMIUM_QEMU_PORTABLE_SMOKE") == "1":
             tests = ((2048, ((896, 256, 2048), (896, 256, 2048),
@@ -614,6 +617,9 @@ def main():
                 print("full_chromium_sample cap=%d rep=%d acceptance=%s" %
                       (cap, sample_no, result["full_acceptance_pass"]))
                 report["results"].append(result)
+                if (result["relay_enabled"] and cap == 2048 and
+                    result["full_acceptance_pass"]):
+                    break
         report["2g_passed_configurations"] = [
             {"guest_ram_mib": row["guest_ram_mib"],
              "tcg_tb_size_mib": row["tcg_tb_size_mib"],
