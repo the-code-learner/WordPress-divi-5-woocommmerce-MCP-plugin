@@ -430,7 +430,10 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib):
             "-netdev", "user,id=n0,restrict=on,ipv6=off,"
             "guestfwd=tcp:10.0.2.100:8080-cmd:" + str(helper),
             "-device", "virtio-net-device,netdev=n0"]
-    cmd = ["timeout", "220s", "/usr/bin/time", "-v",
+    # The synthetic three-asset relay is expected to render in ~20s. A
+    # 95s bound records failure rather than wasting an entire workflow.
+    host_timeout_sec = 95 if relay else 220
+    cmd = ["timeout", str(host_timeout_sec) + "s", "/usr/bin/time", "-v",
            "prlimit", f"--as={cap*1048576}:{cap*1048576}",
            f"--stack={stack_kib*1024}:{stack_kib*1024}", "--",
            qemu_launcher, "-machine", "microvm", "-accel", "tcg,thread=single,tb-size=" + str(tb_mib),
@@ -448,7 +451,8 @@ def qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib):
         env["QEMU_GUESTFWD_HOST_PORT"] = str(port)
     try:
         p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           text=True, errors="replace", timeout=235, env=env)
+                           text=True, errors="replace",
+                           timeout=host_timeout_sec+15, env=env)
     finally:
         if relay_server:
             relay_server.shutdown()
