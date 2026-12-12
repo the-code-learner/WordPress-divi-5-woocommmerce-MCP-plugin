@@ -29,6 +29,9 @@ env LD_PRELOAD="$tmp/liblowva_audit.so" \
   > "$tmp/stdout" 2> "$tmp/stderr"
 grep -Fxq 'large_mapping_rejected_as_expected=passed' "$tmp/stdout"
 grep -Eq '^lowva_audit event=mmap mib=32768 prot=0 flags=0x[0-9a-f]+ outcome=12 caller=(other|unknown) offset=0x[0-9a-f]+$' "$tmp/stderr"
+python3 -m py_compile scripts/chromium159-native-reservation-disassemble.py
+python3 scripts/chromium159-native-reservation-disassemble.py --self-test |
+  grep -Fxq 'chromium159_native_reserve_disasm_self_test=passed'
 python3 -m py_compile scripts/chromium159-native-reservation-audit.py
 python3 scripts/chromium159-native-reservation-audit.py --self-test |
   grep -Fxq 'chromium159_native_reserve_audit_self_test=passed'
@@ -38,6 +41,8 @@ w = Path('.github/workflows/chromium159-native-reservation-audit.yml').read_text
 s = Path('scripts/chromium159-native-reservation-audit.py').read_text()
 c = Path('scripts/chromium159-lowva-callsite-audit.c').read_text()
 assert 'chromium159-native-reservation-audit.py' in w
+assert 'chromium159-native-reservation-disassemble.py' in w
+assert 'bounded-disassembly.txt' in w
 assert 'timeout-minutes: 40' in w
 assert 'chromium-prebuilt-hostinger-probe.py' in s
 assert 'pinned().setup("official159"' in s
