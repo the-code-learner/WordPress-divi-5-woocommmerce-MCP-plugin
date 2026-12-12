@@ -263,10 +263,10 @@ echo GUEST_SWITCH_ROOT_FAILED
         raise RuntimeError("minimal_initramfs_unexpectedly_large")
     return destination
 
-def qemu_test(initrd, kernel, cap, ram_mib):
-    cmd = ["timeout", "105s", "/usr/bin/time", "-v",
+def qemu_test(initrd, kernel, cap, ram_mib, tb_mib):
+    cmd = ["timeout", "220s", "/usr/bin/time", "-v",
            "prlimit", f"--as={cap*1048576}:{cap*1048576}", "--",
-           "qemu-system-x86_64", "-machine", "microvm", "-accel", "tcg,thread=single,tb-size=16",
+           "qemu-system-x86_64", "-machine", "microvm", "-accel", "tcg,thread=single,tb-size=" + str(tb_mib),
            "-cpu", "max", "-smp", "1", "-m", str(ram_mib) + "M", "-nodefaults",
            "-nic", "none", "-display", "none", "-serial", "stdio",
            "-monitor", "none", "-no-reboot",
@@ -277,7 +277,7 @@ def qemu_test(initrd, kernel, cap, ram_mib):
            "-append", "console=ttyS0,115200 rdinit=/init loglevel=6 panic=5"]
     started = time.monotonic()
     p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                       text=True, errors="replace", timeout=120)
+                       text=True, errors="replace", timeout=235)
     host_wall_sec = round(time.monotonic() - started, 2)
     console = p.stdout[-300000:]
     rss = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", p.stderr)
@@ -294,7 +294,7 @@ def qemu_test(initrd, kernel, cap, ram_mib):
     result = {"host_rlimit_as_mib": cap, "guest_ram_mib": ram_mib,
               "cpu_model": "max",
               "host_wall_sec": host_wall_sec,
-              "tcg_tb_size_mib": 16,
+              "tcg_tb_size_mib": tb_mib,
               "kernel_boot_visible": "Linux version " in console,
               "kernel_early_console_visible": "Booting Linux" in console,
               "guest_oom_marker": "Out of memory: Killed process" in console,
@@ -329,8 +329,8 @@ def qemu_test(initrd, kernel, cap, ram_mib):
               "observed_sigtrap_diagnostic": "Trace/breakpoint trap" in console or "SIGTRAP" in console,
               "observed_sandbox_failure": "No usable sandbox!" in console,
               "timed_out": p.returncode == 124}
-    print("qemu_chromium_full_2g cap=%d ram=%d boot=%s early_init=%s mounted=%s version=%s raster=%s png=%s js=%s rss_kib=%s elapsed_s=%.2f exit=%d kernel_visible=%s startup=%s" %
-          (cap, ram_mib, result["guest_booted"], result["early_init_reached"],
+    print("qemu_chromium_tuned cap=%d ram=%d tb_mib=%d boot=%s early_init=%s mounted=%s version=%s raster=%s png=%s js=%s rss_kib=%s elapsed_s=%.2f exit=%d kernel_visible=%s startup=%s" %
+          (cap, ram_mib, tb_mib, result["guest_booted"], result["early_init_reached"],
            result["ext4_root_mounted"], result["chromium_version_exit"],
            result["chromium_raster_exit"], result["valid_390x360_png"],
            result["js_dom_updated"], result["host_peak_rss_kib"], host_wall_sec, p.returncode,
@@ -366,10 +366,12 @@ def main():
         # minimum guest working set. A 4-GiB baseline remains as control.
         # Precisely repeat the already-proven 4GiB full-browser configuration
         # under 2GiB host VA using the now-verified low-memory TCG cache.
-        for cap, candidates in ((2048, (1280, 1024, 896)),
-                                (4096, (1280,))):
-            for ram_mib in candidates:
-                result = qemu_test(initrd, kernel, cap, ram_mib)
+        # Full-browser cache sizes chosen from measured VmPeak under 2GiB:
+        # 1024MiB guest+256MiB TCG=>1692508KiB; 1280+128=>1823608KiB.
+        for cap, candidates in ((2048, ((1024, 256), (1280, 128), (896, 256))),
+                                (4096, ((1280, 256),))):
+            for ram_mib, tb_mib in candidates:
+                result = qemu_test(initrd, kernel, cap, ram_mib, tb_mib)
                 report["results"].append(result)
                 if (result["valid_390x360_png"] and
                     result["chromium_version_exit"] == 0 and result["js_dom_updated"]):
