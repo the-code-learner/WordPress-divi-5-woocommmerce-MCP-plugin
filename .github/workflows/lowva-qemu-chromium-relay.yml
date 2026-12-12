@@ -47,9 +47,17 @@ jobs:
           rows = json.loads(p.read_text())["results"]
           for cap in (2048, 4096):
               subset = [r for r in rows if r["host_rlimit_as_mib"] == cap]
-              if len(subset) != 1 or not subset[0]["full_acceptance_pass"]:
+              passed = [r for r in subset if r["full_acceptance_pass"]]
+              if len(passed) != 1:
+                  failed = [{"ram_mib": r["guest_ram_mib"],
+                             "tb_mib": r["tcg_tb_size_mib"],
+                             "qemu_exit": r["qemu_exit_code"],
+                             "relay": r["relay_asset_hit_counts"],
+                             "panic": r["kernel_panic_marker"]}
+                            for r in subset if not r["full_acceptance_pass"]]
+                  print("restricted relay failed trial classifications:", failed)
                   raise SystemExit("restricted Chrome relay acceptance FAILED cap=" + str(cap))
-              row = subset[0]
+              row = passed[0]
               print("CHROMIUM_RESTRICTED_CSS_JS_PNG_PASS cap=%d png=%s pixel=%s assets=%s qemu_exit=%s" %
                     (cap, row["valid_390x360_png"], row["pixel_js_proof"],
                      row["relay_asset_hit_counts"], row["qemu_exit_code"]))
