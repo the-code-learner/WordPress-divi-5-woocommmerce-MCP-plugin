@@ -36,8 +36,9 @@ def download(url, output):
             if copied > MAX_ARCHIVE:
                 raise ValueError("archive oversized")
             target.write(block)
-    if copied < 512:
-        raise ValueError("archive undersized")
+    minimum = 65 if output.name.endswith(".sha256") else 512
+    if copied < minimum:
+        raise ValueError("download undersized")
 
 
 def checksum(path):
