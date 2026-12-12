@@ -32,6 +32,10 @@ URL = "data:text/html," + urllib.parse.quote(
 WINDOW_RE = re.compile(
     r"divi_forensics_window base=0x([0-9a-f]{1,16}) "
     r"logical_mib=(\d{1,7}) native_kib=64")
+WINDOW_CALLER_RE = re.compile(
+    r"divi_forensics_window base=0x([0-9a-f]{1,16}) "
+    r"logical_mib=(\d{1,7}) native_kib=64 "
+    r"caller_module=(chromium|unknown) caller_offset=0x([0-9a-f]{1,16})")
 STOP_RE = re.compile(r"(?:received signal|Program terminated with signal) "
                      r"(SIGSEGV|SIGTRAP|SIGABRT|SIGBUS|SIGILL)")
 FAULT_RE = re.compile(r"__FAULT_ADDR__\s*\$\d+ =\s*(0x[0-9a-f]+)")
@@ -62,6 +66,34 @@ def classify_address(address, windows):
                     "offset_from_window_bytes": address - base,
                     "logical_reservation_mib": logical}
     return {"relation": "outside_all_recorded_logical_windows"}
+
+
+def rip_window_provenance(rip, raw):
+    """Report source sites of synthetic intervals containing RIP, closest first.
+
+    Intervals are FICTIONAL: their overlap is possible and a matching interval
+    is not proof of pointer ownership. Never persist ASLR bases or raw pointers.
+    """
+    if rip is None:
+        return {"candidate_count": 0, "nearest": None, "candidates": []}
+    candidates = []
+    for index, m in enumerate(WINDOW_CALLER_RE.finditer(raw), 1):
+        base, logical, module, offset = m.groups()
+        base, logical = int(base, 16), int(logical)
+        if base <= rip < base + logical * 1048576:
+            delta = rip - base
+            candidates.append({
+                "window_ordinal": index,
+                "logical_reservation_mib": logical,
+                "rip_offset_from_window_bytes": delta,
+                "in_actual_64k_mapping": delta < 65536,
+                "caller_module": module,
+                "caller_module_offset": hex(int(offset, 16)) if module == "chromium" else None,
+            })
+    candidates.sort(key=lambda c: c["rip_offset_from_window_bytes"])
+    return {"candidate_count": len(candidates),
+            "nearest": candidates[0] if candidates else None,
+            "candidates": candidates[:8]}
 
 
 def parse_inferior_mappings(output, rip):
@@ -305,6 +337,8 @@ def parse_ptrace(raw, cap, status):
         "kernel_fault_address_null": int(addr, 16) == 0,
         "fault_address_relation": classify_address(int(addr, 16), windows),
         "rip_address_relation": classify_address(int(rip, 16), windows),
+        "rip_window_provenance": rip_window_provenance(int(rip, 16), raw),
+        "rip_equals_rcx": int(rip, 16) == registers["rcx"],
         "rip_canonical_48bit": canonical_address(int(rip, 16), 48),
         "rip_canonical_57bit": canonical_address(int(rip, 16), 57),
         "registers_in_fictional_intervals": {
@@ -378,7 +412,19 @@ def self_test():
     assert caught["instruction_bytes_8"] == "0102030405060708"
     assert caught["rip_address_relation"]["relation"] == "outside_all_recorded_logical_windows"
     assert caught["rip_canonical_48bit"]
+    assert not caught["rip_equals_rcx"]
     assert caught["registers_in_fictional_intervals"]["rax"]["relation"] == "inside_advertised_but_unmapped_interval"
+    origins = ("divi_forensics_window base=0x70000000 logical_mib=32768 native_kib=64 "
+               "caller_module=chromium caller_offset=0x48df7b9\n"
+               "divi_forensics_window base=0x70010000 logical_mib=4096 native_kib=64 "
+               "caller_module=chromium caller_offset=0x48df407\n")
+    matched = rip_window_provenance(0x70040000, origins)
+    assert matched["candidate_count"] == 2
+    assert matched["nearest"]["window_ordinal"] == 2
+    assert matched["nearest"]["rip_offset_from_window_bytes"] == 0x30000
+    assert matched["nearest"]["caller_module_offset"] == "0x48df407"
+    assert not matched["nearest"]["in_actual_64k_mapping"]
+    assert rip_window_provenance(0x1234, origins)["nearest"] is None
     assert canonical_address(0x00007FFFFFFFFFFF, 48)
     assert not canonical_address(0x0000800000000000, 48)
     print("chromium159_sigsegv_forensics_self_test=passed")
@@ -406,7 +452,7 @@ def main():
             raise RuntimeError("gdb_unavailable")
         shim = root / "libwindow-forensics.so"
         subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
-                        "-fPIC", "-shared", "-pthread",
+                        "-fPIC", "-shared", "-pthread", "-ldl",
                         str((repo / SHIM).resolve()), "-o", str(shim)],
                        stdout=subprocess.DEVNULL, check=True)
         executable = load_source().setup("official159", root, report).resolve()
@@ -436,7 +482,10 @@ def main():
                   " rip_offset=" + str(item.get("module_offset", "none")) +
                   " rip_relation=" + str(item.get("rip_address_relation", {}).get("relation", "none")) +
                   " rip_canonical48=" + str(item.get("rip_canonical_48bit", "unknown")) +
-                  " windows=" + str(item["recorded_window_count"]))
+                  " windows=" + str(item["recorded_window_count"]) +
+                  " closest_window_caller=" +
+                  str((item.get("rip_window_provenance", {}).get("nearest") or {}).get("caller_module_offset", "none")) +
+                  " rip_equals_rcx=" + str(item.get("rip_equals_rcx", "unknown")))
         report["strace_results"] = []
         for mode, kind, cap in CASES:
             item = run_strace(executable, shim.resolve(), root, mode, kind, cap)

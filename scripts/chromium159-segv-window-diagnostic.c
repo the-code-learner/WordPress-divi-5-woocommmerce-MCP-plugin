@@ -4,6 +4,7 @@
 #define _GNU_SOURCE
 #define _LARGEFILE64_SOURCE
 #include <errno.h>
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -36,21 +37,30 @@ static void record(const char *event, size_t requested, int code) {
   if (n > 0) syscall(SYS_write, 2, s, (size_t)n);
 }
 
-static void record_window_base(void *base, size_t logical) {
-  // Addresses appear only in ephemeral runner stderr for local fault correlation.
-  // Never publish absolute ASLR addresses in GitHub artifacts.
+static void record_window_base(void *base, size_t logical, void *caller) {
+  // Absolute ASLR addresses are ephemeral ONLY. Persist sanitized module-relative
+  // caller offsets, never raw pointers, in the bounded GitHub Actions artifact.
   unsigned number = atomic_fetch_add(&reports, 1);
   if (number >= 32) return;
-  char output[170];
+  Dl_info info = {0};
+  const char *module = "unknown";
+  uintptr_t offset = 0;
+  if (caller && dladdr(caller, &info) && info.dli_fbase &&
+      info.dli_fname && strstr(info.dli_fname, "chrome-headless-shell")) {
+    module = "chromium";
+    offset = (uintptr_t)caller - (uintptr_t)info.dli_fbase;
+  }
+  char output[240];
   int n = snprintf(output, sizeof(output),
-                   "divi_forensics_window base=0x%zx logical_mib=%zu native_kib=64\n",
-                   (size_t)(uintptr_t)base, logical / 1048576);
+                   "divi_forensics_window base=0x%zx logical_mib=%zu native_kib=64 caller_module=%s caller_offset=0x%zx\n",
+                   (size_t)(uintptr_t)base, logical / 1048576, module,
+                   (size_t)offset);
   if (n > 0 && (size_t)n < sizeof(output))
     syscall(SYS_write, 2, output, (size_t)n);
 }
 
 static void *intercept(void *hint, size_t length, int prot, int flags,
-                       int fd, off_t offset) {
+                       int fd, off_t offset, void *caller) {
   int setting = mode();
   int eligible = length >= LARGE && prot == PROT_NONE &&
       (flags & MAP_ANONYMOUS) &&
@@ -102,16 +112,18 @@ static void *intercept(void *hint, size_t length, int prot, int flags,
     errno = ENOMEM; return MAP_FAILED;
   }
   record("virtual_window", length, 1);
-  record_window_base(p, length);
+  record_window_base(p, length, caller);
   return p;
 }
 void *mmap(void *hint, size_t length, int prot, int flags,
            int fd, off_t offset) {
-  return intercept(hint, length, prot, flags, fd, offset);
+  return intercept(hint, length, prot, flags, fd, offset,
+                   __builtin_return_address(0));
 }
 void *mmap64(void *hint, size_t length, int prot, int flags,
              int fd, off64_t offset) {
-  return intercept(hint, length, prot, flags, fd, (off_t)offset);
+  return intercept(hint, length, prot, flags, fd, (off_t)offset,
+                   __builtin_return_address(0));
 }
 int munmap(void *ptr, size_t length) {
   int backing = -1;

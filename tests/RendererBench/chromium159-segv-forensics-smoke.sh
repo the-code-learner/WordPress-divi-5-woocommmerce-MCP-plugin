@@ -5,7 +5,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 cc -std=c11 -O2 -Wall -Wextra -Werror -fPIC -shared -pthread \
   scripts/chromium159-segv-window-diagnostic.c \
-  -o "$tmp/libwindow-forensics.so"
+  -o "$tmp/libwindow-forensics.so" -ldl
 cc -std=c11 -O2 -Wall -Wextra -Werror \
   scripts/chromium159-first-fault-ptrace.c -o "$tmp/ptrace-first-fault"
 python3 -m py_compile scripts/chromium159-segv-forensics.py
@@ -23,6 +23,9 @@ assert 'gdb' in src and 'info registers rip' in src
 assert 'strace' in src and 'si_code' in src and 'si_addr' in src
 assert 'chromium159-first-fault-ptrace.c' in src
 assert 'parse_ptrace' in src and 'PTRACE_RESULT' in src
+assert 'rip_window_provenance' in src and 'WINDOW_CALLER_RE' in src
+assert 'rip_equals_rcx' in src
+assert 'dladdr(caller' in c and 'caller_module=%s caller_offset=0x%zx' in c
 assert '_, stderr = proc.communicate' in src
 assert 'scripts/chromium159-first-fault-ptrace.c' in w
 assert 'SIGSEGV' in src and 'FAULT_RE' in src
