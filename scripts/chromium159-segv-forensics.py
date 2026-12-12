@@ -304,6 +304,9 @@ def parse_ptrace(raw, cap, status):
         "module_offset": hex(int(offset, 16)) if int(offset, 16) else None,
         "kernel_fault_address_null": int(addr, 16) == 0,
         "fault_address_relation": classify_address(int(addr, 16), windows),
+        "rip_address_relation": classify_address(int(rip, 16), windows),
+        "rip_canonical_48bit": canonical_address(int(rip, 16), 48),
+        "rip_canonical_57bit": canonical_address(int(rip, 16), 57),
         "registers_in_fictional_intervals": {
             name: classify_address(value, windows)
             for name, value in registers.items()
@@ -373,6 +376,8 @@ def self_test():
     assert caught["signal_code"] == 128 and caught["kernel_fault_address_null"]
     assert caught["module_offset"] == "0x1234" and caught["rip_module"] == "chromium"
     assert caught["instruction_bytes_8"] == "0102030405060708"
+    assert caught["rip_address_relation"]["relation"] == "outside_all_recorded_logical_windows"
+    assert caught["rip_canonical_48bit"]
     assert caught["registers_in_fictional_intervals"]["rax"]["relation"] == "inside_advertised_but_unmapped_interval"
     assert canonical_address(0x00007FFFFFFFFFFF, 48)
     assert not canonical_address(0x0000800000000000, 48)
@@ -429,6 +434,8 @@ def main():
                   " code=" + str(item.get("signal_code", "none")) +
                   " rip_module=" + str(item.get("rip_module", "none")) +
                   " rip_offset=" + str(item.get("module_offset", "none")) +
+                  " rip_relation=" + str(item.get("rip_address_relation", {}).get("relation", "none")) +
+                  " rip_canonical48=" + str(item.get("rip_canonical_48bit", "unknown")) +
                   " windows=" + str(item["recorded_window_count"]))
         report["strace_results"] = []
         for mode, kind, cap in CASES:
