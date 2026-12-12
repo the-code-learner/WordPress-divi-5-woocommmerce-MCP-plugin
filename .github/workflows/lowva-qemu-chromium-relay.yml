@@ -37,6 +37,7 @@ jobs:
         env:
           CHROMIUM_QEMU_LAUNCHER: ${{ runner.temp }}/lowva-portable-qemu/run-qemu
           CHROMIUM_QEMU_RELAY_SMOKE: '1'
+          CHROMIUM_QEMU_RELAY_STABILITY: '1'
         run: |
           set -Eeuo pipefail
           python3 scripts/lowva-qemu-chromium159.py
@@ -48,7 +49,8 @@ jobs:
           for cap in (2048, 4096):
               subset = [r for r in rows if r["host_rlimit_as_mib"] == cap]
               passed = [r for r in subset if r["full_acceptance_pass"]]
-              if len(passed) != 1:
+              required = 3 if cap == 2048 else 1
+              if len(subset) != required or len(passed) != required:
                   failed = [{"ram_mib": r["guest_ram_mib"],
                              "tb_mib": r["tcg_tb_size_mib"],
                              "qemu_exit": r["qemu_exit_code"],
@@ -57,10 +59,10 @@ jobs:
                             for r in subset if not r["full_acceptance_pass"]]
                   print("restricted relay failed trial classifications:", failed)
                   raise SystemExit("restricted Chrome relay acceptance FAILED cap=" + str(cap))
-              row = passed[0]
-              print("CHROMIUM_RESTRICTED_CSS_JS_PNG_PASS cap=%d png=%s pixel=%s assets=%s qemu_exit=%s" %
-                    (cap, row["valid_390x360_png"], row["pixel_js_proof"],
-                     row["relay_asset_hit_counts"], row["qemu_exit_code"]))
+              for sample_no, row in enumerate(passed, 1):
+                  print("CHROMIUM_RESTRICTED_CSS_JS_PNG_PASS cap=%d repetition=%d png=%s pixel=%s assets=%s qemu_exit=%s" %
+                        (cap, sample_no, row["valid_390x360_png"], row["pixel_js_proof"],
+                         row["relay_asset_hit_counts"], row["qemu_exit_code"]))
           PY
       - name: Upload bounded classifications only
         if: always()
