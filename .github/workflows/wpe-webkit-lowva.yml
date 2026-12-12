@@ -64,12 +64,16 @@ jobs:
               echo "case=$case docker_exit=$rc result=missing" >> "$GITHUB_STEP_SUMMARY"
               printf '{"case":"%s","docker_exit":%s,"error":"no_probe_result","hostinger_test":false}\n' "$case" "$rc" > "$RUNNER_TEMP/wpe-output/$case/result.json"
             fi
-            python3 - "$RUNNER_TEMP/wpe-output/$case/result.json" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+            python3 - "$RUNNER_TEMP/wpe-output/$case/result.json" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           import json,sys
           r=json.load(open(sys.argv[1]))
           print(r.get('case'), 'WPE', r.get('version'), 'RLIMIT_AS',r.get('rlimit_as_bytes'),
                 'WebDriver',r.get('webdriver'),'session',r.get('session'),
-                'screenshot',r.get('png'),'setup',r.get('setup_failure','none'))
+                'screenshot',r.get('png'),'setup',r.get('setup_failure','none'),
+                'MiniBrowser',r.get('minibrowser_version'),
+                'missing_libs',r.get('minibrowser_missing_libraries',[]),
+                'ldd_missing',r.get('minibrowser_ldd_missing_libraries',[]),
+                'driver_missing',r.get('driver_missing_libraries',[]))
           PY
           done
       - name: Upload safe structured results only (no binaries, PNG or logs)
