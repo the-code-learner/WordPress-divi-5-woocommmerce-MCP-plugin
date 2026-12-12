@@ -1,0 +1,38 @@
+name: QEMU microvm restricted offline same-origin asset relay guestfwd (research)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/lowva-qemu-restricted-guestfwd.yml'
+      - 'scripts/lowva-qemu-restricted-guestfwd.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lowva-qemu-guestfwd-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  only-allowlisted-offline-relay:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install software-emulation guest dependencies
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            qemu-system-x86 linux-image-virtual busybox-static cpio >/dev/null
+      - name: Enforce guest virtual network restrictions and one localhost guestfwd
+        run: python3 scripts/lowva-qemu-restricted-guestfwd.py
+      - name: Upload safe yes/no evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: restricted-guestfwd-${{ github.run_id }}
+          path: ${{ runner.temp }}/lowva-qemu-restricted-relay/report/results.json
+          retention-days: 7
+          if-no-files-found: warn
