@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/lowva-qemu-restricted-guestfwd.yml'
       - 'scripts/lowva-qemu-restricted-guestfwd.py'
+      - 'scripts/lowva-qemu-guestfwd-client.c'
   workflow_dispatch:
 
 permissions:
