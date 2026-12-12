@@ -103,8 +103,12 @@ def prepare_initrd():
     return dest
 
 def main():
-    report = {"research_only": True, "outbound_internet_enabled": False,
-              "visited_real_site": False, "guest_network_restricted": True,
+    restrict = os.environ.get("QEMU_GUESTFWD_RESTRICT", "on")
+    if restrict not in ("on", "off"):
+        raise ValueError("invalid_diagnostic_network_mode")
+    report = {"research_only": True, "outbound_internet_requested": False,
+              "control_guest_egress_capable": restrict == "off",
+              "visited_real_site": False, "guest_network_restricted": restrict == "on",
               "host_rlimit_as_mib": 2048, "success": False}
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     server = None
@@ -117,7 +121,7 @@ def main():
         port = server.server_address[1]
         t = threading.Thread(target=server.serve_forever, daemon=True)
         t.start()
-        forward = ("user,id=n0,restrict=on,ipv6=off,"
+        forward = ("user,id=n0,restrict=" + restrict + ",ipv6=off,"
                    "guestfwd=tcp:10.0.2.100:8080-tcp:127.0.0.1:%d" % port)
         cmd = ["timeout", "70s", "/usr/bin/time", "-v",
                "prlimit", "--as=2147483648:2147483648",
@@ -152,9 +156,9 @@ def main():
         report["success"] = (all(x in console for x in markers)
                              and not report["forbidden_rule_reached"]
                              and Handler.hits == 1 and p.returncode == 0)
-        print("qemu_restricted_guestfwd success=%s guest_markers=%s allowed_hits=%d host_total=%d route=%s wget_exit=%s "
+        print("qemu_restricted_guestfwd restrict=%s success=%s guest_markers=%s allowed_hits=%d host_total=%d route=%s wget_exit=%s "
               "denied=%s rss_kib=%s exit=%d" %
-              (report["success"], ",".join(report["guest_events"]),
+              (restrict, report["success"], ",".join(report["guest_events"]),
                Handler.hits, Handler.requests_total, report["default_route_added"],
                report["allowed_wget_exit"], not report["forbidden_rule_reached"],
                report["host_peak_rss_kib"], p.returncode))
