@@ -16,6 +16,14 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.110] - 2026-12-12
+
+### Added (candidate; Hostinger acceptance required)
+
+- Add a packaged offline QEMU Chromium 159 microvm probe runnable on the installed WordPress host, with private loader, compressed QCOW2 guest disk and included kernel/initrd; no host downloads at runtime.
+- Add a permission-gated `divi-qemu-browser-diagnostics` ability reporting actual synthetic PNG/JavaScript proof without returning browser logs or page data, preserving the existing native browser and PHP/Go fallbacks.
+- Require the distributed compressed guest and its private QEMU loader to successfully boot and render on GitHub Actions before any beta is published; full real Divi page rendering is not yet enabled by this diagnostic-only stage.
+
 ## [1.4.0-beta.109] - 2026-12-11
 
 ### Added (published 2026-12-11 19:07:02 UTC; Hostinger verified)

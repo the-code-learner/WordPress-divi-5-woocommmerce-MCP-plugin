@@ -127,17 +127,20 @@ jobs:
           test -e build/mcp-bridge-for-divi-woocommerce/assets/preview-studio.css
           test -e build/mcp-bridge-for-divi-woocommerce/src/Admin/PreviewStudio.php
 
-      - name: Audit only the two trusted on-host process launchers
+      - name: Audit only three trusted on-host process launchers
         shell: bash
         run: |
           set -Eeuo pipefail
-          if grep -REn 'proc_open[[:space:]]*\(' src --include='*.php' | grep -Ev '^src/Divi/(LocalBrowserEngine|GoCssRenderer).php:'; then
-            echo '::error::Unapproved process launch outside fixed bundled Chromium and Go engines'
+          if grep -REn 'proc_open[[:space:]]*\(' src --include='*.php' | grep -Ev '^src/Divi/(LocalBrowserEngine|GoCssRenderer|QemuBrowserProbe).php:'; then
+            echo '::error::Unapproved process launch outside fixed bundled Chromium, Go and offline QEMU probes'
             exit 1
           fi
           grep -q 'proc_open( $argv,' src/Divi/LocalBrowserEngine.php
           grep -q 'proc_open(' src/Divi/GoCssRenderer.php
           grep -q "'bypass_shell' => true" src/Divi/GoCssRenderer.php
+          grep -q "proc_open(" src/Divi/QemuBrowserProbe.php
+          grep -q "bypass_shell" src/Divi/QemuBrowserProbe.php
+          ! grep -Eq -- '--no-sandbox|shell_exec|passthru\\(' src/Divi/QemuBrowserProbe.php
           ! grep -Eq -- '--no-sandbox|shell_exec|passthru\(' src/Divi/GoCssRenderer.php
           ! grep -Eq -- '--no-sandbox|shell_exec|passthru\(' src/Divi/LocalBrowserEngine.php
 

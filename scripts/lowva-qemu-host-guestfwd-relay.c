@@ -1,0 +1,88 @@
+// Research-only fixed-destination guestfwd helper.
+//
+// One helper process is spawned by QEMU for EACH guest TCP connection via
+// "guestfwd=...-cmd:<absolute trusted helper>". It connects only to a
+// localhost TCP listener whose decimal port comes from the test harness.
+// No DNS, remote URL, shell, arbitrary command or guest-supplied destination.
+//
+// Copy at most 4MiB in each direction and exit within 20 seconds.
+#define _GNU_SOURCE
+#include <arpa/inet.h>
+#include <errno.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+static int write_all(int fd, const unsigned char *data, size_t count) {
+    size_t i = 0;
+    while (i < count) {
+        ssize_t n = write(fd, data+i, count-i);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) return 0;
+        i += (size_t)n;
+    }
+    return 1;
+}
+
+int main(void) {
+    signal(SIGPIPE, SIG_IGN);
+    alarm(20);
+    const char *portstr = getenv("QEMU_GUESTFWD_HOST_PORT");
+    if (!portstr || !*portstr || strlen(portstr) > 5) return 20;
+    char *end = NULL;
+    errno = 0;
+    long port = strtol(portstr, &end, 10);
+    if (errno || !end || *end != '\0' || port < 1024 || port > 65535) return 21;
+
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons((unsigned short)port);
+    if (inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr) != 1) return 22;
+    int sock = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (sock < 0) return 23;
+    if (connect(sock, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+        close(sock); return 24;
+    }
+
+    struct pollfd p[2] = {{0,POLLIN,0},{sock,POLLIN,0}};
+    size_t guest_to_host=0, host_to_guest=0;
+    int guest_open=1, host_open=1;
+    unsigned char buf[8192];
+    for (unsigned int ticks=0; ticks<300 && (guest_open || host_open); ticks++) {
+        p[0].fd = guest_open ? 0 : -1;
+        p[1].fd = host_open ? sock : -1;
+        p[0].revents=0; p[1].revents=0;
+        int n=poll(p,2,70);
+        if (n<0 && errno==EINTR) continue;
+        if (n<0) break;
+        if (n==0) continue;
+        if (guest_open && (p[0].revents & (POLLIN|POLLERR|POLLHUP))) {
+            ssize_t received=read(0,buf,sizeof(buf));
+            if (received>0 && guest_to_host+(size_t)received <= 4194304ULL) {
+                if (!write_all(sock,buf,(size_t)received)) break;
+                guest_to_host+=(size_t)received;
+            } else {
+                guest_open=0;
+                shutdown(sock,SHUT_WR);
+            }
+        }
+        if (host_open && (p[1].revents & (POLLIN|POLLERR|POLLHUP))) {
+            ssize_t received=read(sock,buf,sizeof(buf));
+            if (received>0 && host_to_guest+(size_t)received <= 4194304ULL) {
+                if (!write_all(1,buf,(size_t)received)) break;
+                host_to_guest+=(size_t)received;
+            } else {
+                host_open=0;
+            }
+        }
+        if (!host_open) break;
+    }
+    close(sock);
+    return 0;
+}
