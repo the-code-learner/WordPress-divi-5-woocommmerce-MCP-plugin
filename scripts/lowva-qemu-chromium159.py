@@ -460,12 +460,12 @@ def main():
         # under 2GiB host VA using the now-verified low-memory TCG cache.
         # Full-browser cache sizes chosen from measured VmPeak under 2GiB:
         # 1024MiB guest+256MiB TCG=>1692508KiB; 1280+128=>1823608KiB.
-        # Under 2GiB host VA, Linux pthread 8MiB default stack can make
-        # qemu_thread_create fail with EAGAIN even though guest RAM is sparse.
-        # Test smaller 2MiB stacks and configurations with spare host VA.
+        # Stability acceptance: 3 clean, independent boots for EACH of the
+        # two fastest 2GiB configurations; restart guest on each test.
         for cap, candidates in (
-                (2048, ((1024, 128, 2048), (1024, 256, 2048),
-                        (1280, 128, 2048), (896, 256, 2048))),
+                (2048, ((1024, 256, 2048), (1024, 256, 2048),
+                        (1024, 256, 2048), (896, 256, 2048),
+                        (896, 256, 2048), (896, 256, 2048))),
                 (4096, ((1280, 256, 8192),))):
             for sample_no, (ram_mib, tb_mib, stack_kib) in enumerate(candidates, 1):
                 result = qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib)
@@ -488,6 +488,9 @@ def main():
              "host_rlimit_stack_kib": row["host_rlimit_stack_kib"]}
             for row in report["results"] if row["host_rlimit_as_mib"] == 2048
             and row["full_acceptance_pass"]]
+        report["2g_all_six_full_acceptance_pass"] = all(
+            row["full_acceptance_pass"] for row in report["results"]
+            if row["host_rlimit_as_mib"] == 2048)
     except Exception as e:
         report["setup"] = "failed"
         report["error_class"] = type(e).__name__
