@@ -1,0 +1,46 @@
+name: Identify stock Chromium 159 native VA pool callsites (NO Chromium build)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/chromium159-native-reservation-audit.yml'
+      - 'scripts/chromium159-native-reservation-audit.py'
+      - 'scripts/chromium159-lowva-callsite-audit.c'
+      - 'tests/RendererBench/chromium159-native-reservation-audit-smoke.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromium159-reservation-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  offline:
+    name: Audit-only interposer validates native mmap ENOMEM semantics
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/RendererBench/chromium159-native-reservation-audit-smoke.sh
+
+  callsite:
+    name: Stock Chrome 159 32-GiB mapping callsites, RLIMIT_AS 2/4 GiB
+    needs: offline
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch PINNED official prebuilt Chrome 159; record normalized mmap callers
+        run: |
+          set -Eeuo pipefail
+          python3 scripts/chromium159-native-reservation-audit.py
+      - name: Upload safe structured allocation results only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium159-native-reservation-audit-${{ github.run_id }}
+          path: ${{ runner.temp }}/chromium159-native-map-audit/report/results.json
+          retention-days: 7
+          if-no-files-found: warn
