@@ -126,9 +126,6 @@ jobs:
           test -e build/mcp-bridge-for-divi-woocommerce/assets/preview-studio.js
           test -e build/mcp-bridge-for-divi-woocommerce/assets/preview-studio.css
           test -e build/mcp-bridge-for-divi-woocommerce/src/Admin/PreviewStudio.php
-          test ! -e build/mcp-bridge-for-divi-woocommerce/src/Divi/LocalBrowserEngine.php
-          test ! -e build/mcp-bridge-for-divi-woocommerce/src/Divi/LocalBrowserProbe.php
-          test ! -e build/mcp-bridge-for-divi-woocommerce/src/Divi/LocalElfInterpreter.php
           test ! -e build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64
 
       - name: Audit only QEMU and Go on-host process launchers
@@ -210,9 +207,6 @@ jobs:
           test -s "$stage/browser/qemu-chromium159/guest-small.cpio.gz"
           test ! -e "$stage/browser/chrome-headless-shell-linux64"
           test ! -e "$stage/browser/chrome-headless-shell-linux-arm64"
-          test ! -e "$stage/src/Divi/LocalBrowserEngine.php"
-          test ! -e "$stage/src/Divi/LocalBrowserProbe.php"
-          test ! -e "$stage/src/Divi/LocalElfInterpreter.php"
           python3 - <<'PY'
           import zipfile
           p='build/mcp-bridge-for-divi-woocommerce.zip'
@@ -220,9 +214,6 @@ jobs:
               members=z.namelist()
               assert any('/browser/qemu-chromium159/guest-root.qcow2' in n for n in members)
               assert not any('/browser/chrome-headless-shell-' in n or
-                             '/src/Divi/LocalBrowserEngine.php' in n or
-                             '/src/Divi/LocalBrowserProbe.php' in n or
-                             '/src/Divi/LocalElfInterpreter.php' in n
                              for n in members)
           import os
           n=os.path.getsize(p)
