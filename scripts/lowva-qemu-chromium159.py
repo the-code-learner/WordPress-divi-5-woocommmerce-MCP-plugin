@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+"""Run SHA256-pinned, UNMODIFIED official Chromium 159 inside offline QEMU TCG.
+Only runner-local binaries and inert data HTML; never upload the browser image.
+Host RLIMIT_AS <= 2/4 GiB; guest has its own genuine x86-64 virtual memory.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import urllib.request
+import zipfile
+
+URL = "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.59/linux64/chrome-headless-shell-linux64.zip"
+ZIP_SHA = "175781202ddace36fc99c5f7ea3d610bb43a6e0bebe318ac61fd4480b0d3f693"
+BIN_SHA = "b133931445d6038cf0a929f82b9b8f10b67904366df54d294c09affcdd0bda61"
+SUBDIR = "chrome-headless-shell-linux64"
+ROOT = Path(os.environ["RUNNER_TEMP"]) / "lowva-qemu-chromium159"
+GUEST = ROOT / "guest"
+BROWSER = ROOT / "download" / SUBDIR
+LIMITS = (2048, 4096)
+
+def run(args, **kw):
+    return subprocess.run(args, check=True, **kw)
+
+def digest(path):
+    h = hashlib.sha256()
+    with Path(path).open("rb") as f:
+        for chunk in iter(lambda: f.read(1048576), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+def download_browser():
+    arc = ROOT / "browser.zip"
+    with urllib.request.urlopen(URL, timeout=160) as inp, arc.open("wb") as out:
+        n = 0
+        while True:
+            data = inp.read(1048576)
+            if not data:
+                break
+            n += len(data)
+            if n > 240_000_000:
+                raise ValueError("archive_size_exceeded")
+            out.write(data)
+    if digest(arc) != ZIP_SHA:
+        raise ValueError("official_archive_sha256_mismatch")
+    with zipfile.ZipFile(arc) as z:
+        members = z.infolist()
+        if len(members) > 2000 or sum(m.file_size for m in members) > 750_000_000:
+            raise ValueError("unsafe_archive_size")
+        for m in members:
+            if (not m.filename.startswith(SUBDIR + "/") or
+                ".." in Path(m.filename).parts or m.filename.startswith("/") or
+                (m.external_attr >> 16) & 0o170000 not in (0, 0o100000, 0o040000)):
+                raise ValueError("unsafe_archive_member")
+            dest = ROOT / "download" / m.filename
+            if m.is_dir():
+                dest.mkdir(parents=True, exist_ok=True)
+            else:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                with z.open(m) as inp, dest.open("wb") as out:
+                    shutil.copyfileobj(inp, out)
+    binary = BROWSER / "chrome-headless-shell"
+    if not binary.is_file() or digest(binary) != BIN_SHA:
+        raise ValueError("official_browser_sha256_mismatch")
+    binary.chmod(0o755)
+    arc.unlink()
+    return binary
+
+def make_device(path, major, minor, mode):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["sudo", "mknod", "-m", oct(mode)[2:], str(path),
+                    "c", str(major), str(minor)], check=True,
+                   stdout=subprocess.DEVNULL)
+
+def create_guest(binary):
+    GUEST.mkdir(parents=True)
+    for folder in ("bin", "dev/shm", "proc", "sys", "tmp", "home/user",
+                   "etc", "opt"):
+        (GUEST / folder).mkdir(parents=True, exist_ok=True)
+    (GUEST / "tmp").chmod(0o1777)
+    (GUEST / "home/user").chmod(0o777)
+    (GUEST / "bin/busybox").write_bytes(Path(shutil.which("busybox")).read_bytes())
+    (GUEST / "bin/busybox").chmod(0o755)
+    (GUEST / "bin/sh").symlink_to("busybox")
+    make_device(GUEST / "dev/console", 5, 1, 0o600)
+    make_device(GUEST / "dev/null", 1, 3, 0o666)
+    make_device(GUEST / "dev/zero", 1, 5, 0o666)
+    make_device(GUEST / "dev/random", 1, 8, 0o666)
+    make_device(GUEST / "dev/urandom", 1, 9, 0o666)
+    (GUEST / "etc/nsswitch.conf").write_text("passwd: files\ngroup: files\nhosts: files dns\n")
+    (GUEST / "etc/passwd").write_text("root:x:0:0:root:/root:/bin/sh\n"
+                                       "guest:x:1000:1000:guest:/home/user:/bin/sh\n")
+    (GUEST / "etc/group").write_text("root:x:0:\nguest:x:1000:\n")
+    (GUEST / "etc/hosts").write_text("127.0.0.1 localhost\n")
+
+    dst = GUEST / "opt/chrome" / SUBDIR
+    shutil.copytree(BROWSER, dst)
+    # Copy precise ELF interpreter plus the transitive dynamic dependencies of
+    # hash-verified stock Chromium from same-architecture Ubuntu runner.
+    output = run(["ldd", str(binary)], capture_output=True, text=True).stdout
+    if "not found" in output:
+        raise RuntimeError("chromium_host_shared_library_missing")
+    paths = {m.group(0) for m in re.finditer(r"/[A-Za-z0-9_./+\\-]+", output)
+             if Path(m.group(0)).is_file()}
+    interpreter = "/lib64/ld-linux-x86-64.so.2"
+    if not Path(interpreter).exists():
+        raise RuntimeError("missing_elf_interpreter")
+    paths.add(interpreter)
+    for p in paths:
+        target = GUEST / p.lstrip("/")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(Path(p).resolve(), target)
+        target.chmod(0o755)
+    # A small font for offline HTML/CSS rendering.
+    font = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+    if font.is_file():
+        dest = GUEST / font.relative_to("/")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(font, dest)
+    return len(paths)
+
+LAUNCHER = r'''
+#define _GNU_SOURCE
+#include <errno.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/types.h>
+#include <unistd.h>
+static const char *B = "/opt/chrome/chrome-headless-shell-linux64/chrome-headless-shell";
+int main(int argc, char **argv) {
+  if(argc!=2) return 65;
+  if(!strcmp(argv[1],"verify")){
+    unsigned char b[24]={0};
+    FILE *f=fopen("/tmp/inert.png","rb");
+    if(!f) return 66;
+    size_t n=fread(b,1,sizeof(b),f);fclose(f);
+    unsigned char head[]={137,80,78,71,13,10,26,10};
+    if(n!=24 || memcmp(b,head,8) ||
+       b[16]!=0 || b[17]!=0 || b[18]!=1 || b[19]!=134 ||
+       b[20]!=0 || b[21]!=0 || b[22]!=1 || b[23]!=104) return 67;
+    puts("GUEST_CHROMIUM_VALID_PNG");
+    return 0;
+  }
+  if(setgid(1000) || setuid(1000)) return 68;
+  setenv("HOME","/home/user",1);
+  setenv("XDG_CONFIG_HOME","/home/user",1);
+  setenv("LANG","C",1);
+  if(!strcmp(argv[1],"version")) {
+    execl(B,B,"--version",(char*)NULL);
+  } else if(!strcmp(argv[1],"raster")) {
+    const char *fixture="data:text/html,%3C!doctype%20html%3E%3Cstyle%3Ebody%7Bbackground%3A%23d30000%3Bcolor%3Awhite%7D%3C%2Fstyle%3E%3Cbody%3EMCP%3Cscript%3Edocument.body.dataset.ready%3D%271%27%3C%2Fscript%3E";
+    execl(B,B,"--headless","--disable-gpu",
+          "--disable-background-networking","--disable-extensions",
+          "--no-first-run","--no-default-browser-check",
+          "--user-data-dir=/tmp/chrome-profile","--window-size=390,360",
+          "--screenshot=/tmp/inert.png",fixture,(char*)NULL);
+  }
+  perror("browser_exec_failed");return 69;
+}
+'''
+INIT = """#!/bin/sh
+exec </dev/console >/dev/console 2>&1
+/bin/busybox mount -t proc proc /proc
+/bin/busybox mount -t sysfs sysfs /sys
+/bin/busybox mount -t tmpfs -o size=64m tmpfs /dev/shm
+echo GUEST_CHROME_BOOTED
+/bin/busybox timeout -s KILL 95 /bin/chrome-launch version
+v=$?
+echo "GUEST_CHROMIUM_VERSION_EXIT=$v"
+/bin/busybox timeout -s KILL 135 /bin/chrome-launch raster
+r=$?
+echo "GUEST_CHROMIUM_RASTER_EXIT=$r"
+/bin/chrome-launch verify
+echo GUEST_CHROMIUM_TESTS_DONE
+/bin/busybox poweroff -f
+/bin/busybox sleep 2
+"""
+def prepare_initramfs():
+    source = ROOT / "chrome-launch.c"
+    source.write_text(LAUNCHER)
+    run(["cc", "-static", "-O2", "-Wall", "-Wextra", "-Werror",
+         str(source), "-o", str(GUEST / "bin/chrome-launch")])
+    init = GUEST / "init"
+    init.write_text(INIT)
+    init.chmod(0o755)
+    destination = ROOT / "guest.cpio.gz"
+    with destination.open("wb") as output:
+        make = subprocess.Popen(
+            ["bash", "-c", "find . -print0 | cpio --null -o -H newc 2>/dev/null | gzip -1"],
+            cwd=GUEST, stdout=output, stderr=subprocess.DEVNULL)
+        if make.wait(timeout=210):
+            raise RuntimeError("initramfs_pack_failed")
+    return destination
+
+def qemu_test(initrd, kernel, cap):
+    cmd = ["timeout", "275s", "/usr/bin/time", "-v",
+           "prlimit", f"--as={cap*1048576}:{cap*1048576}", "--",
+           "qemu-system-x86_64", "-machine", "pc", "-accel", "tcg,thread=single",
+           "-cpu", "max", "-smp", "1", "-m", "1280M", "-nodefaults",
+           "-nic", "none", "-display", "none", "-serial", "stdio",
+           "-monitor", "none", "-no-reboot", "-kernel", str(kernel),
+           "-initrd", str(initrd),
+           "-append", "console=ttyS0,115200 rdinit=/init loglevel=3 panic=5"]
+    p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                       text=True, errors="replace", timeout=290)
+    console = p.stdout[-300000:]
+    rss = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", p.stderr)
+    version = re.search(r"GUEST_CHROMIUM_VERSION_EXIT=(\d+)", console)
+    raster = re.search(r"GUEST_CHROMIUM_RASTER_EXIT=(\d+)", console)
+    result = {"host_rlimit_as_mib": cap, "guest_ram_mib": 1280,
+              "qemu_exit_code": p.returncode,
+              "guest_booted": "GUEST_CHROME_BOOTED" in console,
+              "chromium_version_exit": int(version.group(1)) if version else None,
+              "chromium_raster_exit": int(raster.group(1)) if raster else None,
+              "valid_390x360_png": "GUEST_CHROMIUM_VALID_PNG" in console,
+              "guest_tests_finished": "GUEST_CHROMIUM_TESTS_DONE" in console,
+              "host_peak_rss_kib": int(rss.group(1)) if rss else None,
+              "host_as_cap_enforced": True,
+              "observed_sigtrap_diagnostic": "Trace/breakpoint trap" in console or "SIGTRAP" in console,
+              "observed_sandbox_failure": "No usable sandbox!" in console,
+              "timed_out": p.returncode == 124}
+    print("qemu_stock159 cap=%d guest_boot=%s version=%s raster=%s png=%s rss_kib=%s qemu_exit=%d" %
+          (cap, result["guest_booted"], result["chromium_version_exit"],
+           result["chromium_raster_exit"], result["valid_390x360_png"],
+           result["host_peak_rss_kib"], p.returncode))
+    return result
+
+def main():
+    ROOT.mkdir(parents=True, exist_ok=True)
+    out = ROOT / "report"
+    out.mkdir(exist_ok=True)
+    report = {"research_only": True, "browser_version": "159.0.8154.59",
+              "browser_binary_modified": False, "browser_recompiled": False,
+              "browser_sandbox_bypassed": False, "guest_network_enabled": False,
+              "tested_on_hostinger": False, "results": [], "setup": "not_run"}
+    try:
+        binary = download_browser()
+        report["dependency_library_count"] = create_guest(binary)
+        initrd = prepare_initramfs()
+        kernel = sorted(Path("/boot").glob("vmlinuz-*"))[-1]
+        run(["sudo", "install", "-m", "0644", str(kernel), str(ROOT / "guest-vmlinuz")])
+        kernel = ROOT / "guest-vmlinuz"
+        report["setup"] = "passed"
+        for cap in LIMITS:
+            report["results"].append(qemu_test(initrd, kernel, cap))
+    except Exception as e:
+        report["setup"] = "failed"
+        report["error_class"] = type(e).__name__
+        report["error_stage_summary"] = str(e)[:120].split(":")[0]
+        raise
+    finally:
+        (out / "results.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())
