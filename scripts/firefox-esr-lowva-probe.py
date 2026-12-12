@@ -50,7 +50,7 @@ def target(root, name):
     return root.joinpath(*rel.parts)
 
 def extract(archive, root):
-    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:xz") as tf:
+    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:*") as tf:
         members = tf.getmembers()
         if len(members) > 25000 or sum(item.size for item in members) > 1000000000:
             raise ValueError("oversized tar")
@@ -117,7 +117,8 @@ def probe(name):
             "reference_host_rlimit_as":"2g_to_4g","matrix":[]}
     try:
         base="https://ftp.mozilla.org/pub/firefox/releases/"+version+"/"
-        relative="linux-x86_64/en-US/firefox-"+version+".tar.xz"
+        ext=".tar.bz2" if name=="esr128" else ".tar.xz"
+        relative="linux-x86_64/en-US/firefox-"+version+ext
         manifest=fetch(base+"SHA256SUMS",2500000)
         expected=checksum_for(manifest,relative)
         archive=fetch(base+relative,180000000)
@@ -128,7 +129,7 @@ def probe(name):
         extract(archive,root)
         del archive
         browser=root/"firefox"/"firefox"
-        if not browser.is_file() or browser.is_symlink() or browser.stat().st_size<500000:
+        if not browser.is_file() or browser.is_symlink() or browser.stat().st_size<10000:
             raise ValueError("missing Mozilla executable")
         browser.chmod(0o755)
         result["binary_sha256"]=hashlib.sha256(browser.read_bytes()).hexdigest()
