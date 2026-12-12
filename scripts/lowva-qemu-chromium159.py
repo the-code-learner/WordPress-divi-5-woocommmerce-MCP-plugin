@@ -265,15 +265,15 @@ echo GUEST_SWITCH_ROOT_FAILED
 def qemu_test(initrd, kernel, cap, ram_mib):
     cmd = ["timeout", "105s", "/usr/bin/time", "-v",
            "prlimit", f"--as={cap*1048576}:{cap*1048576}", "--",
-           "qemu-system-x86_64", "-machine", "microvm", "-accel", "tcg,thread=single",
-           "-cpu", "max", "-smp", "1", "-m", str(ram_mib) + "M", "-nodefaults",
+           "qemu-system-x86_64", "-machine", "microvm", "-accel", "tcg,thread=single,tb-size=16",
+           "-cpu", ("qemu64" if cap <= 3072 else "max"), "-smp", "1", "-m", str(ram_mib) + "M", "-nodefaults",
            "-nic", "none", "-display", "none", "-serial", "stdio",
            "-monitor", "none", "-no-reboot",
            "-drive", "if=none,id=rootdisk,format=raw,cache=writeback,file=" + str(DISK),
            "-device", "virtio-blk-device,drive=rootdisk",
            "-kernel", str(kernel),
            "-initrd", str(initrd),
-           "-append", "console=ttyS0,115200 rdinit=/init loglevel=3 panic=5"]
+           "-append", "console=ttyS0,115200 rdinit=/init loglevel=6 panic=5"]
     p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                        text=True, errors="replace", timeout=120)
     console = p.stdout[-300000:]
@@ -289,6 +289,12 @@ def qemu_test(initrd, kernel, cap, ram_mib):
         startup_hint = startup_hint.replace(str(ROOT), "[runner_temp]")
         startup_hint = re.sub(r"/(?:[A-Za-z0-9._+\-]+/){2,}[A-Za-z0-9._+\-]+", "[path]", startup_hint)
     result = {"host_rlimit_as_mib": cap, "guest_ram_mib": ram_mib,
+              "cpu_model": "qemu64" if cap <= 3072 else "max",
+              "tcg_tb_size_mib": 16,
+              "kernel_boot_visible": "Linux version " in console,
+              "kernel_early_console_visible": "Booting Linux" in console,
+              "guest_oom_marker": "Out of memory: Killed process" in console,
+              "guest_boot_init_failure": "No working init found" in console,
               "kernel_panic_marker": "Kernel panic" in console,
               "vfs_mount_marker": "VFS: Cannot open root device" in console,
               "guest_console_milestones": [
@@ -319,11 +325,12 @@ def qemu_test(initrd, kernel, cap, ram_mib):
               "observed_sigtrap_diagnostic": "Trace/breakpoint trap" in console or "SIGTRAP" in console,
               "observed_sandbox_failure": "No usable sandbox!" in console,
               "timed_out": p.returncode == 124}
-    print("qemu_microvm cap=%d ram=%d guest_boot=%s version=%s raster=%s png=%s js_dom=%s rss_kib=%s qemu_exit=%d startup=%s" %
-          (cap, ram_mib, result["guest_booted"], result["chromium_version_exit"],
+    print("qemu_microvm_tcgsmall cap=%d ram=%d boot=%s early_init=%s mounted=%s version=%s raster=%s png=%s js=%s rss_kib=%s exit=%d kernel_visible=%s startup=%s" %
+          (cap, ram_mib, result["guest_booted"], result["early_init_reached"],
+           result["ext4_root_mounted"], result["chromium_version_exit"],
            result["chromium_raster_exit"], result["valid_390x360_png"],
            result["js_dom_updated"], result["host_peak_rss_kib"], p.returncode,
-           result["startup_hint"]))
+           result["kernel_boot_visible"], result["startup_hint"]))
     return result
 
 def main():
@@ -351,7 +358,12 @@ def main():
         # while retaining the browser's genuine 32-GiB in-guest virtual arena.
         # Minimal microvm comparison; the traditional pc 4-GiB baseline is
         # already proven in parent PR #149 and is not changed here.
-        for cap, candidates in ((2048, (896, 768)), (4096, (1280,))):
+        # Force a much smaller TCG JIT cache (16 MiB) and test the
+        # minimum guest working set. A 4-GiB baseline remains as control.
+        for cap, candidates in ((2048, (640, 512, 768)),
+                                (2560, (896,)),
+                                (3072, (1024,)),
+                                (4096, (1280,))):
             for ram_mib in candidates:
                 result = qemu_test(initrd, kernel, cap, ram_mib)
                 report["results"].append(result)
