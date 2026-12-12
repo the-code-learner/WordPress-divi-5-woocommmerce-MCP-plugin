@@ -154,13 +154,21 @@ int main(int argc, char **argv) {
   setenv("LANG","C",1);
   if(!strcmp(argv[1],"version")) {
     execl(B,B,"--version",(char*)NULL);
-  } else if(!strcmp(argv[1],"raster")) {
+  } else if(!strcmp(argv[1],"raster") || !strcmp(argv[1],"js")) {
     const char *fixture="data:text/html,%3C!doctype%20html%3E%3Cstyle%3Ebody%7Bbackground%3A%23d30000%3Bcolor%3Awhite%7D%3C%2Fstyle%3E%3Cbody%3EMCP%3Cscript%3Edocument.body.dataset.ready%3D%271%27%3C%2Fscript%3E";
-    execl(B,B,"--headless","--disable-gpu",
-          "--disable-background-networking","--disable-extensions",
-          "--no-first-run","--no-default-browser-check",
-          "--user-data-dir=/tmp/chrome-profile","--window-size=390,360",
-          "--screenshot=/tmp/inert.png",fixture,(char*)NULL);
+    if(!strcmp(argv[1],"js")) {
+      execl(B,B,"--headless","--disable-gpu",
+            "--disable-background-networking","--disable-extensions",
+            "--no-first-run","--no-default-browser-check",
+            "--user-data-dir=/tmp/chrome-js-profile","--dump-dom",
+            fixture,(char*)NULL);
+    } else {
+      execl(B,B,"--headless","--disable-gpu",
+            "--disable-background-networking","--disable-extensions",
+            "--no-first-run","--no-default-browser-check",
+            "--user-data-dir=/tmp/chrome-profile","--window-size=390,360",
+            "--screenshot=/tmp/inert.png",fixture,(char*)NULL);
+    }
   }
   perror("browser_exec_failed");return 69;
 }
@@ -178,6 +186,12 @@ echo "GUEST_CHROMIUM_VERSION_EXIT=$v"
 r=$?
 echo "GUEST_CHROMIUM_RASTER_EXIT=$r"
 /bin/chrome-launch verify
+/bin/busybox timeout -s KILL 95 /bin/chrome-launch js > /tmp/guest-dom.txt
+j=$?
+echo "GUEST_CHROMIUM_JS_EXIT=$j"
+if [ "$j" -eq 0 ] && /bin/busybox grep -Fq 'data-ready="1"' /tmp/guest-dom.txt; then
+  echo GUEST_CHROMIUM_JS_DOM_PASS
+fi
 echo GUEST_CHROMIUM_TESTS_DONE
 /bin/busybox poweroff -f
 /bin/busybox sleep 2
@@ -199,26 +213,29 @@ def prepare_initramfs():
             raise RuntimeError("initramfs_pack_failed")
     return destination
 
-def qemu_test(initrd, kernel, cap):
-    cmd = ["timeout", "275s", "/usr/bin/time", "-v",
+def qemu_test(initrd, kernel, cap, ram_mib):
+    cmd = ["timeout", "370s", "/usr/bin/time", "-v",
            "prlimit", f"--as={cap*1048576}:{cap*1048576}", "--",
            "qemu-system-x86_64", "-machine", "pc", "-accel", "tcg,thread=single",
-           "-cpu", "max", "-smp", "1", "-m", "1280M", "-nodefaults",
+           "-cpu", "max", "-smp", "1", "-m", str(ram_mib) + "M", "-nodefaults",
            "-nic", "none", "-display", "none", "-serial", "stdio",
            "-monitor", "none", "-no-reboot", "-kernel", str(kernel),
            "-initrd", str(initrd),
            "-append", "console=ttyS0,115200 rdinit=/init loglevel=3 panic=5"]
     p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                       text=True, errors="replace", timeout=290)
+                       text=True, errors="replace", timeout=385)
     console = p.stdout[-300000:]
     rss = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", p.stderr)
     version = re.search(r"GUEST_CHROMIUM_VERSION_EXIT=(\d+)", console)
     raster = re.search(r"GUEST_CHROMIUM_RASTER_EXIT=(\d+)", console)
-    result = {"host_rlimit_as_mib": cap, "guest_ram_mib": 1280,
+    js = re.search(r"GUEST_CHROMIUM_JS_EXIT=(\d+)", console)
+    result = {"host_rlimit_as_mib": cap, "guest_ram_mib": ram_mib,
               "qemu_exit_code": p.returncode,
               "guest_booted": "GUEST_CHROME_BOOTED" in console,
               "chromium_version_exit": int(version.group(1)) if version else None,
               "chromium_raster_exit": int(raster.group(1)) if raster else None,
+              "chromium_js_exit": int(js.group(1)) if js else None,
+              "js_dom_updated": "GUEST_CHROMIUM_JS_DOM_PASS" in console,
               "valid_390x360_png": "GUEST_CHROMIUM_VALID_PNG" in console,
               "guest_tests_finished": "GUEST_CHROMIUM_TESTS_DONE" in console,
               "host_peak_rss_kib": int(rss.group(1)) if rss else None,
@@ -226,10 +243,10 @@ def qemu_test(initrd, kernel, cap):
               "observed_sigtrap_diagnostic": "Trace/breakpoint trap" in console or "SIGTRAP" in console,
               "observed_sandbox_failure": "No usable sandbox!" in console,
               "timed_out": p.returncode == 124}
-    print("qemu_stock159 cap=%d guest_boot=%s version=%s raster=%s png=%s rss_kib=%s qemu_exit=%d" %
-          (cap, result["guest_booted"], result["chromium_version_exit"],
+    print("qemu_stock159 cap=%d ram=%d guest_boot=%s version=%s raster=%s png=%s js_dom=%s rss_kib=%s qemu_exit=%d" %
+          (cap, ram_mib, result["guest_booted"], result["chromium_version_exit"],
            result["chromium_raster_exit"], result["valid_390x360_png"],
-           result["host_peak_rss_kib"], p.returncode))
+           result["js_dom_updated"], result["host_peak_rss_kib"], p.returncode))
     return result
 
 def main():
@@ -248,8 +265,14 @@ def main():
         run(["sudo", "install", "-m", "0644", str(kernel), str(ROOT / "guest-vmlinuz")])
         kernel = ROOT / "guest-vmlinuz"
         report["setup"] = "passed"
-        for cap in LIMITS:
-            report["results"].append(qemu_test(initrd, kernel, cap))
+        # Try progressively smaller guest memory to fit the 2-GiB *host VA*
+        # while retaining the browser's genuine 32-GiB in-guest virtual arena.
+        for cap, candidates in ((2048, (1024, 896)), (4096, (1280,))):
+            for ram_mib in candidates:
+                result = qemu_test(initrd, kernel, cap, ram_mib)
+                report["results"].append(result)
+                if result["valid_390x360_png"] and result["chromium_version_exit"] == 0:
+                    break
     except Exception as e:
         report["setup"] = "failed"
         report["error_class"] = type(e).__name__
