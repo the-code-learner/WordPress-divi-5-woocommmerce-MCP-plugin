@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.109
+Stable tag: 1.4.0-beta.110
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -121,6 +121,11 @@ No. Current beta versions retain conservative draft-first runtime authoring and 
 The MCP `divi-screenshot` ability can return real viewport PNG image content from the Chromium binary bundled in current official release ZIPs if the hosting environment permits successful browser execution. The verified Hostinger beta.109 installation currently cannot start Chromium; Go/PHP previews are deliberately separate and never count as a real screenshot. This section is not a WordPress.org marketing screenshot gallery.
 
 == Changelog ==
+
+= 1.4.0-beta.110 =
+* Candidate: 2026-12-12. Hostinger acceptance is required after installing the official GitHub beta via update-self; successful CI is not evidence that the actual shared host can boot QEMU.
+* Bundle preverified official Chromium 159 inside an offline QEMU microvm using a private loader, compressed QCOW2 root disk and included Linux kernel/initrd, avoiding a direct Chromium launch on the shared host.
+* Add admin-only divi-qemu-browser-diagnostics for an inert synthetic PNG and JavaScript acceptance test. Real Divi page screenshots remain disabled in the QEMU backend until a separately permission-gated same-origin relay is implemented.
 
 = 1.4.0-beta.109 =
 * Published: 2026-12-11 19:07:02 UTC. Official prerelease installed through WordPress update-self on Hostinger; full Divi page journal, conflict-safe copy-commit restore and both historic CSS-subset PNG renderers passed real draft QA, while Chromium SIGTRAP remains.
