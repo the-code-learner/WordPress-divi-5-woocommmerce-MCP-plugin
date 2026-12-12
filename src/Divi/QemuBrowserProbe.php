@@ -55,6 +55,8 @@ final class QemuBrowserProbe {
         $base = defined('DIVI5_WC_MCP_DIR') ? DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/' : '';
         $launcher = $base . 'qemu/run-qemu';
         $disk = $base . 'guest-root.qcow2';
+        $kernel = $base . 'guest-vmlinuz';
+        $initrd = $base . 'guest-small.cpio.gz';
         $result = array(
             'success' => false,
             'backend' => 'qemu-microvm-chromium159',
@@ -73,9 +75,14 @@ final class QemuBrowserProbe {
             $result['error_code'] = 'qemu_process_functions_unavailable';
             return $result;
         }
-        if (!is_file($launcher) || is_link($launcher) || !is_file($disk) || is_link($disk)) {
+        if (!is_file($launcher) || is_link($launcher) || !is_file($disk) || is_link($disk) ||
+            !is_file($kernel) || is_link($kernel) || !is_file($initrd) || is_link($initrd)) {
             $result['error_code'] = 'qemu_package_missing';
             return $result;
+        }
+        if (!is_executable($launcher) && is_writable($launcher)) {
+            @chmod($launcher, 0755);
+            clearstatcache(true, $launcher);
         }
         if (!is_executable($launcher)) {
             $result['error_code'] = 'qemu_execution_permission_denied';
@@ -101,6 +108,10 @@ final class QemuBrowserProbe {
                 '-cpu', 'max', '-smp', '1', '-m', $stage['ram'],
                 '-nodefaults', '-nic', 'none', '-display', 'none',
                 '-monitor', 'none', '-S',
+                // microvm requires an explicit kernel even when its vCPU is
+                // paused; otherwise no-disk preflight fails for the wrong reason.
+                '-kernel', $kernel, '-initrd', $initrd,
+                '-append', 'console=ttyS0,115200 rdinit=/init loglevel=6 panic=5',
             );
             if ($stage['snapshot']) {
                 $args[] = '-snapshot';
@@ -119,6 +130,7 @@ final class QemuBrowserProbe {
                 'status'=>$status,
                 'error_class'=>self::classify_runtime_output($probe['output']),
                 'exit_code'=>self::safe_exit_code($probe['exit_code']),
+                'termination_signal'=>$probe['termination_signal'],
             );
             // Later stages only help if the 128MiB microvm actually starts.
             if ($stage['name'] === 'microvm_128_no_disk' && !$probe['timed_out']) {
@@ -150,6 +162,9 @@ final class QemuBrowserProbe {
         if (preg_match('/(?:Permission denied|Operation not permitted|seccomp)/i', $output)) {
             return 'host_permission_or_seccomp';
         }
+        if (preg_match('/(?:requires.*kernel|kernel.*required|no kernel|missing kernel|no firmware|firmware.*missing)/i', $output)) {
+            return 'microvm_kernel_required';
+        }
         if (preg_match('/(?:Read-only file system|could not open disk|Could not open.*qcow2|Failed to get.*write lock)/i', $output)) {
             return 'disk_access_failure';
         }
@@ -169,6 +184,12 @@ final class QemuBrowserProbe {
             return 'qemu_other_error';
         }
         return $output === '' ? 'no_output' : 'unclassified_output';
+    }
+
+    private static function safe_signal($signal): ?string {
+        $known = array(4=>'sigill', 5=>'sigtrap', 6=>'sigabrt',
+            9=>'sigkill', 11=>'sigsegv', 15=>'sigterm', 31=>'sigsys');
+        return is_int($signal) && isset($known[$signal]) ? $known[$signal] : null;
     }
 
     private static function safe_exit_code($code): ?int {
@@ -284,6 +305,7 @@ final class QemuBrowserProbe {
         $result['qemu_exit_zero'] = $guest['exit_code'] === 0;
         $result['qemu_host_error_class'] = self::classify_runtime_output($out);
         $result['qemu_exit_code'] = self::safe_exit_code($guest['exit_code']);
+        $result['qemu_termination_signal'] = $guest['termination_signal'];
         $result['kernel_boot_visible'] = strpos($out, 'Linux version ') !== false;
         $result['early_init_reached'] = strpos($out, 'GUEST_EARLY_INIT_STARTED') !== false;
         $result['ext4_root_mounted'] = strpos($out, 'GUEST_EXT4_ROOT_MOUNTED') !== false;
@@ -302,7 +324,7 @@ final class QemuBrowserProbe {
         $pipes = array();
         $process = @proc_open($command, $descriptors, $pipes, null, $env, array('bypass_shell'=>true));
         if (!is_resource($process)) {
-            return array('exit_code'=>null, 'output'=>'', 'timed_out'=>false);
+            return array('exit_code'=>null, 'output'=>'', 'timed_out'=>false, 'termination_signal'=>null);
         }
         fclose($pipes[0]);
         stream_set_blocking($pipes[1], false);
@@ -311,6 +333,7 @@ final class QemuBrowserProbe {
         $deadline = microtime(true) + $timeout;
         $timed_out = false;
         $exit = null;
+        $signal = null;
         while (true) {
             foreach (array(1,2) as $i) {
                 $data = @stream_get_contents($pipes[$i]);
@@ -321,6 +344,7 @@ final class QemuBrowserProbe {
             $status = proc_get_status($process);
             if (!$status['running']) {
                 $exit = $status['exitcode'];
+                $signal = !empty($status['signaled']) && isset($status['termsig']) ? (int)$status['termsig'] : null;
                 break;
             }
             if (microtime(true) >= $deadline) {
@@ -337,6 +361,7 @@ final class QemuBrowserProbe {
             $exit = $close;
         }
         // Never expose QEMU console or stderr to MCP callers.
-        return array('exit_code'=>$exit, 'output'=>$output, 'timed_out'=>$timed_out);
+        return array('exit_code'=>$exit, 'output'=>$output, 'timed_out'=>$timed_out,
+            'termination_signal'=>self::safe_signal($signal));
     }
 }
