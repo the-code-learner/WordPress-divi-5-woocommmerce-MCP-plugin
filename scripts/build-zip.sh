@@ -25,11 +25,11 @@ rsync -a \
   "${ROOT_DIR}/" \
   "${STAGE_DIR}/"
 
-# Only official, verified distribution builds package a real local browser.
-# No runtime downloads or third-party screenshot services are involved.
+# The direct/native Chromium build is retired after the repeated Hostinger SIGTRAP.
+# Refuse legacy flags instead of accidentally shipping duplicate Chromium payloads.
 if [[ "${BUNDLE_LOCAL_BROWSER:-0}" == "1" ]]; then
-  bash "${ROOT_DIR}/scripts/bundle-local-browser.sh" "${STAGE_DIR}"
-  test -x "${STAGE_DIR}/browser/chrome-headless-shell-linux64/chrome-headless-shell"
+  echo "Direct Chromium is retired: package only QEMU Chromium 159." >&2
+  exit 1
 fi
 
 # The Go engine remains optional; production CI sets this explicitly.

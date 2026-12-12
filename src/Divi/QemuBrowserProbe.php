@@ -12,6 +12,38 @@ declare(strict_types=1);
 namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 
 final class QemuBrowserProbe {
+    /**
+     * Read-only package status. Never launch QEMU or claim that a real Divi
+     * screenshot renderer exists before the authorized relay is implemented.
+     *
+     * @return array<string, mixed>
+     */
+    public static function package_status(): array {
+        $base = defined( 'DIVI5_WC_MCP_DIR' ) ? DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/' : '';
+        $required = array(
+            'qemu/run-qemu', 'qemu/bin/qemu-system-x86_64',
+            'qemu/lib/ld-linux-x86-64.so.2', 'qemu/manifest.json',
+            'guest-vmlinuz', 'guest-small.cpio.gz', 'guest-root.qcow2',
+        );
+        $ready = '' !== $base && PHP_OS_FAMILY === 'Linux'
+            && in_array( php_uname( 'm' ), array( 'x86_64', 'amd64' ), true );
+        foreach ( $required as $file ) {
+            if ( ! $ready || ! is_file( $base . $file ) || is_link( $base . $file ) ) {
+                $ready = false;
+                break;
+            }
+        }
+        return array(
+            'backend' => 'qemu-microvm-chromium159',
+            'local_only' => true,
+            'qemu_package_present' => $ready,
+            'native_chromium_bundled' => false,
+            'fixture_probe_supported' => $ready,
+            'real_page_screenshots_supported' => false,
+            'reason' => $ready ? 'offline_fixture_only' : 'qemu_package_unavailable',
+        );
+    }
+
     public static function run(): array {
         $base = defined('DIVI5_WC_MCP_DIR') ? DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/' : '';
         $paths = array(

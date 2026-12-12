@@ -89,12 +89,6 @@ jobs:
         with:
           go-version: '1.27.4'
 
-      - name: Install trusted ELF interpreter patcher (build-time only)
-        if: steps.gate.outputs.publish == 'true'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends patchelf
-
       - name: Install trusted QEMU microvm packaging prerequisites
         if: steps.gate.outputs.publish == 'true'
         run: |
@@ -106,7 +100,6 @@ jobs:
         if: steps.gate.outputs.publish == 'true'
         env:
           TAG_VERSION: ${{ steps.gate.outputs.version }}
-          BUNDLE_LOCAL_BROWSER: '1'
           BUNDLE_GO_RENDERER: '1'
           BUNDLE_QEMU_BROWSER: '1'
         shell: bash
@@ -125,6 +118,21 @@ jobs:
           test -x build/mcp-bridge-for-divi-woocommerce/browser/go-webengine-linux-amd64/render
           test -s build/mcp-bridge-for-divi-woocommerce/browser/go-webengine-linux-amd64/sha256.txt
           test -s build/mcp-bridge-for-divi-woocommerce.zip
+          stage=build/mcp-bridge-for-divi-woocommerce
+          test -x "$stage/browser/qemu-chromium159/qemu/run-qemu"
+          test -s "$stage/browser/qemu-chromium159/guest-root.qcow2"
+          test ! -e "$stage/browser/chrome-headless-shell-linux64"
+          test ! -e "$stage/browser/chrome-headless-shell-linux-arm64"
+          python3 - <<'PY'
+          import os, zipfile
+          name='build/mcp-bridge-for-divi-woocommerce.zip'
+          with zipfile.ZipFile(name) as z:
+              paths=z.namelist()
+              assert not any('/browser/chrome-headless-shell-' in p for p in paths)
+          n=os.path.getsize(name)
+          assert n < 250_000_000, f"QEMU-only release ZIP too large: {n}"
+          print(f"QEMU_ONLY_RELEASE_ZIP_PASS bytes={n}")
+          PY
           php scripts/release-notes.php > build/release-notes.md
           test -s build/release-notes.md
 

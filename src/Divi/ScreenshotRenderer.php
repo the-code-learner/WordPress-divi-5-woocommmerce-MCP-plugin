@@ -32,7 +32,8 @@ final class ScreenshotRenderer {
 	private const QUERY_SIG    = '_divi_mcp_ss_sig';
 
 	public static function hooks(): void {
-		add_filter( 'divi5_woocommerce_mcp_screenshot_engine', array( LocalBrowserEngine::class, 'register' ), 10, 2 );
+		// Do not register direct Chromium: Hostinger repeatedly crashes with SIGTRAP.
+		// Real-page QEMU rendering remains unregistered until the authenticated relay is ready.
 		add_filter( 'determine_current_user', array( self::class, 'determine_preview_user' ), 5 );
 		add_filter( 'show_admin_bar', array( self::class, 'filter_admin_bar' ), PHP_INT_MAX );
 	}

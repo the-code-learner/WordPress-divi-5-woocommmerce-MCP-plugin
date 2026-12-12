@@ -17,3 +17,7 @@ phpunit.xml.dist
 composer.lock
 package-lock.json
 package.json
+# The native executable and private libraries are retired.
+# Keep historical PHP class files to satisfy Jetpack's optimized autoloader.
+/browser/chrome-headless-shell-linux64
+/browser/chrome-headless-shell-linux-arm64
