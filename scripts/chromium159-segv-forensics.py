@@ -181,6 +181,85 @@ def run_gdb(binary, shim, root, mode, kind, cap):
     return result
 
 
+
+TRACE_SIGNAL = re.compile(r"--- SIG(SEGV|TRAP|ILL) \{([^}]*)\} ---")
+TRACE_ADDR = re.compile(r"\bsi_addr=(0x[0-9a-f]+)")
+TRACE_CODE = re.compile(r"\bsi_code=([A-Z][A-Z0-9_]+)")
+
+
+def trace_summary(log, stderr, mode, kind, cap, status):
+    # strace writes kernel siginfo before the process receives the signal,
+    # including SEGV_MAPERR vs SEGV_ACCERR. Only numeric aggregates leave CI.
+    windows = [(int(addr, 16), int(size))
+               for addr, size in WINDOW_RE.findall(stderr)[:32]]
+    signals = []
+    first_segv = None
+    for hit in TRACE_SIGNAL.finditer(log):
+        sig, siginfo = hit.groups()
+        if len(signals) < 8:
+            signals.append("SIG" + sig)
+        if sig == "SEGV" and first_segv is None:
+            code = TRACE_CODE.search(siginfo)
+            addr = TRACE_ADDR.search(siginfo)
+            fault = int(addr.group(1), 16) if addr else None
+            first_segv = {
+                "code": code.group(1) if code else "unknown",
+                "relation": classify_address(fault, windows)
+            }
+    return {
+        "case": f"{mode}-{kind}-{cap}",
+        "source": "kernel_signals_via_strace",
+        "exit_code": status,
+        "signals": signals,
+        "recorded_window_count": len(windows),
+        "first_sigsegv": first_segv,
+    }
+
+
+def run_strace(binary, shim, root, mode, kind, cap):
+    folder = root / f"strace-{mode}-{kind}-{cap}"
+    folder.mkdir()
+    target = folder / "inert.png"
+    trace = folder / "signals.txt"
+    stderr = folder / "windows.txt"
+    cmd = [str(binary)]
+    if kind == "version":
+        cmd += ["--version"]
+    else:
+        cmd += ["--headless", "--disable-gpu",
+                "--disable-background-networking", "--disable-extensions",
+                "--no-first-run", "--no-default-browser-check",
+                "--user-data-dir=" + str(folder / "profile"),
+                "--window-size=390,360", "--screenshot=" + str(target), URL]
+
+    # strace itself has unlimited VA; only its Chromium descendant is constrained.
+    runner = ["strace", "-f", "-qq",
+              "-e", "trace=none", "-e", "signal=SIGSEGV,SIGTRAP,SIGILL",
+              "-o", str(trace),
+              "/usr/bin/prlimit",
+              f"--as={cap*1048576}:{cap*1048576}", "--core=0:0", "--", *cmd]
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(folder),
+           "XDG_CONFIG_HOME": str(folder), "LANG": "C",
+           "LD_PRELOAD": str(shim), "DIVI_LOVA_WINDOW_MODE": mode}
+    with stderr.open("wb") as error_file:
+        proc = subprocess.Popen(runner, cwd=folder, env=env,
+                                stdout=subprocess.DEVNULL, stderr=error_file,
+                                stdin=subprocess.DEVNULL, start_new_session=True)
+        try:
+            code = proc.wait(timeout=24)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+            code = 124
+    # Read only bounded ephemeral logs; do not upload either file.
+    raw = trace.read_bytes()[:262144].decode("utf-8", errors="replace") if trace.exists() else ""
+    wins = stderr.read_bytes()[:65536].decode("utf-8", errors="replace")
+    result = trace_summary(raw, wins, mode, kind, cap, code)
+    target.unlink(missing_ok=True)
+    trace.unlink(missing_ok=True)
+    stderr.unlink(missing_ok=True)
+    return result
+
 def self_test():
     assert classify_address(0x1000, [(0x1000, 32768)])["relation"] == "inside_returned_64k_window"
     hit = classify_address(0x20000, [(0x1000, 32768)])
@@ -198,6 +277,12 @@ def self_test():
     assert parsed["rip_module_offset"] == "0x26123"
     assert "mov" in parsed["instruction"]
     assert parsed["signals_seen"] == ["SIGSEGV"]
+    sample = ('923 --- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, '
+              'si_addr=0x70020000} ---\\n')
+    marks = 'divi_forensics_window base=0x70000000 logical_mib=32768 native_kib=64\\n'
+    traced = trace_summary(sample, marks, "window", "version", 2048, 139)
+    assert traced["first_sigsegv"]["code"] == "SEGV_MAPERR"
+    assert traced["first_sigsegv"]["relation"]["relation"] == "inside_advertised_but_unmapped_interval"
     print("chromium159_sigsegv_forensics_self_test=passed")
 
 
@@ -237,6 +322,16 @@ def main():
                   " fault_relation=" + result["fault"]["relation"] +
                   " rip_elf=" + str(result["rip_module_offset"]) +
                   " valid_png=" + str(result["valid_png"]).lower())
+        report["strace_results"] = []
+        for mode, kind, cap in CASES:
+            item = run_strace(executable, shim.resolve(), root, mode, kind, cap)
+            report["strace_results"].append(item)
+            fault = item["first_sigsegv"]
+            print("kernel_trace case=" + item["case"] +
+                  " events=" + ",".join(item["signals"]) +
+                  " native_windows=" + str(item["recorded_window_count"]) +
+                  " segv_code=" + (fault["code"] if fault else "none") +
+                  " location=" + (fault["relation"]["relation"] if fault else "not_captured"))
     except Exception as exc:
         report["setup"] = "failed"
         report["error_class"] = type(exc).__name__
