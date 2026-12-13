@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 68-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 69-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -15,6 +15,14 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Browser-based preview and DOM/CSS inspection.
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
+
+## [1.4.0-beta.130] - 2026-12-13
+
+### Fixed (candidate; authentic Hostinger image result pending)
+
+- Return **actual validated Chromium PNG/JPEG bytes as Base64** rather than exposing raw non-UTF-8 binary under the `results` key of a JSON-backed WordPress MCP Ability. Keep the existing PNG signature, width, height, output byte budget and frontend authorization checks. New `image_base64`, `image_byte_size` and `encoding=base64` fields preserve the original image with no lossy conversion; only the transport representation changes.
+- Add a unit regression using deliberately non-UTF-8 PNG bytes that previously could not be JSON-serialized. Verify strict Base64 roundtrip, complete UTF-8/JSON encoding, and absence of raw binary `results` or `image_data` keys. The Go/PHP approximation paths already use JSON-safe Base64 and remain unchanged.
+- Beta.129 **was published and installed on Hostinger**, after the new networkless QEMU virtconsole/Chromium HTML+CSS+JS PNG acceptance passed on GitHub Actions under 2 GiB. Three attempts to call real `divi-screenshot` on Divi draft #231 (1280×720 and 390×360) and WooCommerce #214 (390×360) raised an MCP connector internal error rather than returning a normal `qemu_capture_diagnostic:v7` or image. The binary JSON output is a concrete independent defect; **on-host full browser acceptance remains unconfirmed** until the beta.130 screenshot returns real PNG bytes.
 
 ## [1.4.0-beta.129] - 2026-12-13
 
