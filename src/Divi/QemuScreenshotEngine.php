@@ -193,7 +193,29 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             return self::error('qemu_capture_png_invalid');
         }
         if (!$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false) {
-            return self::error('qemu_capture_guest_failed');
+            // Fixed, privacy-safe acceptance markers; no native output,
+            // HTML, signed preview links, secrets or raw error strings.
+            $statistics = $relay->statistics();
+            $capture_rc = -1;
+            if (preg_match('/(?:^|\\n)GUEST_CAPTURE_EXIT=([0-9]{1,3})(?:\\r?\\n|$)/', $prefix, $matches)) {
+                $capture_rc = min(255, (int) $matches[1]);
+            }
+            $safe_exit = is_int($exit) && $exit >= 0 && $exit <= 255 ? $exit : -1;
+            $safe_root = isset($statistics['root_upstream_status']) &&
+                is_int($statistics['root_upstream_status'])
+                ? $statistics['root_upstream_status'] : -1;
+            $diagnostic = sprintf(
+                'qemu_capture_diagnostic:v1;exit=%d;network_ready=%d;network_failed=%d;capture_rc=%d;png_begin=%d;png_end=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d',
+                $safe_exit,
+                (int) (strpos($prefix, 'GUEST_CAPTURE_NETWORK_READY') !== false),
+                (int) (strpos($prefix, 'GUEST_CAPTURE_NETWORK_FAILED') !== false),
+                $capture_rc, (int) $started, (int) $finished,
+                min(128, (int) ($statistics['requests'] ?? 0)),
+                min(128, (int) ($statistics['blocked'] ?? 0)),
+                min(128, (int) ($statistics['upstream_failures'] ?? 0)),
+                $safe_root
+            );
+            return array_merge(self::error('qemu_capture_guest_failed'), array('warnings' => array($diagnostic)));
         }
         $base64 = preg_replace('/\s+/', '', $base64);
         $image = is_string($base64) && strlen($base64) <= self::MAX_ENCODED
