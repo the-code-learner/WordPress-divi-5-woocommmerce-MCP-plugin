@@ -53,7 +53,7 @@ for flag in pthread eventfd epoll timerfd mmap16m; do
     exit 1
   }
 done
-for flag in mmap_rx4k mprotect_rx4k mprotect_rwx4k; do
+for flag in mmap_rx4k mprotect_rx4k mprotect_rwx4k memfd_rx4k; do
   grep -Eq "^$flag=(ok|eagain|eperm|enomem|enosys|fd_limit|other)$" "$CAP_RESULT"
 done
 grep -Eq '^membarrier=(ok|eagain|eperm|enomem|enosys|fd_limit|other)$' "$CAP_RESULT"
