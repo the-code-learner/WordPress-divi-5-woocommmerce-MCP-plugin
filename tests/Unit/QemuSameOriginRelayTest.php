@@ -187,6 +187,10 @@ final class QemuSameOriginRelayTest extends TestCase {
             24 => 'connect_failed', 25 => 'auth_write_failed',
             26 => 'auth_write_failed', 27 => 'auth_write_failed',
             126 => 'exec_failed', 127 => 'exec_failed',
+            28 => 'connect_refused', 29 => 'connect_denied',
+            30 => 'connect_unreachable', 31 => 'connect_resource',
+            32 => 'connect_addr_unavailable',
+            33 => 'socket_denied', 34 => 'socket_resource',
             0 => 'no_accept', 77 => 'exit_other',
         ) as $exit => $expected) {
             self::assertSame($expected, $method->invoke(null, $exit, false, false));
