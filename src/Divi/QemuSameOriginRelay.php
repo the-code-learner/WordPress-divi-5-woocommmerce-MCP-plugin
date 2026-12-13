@@ -23,6 +23,8 @@ final class QemuSameOriginRelay {
     private string $page_url;
     private string $origin;
     private $listener = null;
+    private ?string $unixSocket = null;
+    private ?string $unixDirectory = null;
     private $fetcher;
     private string $authToken;
     private int $requests = 0;
@@ -235,6 +237,48 @@ final class QemuSameOriginRelay {
         return $port;
     }
 
+    /**
+     * Hostinger disallows even PHP-to-PHP loopback TCP connections. A private
+     * per-capture AF_UNIX socket avoids host TCP without relaxing guest policy.
+     * The directory is mode 0700, socket 0600, and helper authentication
+     * remains mandatory. Neither path nor auth token is exposed to the guest.
+     */
+    public function listen_unix(): string {
+        if ($this->listener !== null) {
+            throw new \\LogicException('relay_already_listening');
+        }
+        $directory = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) .
+            DIRECTORY_SEPARATOR . 'mcpq-' . bin2hex(random_bytes(12));
+        $socket = $directory . DIRECTORY_SEPARATOR . 'relay.sock';
+        // Linux sockaddr_un.sun_path is typically 108 bytes including NUL.
+        // Leave headroom for the terminating byte and platform constraints.
+        if (strlen($socket) > 95 || !@mkdir($directory, 0700)) {
+            throw new \\RuntimeException('relay_unix_directory_unavailable');
+        }
+        $this->unixDirectory = $directory;
+        $this->unixSocket = $socket;
+        if (!@chmod($directory, 0700) || is_link($directory)) {
+            $this->close();
+            throw new \\RuntimeException('relay_unix_directory_unsafe');
+        }
+        $errno = 0;
+        $errstr = '';
+        $server = @stream_socket_server(
+            'unix://' . $socket, $errno, $errstr,
+            STREAM_SERVER_BIND | STREAM_SERVER_LISTEN
+        );
+        if (!is_resource($server)) {
+            $this->close();
+            throw new \\RuntimeException('relay_unix_socket_unavailable');
+        }
+        $this->listener = $server;
+        if (!@chmod($socket, 0600) || is_link($socket)) {
+            $this->close();
+            throw new \\RuntimeException('relay_unix_socket_unsafe');
+        }
+        return $socket;
+    }
+
     /** One connection per poll; caller must also drain the QEMU serial pipe. */
     public function poll(): void {
         if (!is_resource($this->listener)) {
@@ -287,6 +331,14 @@ final class QemuSameOriginRelay {
             fclose($this->listener);
         }
         $this->listener = null;
+        if ($this->unixSocket !== null) {
+            @unlink($this->unixSocket);
+            $this->unixSocket = null;
+        }
+        if ($this->unixDirectory !== null) {
+            @rmdir($this->unixDirectory);
+            $this->unixDirectory = null;
+        }
     }
 
     public function __destruct() {
