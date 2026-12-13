@@ -136,6 +136,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             'LANG' => 'C', 'TMPDIR' => sys_get_temp_dir());
         $pipes = array();
         $descriptors = array(0=>array('pipe','r'), 1=>array('pipe','w'), 2=>array('pipe','w'));
+        $capture_started_at = microtime(true);
         $proc = @proc_open($args, $descriptors, $pipes, null, $env, array('bypass_shell'=>true));
         if (!is_resource($proc)) {
             $relay->close();
@@ -235,8 +236,9 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             if (preg_match('/(?:^|\\n)GUEST_CAPTURE_REASON_(WRAPPER|TIMEOUT|EMPTY|LIBRARY|SANDBOX|MEMORY|PERMISSION|NETWORK|SIGNAL|OTHER)(?:\\r?\\n|$)/', $prefix, $reason_matches)) {
                 $reason = strtolower($reason_matches[1]);
             }
+            $capture_elapsed_ms = min(135000, max(0, (int) round((microtime(true) - $capture_started_at) * 1000)));
             $diagnostic = sprintf(
-                'qemu_capture_diagnostic:v9;transport=virtio_serial;serial_ready=%d;serial_failed=%d;timed_out=%d;kernel_boot=%d;guest_boot=%d;capture_done=%d;exit=%d;network_ready=%d;network_failed=%d;route_ready=%d;route_failed=%d;browser_started=%d;capture_rc=%d;reason=%s;probe_ok=%d;probe_failed=%d;qemu_host=%s;guest_helper_spawned=%d;php_loopback=%s;helper_direct=%s;png_begin=%d;png_end=%d;accepts=%d;authenticated=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d;root_result=%s;root_bytes=%d;root_fetch_ms=%d;serial_queued=%d;serial_sent=%d;serial_bytes=%d;serial_pending=%d;root_wire=%d;root_encoding=%s',
+                'qemu_capture_diagnostic:v10;transport=virtio_serial;serial_ready=%d;serial_failed=%d;timed_out=%d;kernel_boot=%d;guest_boot=%d;capture_done=%d;exit=%d;network_ready=%d;network_failed=%d;route_ready=%d;route_failed=%d;browser_started=%d;capture_rc=%d;reason=%s;probe_ok=%d;probe_failed=%d;qemu_host=%s;guest_helper_spawned=%d;php_loopback=%s;helper_direct=%s;png_begin=%d;png_end=%d;accepts=%d;authenticated=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d;root_result=%s;root_bytes=%d;root_fetch_ms=%d;serial_queued=%d;serial_sent=%d;serial_bytes=%d;serial_pending=%d;root_wire=%d;root_encoding=%s;request_first_ms=%d;request_last_ms=%d;requests_after60s=%d;host_elapsed_ms=%d',
                 (int) (strpos($prefix, 'GUEST_CAPTURE_SERIAL_READY') !== false),
                 (int) (strpos($prefix, 'GUEST_CAPTURE_SERIAL_FAILED') !== false),
                 (int) $timed_out,
@@ -269,7 +271,11 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 min(30000000, max(0, (int) ($statistics['serial_bytes_sent'] ?? 0))),
                 min(2105348, max(0, (int) ($statistics['serial_pending_bytes'] ?? 0))),
                 min(2097152, max(0, (int) ($statistics['root_wire_bytes'] ?? 0))),
-                ($statistics['root_content_encoding'] ?? '') === 'gzip' ? 'gzip' : 'identity'
+                ($statistics['root_content_encoding'] ?? '') === 'gzip' ? 'gzip' : 'identity',
+                min(135000, max(-1, (int) ($statistics['request_first_ms'] ?? -1))),
+                min(135000, max(-1, (int) ($statistics['request_last_ms'] ?? -1))),
+                min(129, max(0, (int) ($statistics['requests_after60s'] ?? 0))),
+                $capture_elapsed_ms
             );
             return array_merge(
                 self::error($timed_out ? 'qemu_capture_timeout' : 'qemu_capture_guest_failed'),
