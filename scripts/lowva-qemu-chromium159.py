@@ -167,7 +167,7 @@ int main(int argc, char **argv) {
     long height=strtol(argv[3],&end,10);
     if(!end || *end || height<100 || height>8192) return 71;
     char dims[48];
-    if(snprintf(dims,sizeof(dims),"--window-size=%ld,%ld",width,height)>=sizeof(dims)) return 72;
+    if(snprintf(dims,sizeof(dims),"--window-size=%ld,%ld",width,height)>=(int)sizeof(dims)) return 72;
     execl(B,B,"--headless","--disable-gpu",
           "--disable-background-networking","--disable-extensions",
           "--no-first-run","--no-default-browser-check",
