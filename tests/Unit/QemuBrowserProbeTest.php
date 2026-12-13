@@ -80,7 +80,48 @@ final class QemuBrowserProbeTest extends TestCase {
         );
         foreach ( $cases as $case ) {
             $actual = $reflect->invoke( null, $case[0] );
-            self::assertSame( array( 'domain'=>$case[1], 'source_component'=>$case[2] ), $actual );
+            self::assertSame( $case[1], $actual['domain'] );
+            self::assertSame( $case[2], $actual['source_component'] );
+            self::assertContains( $actual['source_tree'], array(
+                'unknown', 'util', 'softmmu', 'system', 'hw', 'qom', 'io',
+                'block', 'accel', 'tcg', 'target', 'chardev', 'monitor',
+                'net', 'migration', 'crypto', 'qapi', 'glib', 'slirp',
+            ) );
+            self::assertContains( $actual['assertion_kind'], array(
+                'unknown', 'unreachable', 'failed_invariant', 'glib_fatal',
+            ) );
+            self::assertStringNotContainsString( 'SECRET', json_encode( $actual ) );
+            self::assertStringNotContainsString( '/home/', json_encode( $actual ) );
+            self::assertStringNotContainsString( '/tmp/', json_encode( $actual ) );
+        }
+    }
+
+    public function test_fatal_assertion_tree_and_kind_use_only_fixed_categories(): void {
+        $reflect = new \ReflectionMethod( QemuBrowserProbe::class, 'classify_assertion_context' );
+        $reflect->setAccessible( true );
+        $cases = array(
+            array(
+                "Bail out!\nERROR:../softmmu/vl.c:23:qemu_init: assertion failed: (SECRET) /home/secret",
+                'glib_bail_out', 'softmmu', 'failed_invariant'
+            ),
+            array(
+                "Bail out!\n** ERROR:../qom/object.c:77:object_new: code should not be reached /tmp/SECRET",
+                'glib_bail_out', 'qom', 'unreachable'
+            ),
+            array(
+                "GLib-ERROR **: ../glib/gmessages.c:43: fatal diagnostic",
+                'glib_error', 'glib', 'glib_fatal'
+            ),
+            array(
+                "Bail out! ERROR:/home/secret/user-data.html:77: SECRET",
+                'glib_bail_out', 'unknown', 'unknown'
+            ),
+        );
+        foreach ( $cases as $case ) {
+            $actual = $reflect->invoke( null, $case[0] );
+            self::assertSame( $case[1], $actual['domain'] );
+            self::assertSame( $case[2], $actual['source_tree'] );
+            self::assertSame( $case[3], $actual['assertion_kind'] );
             self::assertStringNotContainsString( 'SECRET', json_encode( $actual ) );
             self::assertStringNotContainsString( '/home/', json_encode( $actual ) );
             self::assertStringNotContainsString( '/tmp/', json_encode( $actual ) );
