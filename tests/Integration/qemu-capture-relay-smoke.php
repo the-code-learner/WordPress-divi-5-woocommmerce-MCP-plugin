@@ -79,6 +79,19 @@ if (!in_array($document, $hits, true) ||
     fwrite(STDERR, "PHP_QEMU_SCREENSHOT_ASSETS_MISSING\n");
     exit(2);
 }
+// Keep the full gzip+virtio-serial pixel test mandatory even when the
+// Chromium capture deadline is bounded: the original >300KiB WordPress
+// document must have been accepted and actually sent over the guest wire.
+$stats = $relay->statistics();
+if (($stats['root_document_bytes'] ?? 0) <= 300000 ||
+    ($stats['root_content_encoding'] ?? '') !== 'gzip' ||
+    ($stats['root_wire_bytes'] ?? 0) < 1 ||
+    ($stats['root_wire_bytes'] ?? PHP_INT_MAX) >= ($stats['root_document_bytes'] ?? 0) ||
+    ($stats['serial_frames_queued'] ?? 0) < 3 ||
+    ($stats['serial_frames_sent'] ?? 0) < 3) {
+    fwrite(STDERR, "PHP_QEMU_LARGE_GZIP_RELAY_ASSERTION_FAILED\n");
+    exit(5);
+}
 if (!is_string($result['image_data']) || strlen($result['image_data']) > 26214400) {
     fwrite(STDERR, "PHP_QEMU_SCREENSHOT_INVALID_PNG\n");
     exit(3);
