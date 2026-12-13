@@ -203,6 +203,9 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $exit = $closed;
             }
         }
+        // Capture the elapsed time before unrelated post-failure loopback
+        // probes can add delay; this is QEMU process duration only.
+        $capture_elapsed_ms = min(135000, max(0, (int) round((microtime(true) - $capture_started_at) * 1000)));
         // Timeout diagnostics must go through the same strictly bounded,
         // privacy-safe phase classifier as a failed guest capture.
         if ($too_large) {
@@ -236,7 +239,6 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             if (preg_match('/(?:^|\\n)GUEST_CAPTURE_REASON_(WRAPPER|TIMEOUT|EMPTY|LIBRARY|SANDBOX|MEMORY|PERMISSION|NETWORK|SIGNAL|OTHER)(?:\\r?\\n|$)/', $prefix, $reason_matches)) {
                 $reason = strtolower($reason_matches[1]);
             }
-            $capture_elapsed_ms = min(135000, max(0, (int) round((microtime(true) - $capture_started_at) * 1000)));
             $diagnostic = sprintf(
                 'qemu_capture_diagnostic:v10;transport=virtio_serial;serial_ready=%d;serial_failed=%d;timed_out=%d;kernel_boot=%d;guest_boot=%d;capture_done=%d;exit=%d;network_ready=%d;network_failed=%d;route_ready=%d;route_failed=%d;browser_started=%d;capture_rc=%d;reason=%s;probe_ok=%d;probe_failed=%d;qemu_host=%s;guest_helper_spawned=%d;php_loopback=%s;helper_direct=%s;png_begin=%d;png_end=%d;accepts=%d;authenticated=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d;root_result=%s;root_bytes=%d;root_fetch_ms=%d;serial_queued=%d;serial_sent=%d;serial_bytes=%d;serial_pending=%d;root_wire=%d;root_encoding=%s;request_first_ms=%d;request_last_ms=%d;requests_after60s=%d;host_elapsed_ms=%d',
                 (int) (strpos($prefix, 'GUEST_CAPTURE_SERIAL_READY') !== false),
