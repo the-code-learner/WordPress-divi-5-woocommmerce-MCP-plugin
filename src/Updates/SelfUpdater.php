@@ -116,11 +116,16 @@ final class SelfUpdater {
 			return self::failure( $from_version, $target_version, 'upgrader_unavailable', 'WordPress plugin upgrader is unavailable.' );
 		}
 
-		$activation_state  = PluginActivationState::capture( $plugin_basename );
-		$skin              = new \Automatic_Upgrader_Skin();
-		$upgrader          = new \Plugin_Upgrader( $skin );
-		$results           = $upgrader->bulk_upgrade(
-			array( $plugin_basename ),
+		$activation_state = PluginActivationState::capture( $plugin_basename );
+		$skin             = new \Automatic_Upgrader_Skin();
+		$upgrader         = new \Plugin_Upgrader( $skin );
+		// A single-plugin upgrade keeps WordPress maintenance mode confined
+		// to the actual install hooks, after the potentially slow package
+		// download/unpack. bulk_upgrade() enables site-wide maintenance
+		// before those steps, which is unsafe for the ~195 MiB browser ZIP
+		// on resource-constrained PHP hosting.
+		$result            = $upgrader->upgrade(
+			$plugin_basename,
 			array(
 				'clear_update_cache' => false,
 			)
@@ -138,18 +143,6 @@ final class SelfUpdater {
 			);
 		}
 
-		if ( false === $results || ! is_array( $results ) || ! array_key_exists( $plugin_basename, $results ) ) {
-			return self::failure(
-				$from_version,
-				$target_version,
-				'upgrade_failed',
-				'WordPress could not update the plugin.',
-				$installed_version
-			);
-		}
-
-		$result = $results[ $plugin_basename ];
-
 		if ( is_wp_error( $result ) ) {
 			$error_code = sanitize_key( (string) $result->get_error_code() );
 
@@ -162,7 +155,7 @@ final class SelfUpdater {
 			);
 		}
 
-		if ( ! is_array( $result ) ) {
+		if ( ! self::single_plugin_upgrade_succeeded( $result ) ) {
 			return self::failure(
 				$from_version,
 				$target_version,
@@ -207,6 +200,16 @@ final class SelfUpdater {
 		);
 
 		return $output;
+	}
+
+	/**
+	 * The WordPress single-plugin upgrader reports true only on success;
+	 * null, false, a WP_Error or any other value must never be accepted.
+	 *
+	 * @param mixed $result WordPress Plugin_Upgrader::upgrade() return value.
+	 */
+	private static function single_plugin_upgrade_succeeded( $result ): bool {
+		return true === $result;
 	}
 
 	/**

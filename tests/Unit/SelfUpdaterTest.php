@@ -116,4 +116,13 @@ final class SelfUpdaterTest extends TestCase {
 			)
 		);
 	}
+	public function test_single_plugin_upgrader_only_accepts_wordpress_true_result(): void {
+		$method = new \ReflectionMethod( SelfUpdater::class, 'single_plugin_upgrade_succeeded' );
+		$method->setAccessible( true );
+		self::assertTrue( $method->invoke( null, true ) );
+		foreach ( array( false, null, array(), array( 'plugin' => true ), 1, 'true' ) as $failed ) {
+			self::assertFalse( $method->invoke( null, $failed ) );
+		}
+	}
+
 }
