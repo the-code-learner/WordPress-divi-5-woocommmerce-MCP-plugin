@@ -1,11 +1,12 @@
 # Published plugin releases — chronological history
 
-This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **13 December 2026** (61 published versions). It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
+This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **13 December 2026** (62 published versions). It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
 
 A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asset is a **Divi test fixture**, not a release of MCP Bridge, and is intentionally excluded from the plugin count.
 
 | Published (UTC) | Plugin release | Type | Main change |
 | --- | --- | --- | --- |
+| 2026-12-13 12:40:01 | [`v1.4.0-beta.122`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.122) | Beta | Introduced authenticated same-origin PHP asset relay and real Chromium viewport PNG QEMU backend; CI full CSS/JS green pixel passed. Installed through WordPress update-self on Hostinger; offline synthetic Chrome still passes but real Divi draft #231 and published page #214 both report guest capture failure pending diagnostic isolation. |
 | 2026-12-13 11:35:25 | [`v1.4.0-beta.121`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.121) | Beta | Bundled private QEMU microvm BIOS/ROM files; installed through the WordPress updater on Hostinger. All 12 startup preflight tests passed; genuine Chromium 159 synthetic fixture PNG+JavaScript and clean QEMU exit passed twice (~53 and ~57 sec). Actual real Divi page screenshots still pending. |
 | 2026-12-13 02:53:03 | [`v1.4.0-beta.120`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.120) | Beta | Added fixed-enum QEMU pre-kernel A/B diagnostics. Installed on Hostinger: explicit TCG no-machine starts, all nine microvm variants exit 1 with `machine/could_not`, no kernel boot or PNG/JS. |
 | 2026-12-13 02:28:54 | [`v1.4.0-beta.119`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.119) | Beta | Bundled SHA-verified modular QEMU TCG accelerator and private dependencies. Installed on Hostinger: `-machine none` now starts (old SIGABRT removed); seven microvm configurations exit 1 without GLib assertion before Linux kernel. No on-host Chromium PNG/JS. |
@@ -68,7 +69,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 | 2026-08-30 01:40:27 | [`v0.1.4`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.4) | Stable | Add OAuth MCP endpoint with PKCE S256 and token rotation. |
 | 2026-08-29 23:40:46 | [`v0.1.3`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.3) | Stable | Initial published plugin release; MCP-scoped updater and early platform bootstrap. |
 
-**Total: 61 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
+**Total: 62 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
 
 ## Chronology versus version numbers
 

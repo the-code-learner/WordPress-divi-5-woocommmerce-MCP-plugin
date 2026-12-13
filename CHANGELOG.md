@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 61-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 62-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,15 +16,22 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.123] - 2026-12-13
+
+### Added (candidate; safe diagnostics for on-host real-page capture failure)
+
+- Expose strictly fixed-format browser startup, guest network, guest capture, PNG-transfer and host-loopback relay counters **only on failed real-page requests**, through the existing `warnings` field. Never return page URLs, HTML, HMAC tokens, native stderr, screenshot bytes or unbounded diagnostic strings.
+- Preserve the authenticated same-origin WordPress relay and working Chromium 159 QEMU fixture. Official beta.122 was installed through `update-self` on Hostinger: the offline Chromium 159 synthetic PNG/JavaScript diagnostic still passes, but both editable draft Divi #231 and published WooCommerce #214 real-page screenshot tests returned `qemu_capture_guest_failed`. A fixed-vocabulary diagnostic is needed to isolate network/HTTP/PNG root cause rather than guessing.
+
 ## [1.4.0-beta.122] - 2026-12-13
 
-### Added (candidate; actual Hostinger Divi page acceptance pending)
+### Added (published 2026-12-13 12:40:01 UTC; offline CI proven, real Hostinger page capture failing)
 
 - Enable genuine on-host Chromium 159 **PNG viewport** screenshots for authorized WordPress and Divi 5 content using `ScreenshotEngineInterface`. Preserve per-page edit permission checks and a short-lived target-specific HMAC for draft previews. Explicitly refuse full-page and JPEG requests pending separate accurate implementations.
 - Introduce a private PHP same-origin HTTP relay for the guest's fixed `http://10.0.2.100:8080/` URL. Allow only the signed WordPress root document and bounded first-party CSS, JavaScript, font and image assets; reject external networks, redirects, arbitrary routes, unsafe URL encoding, cookies and PHP/admin/REST targets.
 - Bind the local relay to 127.0.0.1 with a **fresh 256-bit helper-only authentication secret per capture**. The secret and signed preview target never enter the guest browser or native process arguments. No native Chromium duplication or remote screenshot service is introduced.
 - Add a bounded static PNG base64 encoder to the already bundled Chromium guest launcher. The stock BusyBox package lacked the base64 applet; the new transport is verified by exact byte decoding and a genuine JavaScript-modified green pixel under 2-GiB host virtual address limit.
-- Establish CI acceptance of the full **WordPress-like PHP relay → QEMU guestfwd → Chromium → serial PNG → PHP screenshot engine** path with an authorized synthetic draft fixture and first-party external CSS/JS. Runtime Hostinger proof on a real Divi page is not yet asserted; the independent Go/PHP approximations remain unchanged.
+- Establish CI acceptance of the full **WordPress-like PHP relay → QEMU guestfwd → Chromium → serial PNG → PHP screenshot engine** path with an authorized synthetic draft fixture and first-party external CSS/JS. **Published and installed** on Hostinger: the independently verified offline QEMU Chrome PNG/JavaScript probe still passes, but real draft #231 and published page #214 screenshot attempts both return `qemu_capture_guest_failed`; the new real-page path is not yet verified on Hostinger. The independent Go/PHP approximations remain unchanged.
 
 ## [1.4.0-beta.121] - 2026-12-13
 
