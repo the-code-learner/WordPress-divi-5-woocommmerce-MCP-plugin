@@ -307,6 +307,9 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         if ($signaled) {
             return 'signal';
         }
+        if ($exit === null) {
+            return 'exit_other';
+        }
         switch ($exit) {
             case 20:
             case 21:
