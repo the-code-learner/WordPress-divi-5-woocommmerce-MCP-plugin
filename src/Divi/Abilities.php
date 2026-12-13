@@ -37,6 +37,22 @@ final class Abilities {
             )
         );
         wp_register_ability(
+            'divi5-woocommerce-mcp/divi-qemu-boot-isolation',
+            array(
+                'label' => __( 'Isolate real Linux boot phases inside QEMU on this host', 'mcp-bridge-for-divi-woocommerce' ),
+                'description' => __( 'Admin-only bounded active-TCG boot of the packaged Linux guest, with no network or WordPress content. Reports fixed kernel, init, disk and host CPU quota evidence without guest logs.', 'mcp-bridge-for-divi-woocommerce' ),
+                'category' => self::CATEGORY,
+                'execute_callback' => static function (): array {
+                    return QemuBrowserProbe::boot_isolation();
+                },
+                'permission_callback' => array( self::class, 'can_run_browser_diagnostics' ),
+                'input_schema' => array('type'=>'object','additionalProperties'=>false),
+                'output_schema' => array('type'=>'object','additionalProperties'=>true,
+                    'properties'=>array('success'=>array('type'=>'boolean'))),
+                'meta' => self::mcp_meta( true, false, false ),
+            )
+        );
+        wp_register_ability(
             'divi5-woocommerce-mcp/divi-qemu-browser-diagnostics',
             array(
                 'label' => __( 'Run fixed Chromium 159 inside bundled QEMU on this host', 'mcp-bridge-for-divi-woocommerce' ),

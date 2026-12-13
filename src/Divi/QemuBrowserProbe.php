@@ -602,6 +602,163 @@ final class QemuBrowserProbe {
         return '4_gib_or_more';
     }
 
+    /**
+     * Run the virtual CPU for short, isolated Linux boot windows on the real
+     * host. Unlike preflight() these launches are NOT paused with -S.
+     *
+     * No WordPress requests, guest networking, extra binaries, or Chromium
+     * rebuilds. The guest has only the existing packaged kernel/initrd/disk.
+     * Return fixed markers; never relay native console or guest contents.
+     */
+    public static function boot_isolation(): array {
+        $base = defined('DIVI5_WC_MCP_DIR') ? DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/' : '';
+        $paths = array(
+            'launcher' => $base . 'qemu/run-qemu',
+            'binary' => $base . 'qemu/bin/qemu-system-x86_64',
+            'loader' => $base . 'qemu/lib/ld-linux-x86-64.so.2',
+            'kernel' => $base . 'guest-vmlinuz',
+            'initrd' => $base . 'guest-small.cpio.gz',
+            'disk' => $base . 'guest-root.qcow2',
+        );
+        $result = array(
+            'success' => false,
+            'backend' => 'qemu-microvm-chromium159',
+            'fixture_only' => true,
+            'network_enabled' => false,
+            'probe_type' => 'active_linux_boot_isolation',
+            'acceleration' => 'software_tcg_no_kvm',
+            'kvm_device' => is_writable('/dev/kvm') ? 'accessible' :
+                (file_exists('/dev/kvm') ? 'present_restricted' : 'absent'),
+            'cpu_quota' => self::cpu_quota_bucket(),
+            'host_address_space_limit' => self::address_space_bucket(),
+            'stages' => array(),
+        );
+        if (PHP_OS_FAMILY !== 'Linux' || !in_array(php_uname('m'), array('x86_64', 'amd64'), true)) {
+            $result['error_code'] = 'qemu_platform_unsupported';
+            return $result;
+        }
+        if (!function_exists('proc_open') || !function_exists('proc_get_status') ||
+            !function_exists('proc_terminate')) {
+            $result['error_code'] = 'qemu_process_functions_unavailable';
+            return $result;
+        }
+        foreach ($paths as $path) {
+            if (!is_file($path) || is_link($path)) {
+                $result['error_code'] = 'qemu_package_missing';
+                return $result;
+            }
+        }
+        foreach (array('launcher', 'binary', 'loader') as $key) {
+            $path = $paths[$key];
+            if (!is_executable($path) && is_writable($path)) {
+                @chmod($path, 0755);
+                clearstatcache(true, $path);
+            }
+            if (!is_executable($path)) {
+                $result['error_code'] = 'qemu_execution_permission_denied';
+                return $result;
+            }
+        }
+        // Three controlled windows: minimal kernel without disk; real disk
+        // with production CPU; same disk with a simpler emulated CPU.
+        // Each is killed after a fixed short interval: no browser workload
+        // is required to establish the Linux/init milestones.
+        $stages = array(
+            array('name'=>'kernel_64m_nodisk_qemu64', 'memory'=>'64M',
+                'cpu'=>'qemu64', 'disk'=>false, 'seconds'=>9),
+            array('name'=>'disk_896m_cpu_max', 'memory'=>'896M',
+                'cpu'=>'max', 'disk'=>true, 'seconds'=>19),
+            array('name'=>'disk_896m_cpu_qemu64', 'memory'=>'896M',
+                'cpu'=>'qemu64', 'disk'=>true, 'seconds'=>19),
+        );
+        $env = array('PATH'=>'/usr/bin:/bin', 'HOME'=>'/tmp',
+            'LANG'=>'C', 'TMPDIR'=>sys_get_temp_dir());
+        foreach ($stages as $stage) {
+            $args = array(
+                $paths['launcher'], '-machine', 'microvm',
+                '-accel', 'tcg,thread=single,tb-size=128',
+                '-cpu', $stage['cpu'], '-smp', '1', '-m', $stage['memory'],
+                '-nodefaults', '-nic', 'none', '-display', 'none',
+                '-serial', 'stdio', '-monitor', 'none', '-no-reboot',
+            );
+            if ($stage['disk']) {
+                array_push($args, '-snapshot',
+                    '-drive', 'if=none,id=rootdisk,format=qcow2,cache=writeback,file=' . $paths['disk'],
+                    '-device', 'virtio-blk-device,drive=rootdisk');
+            }
+            array_push($args,
+                '-kernel', $paths['kernel'], '-initrd', $paths['initrd'],
+                '-append', 'console=ttyS0,115200 rdinit=/init loglevel=6 panic=5');
+            $sample = self::spawn($args, $stage['seconds'], $env);
+            $out = $sample['output'];
+            $kernel = strpos($out, 'Linux version ') !== false;
+            $early = strpos($out, 'GUEST_EARLY_INIT_STARTED') !== false;
+            $mounted = strpos($out, 'GUEST_EXT4_ROOT_MOUNTED') !== false;
+            $guest = strpos($out, 'GUEST_CHROME_BOOTED') !== false;
+            $phase = $guest ? 'guest_init' : ($mounted ? 'root_mounted' :
+                ($early ? 'early_init' : ($kernel ? 'kernel_console' : 'before_kernel_console')));
+            $result['stages'][] = array(
+                'name' => $stage['name'],
+                'seconds_budget' => $stage['seconds'],
+                'elapsed_ms' => $sample['elapsed_ms'],
+                'timed_out' => $sample['timed_out'],
+                'exit_code' => self::safe_exit_code($sample['exit_code']),
+                'termination_signal' => $sample['termination_signal'],
+                'phase' => $phase,
+                'kernel_console' => $kernel,
+                'early_init' => $early,
+                'root_mounted' => $mounted,
+                'guest_init' => $guest,
+                'virtio_disk_not_found' => strpos($out, 'GUEST_VIRTIO_BLOCK_NOT_FOUND') !== false,
+                'ext4_mount_failed' => strpos($out, 'GUEST_EXT4_MOUNT_FAILED') !== false,
+                'switch_root_failed' => strpos($out, 'GUEST_SWITCH_ROOT_FAILED') !== false,
+                'kernel_panic' => strpos($out, 'Kernel panic') !== false,
+                'kernel_oom' => strpos($out, 'Out of memory: Killed process') !== false,
+                'rcu_stall' => stripos($out, 'rcu_preempt detected stalls') !== false ||
+                    stripos($out, 'rcu_sched detected stalls') !== false,
+                'native_error_class' => self::classify_runtime_output($out),
+                'output_truncated' => $sample['output_truncated'],
+            );
+        }
+        // Success means the bounded experiment ran, NOT that Linux or
+        // Chromium passed. Its detailed phase fields are the evidence.
+        $result['success'] = true;
+        $result['any_kernel_console'] = false;
+        $result['any_early_init'] = false;
+        $result['any_guest_init'] = false;
+        foreach ($result['stages'] as $stage) {
+            $result['any_kernel_console'] = $result['any_kernel_console'] || $stage['kernel_console'];
+            $result['any_early_init'] = $result['any_early_init'] || $stage['early_init'];
+            $result['any_guest_init'] = $result['any_guest_init'] || $stage['guest_init'];
+        }
+        $result['error_code'] = null;
+        return $result;
+    }
+
+    /** Return a fixed, privacy-safe cgroup v2 CPU quota bucket. */
+    private static function cpu_quota_bucket(): string {
+        $file = '/sys/fs/cgroup/cpu.max';
+        if (!is_readable($file)) {
+            return 'unknown';
+        }
+        $raw = @file_get_contents($file, false, null, 0, 80);
+        if (!is_string($raw) || !preg_match('/^(max|[0-9]+)\\s+([0-9]+)/', trim($raw), $match)) {
+            return 'unknown';
+        }
+        if ($match[1] === 'max') {
+            return 'unlimited';
+        }
+        $quota = (float) $match[1];
+        $period = (float) $match[2];
+        if ($period <= 0) {
+            return 'unknown';
+        }
+        $cpus = $quota / $period;
+        return $cpus < 0.5 ? 'below_half_cpu' :
+            ($cpus < 1 ? 'half_to_one_cpu' :
+            ($cpus < 2 ? 'one_to_two_cpus' : 'two_or_more_cpus'));
+    }
+
     public static function run(): array {
         $base = defined('DIVI5_WC_MCP_DIR') ? DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/' : '';
         $paths = array(
