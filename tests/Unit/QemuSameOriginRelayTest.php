@@ -177,6 +177,36 @@ final class QemuSameOriginRelayTest extends TestCase {
         self::assertStringNotContainsString($relay->auth_token(), json_encode($stats));
     }
 
+    public function test_helper_exit_codes_are_fixed_safe_failure_classes(): void {
+        $reflect = new \\ReflectionClass(\\CodeLearner\\Divi5WooCommerceMCP\\Divi\\QemuScreenshotEngine::class);
+        $method = $reflect->getMethod('classify_helper_exit');
+        $method->setAccessible(true);
+        foreach (array(
+            20 => 'env_invalid', 21 => 'env_invalid',
+            22 => 'addr_invalid', 23 => 'socket_failed',
+            24 => 'connect_failed', 25 => 'auth_write_failed',
+            26 => 'auth_write_failed', 27 => 'auth_write_failed',
+            126 => 'exec_failed', 127 => 'exec_failed',
+            0 => 'no_accept', 77 => 'exit_other',
+        ) as $exit => $expected) {
+            self::assertSame($expected, $method->invoke(null, $exit, false, false));
+        }
+        self::assertSame('signal', $method->invoke(null, 139, true, false));
+        self::assertSame('timeout', $method->invoke(null, null, false, true));
+    }
+
+    public function test_php_local_tcp_control_returns_only_fixed_status(): void {
+        if (!function_exists('stream_socket_server') || !function_exists('stream_socket_client')) {
+            self::markTestSkipped('Local sockets unavailable.');
+        }
+        $reflect = new \\ReflectionClass(\\CodeLearner\\Divi5WooCommerceMCP\\Divi\\QemuScreenshotEngine::class);
+        $method = $reflect->getMethod('probe_php_loopback');
+        $method->setAccessible(true);
+        $result = $method->invoke(null);
+        self::assertContains($result, array('pass', 'listen_failed', 'connect_failed', 'accept_failed'));
+        self::assertSame('pass', $result);
+    }
+
     public function test_listens_only_on_loopback_with_random_port(): void {
         if (!function_exists('stream_socket_server')) {
             self::markTestSkipped('Local loopback sockets unavailable.');
