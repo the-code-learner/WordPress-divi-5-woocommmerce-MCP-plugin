@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 64-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 65-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -15,6 +15,14 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Browser-based preview and DOM/CSS inspection.
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
+
+## [1.4.0-beta.126] - 2026-12-13
+
+### Added (candidate; Hostinger acceptance pending)
+
+- Distinguish the static guestfwd helper's **documented fixed exit statuses** from a QEMU/guest network failure: 23 means native `socket()` failed, 24 means native `connect()` failed, 126/127 means executable launch failed; other values are mapped to a fixed allowlist. Do not return raw stderr, errno, process paths, ports, credentials or signed content.
+- Add an independent PHP-to-PHP loopback TCP bind/connect/accept control with no WordPress request or credentials. On failed real captures, report only fixed `php_loopback` and `helper_direct` identifiers in `qemu_capture_diagnostic:v4` (the guest request counters are snapshotted before these probes).
+- Official beta.125 was deployed and reproduced on Hostinger: both Divi #231 and WooCommerce #214 report `capture_rc=1;reason=network;helper_direct=no_connect;accepts=0`. That establishes failure of the helper control, **not yet whether its executable cannot start or its native socket/connect is blocked**. Keep on-host visual acceptance pending.
 
 ## [1.4.0-beta.125] - 2026-12-13
 
