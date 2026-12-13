@@ -135,6 +135,47 @@ final class RuntimeBridgeAbilities {
 		);
 
 		wp_register_ability(
+			'divi5-woocommerce-mcp/divi-qemu-async-preflight-start',
+			array(
+				'label'               => __( 'Test detached worker persistence', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Admin-only: start a harmless local detached 3-second worker to test whether Hostinger permits work after the MCP response. Does not launch QEMU or access any page.', 'mcp-bridge-for-divi-woocommerce' ),
+				'category'            => self::CATEGORY,
+				'execute_callback'    => array( self::class, 'async_preflight_start' ),
+				'permission_callback' => array( self::class, 'can_run_async_preflight' ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'additionalProperties' => false,
+				),
+				'output_schema'       => self::generic_output_schema(),
+				'meta'                => self::mcp_meta( false, false, false ),
+			)
+		);
+
+		wp_register_ability(
+			'divi5-woocommerce-mcp/divi-qemu-async-preflight-status',
+			array(
+				'label'               => __( 'Inspect detached worker persistence', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Admin-only: check a single opaque detached-worker probe ID. Reports only pending, completed or failure, never process output or local paths.', 'mcp-bridge-for-divi-woocommerce' ),
+				'category'            => self::CATEGORY,
+				'execute_callback'    => array( self::class, 'async_preflight_status' ),
+				'permission_callback' => array( self::class, 'can_run_async_preflight' ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'required'             => array( 'job_id' ),
+					'additionalProperties' => false,
+					'properties'           => array(
+						'job_id' => array(
+							'type'    => 'string',
+							'pattern' => '^[a-f0-9]{32}$',
+						),
+					),
+				),
+				'output_schema'       => self::generic_output_schema(),
+				'meta'                => self::mcp_meta( true, false, true ),
+			)
+		);
+
+		wp_register_ability(
 			'divi5-woocommerce-mcp/divi-render',
 			array(
 				'label'               => __( 'Render and inspect Divi document', 'mcp-bridge-for-divi-woocommerce' ),
@@ -248,6 +289,27 @@ final class RuntimeBridgeAbilities {
 			! isset( $input['include_html'] ) || true === $input['include_html'],
 			isset( $input['selector'] ) && is_string( $input['selector'] ) ? $input['selector'] : ''
 		);
+	}
+
+	/**
+	 * Check the delegated MCP permission ceiling and live WordPress privilege.
+	 */
+	public static function can_run_async_preflight(): bool {
+		return DelegatedPermissions::can( 'manage_options' ) && current_user_can( 'manage_options' );
+	}
+
+	public static function async_preflight_start(): array {
+		if ( ! self::can_run_async_preflight() ) {
+			return DelegatedPermissions::forbidden();
+		}
+		return QemuAsyncWorkerPreflight::start();
+	}
+
+	public static function async_preflight_status( array $input ): array {
+		if ( ! self::can_run_async_preflight() ) {
+			return DelegatedPermissions::forbidden();
+		}
+		return QemuAsyncWorkerPreflight::status( (string) ( $input['job_id'] ?? '' ) );
 	}
 
 	public static function can_read_runtime(): bool {

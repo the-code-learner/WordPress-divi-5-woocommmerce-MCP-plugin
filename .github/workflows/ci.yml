@@ -97,6 +97,12 @@ jobs:
       - name: Unit tests
         run: composer run test
 
+      - name: Verify fixed detached worker survives an exited PHP request (inert CI)
+        run: |
+          php -l src/Divi/QemuAsyncWorkerPreflight.php
+          php -l tests/Integration/async-worker-lifecycle-smoke.php
+          bash tests/Integration/async-worker-lifecycle-smoke.sh
+
       - name: Setup Node.js for isolated Cloudflare Worker checks
         uses: actions/setup-node@v4
         with:
@@ -132,7 +138,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          if grep -REn 'proc_open[[:space:]]*\(' build/mcp-bridge-for-divi-woocommerce/src --include='*.php' | grep -Ev '^build/mcp-bridge-for-divi-woocommerce/src/Divi/(GoCssRenderer|QemuBrowserProbe|LocalBrowserEngine|QemuScreenshotEngine).php:'; then
+          if grep -REn 'proc_open[[:space:]]*\(' build/mcp-bridge-for-divi-woocommerce/src --include='*.php' | grep -Ev '^build/mcp-bridge-for-divi-woocommerce/src/Divi/(GoCssRenderer|QemuBrowserProbe|LocalBrowserEngine|QemuScreenshotEngine|QemuAsyncWorkerPreflight).php:'; then
             echo '::error::Unapproved process launch outside fixed Go and offline QEMU probes'
             exit 1
           fi
@@ -142,6 +148,14 @@ jobs:
           grep -q "bypass_shell" src/Divi/QemuBrowserProbe.php
           grep -q 'proc_open(' src/Divi/QemuScreenshotEngine.php
           grep -q "bypass_shell" src/Divi/QemuScreenshotEngine.php
+          # Only the admin-gated inert lifecycle probe may spawn an extra
+          # child. Keep this explicit: no general-purpose MCP shell access.
+          grep -Fq "current_user_can('manage_options')" src/Divi/QemuAsyncWorkerPreflight.php
+          grep -Fq "random_bytes(16)" src/Divi/QemuAsyncWorkerPreflight.php
+          grep -Fq "/bin/sleep 3" src/Divi/QemuAsyncWorkerPreflight.php
+          grep -Fq "escapeshellarg(" src/Divi/QemuAsyncWorkerPreflight.php
+          grep -Fq "'bypass_shell' => true" src/Divi/QemuAsyncWorkerPreflight.php
+          ! grep -Eq -- 'shell_exec|passthru\(|--no-sandbox|curl |wget ' src/Divi/QemuAsyncWorkerPreflight.php
           # Serial mode isolates the guest more strictly than SLIRP:
           # no guest NIC and no host TCP, with a private Unix chardev.
           grep -Fq "'-nic', 'none'" src/Divi/QemuScreenshotEngine.php
