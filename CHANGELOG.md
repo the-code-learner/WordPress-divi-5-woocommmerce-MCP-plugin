@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 69-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 70-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,17 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.131] - 2026-12-13
+
+### Fixed (candidate; Hostinger acceptance pending)
+
+- Return real validated Chromium PNG/JPEG screenshots through MCP as JSON-safe Base64 with exact byte counts, MIME and a strict non-UTF8 roundtrip test; the image pixels, WordPress permissions, and isolated QEMU rendering are unchanged.
+- Use WordPress's single-plugin `Plugin_Upgrader::upgrade()` instead of `bulk_upgrade()` for this plugin's official releases, narrowing site-wide maintenance to the installation phase instead of the large ZIP download. Preserve exact-version GitHub validation, plugin activation restoration and strict success handling.
+- Hostinger beta.130 upgrade attempts from beta.129 returned connector errors and transient WordPress 503 maintenance. Recovery confirmed installed beta.129; neither beta.130 active boot nor genuine site PNG has been accepted yet. This candidate does not assume PHP timeouts or successful host screenshots.
+
 ## [1.4.0-beta.130] - 2026-12-13
 
-### Added (candidate; Hostinger active-boot observations pending)
+### Added (published; Hostinger active-boot observations pending)
 
 - Isolate **unpaused** QEMU software-TCG Linux boot with three short, fixed, no-network experiments. Distinguish kernel entry, early initramfs, ext4 root mount and guest init from Chromium/browser or WordPress relay failures, preserving an authenticated administrator-only ability.
 - Return only bounded enum/boolean observations for CPU cgroup quota, KVM presence, guest boot phases, disk/mount failures, timeout and kernel panic. Never return raw QEMU stdout/stderr, paths or website content. No Chromium recompilation and no change to the production browser transport.

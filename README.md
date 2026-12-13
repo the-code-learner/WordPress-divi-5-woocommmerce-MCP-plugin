@@ -8,7 +8,7 @@ A WordPress plugin that exposes controlled WordPress and Divi 5 capabilities to 
 
 The primary Divi surface is the **clean-break Runtime + Document API**: runtime-driven discovery, normalized document reads, dry-run validation, atomic semantic/native mutation, server-side render inspection, and an optional real-pixel screenshot ability.
 
-> **Latest published plugin release (2026-12-13):** `1.4.0-beta.129` (prerelease; stable remains `1.3.0`)  
+> **Latest published plugin release (2026-12-13):** `1.4.0-beta.130` (prerelease; stable remains `1.3.0`)  
 > **Clean-break API generation:** `clean-break-1`  
 > **Clean-break API version:** `1.2.0-alpha.1`  
 > **Primary API:** `clean-break-runtime-document+generic-runtime-bridge`
@@ -43,7 +43,7 @@ A source checkout is not the distributable package. Production builds are create
 
 ## Current release, deployment, and renderer support (verified 2026-12-13)
 
-**Published beta:** [`v1.4.0-beta.129`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.129) (2026-12-13 16:47:54 UTC). **Last stable plugin release:** [`v1.3.0`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.3.0). Deployed through authenticated self-update on Hostinger. The new guest-only HTTP + virtio-serial / private Unix same-origin relay bypasses blocked QEMU SLIRP forwarding, and fully packaged Chromium/JS pixel capture passes in CI. On Hostinger **all 12 QEMU paused preflight stages pass**, while a subsequent 110-second offline full Chromium probe reached the Linux kernel console but not early init, and three real-page screenshot MCP calls failed internally without renderer diagnostics. No genuine Hostinger Divi/WooCommerce PNG has yet been verified. Candidate beta.130 adds permission-gated, short, **unpaused** Linux boot-stage isolation with no networking or Chromium rebuild to distinguish TCG CPU stalls, root disk/init and host resource quotas (issue #185).
+**Published beta:** [`v1.4.0-beta.130`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.130) (2026-12-13 17:37:22 UTC). **Last stable plugin release:** [`v1.3.0`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.3.0). Both GitHub CI and WordPress/Divi/WooCommerce integration passed and the beta adds active-TCG boot-phase isolation. On Hostinger, beta.129 remains the **last verified installed version**: two beta.130 self-updates returned connector errors and transient HTTP 503; the site recovered on beta.129. The beta.130 boot-isolation Ability is therefore not yet installed there. Earlier paused-QEMU startup stages passed, and older beta.127/128 guests executed Chromium, but the latest beta.129 offline fixture timed out before early init. Genuine site Divi/WooCommerce PNG acceptance remains open in [#185](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/issues/185). Candidate beta.131 makes MCP image replies binary-safe and narrows the updater maintenance window; its on-host acceptance is pending.
 
 **Hostinger beta.109 QA (11 December 2026):** Updated through the plugin's own `update-self` MCP Ability; the installed version and six history Abilities were confirmed. Created a private draft QA page #259: initial full snapshot `snap:260`, later complete copies `snap:261` and `snap:263`, rejected a stale restore with no mutation, then restored the original as **new full commit `snap:266`**, retaining the older versions and native WordPress revisions. Historic PNGs from PHP/GD and pinned Go both succeeded, carried the selected snapshot SHA, and differed from current-page PNGs. Chromium `--version` still SIGTRAPs under Hostinger's 2–4 GiB RLIMIT_AS bucket; **no browser screenshot had passed at beta.109**.
 
@@ -67,7 +67,7 @@ A source checkout is not the distributable package. Production builds are create
 
 ### Complete chronological release history
 
-The [timestamp-ordered published release ledger](docs/release-history.md) records all **69 published plugin GitHub releases through beta.129**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
+The [timestamp-ordered published release ledger](docs/release-history.md) records all **70 published plugin GitHub releases through beta.130**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
 
 ## MCP endpoint and OAuth
 
