@@ -146,6 +146,7 @@ final class QemuBrowserProbe {
                 'status'=>$probe['timed_out'] ? 'machine_started' : 'exited',
                 'error_class'=>self::classify_runtime_output($probe['output']),
                 'error_indicators'=>self::classify_runtime_indicators($probe['output']),
+                'assertion_context'=>self::classify_assertion_context($probe['output']),
                 'exit_code'=>self::safe_exit_code($probe['exit_code']),
                 'termination_signal'=>$probe['termination_signal'],
             );
@@ -205,6 +206,51 @@ final class QemuBrowserProbe {
             'mutex_uninitialized'=>1===preg_match('/mutex->initialized|qemu_mutex_lock_impl/i', $output),
             'early_monitor'=>1===preg_match('/monitor_cur|monitor_init_globals/i', $output),
         );
+    }
+
+    /**
+     * Classify early abort context without returning an untrusted message.
+     * Only fixed identifiers are emitted; neither a source path, assertion
+     * expression, token, site URL nor arbitrary stderr fragment is returned.
+     */
+    private static function classify_assertion_context(string $output): array {
+        $domain = 'unknown';
+        $domains = array(
+            'glib_error'=>'/(?:GLib-GIO-ERROR|GLib-GObject-ERROR|GLib-ERROR)/i',
+            'glib_critical'=>'/(?:GLib-GIO-CRITICAL|GLib-GObject-CRITICAL|GLib-CRITICAL)/i',
+            'glib_warning'=>'/(?:GLib-GIO-WARNING|GLib-GObject-WARNING|GLib-WARNING)/i',
+            'glib_bail_out'=>'/Bail out!/i',
+            'qemu_assertion'=>'/(?:qemu-system-x86_64|qemu:).*?(?:assertion|assert failed|g_assert)/is',
+        );
+        foreach ($domains as $name=>$pattern) {
+            if (1===preg_match($pattern, $output)) {
+                $domain = $name;
+                break;
+            }
+        }
+        // These are public, literal source basenames from GLib/QEMU. The
+        // original path and line number are never returned or persisted.
+        $component = 'unknown';
+        $sources = array(
+            'qemu_thread'=>'/qemu-thread-posix\\.c/i',
+            'qemu_membarrier'=>'/sys_membarrier\\.c/i',
+            'qemu_rcu'=>'/(?:\\/|^)rcu\\.c(?:\\:|\\b)/i',
+            'qemu_tcg'=>'/(?:tcg-region|tcg)\\.c/i',
+            'qemu_oslib'=>'/oslib-posix\\.c/i',
+            'qemu_main_loop'=>'/main-loop\\.c/i',
+            'glib_thread'=>'/gthread-posix\\.c/i',
+            'glib_main'=>'/gmain\\.c/i',
+            'glib_messages'=>'/gmessages\\.c/i',
+            'glib_memory'=>'/gmem\\.c/i',
+            'glib_object'=>'/gobject\\.c/i',
+        );
+        foreach ($sources as $name=>$pattern) {
+            if (1===preg_match($pattern, $output)) {
+                $component = $name;
+                break;
+            }
+        }
+        return array('domain'=>$domain, 'source_component'=>$component);
     }
 
     /** Return a fixed enum, never raw QEMU stdout/stderr. */
@@ -373,6 +419,7 @@ final class QemuBrowserProbe {
         $result['qemu_exit_zero'] = $guest['exit_code'] === 0;
         $result['qemu_host_error_class'] = self::classify_runtime_output($out);
         $result['qemu_host_error_indicators'] = self::classify_runtime_indicators($out);
+        $result['qemu_host_assertion_context'] = self::classify_assertion_context($out);
         $result['qemu_exit_code'] = self::safe_exit_code($guest['exit_code']);
         $result['qemu_termination_signal'] = $guest['termination_signal'];
         $result['kernel_boot_visible'] = strpos($out, 'Linux version ') !== false;
