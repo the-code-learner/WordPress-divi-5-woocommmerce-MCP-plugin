@@ -211,7 +211,7 @@ final class QemuSameOriginRelayTest extends TestCase {
     }
 
     public function test_qemu_native_stderr_maps_to_only_fixed_classes(): void {
-        $reflection = new \ReflectionClass(\CodeLearner\\Divi5WooCommerceMCP\\Divi\\QemuScreenshotEngine::class);
+        $reflection = new \ReflectionClass(\CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotEngine::class);
         $method = $reflection->getMethod('classify_qemu_host_stderr');
         $method->setAccessible(true);
         foreach (array(
