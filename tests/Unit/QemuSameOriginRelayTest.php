@@ -129,6 +129,9 @@ final class QemuSameOriginRelayTest extends TestCase {
         fwrite($client, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
         $relay->poll();
         self::assertSame(1, $relay->statistics()['blocked']);
+        self::assertSame(1, $relay->statistics()['accepted']);
+        self::assertSame(0, $relay->statistics()['authenticated']);
+        self::assertSame(0, $relay->statistics()['requests']);
         fclose($client);
         $relay->close();
     }
@@ -151,6 +154,9 @@ final class QemuSameOriginRelayTest extends TestCase {
         self::assertStringContainsString('200 OK', $response);
         self::assertStringContainsString('<body>OK</body>', $response);
         self::assertStringNotContainsString($relay->auth_token(), $response);
+        self::assertSame(1, $relay->statistics()['accepted']);
+        self::assertSame(1, $relay->statistics()['authenticated']);
+        self::assertSame(1, $relay->statistics()['requests']);
         fclose($client);
         $relay->close();
     }
@@ -164,6 +170,8 @@ final class QemuSameOriginRelayTest extends TestCase {
         self::assertSame(502, $stats['root_upstream_status']);
         self::assertSame(1, $stats['upstream_failures']);
         self::assertSame(1, $stats['requests']);
+        self::assertSame(0, $stats['accepted']);
+        self::assertSame(0, $stats['authenticated']);
         self::assertStringNotContainsString('secret', json_encode($stats));
         self::assertStringNotContainsString('example.test', json_encode($stats));
         self::assertStringNotContainsString($relay->auth_token(), json_encode($stats));

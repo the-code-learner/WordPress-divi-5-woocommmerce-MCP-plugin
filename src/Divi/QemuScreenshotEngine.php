@@ -204,12 +204,26 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             $safe_root = isset($statistics['root_upstream_status']) &&
                 is_int($statistics['root_upstream_status'])
                 ? $statistics['root_upstream_status'] : -1;
+            // Accept only guest-written fixed vocabulary. Native Chromium log
+            // lines and arbitrary guest output are never returned over MCP.
+            $reason = 'none';
+            if (preg_match('/(?:^|\\n)GUEST_CAPTURE_REASON_(WRAPPER|TIMEOUT|EMPTY|LIBRARY|SANDBOX|MEMORY|PERMISSION|NETWORK|SIGNAL|OTHER)(?:\\r?\\n|$)/', $prefix, $reason_matches)) {
+                $reason = strtolower($reason_matches[1]);
+            }
             $diagnostic = sprintf(
-                'qemu_capture_diagnostic:v1;exit=%d;network_ready=%d;network_failed=%d;capture_rc=%d;png_begin=%d;png_end=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d',
+                'qemu_capture_diagnostic:v2;exit=%d;network_ready=%d;network_failed=%d;route_ready=%d;route_failed=%d;browser_started=%d;capture_rc=%d;reason=%s;probe_ok=%d;probe_failed=%d;png_begin=%d;png_end=%d;accepts=%d;authenticated=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d',
                 $safe_exit,
                 (int) (strpos($prefix, 'GUEST_CAPTURE_NETWORK_READY') !== false),
                 (int) (strpos($prefix, 'GUEST_CAPTURE_NETWORK_FAILED') !== false),
-                $capture_rc, (int) $started, (int) $finished,
+                (int) (strpos($prefix, 'GUEST_CAPTURE_ROUTE_READY') !== false),
+                (int) (strpos($prefix, 'GUEST_CAPTURE_ROUTE_FAILED') !== false),
+                (int) (strpos($prefix, 'GUEST_CAPTURE_BROWSER_STARTED') !== false),
+                $capture_rc, $reason,
+                (int) (strpos($prefix, 'GUEST_CAPTURE_HTTP_PROBE_OK') !== false),
+                (int) (strpos($prefix, 'GUEST_CAPTURE_HTTP_PROBE_FAILED') !== false),
+                (int) $started, (int) $finished,
+                min(128, (int) ($statistics['accepted'] ?? 0)),
+                min(128, (int) ($statistics['authenticated'] ?? 0)),
                 min(128, (int) ($statistics['requests'] ?? 0)),
                 min(128, (int) ($statistics['blocked'] ?? 0)),
                 min(128, (int) ($statistics['upstream_failures'] ?? 0)),

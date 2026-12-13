@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.123
+Stable tag: 1.4.0-beta.124
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -20,7 +20,7 @@ MCP Bridge for Divi 5 and WooCommerce is a WordPress plugin that exposes careful
 * Updates: Settings > MCP Bridge selects stable-only or latest-including-beta GitHub Releases. The built-in updater and permission-gated update-self Ability accept only this plugin's official versioned ZIP and require the exact expected version. Since 1.4.0-beta.90, candidate selection uses semantic version comparison rather than alphabetic GitHub release ordering.
 * Telemetry: optional, pseudonymous weekly heartbeat and bounded lifecycle/diagnostic events, with acknowledgment, retry limits, settings and opt-out. The event collector is separate from the local browser; it is not a screenshot or rendering service.
 
-The direct/native Chromium executable remains retired after reproducible SIGTRAP on Hostinger. Chromium 159 runs inside the local QEMU microvm. Beta.122 introduced a permission-checked WordPress same-origin relay for real PNG viewport screenshots (`full_page=false`, `format=png`). CI proved full PHP-to-QEMU-to-PNG pixels; the actual beta.122 Hostinger tests on one Divi draft and one published WooCommerce page both returned `qemu_capture_guest_failed`, while the fixed offline QEMU Chromium/PNG/JavaScript probe still passed. Beta.123 adds sanitized per-stage diagnostics to isolate that remaining host-specific failure. External domains, full-page and JPEG capture remain unsupported. Go/PHP previews are independently labelled approximations.
+The direct/native Chromium executable remains retired after reproducible SIGTRAP on Hostinger. Chromium 159 runs inside the local QEMU microvm. Beta.122 introduced a permission-checked WordPress same-origin relay for real PNG viewport screenshots (`full_page=false`, `format=png`). CI proved full PHP-to-QEMU-to-PNG pixels; the actual beta.122 Hostinger tests on one Divi draft and one published WooCommerce page both returned `qemu_capture_guest_failed`, while the fixed offline QEMU Chromium/PNG/JavaScript probe still passed. Beta.123 was installed on Hostinger: both real page captures still fail with zero relay requests, and two repeated synthetic probes timed out. The beta.124 candidate adds private browser error classification, guest route validation, and an isolated failure-only HTTP connectivity probe, without relaxing the relay network boundary. External domains, full-page and JPEG capture remain unsupported. Go/PHP previews are independently labelled approximations.
 
 Screenshots are derived only from a WordPress post_id. The plugin checks same-site targets, uses time-limited HMAC authorization for non-published previews and validates image bytes and dimensions whenever a compatible real screenshot backend is installed. MCP callers cannot provide arbitrary page URLs.
 
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 62 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 63 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,7 +122,12 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.124 =
+* Add bounded QEMU guest route and Chromium error-class markers plus a failure-only guestfwd HTTP probe to distinguish guest networking from Chromium startup; no original logs, page URLs, signed previews or credentials cross the diagnostics boundary.
+* Add separate loopback accepted and helper-authenticated counters and fixed-version diagnostic fields. Beta.123 was installed on Hostinger but real page screenshots still fail and two repeated synthetic probes timed out; beta.124 is pending on-host visual acceptance.
+
 = 1.4.0-beta.123 =
+* Published: 2026-12-13 13:29:03 UTC. Official beta release installed on Hostinger; real Divi and WooCommerce captures returned `qemu_capture_guest_failed` before any HTTP relay request, while two later serial fixture probes timed out.
 * Candidate 2026-12-13: Add fixed-format, bounded diagnostic warnings when on-host QEMU real-page capture fails, reporting QEMU exit, guest network/capture/PNG phase markers, safe relay request counts and integer-only upstream response status. No page HTML, signed draft URL, credentials, native stderr, path or PNG bytes in diagnostics.
 * Preserve working offline Chromium fixture and beta.122 real PHP-to-Chromium screenshot implementation. On Hostinger, beta.122 offline fixture still passes, but both a real Divi draft and a published WooCommerce page returned `qemu_capture_guest_failed`; use the sanitized status to identify whether the guest network, internal HTTP relay or PNG phase is responsible before changing the browser.
 
