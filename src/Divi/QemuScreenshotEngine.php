@@ -188,20 +188,21 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $exit = $closed;
             }
         }
-        if ($timed_out) {
-            return self::error('qemu_capture_timeout');
-        }
+        // Timeout diagnostics must go through the same strictly bounded,
+        // privacy-safe phase classifier as a failed guest capture.
         if ($too_large) {
             return self::error('qemu_capture_png_invalid');
         }
-        if (!$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false) {
+        if ($timed_out || !$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false) {
             // Fixed, privacy-safe acceptance markers; no native output,
             // HTML, signed preview links, secrets or raw error strings.
             // Snapshot actual guestfwd traffic BEFORE the independent
             // host-only probe. The probe must never masquerade as guest hits.
             $statistics = $relay->statistics();
-            $php_probe = self::probe_php_loopback();
-            $helper_probe = self::probe_helper_loopback($paths['helper'], $relay);
+            // The guest may have been killed with a helper still active.
+            // Avoid new socket tests on timeout: return observed phases only.
+            $php_probe = $timed_out ? 'skipped' : self::probe_php_loopback();
+            $helper_probe = $timed_out ? 'skipped' : self::probe_helper_loopback($paths['helper'], $relay);
             $capture_rc = -1;
             if (preg_match('/(?:^|\\n)GUEST_CAPTURE_EXIT=([0-9]{1,3})(?:\\r?\\n|$)/', $prefix, $matches)) {
                 $capture_rc = min(255, (int) $matches[1]);
@@ -217,7 +218,11 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $reason = strtolower($reason_matches[1]);
             }
             $diagnostic = sprintf(
-                'qemu_capture_diagnostic:v4;exit=%d;network_ready=%d;network_failed=%d;route_ready=%d;route_failed=%d;browser_started=%d;capture_rc=%d;reason=%s;probe_ok=%d;probe_failed=%d;php_loopback=%s;helper_direct=%s;png_begin=%d;png_end=%d;accepts=%d;authenticated=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d',
+                'qemu_capture_diagnostic:v5;timed_out=%d;kernel_boot=%d;guest_boot=%d;capture_done=%d;exit=%d;network_ready=%d;network_failed=%d;route_ready=%d;route_failed=%d;browser_started=%d;capture_rc=%d;reason=%s;probe_ok=%d;probe_failed=%d;php_loopback=%s;helper_direct=%s;png_begin=%d;png_end=%d;accepts=%d;authenticated=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d',
+                (int) $timed_out,
+                (int) (strpos($prefix, 'Linux version ') !== false),
+                (int) (strpos($prefix, 'GUEST_CHROME_BOOTED') !== false),
+                (int) (strpos($prefix, 'GUEST_CAPTURE_DONE') !== false),
                 $safe_exit,
                 (int) (strpos($prefix, 'GUEST_CAPTURE_NETWORK_READY') !== false),
                 (int) (strpos($prefix, 'GUEST_CAPTURE_NETWORK_FAILED') !== false),
@@ -236,7 +241,10 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 min(128, (int) ($statistics['upstream_failures'] ?? 0)),
                 $safe_root
             );
-            return array_merge(self::error('qemu_capture_guest_failed'), array('warnings' => array($diagnostic)));
+            return array_merge(
+                self::error($timed_out ? 'qemu_capture_timeout' : 'qemu_capture_guest_failed'),
+                array('warnings' => array($diagnostic))
+            );
         }
         $base64 = preg_replace('/\s+/', '', $base64);
         $image = is_string($base64) && strlen($base64) <= self::MAX_ENCODED
