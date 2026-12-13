@@ -167,6 +167,30 @@ final class QemuBrowserProbeTest extends TestCase {
         }
     }
 
+    public function test_startup_trace_reduces_verbose_qemu_log_to_safe_ordered_groups(): void {
+        $reflect = new \ReflectionMethod( QemuBrowserProbe::class, 'classify_startup_trace' );
+        $reflect->setAccessible( true );
+        $raw = "234@1608130130.441188:memory_region_ops_read cpu 0 token=SECRET /home/private\n"
+            . "234@1608130130.441190:tcg_tb_alloc address 0xabcdef\n"
+            . "234@1608130130.441195:tcg_tb_alloc address 0xabcdef\n"
+            . "234@1608130130.441200:qemu_mutex_lock ptr 0xabcdef\n"
+            . "Bail out!\nERROR:../accel/accel-softmmu.c:82: assertion failed: (ops != NULL) SECRET\n";
+        $actual = $reflect->invoke( null, $raw, true );
+        self::assertSame( 4, $actual['trace_records_captured'] );
+        self::assertSame( array( 'memory', 'accel_tcg', 'thread_sync' ), $actual['trace_family_transitions'] );
+        self::assertSame( 'thread_sync', $actual['last_trace_family'] );
+        self::assertSame( array( 'qemu_trace_events', 'glib_fatal_or_abort', 'assertion_reported' ), $actual['observed_markers'] );
+        self::assertTrue( $actual['output_truncated'] );
+        self::assertFalse( $actual['trace_option_error'] );
+        foreach ( array( 'SECRET', '/home/', '1608130', 'abcdef', 'tcg_tb_alloc' ) as $private ) {
+            self::assertStringNotContainsString( $private, json_encode( $actual ) );
+        }
+        $empty = $reflect->invoke( null, 'Bail out! no tracepoint', false );
+        self::assertSame( 0, $empty['trace_records_captured'] );
+        self::assertSame( 'none', $empty['last_trace_family'] );
+        self::assertSame( array( 'glib_fatal_or_abort' ), $empty['observed_markers'] );
+    }
+
     public function test_redacted_error_classifier_never_exposes_paths_or_tokens(): void {
         $cases = array(
             array( 'qemu-system-x86_64: Cannot allocate memory /home/private/wp-config.php?token=SECRET', 'address_space_or_memory' ),

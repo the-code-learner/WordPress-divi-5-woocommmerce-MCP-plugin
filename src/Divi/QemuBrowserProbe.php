@@ -110,7 +110,11 @@ final class QemuBrowserProbe {
         // before reproducing the exact 128/896MiB production configuration.
         $stages = array(
             array('name'=>'machine_none_paused', 'type'=>'none', 'ram'=>'0', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'', 'tb'=>16),
+            // QEMU's built-in trace backend, separate from normal acceptance.
+            // -S pauses all guest CPUs, so these log only host startup paths.
+            array('name'=>'machine_none_verbose_trace', 'type'=>'none', 'ram'=>'0', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'', 'tb'=>16, 'trace'=>true),
             array('name'=>'microvm_64_tcg16_no_disk', 'type'=>'microvm', 'ram'=>'64M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'qemu64', 'tb'=>16),
+            array('name'=>'microvm_64_verbose_trace', 'type'=>'microvm', 'ram'=>'64M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'qemu64', 'tb'=>16, 'trace'=>true),
             // QEMU 6.2 supports split-wx=on: test a W^X-safe TCG buffer
             // independently, never change the normal guest acceptance path.
             array('name'=>'microvm_64_tcg16_splitwx_no_disk', 'type'=>'microvm', 'ram'=>'64M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'qemu64', 'tb'=>16, 'splitwx'=>true),
@@ -143,7 +147,15 @@ final class QemuBrowserProbe {
                 }
                 array_push($args, '-drive', $drive, '-device', 'virtio-blk-device,drive=rootdisk');
             }
-            $probe = self::spawn($args, 3, $env);
+            // The upstream QEMU 6.2 trace "log" backend records enabled
+            // tracepoints to stderr. Keep verbose probes independent from the
+            // unchanged baseline and never expose its raw arguments/messages.
+            $trace = !empty($stage['trace']);
+            if ($trace) {
+                array_push($args, '-trace', 'enable=*');
+            }
+            $probe_env = $trace ? array_merge($env, array('G_MESSAGES_DEBUG'=>'all')) : $env;
+            $probe = self::spawn($args, 3, $probe_env);
             $result['stages'][] = array(
                 'name'=>$stage['name'],
                 'status'=>$probe['timed_out'] ? 'machine_started' : 'exited',
@@ -152,6 +164,9 @@ final class QemuBrowserProbe {
                 'assertion_context'=>self::classify_assertion_context($probe['output']),
                 'exit_code'=>self::safe_exit_code($probe['exit_code']),
                 'termination_signal'=>$probe['termination_signal'],
+                'startup_log'=>self::classify_startup_trace($probe['output'], $probe['output_truncated']),
+                'elapsed_ms'=>$probe['elapsed_ms'],
+                'verbose_trace_requested'=>$trace,
             );
             // Keep every stage even after a failure: comparing the no-CPU
             // model against different virtual CPU/memory settings is the
@@ -302,8 +317,8 @@ final class QemuBrowserProbe {
             'tcg_translate_all'=>'accel/tcg/translate-all\.c',
         );
         foreach ($accel_files as $name=>$file_pattern) {
-            if (1===preg_match('/(?:^|[\r\n])[^\r\n]{0,32}\bERROR:[^\r\n:]{0,192}' .
-                $file_pattern . ':[0-9]{1,7}:/i', $output)) {
+            if (1===preg_match('~(?:^|[\r\n])[^\r\n]{0,32}\bERROR:[^\r\n:]{0,192}' .
+                $file_pattern . ':[0-9]{1,7}:~i', $output)) {
                 $accel_file = $name;
                 break;
             }
@@ -333,6 +348,72 @@ final class QemuBrowserProbe {
         return array('domain'=>$domain, 'source_component'=>$component,
             'source_tree'=>$source_tree, 'assertion_kind'=>$assertion_kind,
             'accel_file'=>$accel_file, 'accel_invariant'=>$accel_invariant);
+    }
+
+    /**
+     * Bounded QEMU native trace transcript. The QEMU 6.2 log backend emits
+     * "pid@seconds.microseconds:trace_event_name <untrusted arguments>".
+     * Discard timestamps, arguments, pid, paths and arbitrary event names:
+     * return only public, hardcoded event families in their observed order.
+     * The last known trace family helps locate where QEMU stopped.
+     */
+    private static function classify_startup_trace(string $output, bool $truncated=false): array {
+        $families = array(
+            'memory'=>'/^(?:memory_region_|memory_global_|flatview_|address_space_|physmem_|ram_)/',
+            'accel_tcg'=>'/^(?:tcg_|tb_|cpu_exec_|exec_tb_|translate_)/',
+            'machine_cpu'=>'/^(?:machine_|qemu_init_|cpu_|qdev_|guest_cpu_)/',
+            'thread_sync'=>'/^(?:thread_|qemu_mutex_|qemu_cond_|rcu_|membarrier_)/',
+            'main_loop'=>'/^(?:main_loop_|aio_|event_notifier_|qemu_poll_)/',
+            'block_io'=>'/^(?:bdrv_|block_|qcow2_)/',
+            'device'=>'/^(?:virtio_|pci_|isa_|sysbus_)/',
+            'qom'=>'/^(?:object_|type_|qom_)/',
+            'network'=>'/^(?:net_|vhost_|socket_)/',
+        );
+        $events = array();
+        $seen = 0;
+        if (preg_match_all('/(?:^|[\r\n])\s*[0-9]{1,12}@[0-9]{1,16}(?:\.[0-9]{1,9})?:([a-z][a-z0-9_]{2,63})\b/i',
+            $output, $matches)) {
+            foreach ($matches[1] as $name) {
+                ++$seen;
+                $group = 'other';
+                foreach ($families as $label=>$pattern) {
+                    if (1===preg_match($pattern, strtolower($name))) {
+                        $group = $label;
+                        break;
+                    }
+                }
+                // One category per distinct transition. Never return event
+                // names, their parameters, guest strings, or numeric pointers.
+                if (empty($events) || end($events) !== $group) {
+                    $events[] = $group;
+                    if (count($events) > 24) {
+                        array_shift($events);
+                    }
+                }
+                if ($seen >= 4096) {
+                    break;
+                }
+            }
+        }
+        $markers = array();
+        if ($seen > 0) {
+            $markers[] = 'qemu_trace_events';
+        }
+        if (1===preg_match('/(?:GLib-(?:ERROR|CRITICAL)|Bail out!)/i', $output)) {
+            $markers[] = 'glib_fatal_or_abort';
+        }
+        if (1===preg_match('/assertion failed|assert failed|code should not be reached/i', $output)) {
+            $markers[] = 'assertion_reported';
+        }
+        return array(
+            'source'=>'qemu_trace_log',
+            'trace_records_captured'=>min($seen, 4096),
+            'last_trace_family'=>empty($events) ? 'none' : end($events),
+            'trace_family_transitions'=>$events,
+            'observed_markers'=>$markers,
+            'output_truncated'=>$truncated,
+            'trace_option_error'=>1===preg_match('/(?:unknown trace event|trace backend|trace option.*invalid)/i', $output),
+        );
     }
 
     /** Return a fixed enum, never raw QEMU stdout/stderr. */
@@ -502,6 +583,8 @@ final class QemuBrowserProbe {
         $result['qemu_host_error_class'] = self::classify_runtime_output($out);
         $result['qemu_host_error_indicators'] = self::classify_runtime_indicators($out);
         $result['qemu_host_assertion_context'] = self::classify_assertion_context($out);
+        $result['qemu_startup_log'] = self::classify_startup_trace($out, $guest['output_truncated']);
+        $result['qemu_elapsed_ms'] = $guest['elapsed_ms'];
         $result['qemu_exit_code'] = self::safe_exit_code($guest['exit_code']);
         $result['qemu_termination_signal'] = $guest['termination_signal'];
         $result['kernel_boot_visible'] = strpos($out, 'Linux version ') !== false;
@@ -520,14 +603,17 @@ final class QemuBrowserProbe {
     private static function spawn(array $command, int $timeout, array $env): array {
         $descriptors = array(0=>array('pipe','r'), 1=>array('pipe','w'), 2=>array('pipe','w'));
         $pipes = array();
+        $start = microtime(true);
         $process = @proc_open($command, $descriptors, $pipes, null, $env, array('bypass_shell'=>true));
         if (!is_resource($process)) {
-            return array('exit_code'=>null, 'output'=>'', 'timed_out'=>false, 'termination_signal'=>null);
+            return array('exit_code'=>null, 'output'=>'', 'timed_out'=>false,
+                'termination_signal'=>null, 'output_truncated'=>false, 'elapsed_ms'=>0);
         }
         fclose($pipes[0]);
         stream_set_blocking($pipes[1], false);
         stream_set_blocking($pipes[2], false);
         $output = '';
+        $captured_bytes = 0;
         $deadline = microtime(true) + $timeout;
         $timed_out = false;
         $exit = null;
@@ -536,6 +622,7 @@ final class QemuBrowserProbe {
             foreach (array(1,2) as $i) {
                 $data = @stream_get_contents($pipes[$i]);
                 if (is_string($data) && $data !== '') {
+                    $captured_bytes = min(2147483647, $captured_bytes + strlen($data));
                     $output = substr($output . $data, -131072);
                 }
             }
@@ -560,6 +647,8 @@ final class QemuBrowserProbe {
         }
         // Never expose QEMU console or stderr to MCP callers.
         return array('exit_code'=>$exit, 'output'=>$output, 'timed_out'=>$timed_out,
-            'termination_signal'=>self::safe_signal($signal));
+            'termination_signal'=>self::safe_signal($signal),
+            'output_truncated'=>$captured_bytes > 131072,
+            'elapsed_ms'=>min(120000, max(0, (int)round((microtime(true)-$start)*1000))));
     }
 }
