@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 74-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 75-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,17 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.136] - 2026-12-13
+
+### Added (candidate; async worker persistence not yet verified on Hostinger)
+
+- Introduce two admin-only, bounded MCP abilities to test whether an inert detached `/bin/sleep` child survives a completed MCP request; start returns an opaque 128-bit identifier, status inspects it on a separate authorized request. No user commands, WordPress content, guest network or screenshot bytes are processed.
+- Require a two-independent-PHP-process CI smoke and an explicit allowlist security audit for the fixed new process launch; keep asynchronous QEMU/Chromium screenshot implementation gated behind actual Hostinger detached-worker persistence and subsequent PHP CLI bootstrap checks.
+- Document the intended durable screenshot job protocol with owner-bound status/result, expiry, concurrency limits, just-in-time private HMAC draft authorization and full PHP relay ownership. Synchronous real-browser capture remains unchanged; genuine beta.135 Divi/WooCommerce pixels have **not** passed acceptance.
+
 ## [1.4.0-beta.135] - 2026-12-13
 
-### Fixed (candidate; genuine Hostinger Divi/WooCommerce PNG acceptance pending)
+### Fixed (published; genuine Hostinger Divi/WooCommerce PNG acceptance pending)
 
 - Add Chromium Headless Shell's official `--timeout=60000` screenshot wall-clock fallback alongside the existing 5000ms JavaScript virtual-time budget. Full Divi/WooCommerce requests can keep the virtual-time budget paused while 90+ first-party assets load; a bounded Chrome timeout forcibly captures the current page rather than being killed by the guest's 110-second watchdog. Keep QEMU host 135s deadline and flag remaining-resource fidelity limits.
 - Strengthen bundled microVM Chromium PNG/CSS/JavaScript fixture with an incomplete first-party image response, plus a source-level assertion that the distributed capture launcher contains both fixed timeout flags. The older guestfwd helper closes idle connections in about 21s, so this test does not alone prove that the 60s Chrome fallback was exercised; actual Hostinger PNG inspection is still mandatory.
