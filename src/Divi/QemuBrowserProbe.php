@@ -191,6 +191,7 @@ final class QemuBrowserProbe {
             'mmap_rx4k'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
             'mprotect_rx4k'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
             'mprotect_rwx4k'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
+            'memfd_rx4k'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
             'membarrier'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
             'membarrier_global'=>'supported|not_supported',
             'membarrier_private'=>'supported|not_supported',
