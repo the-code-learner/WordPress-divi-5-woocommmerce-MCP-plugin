@@ -20,7 +20,7 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 ### Added (candidate; Hostinger acceptance pending)
 
-- Distinguish the static guestfwd helper's **documented fixed exit statuses** from a QEMU/guest network failure: 23 means native `socket()` failed, 24 means native `connect()` failed, 126/127 means executable launch failed; other values are mapped to a fixed allowlist. Do not return raw stderr, errno, process paths, ports, credentials or signed content.
+- Distinguish the static guestfwd helper's **documented fixed exit statuses** from a QEMU/guest network failure: 23 means a native `socket()` failure, 24 means a native `connect()` failure, 126/127 means executable launch failure; additionally distinguish fixed policy-denied, refused, unreachable and resource-exhausted errno buckets with dedicated C exit codes (28–34), never a raw errno or native log. Do not return raw stderr, errno, process paths, ports, credentials or signed content.
 - Add an independent PHP-to-PHP loopback TCP bind/connect/accept control with no WordPress request or credentials. On failed real captures, report only fixed `php_loopback` and `helper_direct` identifiers in `qemu_capture_diagnostic:v4` (the guest request counters are snapshotted before these probes).
 - Official beta.125 was deployed and reproduced on Hostinger: both Divi #231 and WooCommerce #214 report `capture_rc=1;reason=network;helper_direct=no_connect;accepts=0`. That establishes failure of the helper control, **not yet whether its executable cannot start or its native socket/connect is blocked**. Keep on-host visual acceptance pending.
 
