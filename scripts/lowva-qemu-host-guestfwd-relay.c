@@ -46,9 +46,25 @@ int main(void) {
     addr.sin_port = htons((unsigned short)port);
     if (inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr) != 1) return 22;
     int sock = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (sock < 0) return 23;
+    if (sock < 0) {
+        // Fixed status only: no errno string, port, address or secret on wire.
+        if (errno == EPERM || errno == EACCES) return 33;
+        if (errno == EMFILE || errno == ENFILE ||
+            errno == ENOMEM || errno == ENOBUFS) return 34;
+        return 23;
+    }
     if (connect(sock, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
-        close(sock); return 24;
+        // Safe, finite error classes for restricted shared-host networking.
+        // The helper emits no output and its stdout remains the guest stream.
+        int code = 24;
+        if (errno == ECONNREFUSED) code = 28;
+        else if (errno == EPERM || errno == EACCES) code = 29;
+        else if (errno == ENETUNREACH || errno == EHOSTUNREACH) code = 30;
+        else if (errno == EMFILE || errno == ENFILE ||
+                 errno == ENOMEM || errno == ENOBUFS) code = 31;
+        else if (errno == EADDRNOTAVAIL) code = 32;
+        close(sock);
+        return code;
     }
 
     // Optional research mode: legacy synthetic fixture server has no auth.
