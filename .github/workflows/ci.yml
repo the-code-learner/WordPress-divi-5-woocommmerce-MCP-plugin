@@ -142,8 +142,12 @@ jobs:
           grep -q "bypass_shell" src/Divi/QemuBrowserProbe.php
           grep -q 'proc_open(' src/Divi/QemuScreenshotEngine.php
           grep -q "bypass_shell" src/Divi/QemuScreenshotEngine.php
-          grep -q 'restrict=on' src/Divi/QemuScreenshotEngine.php
-          grep -q 'QemuSameOriginRelay' src/Divi/QemuScreenshotEngine.php
+          # Serial mode isolates the guest more strictly than SLIRP:
+          # no guest NIC and no host TCP, with a private Unix chardev.
+          grep -Fq "'-nic', 'none'" src/Divi/QemuScreenshotEngine.php
+          grep -Fq 'virtio-serial-device' src/Divi/QemuScreenshotEngine.php
+          grep -Fq 'QemuSameOriginRelay' src/Divi/QemuScreenshotEngine.php
+          ! grep -Fq 'guestfwd=' src/Divi/QemuScreenshotEngine.php
           ! grep -Fq "LocalBrowserEngine::class, 'register'" src/Divi/ScreenshotRenderer.php
           ! grep -Fq 'LocalBrowserProbe::run()' src/Divi/Abilities.php
           ! grep -Fq 'LocalBrowserEngine::diagnostics()' src/WordPress/Abilities.php
