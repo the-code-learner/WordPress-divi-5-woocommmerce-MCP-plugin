@@ -20,9 +20,15 @@ import threading
 ROOT = Path(__file__).resolve().parents[1]
 DIST = Path(sys.argv[1]) / "browser/qemu-chromium159"
 ASSETS = {
-    "/": ("text/html", b'<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/fixture.css"><body>MCP<script src="/fixture.js"></script>'),
+    "/": ("text/html", b'<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/fixture.css"><body>MCP<script src="/fixture.js"></script><img src="/pending.png" width="1" height="1" alt="">'),
     "/fixture.css": ("text/css", b"body{background:#d30000;color:white}"),
     "/fixture.js": ("application/javascript", b"document.body.style.backgroundColor='#00a050';document.body.dataset.ready='1';"),
+    # Exercise an incomplete first-party image response. Legacy guestfwd
+    # closes idle connections after a bounded interval, so this fixture only
+    # tests real PNG/CSS/JS resilience to slow assets; it does NOT by itself
+    # prove --timeout fired. The CLI switch is asserted below; the live
+    # Hostinger workload is the actual forced-capture acceptance.
+    "/pending.png": ("image/png", b"\x89PNG\r\n\x1a\n"),
 }
 HITS = {name: 0 for name in ASSETS}
 
@@ -37,11 +43,17 @@ class RestrictedFixture(http.server.BaseHTTPRequestHandler):
         mime, data = ASSETS[self.path]
         self.send_response(200)
         self.send_header("Content-Type", mime)
-        self.send_header("Content-Length", str(len(data)))
+        # Keep this image response indefinitely incomplete during normal
+        # headless-shell timeout. It contains no secrets or external traffic.
+        pending = self.path == "/pending.png"
+        self.send_header("Content-Length", str(1048576 if pending else len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(data)
+        self.wfile.flush()
+        if pending:
+            threading.Event().wait(100)
 
     def log_message(self, fmt, *args):
         return
@@ -51,6 +63,13 @@ def limit_host():
     resource.setrlimit(resource.RLIMIT_STACK, (2097152, 2097152))
 
 def run():
+    # The legacy helper's ~21-second idle bound is shorter than Chrome's
+    # 60-second forced capture. Assert the shipped *capture* launcher actually
+    # includes both flags. This is a source contract, not a proof of runtime
+    # fallback; that needs the live many-asset Hostinger test.
+    launcher_source = (ROOT / "scripts/lowva-qemu-chromium159.py").read_text()
+    if '"--virtual-time-budget=5000","--timeout=60000"' not in launcher_source:
+        raise RuntimeError("qemu_chromium_bounded_capture_flag_missing")
     for path in ("qemu/run-qemu", "host-loopback-relay", "guest-root.qcow2",
                  "guest-vmlinuz", "guest-small.cpio.gz"):
         if not (DIST / path).is_file():
@@ -122,9 +141,9 @@ def run():
         proof = module.validate_png_js_pixel(path)
     if not proof["js_pixel_proof_pass"]:
         raise RuntimeError("qemu_capture_js_green_pixel_failed")
-    print("QEMU_CAPTURE_REAL_PNG_PASS limited_host_as_mib=2048 width=390 height=360 "
-          "css_hits=%d js_hits=%d png_bytes=%d center_rgb=%s" %
-          (HITS["/fixture.css"], HITS["/fixture.js"], len(pixels), proof["center_pixel_rgb"]))
+    print("QEMU_CAPTURE_REAL_PNG_WITH_PENDING_ASSET_PASS limited_host_as_mib=2048 width=390 height=360 "
+          "css_hits=%d js_hits=%d pending_hits=%d png_bytes=%d center_rgb=%s" %
+          (HITS["/fixture.css"], HITS["/fixture.js"], HITS["/pending.png"], len(pixels), proof["center_pixel_rgb"]))
 
 if __name__ == "__main__":
     run()

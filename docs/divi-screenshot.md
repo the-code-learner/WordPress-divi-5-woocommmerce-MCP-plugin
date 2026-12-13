@@ -134,7 +134,9 @@ Current guardrails:
 - full image height: maximum 30,000 px;
 - total image pixels: maximum 100,000,000;
 - returned image bytes: maximum 25 MiB;
-- renderer timeout supplied by the plugin: 30 seconds.
+- renderer timeout supplied by the generic plugin interface: 30 seconds;
+- QEMU capture watchdog: 110 seconds inside the guest, 135 seconds total on the host;
+- Chromium screenshot command: 60-second wall-clock navigation limit (`--timeout=60000`) in addition to its 5-second JavaScript virtual-time budget. For pages still loading first-party assets at that point, the screenshot captures the DOM/CSS state reached so far; it does not claim that every resource has finished loading. WordPress/Divi source documents remain unchanged.
 
 Renderer output is checked before it is returned. The plugin validates the PNG/JPEG signature, actual image dimensions, requested format, requested width, and viewport height for non-full-page captures.
 

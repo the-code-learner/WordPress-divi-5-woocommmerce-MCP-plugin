@@ -205,7 +205,14 @@ int main(int argc, char **argv) {
     execl(B,B,"--headless","--disable-gpu",
           "--disable-background-networking","--disable-extensions",
           "--no-first-run","--no-default-browser-check",
-          "--virtual-time-budget=5000","--user-data-dir=/tmp/chrome-capture-profile",
+          // Some full Divi/WooCommerce pages issue 90+ first-party requests.
+          // Virtual time uses PAUSE_IF_NETWORK_FETCHES_PENDING; without a
+          // wall-clock capture deadline it can never expire on slow resources.
+          // Chrome's own --timeout stops navigation and emits the screenshot
+          // even if subresources are still pending. Keep below guest's 110s
+          // watchdog and host's 135s QEMU deadline.
+          "--virtual-time-budget=5000","--timeout=60000",
+          "--user-data-dir=/tmp/chrome-capture-profile",
           dims,"--screenshot=/tmp/mcp-image.png",
           "http://10.0.2.100:8080/",(char*)NULL);
     return 73;
