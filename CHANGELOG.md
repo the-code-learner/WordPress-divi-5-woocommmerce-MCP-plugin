@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 68-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 69-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -26,7 +26,7 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 ## [1.4.0-beta.129] - 2026-12-13
 
-### Added (candidate; genuine Hostinger screenshot acceptance pending)
+### Added (published; genuine Hostinger screenshot acceptance pending)
 
 - Bypass QEMU SLIRP / guestfwd in real captures: run a small statically compiled guest HTTP proxy on `10.0.2.100:8080` bound to guest loopback, and transport request lines over a private QEMU virtio-serial port backed by the existing per-capture AF_UNIX listener. No host TCP sockets or unrestricted guest networking.
 - A bounded, length-framed request-line-only protocol reuses WordPress PHP's pinned document and static-asset allowlist. No guest-supplied host headers, cookies, POST bodies, signed preview URLs or WordPress credentials cross the transport. Stock Chromium 159 is unchanged; the existing research guestfwd fixture remains independently testable.
