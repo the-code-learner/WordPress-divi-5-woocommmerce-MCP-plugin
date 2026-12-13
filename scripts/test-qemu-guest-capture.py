@@ -90,10 +90,22 @@ def run():
     data = completed.stdout
     if b"GUEST_CAPTURE_NETWORK_READY" not in data or b"GUEST_CAPTURE_EXIT=0" not in data or b"GUEST_CAPTURE_DONE" not in data:
         raise RuntimeError("qemu_capture_guest_missing_markers")
-    proof = re.search(rb"MCP_CAPTURE_PNG_BEGIN\s+([A-Za-z0-9+/\r\n=]+?)MCP_CAPTURE_PNG_END", data)
-    if not proof or len(proof.group(1)) > 36700160:
-        raise RuntimeError("qemu_capture_png_missing_or_unbounded")
-    pixels = base64.b64decode(proof.group(1), validate=False)
+    # Never print raw guest console/screenshot content. Classify the wire
+    # markers/length/charset only, including BusyBox failures or interleaved
+    # serial text, to determine why a completed Chromium run has no PNG.
+    start = data.find(b"MCP_CAPTURE_PNG_BEGIN")
+    end = data.find(b"MCP_CAPTURE_PNG_END", start + 21) if start >= 0 else -1
+    payload = data[start + 21:end] if start >= 0 and end > start else b""
+    joined = b"".join(payload.split())
+    valid_chars = frozenset(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=")
+    bad_chars = sum(c not in valid_chars for c in joined)
+    if start < 0 or end < 0 or not joined or len(joined) > 36700160 or bad_chars:
+        raise RuntimeError("qemu_capture_png_transport_invalid begin=%s end=%s payload_bytes=%d encoded_bytes=%d invalid_chars=%d console_bytes=%d" %
+                           (start >= 0, end >= 0, len(payload), len(joined), bad_chars, len(data)))
+    try:
+        pixels = base64.b64decode(joined, validate=True)
+    except (ValueError, base64.binascii.Error) as exc:
+        raise RuntimeError("qemu_capture_base64_invalid bytes=%d" % len(joined)) from exc
     if len(pixels) < 33 or len(pixels) > 26214400 or pixels[:8] != b"\x89PNG\r\n\x1a\n":
         raise RuntimeError("qemu_capture_png_invalid")
     if min(HITS.values()) < 1:
