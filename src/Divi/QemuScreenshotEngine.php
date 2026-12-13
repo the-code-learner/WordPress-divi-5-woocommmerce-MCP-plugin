@@ -130,7 +130,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             '-drive', 'if=none,id=rootdisk,format=qcow2,cache=writeback,file=' . $paths['disk'],
             '-device', 'virtio-blk-device,drive=rootdisk',
             '-kernel', $paths['kernel'], '-initrd', $paths['initrd'],
-            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=4 panic=5 mcp_capture=1 mcp_serial=1 mcp_width=' . $width . ' mcp_height=' . $height,
+            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=4 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_width=' . $width . ' mcp_height=' . $height,
         );
         $env = array('PATH' => '/usr/bin:/bin', 'HOME' => '/tmp',
             'LANG' => 'C', 'TMPDIR' => sys_get_temp_dir());
