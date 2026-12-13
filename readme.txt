@@ -127,6 +127,7 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 * Report only fixed boot phases (kernel console, early init, root mounted, guest init), selected kernel/disk failures and cgroup CPU quota / KVM availability. This isolates possible Hostinger CPU throttling, restricted virtualization and guest startup independently from Chromium, networking and RPC timeout.
 
 = 1.4.0-beta.129 =
+* Published: 2026-12-13 16:47:54 UTC. Official beta installed on Hostinger; full real Divi and WooCommerce PNG screenshot acceptance remains unverified. Separate offline synthetic QEMU Chromium test timed out before early guest init.
 * Replace QEMU SLIRP guestfwd in real WordPress screenshots with an isolated guest-local HTTP listener and a private virtio-serial channel to the same pinned WordPress PHP asset relay; no host TCP socket, no unrestricted networking and no additional Chromium binary.
 * Add static guest serial proxy and PHP framed-request tests. Beta.128 on Hostinger proved QEMU socket errors prevent guestfwd spawning even while the direct Unix helper works. Genuine beta.129 screenshot acceptance is pending.
 
