@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.124
+Stable tag: 1.4.0-beta.125
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 63 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 64 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,9 +122,14 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.125 =
+* Repair executable bits of the nested private QEMU binary and glibc loader as well as its launcher and relay helper after WordPress ZIP extraction, preventing the exit 126 observed with beta.124 before running host preflight.
+* On real screenshot failure only, test the packaged static loopback helper independently of the QEMU guest using an authenticated, intentionally forbidden HTTP route. Report only fixed-class outcomes; never transmit a signed page URL, HMAC token, stderr or private HTML.
+
 = 1.4.0-beta.124 =
+* Published: 2026-12-13 14:16:53 UTC. Official beta installed on Hostinger; network connectivity between guest and PHP relay still fails despite configured guest NIC/route. Initial exit 126 corrected by running the existing QEMU host preflight.
 * Add bounded QEMU guest route and Chromium error-class markers plus a failure-only guestfwd HTTP probe to distinguish guest networking from Chromium startup; no original logs, page URLs, signed previews or credentials cross the diagnostics boundary.
-* Add separate loopback accepted and helper-authenticated counters and fixed-version diagnostic fields. Beta.123 was installed on Hostinger but real page screenshots still fail and two repeated synthetic probes timed out; beta.124 is pending on-host visual acceptance.
+* Add separate loopback accepted and helper-authenticated counters and fixed-version diagnostic fields. Beta.124 was installed on Hostinger: both real page screenshots still fail before guestfwd relay traffic, despite an independent guest HTTP probe; beta.125 adds bounded direct-helper diagnostic.
 
 = 1.4.0-beta.123 =
 * Published: 2026-12-13 13:29:03 UTC. Official beta release installed on Hostinger; real Divi and WooCommerce captures returned `qemu_capture_guest_failed` before any HTTP relay request, while two later serial fixture probes timed out.

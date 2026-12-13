@@ -82,6 +82,8 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         $root = DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/';
         $paths = array(
             'launcher' => $root . 'qemu/run-qemu',
+            'binary' => $root . 'qemu/bin/qemu-system-x86_64',
+            'loader' => $root . 'qemu/lib/ld-linux-x86-64.so.2',
             'helper' => $root . 'host-loopback-relay',
             'kernel' => $root . 'guest-vmlinuz',
             'initrd' => $root . 'guest-small.cpio.gz',
@@ -92,7 +94,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 return self::error('qemu_capture_unavailable');
             }
         }
-        foreach (array('launcher', 'helper') as $key) {
+        foreach (array('launcher', 'binary', 'loader', 'helper') as $key) {
             $path = $paths[$key];
             if (!is_executable($path) && is_writable($path)) {
                 @chmod($path, 0755);
@@ -195,7 +197,10 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         if (!$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false) {
             // Fixed, privacy-safe acceptance markers; no native output,
             // HTML, signed preview links, secrets or raw error strings.
+            // Snapshot actual guestfwd traffic BEFORE the independent
+            // host-only probe. The probe must never masquerade as guest hits.
             $statistics = $relay->statistics();
+            $helper_probe = self::probe_helper_loopback($paths['helper'], $relay);
             $capture_rc = -1;
             if (preg_match('/(?:^|\\n)GUEST_CAPTURE_EXIT=([0-9]{1,3})(?:\\r?\\n|$)/', $prefix, $matches)) {
                 $capture_rc = min(255, (int) $matches[1]);
@@ -211,7 +216,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $reason = strtolower($reason_matches[1]);
             }
             $diagnostic = sprintf(
-                'qemu_capture_diagnostic:v2;exit=%d;network_ready=%d;network_failed=%d;route_ready=%d;route_failed=%d;browser_started=%d;capture_rc=%d;reason=%s;probe_ok=%d;probe_failed=%d;png_begin=%d;png_end=%d;accepts=%d;authenticated=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d',
+                'qemu_capture_diagnostic:v3;exit=%d;network_ready=%d;network_failed=%d;route_ready=%d;route_failed=%d;browser_started=%d;capture_rc=%d;reason=%s;probe_ok=%d;probe_failed=%d;helper_direct=%s;png_begin=%d;png_end=%d;accepts=%d;authenticated=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d',
                 $safe_exit,
                 (int) (strpos($prefix, 'GUEST_CAPTURE_NETWORK_READY') !== false),
                 (int) (strpos($prefix, 'GUEST_CAPTURE_NETWORK_FAILED') !== false),
@@ -221,6 +226,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $capture_rc, $reason,
                 (int) (strpos($prefix, 'GUEST_CAPTURE_HTTP_PROBE_OK') !== false),
                 (int) (strpos($prefix, 'GUEST_CAPTURE_HTTP_PROBE_FAILED') !== false),
+                $helper_probe,
                 (int) $started, (int) $finished,
                 min(128, (int) ($statistics['accepted'] ?? 0)),
                 min(128, (int) ($statistics['authenticated'] ?? 0)),
@@ -244,6 +250,81 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             'success' => true, 'image_data' => $image, 'render_method' => $this->id(),
             'warnings' => array('Third-party assets and navigation outside the WordPress static asset allowlist are blocked by the private browser network.'),
         );
+    }
+
+    /**
+     * Failure-only, host-only transport control. Prove the packaged static
+     * helper can start, connect to loopback and attach the per-render secret.
+     * The request is deliberately rejected by the existing static allowlist;
+     * it cannot fetch the signed page or any WordPress content.
+     *
+     * Only fixed identifiers are returned. The helper environment secret,
+     * HTTP response, stderr, process paths and host port never enter MCP.
+     */
+    private static function probe_helper_loopback(string $helper, QemuSameOriginRelay $relay): string {
+        if (!is_file($helper) || !is_executable($helper)) {
+            return 'unavailable';
+        }
+        try {
+            // Previous guest listener has been closed by the QEMU finally.
+            $port = $relay->listen();
+        } catch (\Throwable $e) {
+            return 'listen_failed';
+        }
+        $before = $relay->statistics();
+        $env = array('PATH'=>'/usr/bin:/bin', 'HOME'=>'/tmp', 'LANG'=>'C',
+            'QEMU_GUESTFWD_HOST_PORT'=>(string) $port,
+            'QEMU_GUESTFWD_AUTH'=>$relay->auth_token());
+        $descriptors = array(0=>array('pipe','r'), 1=>array('pipe','w'), 2=>array('pipe','w'));
+        $pipes = array();
+        $proc = @proc_open(array($helper), $descriptors, $pipes, null, $env, array('bypass_shell'=>true));
+        if (!is_resource($proc)) {
+            $relay->close();
+            return 'spawn_failed';
+        }
+        // The helper sees only a public, forbidden path, not the signed root.
+        @fwrite($pipes[0], "GET /wp-admin/ HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+        fclose($pipes[0]);
+        stream_set_blocking($pipes[1], false);
+        stream_set_blocking($pipes[2], false);
+        $reply = '';
+        $running = true;
+        $deadline = microtime(true) + 6;
+        try {
+            while (microtime(true) < $deadline) {
+                $relay->poll();
+                $chunk = @stream_get_contents($pipes[1]);
+                if (is_string($chunk) && $chunk !== '') {
+                    $reply = substr($reply . $chunk, 0, 512);
+                }
+                $status = proc_get_status($proc);
+                if (!$status['running']) {
+                    $running = false;
+                    break;
+                }
+                usleep(10000);
+            }
+            if ($running) {
+                @proc_terminate($proc, 9);
+            }
+        } finally {
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            proc_close($proc);
+            $relay->close();
+        }
+        $after = $relay->statistics();
+        if (($after['accepted'] ?? 0) <= ($before['accepted'] ?? 0)) {
+            return 'no_connect';
+        }
+        if (($after['authenticated'] ?? 0) <= ($before['authenticated'] ?? 0)) {
+            return 'auth_failed';
+        }
+        if (($after['blocked'] ?? 0) <= ($before['blocked'] ?? 0) ||
+            strpos($reply, 'HTTP/1.1 403 Forbidden') === false) {
+            return 'http_failed';
+        }
+        return $running ? 'timeout' : 'pass';
     }
 
     /** Parse bounded base64 between unique guest-console sentinels. */
