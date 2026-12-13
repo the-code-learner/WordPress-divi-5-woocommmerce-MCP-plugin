@@ -1,0 +1,257 @@
+<?php
+// phpcs:disable -- Restricted QEMU relay; full style pass follows host acceptance.
+/**
+ * Request-scoped WordPress frontend asset relay for the isolated QEMU guest.
+ *
+ * Only a fixed guest IP/port is exposed to Chromium. All outward requests are
+ * performed by WordPress for the *configured* home origin; no guest-supplied
+ * hostname, port, cookies, credentials, or redirect destination is trusted.
+ *
+ * This class does not start QEMU or register a screenshot renderer.
+ */
+declare(strict_types=1);
+
+namespace CodeLearner\Divi5WooCommerceMCP\Divi;
+
+final class QemuSameOriginRelay {
+    public const GUEST_ORIGIN = 'http://10.0.2.100:8080';
+    private const MAX_REQUESTS = 128;
+    private const MAX_BODY = 2097152;
+    private const MAX_TOTAL = 25165824;
+    private const MAX_HEADER = 8192;
+
+    private string $page_url;
+    private string $origin;
+    private $listener = null;
+    private $fetcher;
+    private int $requests = 0;
+    private int $bytes = 0;
+    private int $blocked = 0;
+
+    /**
+     * @param callable|null $fetcher Optional deterministic test callback; production uses WordPress HTTP API.
+     */
+    public function __construct(string $page_url, string $home_url, $fetcher = null) {
+        $site = self::url_parts($home_url);
+        $page = self::url_parts($page_url);
+        if ($site === null || $page === null ||
+            $site['scheme'] !== $page['scheme'] ||
+            !hash_equals($site['host'], $page['host']) ||
+            $site['port'] !== $page['port']) {
+            throw new \InvalidArgumentException('same_origin_frontend_required');
+        }
+        if ($fetcher !== null && !is_callable($fetcher)) {
+            throw new \InvalidArgumentException('invalid_relay_fetcher');
+        }
+        $this->page_url = $page_url;
+        $this->origin = $site['scheme'] . '://' . $site['host'] .
+            ($site['port'] === ($site['scheme'] === 'https' ? 443 : 80) ? '' : ':' . $site['port']);
+        $this->fetcher = $fetcher;
+    }
+
+    private static function url_parts(string $url): ?array {
+        $parts = parse_url($url);
+        if (!is_array($parts) || !isset($parts['scheme'], $parts['host']) ||
+            isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment'])) {
+            return null;
+        }
+        $scheme = strtolower((string) $parts['scheme']);
+        $host = strtolower((string) $parts['host']);
+        if (!in_array($scheme, array('http','https'), true) ||
+            $host === '' || strlen($host) > 253 ||
+            !preg_match('/^[a-z0-9.-]+$/D', $host) ||
+            strpos($host, '..') !== false) {
+            return null;
+        }
+        $port = isset($parts['port']) ? (int) $parts['port'] : ($scheme === 'https' ? 443 : 80);
+        if ($port < 1 || $port > 65535) {
+            return null;
+        }
+        return array('scheme' => $scheme, 'host' => $host, 'port' => $port);
+    }
+
+    /**
+     * Resolve only the pinned root document and ordinary public static assets.
+     * Never forward guest-supplied absolute URLs, nested pages, or executable
+     * WordPress routes. The HMAC draft-preview URL is *never* handed to QEMU.
+     */
+    public function authorize(string $method, string $target): ?string {
+        if ($method !== 'GET' || strlen($target) > 2048 ||
+            $target === '' || $target[0] !== '/' || substr($target, 0, 2) === '//' ||
+            preg_match('/[\x00-\x20\x7f\\\\#]/', $target)) {
+            return null;
+        }
+        if ($target === '/') {
+            return $this->page_url;
+        }
+        $parts = parse_url($target);
+        if (!is_array($parts) || isset($parts['host'], $parts['scheme']) ||
+            isset($parts['fragment']) || !isset($parts['path'])) {
+            return null;
+        }
+        $path = (string) $parts['path'];
+        $decoded = rawurldecode($path);
+        if (strpos($decoded, '\\') !== false ||
+            preg_match('~(?:^|/)\.{1,2}(?:/|$)|//|%2[ef]|%5c~i', $decoded) ||
+            preg_match('/[\x00-\x1f\x7f]/', $decoded)) {
+            return null;
+        }
+        // No arbitrary PHP, REST, admin or page actions via a guest-controlled URL.
+        if (!preg_match('~^/(?:wp-content/|wp-includes/|wp-admin/(?:css|js)/)~D', $decoded) ||
+            !preg_match('/\.(?:css|js|mjs|png|jpe?g|gif|webp|svg|ico|avif|woff2?|ttf|otf|eot|json)$/iD', $decoded)) {
+            return null;
+        }
+        if (isset($parts['query'])) {
+            $query = (string) $parts['query'];
+            if (strlen($query) > 512 || !preg_match('/^(?:(?:ver|v|version)=[A-Za-z0-9._-]{0,80})(?:&(?:ver|v|version)=[A-Za-z0-9._-]{0,80})*$/D', $query)) {
+                return null;
+            }
+        }
+        return $this->origin . $target;
+    }
+
+    /** Return a complete bounded HTTP/1.1 response, with no upstream cookies or redirects. */
+    public function respond(string $request_line): string {
+        ++$this->requests;
+        if ($this->requests > self::MAX_REQUESTS ||
+            !preg_match('/^(GET) (\/[^ ]*) HTTP\/1\.[01]$/D', $request_line, $m)) {
+            ++$this->blocked;
+            return self::http(403, 'text/plain', 'Forbidden');
+        }
+        $url = $this->authorize($m[1], $m[2]);
+        if ($url === null || $this->bytes >= self::MAX_TOTAL) {
+            ++$this->blocked;
+            return self::http(403, 'text/plain', 'Forbidden');
+        }
+        $response = $this->fetcher !== null
+            ? ($this->fetcher)($url)
+            : self::wordpress_fetch($url);
+        if (!is_array($response) || ($response['status'] ?? 0) !== 200 ||
+            !isset($response['body']) || !is_string($response['body']) ||
+            !isset($response['mime']) || !is_string($response['mime'])) {
+            return self::http(502, 'text/plain', 'Asset unavailable');
+        }
+        $body = $response['body'];
+        $mime = strtolower(trim(explode(';', $response['mime'], 2)[0]));
+        if (strlen($body) > self::MAX_BODY ||
+            !preg_match('~^(?:text/html|text/css|(?:text|application)/(?:javascript|json)|image/[a-z0-9.+-]+|font/[a-z0-9.+-]+|application/(?:font-woff|octet-stream))$~D', $mime)) {
+            return self::http(502, 'text/plain', 'Asset unavailable');
+        }
+        if ($url === $this->page_url && $mime !== 'text/html') {
+            return self::http(502, 'text/plain', 'Document unavailable');
+        }
+        if ($mime === 'text/html' || $mime === 'text/css' || $mime === 'application/javascript' || $mime === 'text/javascript') {
+            // Rewrite only exact same-origin absolute URL references, never
+            // subdomains or external hosts. Keep all other URLs blocked in VM.
+            $body = (string) preg_replace(
+                '~(?<![A-Za-z0-9._-])' . preg_quote($this->origin, '~') . '(?=[/?"\x27#\s<]|$)~i',
+                self::GUEST_ORIGIN,
+                $body
+            );
+        }
+        $n = strlen($body);
+        if ($n > self::MAX_BODY || $this->bytes + $n > self::MAX_TOTAL) {
+            return self::http(503, 'text/plain', 'Relay budget exhausted');
+        }
+        $this->bytes += $n;
+        return self::http(200, $mime, $body);
+    }
+
+    private static function wordpress_fetch(string $url): array {
+        if (!function_exists('wp_safe_remote_get')) {
+            return array('status' => 0);
+        }
+        $result = wp_safe_remote_get($url, array(
+            'timeout' => 7,
+            'redirection' => 0,
+            'reject_unsafe_urls' => true,
+            'sslverify' => true,
+            'limit_response_size' => self::MAX_BODY + 1,
+            'headers' => array('Accept-Encoding' => 'identity'),
+            'cookies' => array(),
+        ));
+        if (!is_array($result)) {
+            return array('status' => 0);
+        }
+        return array(
+            'status' => (int) wp_remote_retrieve_response_code($result),
+            'mime' => (string) wp_remote_retrieve_header($result, 'content-type'),
+            'body' => (string) wp_remote_retrieve_body($result),
+        );
+    }
+
+    private static function http(int $status, string $mime, string $body): string {
+        $reasons = array(200 => 'OK', 403 => 'Forbidden', 502 => 'Bad Gateway', 503 => 'Service Unavailable');
+        return 'HTTP/1.1 ' . $status . ' ' . $reasons[$status] . "\r\n" .
+            'Content-Type: ' . $mime . "\r\n" .
+            'Content-Length: ' . strlen($body) . "\r\n" .
+            "Cache-Control: no-store\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n\r\n" . $body;
+    }
+
+    /** Bind only random loopback port. Port is public; signed URL stays in PHP memory. */
+    public function listen(): int {
+        if ($this->listener !== null) {
+            throw new \LogicException('relay_already_listening');
+        }
+        $errno = 0;
+        $errstr = '';
+        $server = @stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr, STREAM_SERVER_BIND | STREAM_SERVER_LISTEN);
+        if (!is_resource($server)) {
+            throw new \RuntimeException('relay_loopback_unavailable');
+        }
+        $this->listener = $server;
+        $name = stream_socket_get_name($server, false);
+        $port = is_string($name) ? (int) substr(strrchr($name, ':'), 1) : 0;
+        if ($port < 1024 || $port > 65535) {
+            $this->close();
+            throw new \RuntimeException('relay_port_invalid');
+        }
+        return $port;
+    }
+
+    /** One connection per poll; caller must also drain the QEMU serial pipe. */
+    public function poll(): void {
+        if (!is_resource($this->listener)) {
+            return;
+        }
+        $peer = @stream_socket_accept($this->listener, 0);
+        if (!is_resource($peer)) {
+            return;
+        }
+        stream_set_timeout($peer, 1);
+        $header = '';
+        while (strlen($header) < self::MAX_HEADER && strpos($header, "\r\n\r\n") === false) {
+            $part = fread($peer, min(2048, self::MAX_HEADER - strlen($header)));
+            if ($part === false || $part === '') {
+                break;
+            }
+            $header .= $part;
+        }
+        $line = strpos($header, "\r\n") !== false ? substr($header, 0, strpos($header, "\r\n")) : '';
+        $data = $this->respond($line);
+        $offset = 0;
+        while ($offset < strlen($data)) {
+            $n = @fwrite($peer, substr($data, $offset, 8192));
+            if (!is_int($n) || $n < 1) {
+                break;
+            }
+            $offset += $n;
+        }
+        fclose($peer);
+    }
+
+    public function statistics(): array {
+        return array('requests' => $this->requests, 'blocked' => $this->blocked, 'bytes_served' => $this->bytes);
+    }
+
+    public function close(): void {
+        if (is_resource($this->listener)) {
+            fclose($this->listener);
+        }
+        $this->listener = null;
+    }
+
+    public function __destruct() {
+        $this->close();
+    }
+}

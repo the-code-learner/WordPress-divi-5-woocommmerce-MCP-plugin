@@ -62,6 +62,12 @@ for name, entry in firmware.items():
 print("QEMU_TCG_ACCEL_MODULE_BUNDLED_AND_VERIFIED")
 print("QEMU_PRIVATE_MICROVM_FIRMWARE_BUNDLED_AND_VERIFIED")
 PYMODULE
+# Compile a fixed-destination per-connection relay helper at release time.
+# Never permit arbitrary guestfwd commands or remote destination URLs.
+cc -static -O2 -Wall -Wextra -Werror \
+  "$ROOT_DIR/scripts/lowva-qemu-host-guestfwd-relay.c" -o "$OUT/host-loopback-relay"
+chmod 0755 "$OUT/host-loopback-relay"
+test -x "$OUT/host-loopback-relay"
 install -m 0644 "$RESEARCH_ROOT/guest-vmlinuz" "$OUT/guest-vmlinuz"
 install -m 0644 "$RESEARCH_ROOT/guest-small.cpio.gz" "$OUT/guest-small.cpio.gz"
 qemu-img convert -f raw -O qcow2 -c "$RESEARCH_ROOT/guest-root.ext4" "$OUT/guest-root.qcow2"

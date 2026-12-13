@@ -1,0 +1,122 @@
+<?php
+/**
+ * Fail-closed QEMU browser same-origin relay tests.
+ *
+ * @package Divi5WooCommerceMCP
+ */
+declare(strict_types=1);
+
+namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit;
+
+use CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay;
+use PHPUnit\Framework\TestCase;
+
+final class QemuSameOriginRelayTest extends TestCase {
+    private function relay(?callable $fetcher = null): QemuSameOriginRelay {
+        return new QemuSameOriginRelay(
+            'https://example.test/private-preview/?_divi_mcp_ss_sig=SENSITIVE',
+            'https://example.test/',
+            $fetcher
+        );
+    }
+
+    public function test_only_fixed_document_and_public_static_asset_paths_are_authorized(): void {
+        $relay = $this->relay();
+        self::assertSame(
+            'https://example.test/private-preview/?_divi_mcp_ss_sig=SENSITIVE',
+            $relay->authorize('GET', '/')
+        );
+        self::assertSame(
+            'https://example.test/wp-content/themes/Divi/style.css?ver=5.0',
+            $relay->authorize('GET', '/wp-content/themes/Divi/style.css?ver=5.0')
+        );
+        self::assertSame(
+            'https://example.test/wp-includes/js/jquery/jquery.min.js',
+            $relay->authorize('GET', '/wp-includes/js/jquery/jquery.min.js')
+        );
+        foreach (array(
+            '/?post=1', '/another-page/', '/wp-admin/', '/wp-login.php',
+            '/wp-json/wp/v2/users', '/xmlrpc.php', '/wp-content/plugins/evil/run.php',
+            '/wp-content/../wp-config.php', '/wp-content/%2e%2e/wp-config.php',
+            '/wp-content/%252e%252e/escape.css',
+            '//evil.test/admin', 'http://evil.test/', '/wp-content/app.js?url=evil',
+            '/wp-content/app.css?_divi_mcp_ss_sig=SENSITIVE',
+            '/wp-content/x.css#fragment', '/wp-content\secret.css',
+            '/wp-content/.env', '/wp-content/x.php.css/evil.php',
+        ) as $bad) {
+            self::assertNull($relay->authorize('GET', $bad), $bad);
+        }
+        self::assertNull($relay->authorize('POST', '/'));
+    }
+
+    public function test_refuses_cross_origin_credentials_scheme_port_and_fragment(): void {
+        foreach (array(
+            'http://example.test/', 'https://example.test:444/',
+            'https://example.test.evil.invalid/',
+            'https://admin@example.test/',
+            'file:///etc/passwd', 'https://example.test/#secret'
+        ) as $url) {
+            try {
+                new QemuSameOriginRelay($url, 'https://example.test/');
+                self::fail('Accepted unsafe document ' . $url);
+            } catch (\InvalidArgumentException $expected) {
+                self::assertSame('same_origin_frontend_required', $expected->getMessage());
+            }
+        }
+    }
+
+    public function test_rewrites_only_first_party_html_css_and_js_no_credentials_forwarded(): void {
+        $requested = array();
+        $relay = $this->relay(static function (string $url) use (&$requested): array {
+            $requested[] = $url;
+            return array(
+                'status' => 200, 'mime' => 'text/html; charset=UTF-8',
+                'body' => '<a href="https://example.test/page/">ok</a>' .
+                    '<img src="https://example.test.evil.invalid/trap">' .
+                    '<script src="https://example.test/wp-content/app.js"></script>',
+            );
+        });
+        $html = $relay->respond('GET / HTTP/1.1');
+        self::assertStringContainsString('HTTP/1.1 200 OK', $html);
+        self::assertStringContainsString('http://10.0.2.100:8080/page/', $html);
+        self::assertStringContainsString('https://example.test.evil.invalid/trap', $html);
+        self::assertStringNotContainsString('SENSITIVE', $html);
+        self::assertSame(1, count($requested));
+        self::assertStringContainsString('SENSITIVE', $requested[0]);
+    }
+
+    public function test_refuses_guest_direct_private_requests_and_cross_origin_redirects(): void {
+        $calls = 0;
+        $relay = $this->relay(static function () use (&$calls): array {
+            ++$calls;
+            return array('status' => 302, 'mime' => 'text/html', 'body' => 'redirect');
+        });
+        self::assertStringContainsString('403 Forbidden', $relay->respond('GET /wp-admin/ HTTP/1.1'));
+        self::assertStringContainsString('403 Forbidden', $relay->respond('GET http://169.254.169.254/ HTTP/1.1'));
+        self::assertStringContainsString('502 Bad Gateway', $relay->respond('GET / HTTP/1.1'));
+        self::assertSame(1, $calls);
+        self::assertSame(2, $relay->statistics()['blocked']);
+    }
+
+    public function test_limits_payload_and_rejects_non_html_document(): void {
+        $relay = $this->relay(static function (): array {
+            return array('status' => 200, 'mime' => 'text/plain', 'body' => 'not html');
+        });
+        self::assertStringContainsString('502 Bad Gateway', $relay->respond('GET / HTTP/1.1'));
+        $huge = $this->relay(static function (): array {
+            return array('status' => 200, 'mime' => 'text/css', 'body' => str_repeat('x', 2097153));
+        });
+        self::assertStringContainsString('502 Bad Gateway', $huge->respond('GET /wp-content/x.css HTTP/1.1'));
+    }
+
+    public function test_listens_only_on_loopback_with_random_port(): void {
+        if (!function_exists('stream_socket_server')) {
+            self::markTestSkipped('Local loopback sockets unavailable.');
+        }
+        $relay = $this->relay();
+        $port = $relay->listen();
+        self::assertGreaterThanOrEqual(1024, $port);
+        self::assertLessThanOrEqual(65535, $port);
+        $relay->close();
+    }
+}
