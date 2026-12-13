@@ -178,7 +178,7 @@ final class QemuSameOriginRelayTest extends TestCase {
     }
 
     public function test_helper_exit_codes_are_fixed_safe_failure_classes(): void {
-        $reflect = new \\ReflectionClass(\\CodeLearner\\Divi5WooCommerceMCP\\Divi\\QemuScreenshotEngine::class);
+        $reflect = new \ReflectionClass(\CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotEngine::class);
         $method = $reflect->getMethod('classify_helper_exit');
         $method->setAccessible(true);
         foreach (array(
@@ -199,7 +199,7 @@ final class QemuSameOriginRelayTest extends TestCase {
         if (!function_exists('stream_socket_server') || !function_exists('stream_socket_client')) {
             self::markTestSkipped('Local sockets unavailable.');
         }
-        $reflect = new \\ReflectionClass(\\CodeLearner\\Divi5WooCommerceMCP\\Divi\\QemuScreenshotEngine::class);
+        $reflect = new \ReflectionClass(\CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotEngine::class);
         $method = $reflect->getMethod('probe_php_loopback');
         $method->setAccessible(true);
         $result = $method->invoke(null);
