@@ -9,6 +9,7 @@ on:
       - 'src/Divi/QemuBrowserProbe.php'
       - 'src/Divi/QemuSameOriginRelay.php'
       - 'scripts/lowva-qemu-host-guestfwd-relay.c'
+      - 'scripts/test-qemu-guest-capture.py'
       - '.github/workflows/qemu-hostinger-plugin-package.yml'
   workflow_dispatch:
 permissions:
@@ -49,6 +50,10 @@ jobs:
           exit($result["success"] ? 0 : 1);
           ' "$RUNNER_TEMP/distribution"
 
+      - name: Capture actual Chromium PNG through restricted bundled guestfwd, assert JS green pixels
+        run: |
+          set -Eeuo pipefail
+          python3 scripts/test-qemu-guest-capture.py "$RUNNER_TEMP/distribution"
       - name: PHP syntax check
         run: php -l src/Divi/QemuBrowserProbe.php && php -l src/Divi/QemuSameOriginRelay.php && php -l src/Divi/Abilities.php
       - name: Record sanitized distribution size
