@@ -29,7 +29,7 @@
 #define REQUEST_MAX 2048U
 #define RESPONSE_MAX 2105344U
 #define MAX_REQUESTS 128U
-#define PORT_PATH "/dev/vport0p1"
+#define PORT_PATH "/dev/hvc0"
 
 static int rw_exact(int fd, void *data, size_t count, int writing) {
     unsigned char *p = (unsigned char *)data;
