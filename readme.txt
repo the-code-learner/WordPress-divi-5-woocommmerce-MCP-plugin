@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.125
+Stable tag: 1.4.0-beta.126
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 64 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 65 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,7 +122,12 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.126 =
+* Classify native guestfwd helper exit statuses with a fixed privacy-safe vocabulary: execution, socket creation, TCP refusal, permission denial, unreachable network, resource exhaustion or authentication failures. A tiny native code path maps errno to dedicated bounded exit codes, never raw native output or signed URLs.
+* Run a separate local PHP-to-PHP TCP connectivity control when real Chromium capture fails, then report both results as bounded `qemu_capture_diagnostic:v4` fields. On Hostinger beta.125, both real Divi and WooCommerce screenshots still fail with no helper connection; visual acceptance remains pending.
+
 = 1.4.0-beta.125 =
+* Published: 2026-12-13 14:42:01 UTC. Installed on Hostinger through authenticated self-update, with both page captures failing and direct static-helper diagnostics reporting no TCP accept.
 * Repair executable bits of the nested private QEMU binary and glibc loader as well as its launcher and relay helper after WordPress ZIP extraction, preventing the exit 126 observed with beta.124 before running host preflight.
 * On real screenshot failure only, test the packaged static loopback helper independently of the QEMU guest using an authenticated, intentionally forbidden HTTP route. Report only fixed-class outcomes; never transmit a signed page URL, HMAC token, stderr or private HTML.
 
