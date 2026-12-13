@@ -43,6 +43,8 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 				'divi5-woocommerce-mcp/divi-document-native-validate',
 				'divi5-woocommerce-mcp/divi-document-native-mutate',
 				'divi5-woocommerce-mcp/divi-screenshot',
+				'divi5-woocommerce-mcp/divi-qemu-async-preflight-start',
+				'divi5-woocommerce-mcp/divi-qemu-async-preflight-status',
 				'divi5-woocommerce-mcp/divi-render',
 			);
 
@@ -78,6 +80,35 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			self::assertSame( 'png', $schema['properties']['format']['default'] );
 			self::assertTrue( $ability['meta']['annotations']['readonly'] );
 			self::assertFalse( $ability['meta']['annotations']['destructive'] );
+		}
+
+		public function test_async_preflight_is_administrator_gated_and_never_renders_a_page(): void {
+			$start = $this->abilities['divi5-woocommerce-mcp/divi-qemu-async-preflight-start'];
+			$status = $this->abilities['divi5-woocommerce-mcp/divi-qemu-async-preflight-status'];
+			self::assertSame(
+				array( RuntimeBridgeAbilities::class, 'can_run_async_preflight' ),
+				$start['permission_callback']
+			);
+			self::assertSame( $start['permission_callback'], $status['permission_callback'] );
+			self::assertSame( array( 'job_id' ), $status['input_schema']['required'] );
+			self::assertFalse( $start['meta']['annotations']['readonly'] );
+			self::assertFalse( $start['meta']['annotations']['destructive'] );
+			self::assertTrue( $status['meta']['annotations']['readonly'] );
+			self::assertFalse( $status['meta']['annotations']['destructive'] );
+			self::assertFalse( $start['input_schema']['additionalProperties'] );
+			self::assertFalse( $status['input_schema']['additionalProperties'] );
+			self::assertSame( '^[a-f0-9]{32}
+			$validate = $this->abilities['divi5-woocommerce-mcp/divi-document-native-validate'];
+			$mutate   = $this->abilities['divi5-woocommerce-mcp/divi-document-native-mutate'];
+
+			self::assertTrue( $validate['meta']['annotations']['readonly'] );
+			self::assertFalse( $validate['meta']['annotations']['destructive'] );
+			self::assertFalse( $mutate['meta']['annotations']['readonly'] );
+			self::assertTrue( $mutate['meta']['annotations']['destructive'] );
+		}
+	}
+}
+, $status['input_schema']['properties']['job_id']['pattern'] );
 		}
 
 		public function test_native_validation_is_readonly_and_native_mutation_is_destructive(): void {
