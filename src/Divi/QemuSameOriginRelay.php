@@ -93,6 +93,11 @@ final class QemuSameOriginRelay {
         }
         $path = (string) $parts['path'];
         $decoded = rawurldecode($path);
+        // Reject percent-encoded percent signs to prevent multi-stage URL
+        // decoding from turning a static asset into traversal or PHP routes.
+        if (preg_match('/%25/i', $path)) {
+            return null;
+        }
         if (strpos($decoded, '\\') !== false ||
             preg_match('~(?:^|/)\.{1,2}(?:/|$)|//|%2[ef]|%5c~i', $decoded) ||
             preg_match('/[\x00-\x1f\x7f]/', $decoded)) {
