@@ -250,7 +250,29 @@ final class QemuBrowserProbe {
                 break;
             }
         }
-        return array('domain'=>$domain, 'source_component'=>$component);
+        // GLib's "Bail out!" format is used for QEMU g_assert failures,
+        // not exclusively for defects inside GLib itself. Recognize only a
+        // small set of public source-tree names from bounded error headers.
+        // Never return the captured source pathname or assertion expression.
+        $source_tree = 'unknown';
+        $tree_pattern = '/(?:^|[\r\n])\s*(?:\*\*\s*)?(?:(?:GLib(?:-GIO|-GObject)?-)?(?:ERROR|CRITICAL))(?:\s*\*+)?\s*:\s*'
+            . '[^\r\n:]{0,192}?(?:\/)?'
+            . '(util|softmmu|system|hw|qom|io|block|accel|tcg|target|chardev|monitor|net|migration|crypto|qapi|glib|slirp)\//i';
+        if (1===preg_match($tree_pattern, $output, $tree_match)) {
+            $source_tree = strtolower($tree_match[1]);
+        }
+        // These literal categories distinguish an impossible-state abort
+        // from an ordinary failed invariant without exposing its predicate.
+        $assertion_kind = 'unknown';
+        if (1===preg_match('/code should not be reached/i', $output)) {
+            $assertion_kind = 'unreachable';
+        } elseif (1===preg_match('/assertion failed|assert failed/i', $output)) {
+            $assertion_kind = 'failed_invariant';
+        } elseif (1===preg_match('/GLib-(?:ERROR|GIO-ERROR|GObject-ERROR)/i', $output)) {
+            $assertion_kind = 'glib_fatal';
+        }
+        return array('domain'=>$domain, 'source_component'=>$component,
+            'source_tree'=>$source_tree, 'assertion_kind'=>$assertion_kind);
     }
 
     /** Return a fixed enum, never raw QEMU stdout/stderr. */
