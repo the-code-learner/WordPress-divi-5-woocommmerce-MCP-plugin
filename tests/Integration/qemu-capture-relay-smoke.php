@@ -59,6 +59,14 @@ $result = $engine->render_with_relay(
 );
 if (!$result['success']) {
     fwrite(STDERR, 'PHP_QEMU_SCREENSHOT_FAILED code=' . $result['error_code'] . "\n");
+    // The engine itself creates only a static, bounded enum/count diagnostic.
+    // Never print native output, signed fixture URL or private response bytes.
+    foreach (($result['warnings'] ?? array()) as $warning) {
+        if (is_string($warning) && strlen($warning) < 800 &&
+            preg_match('/^qemu_capture_diagnostic:v5;[a-z0-9_=;\\-]+$/D', $warning)) {
+            fwrite(STDERR, "PHP_QEMU_SAFE_DIAGNOSTIC " . $warning . "\n");
+        }
+    }
     exit(1);
 }
 if (!in_array($document, $hits, true) ||
