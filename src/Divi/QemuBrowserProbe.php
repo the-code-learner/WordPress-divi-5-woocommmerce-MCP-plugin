@@ -41,8 +41,9 @@ final class QemuBrowserProbe {
             'qemu_package_present' => $ready,
             'native_chromium_bundled' => false,
             'fixture_probe_supported' => $ready,
-            'real_page_screenshots_supported' => false,
-            'reason' => $ready ? 'offline_fixture_only' : 'qemu_package_unavailable',
+            'real_page_screenshots_supported' => $ready,
+            'real_page_capture_modes' => $ready ? array('png_viewport') : array(),
+            'reason' => $ready ? 'same_origin_static_asset_relay_viewport_only' : 'qemu_package_unavailable',
         );
     }
 

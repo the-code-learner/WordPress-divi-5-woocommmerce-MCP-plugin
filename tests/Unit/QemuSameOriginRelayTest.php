@@ -39,6 +39,7 @@ final class QemuSameOriginRelayTest extends TestCase {
             '/wp-json/wp/v2/users', '/xmlrpc.php', '/wp-content/plugins/evil/run.php',
             '/wp-content/../wp-config.php', '/wp-content/%2e%2e/wp-config.php',
             '/wp-content/%252e%252e/escape.css',
+            '/wp-content/%25252e%25252e/escape.css',
             '//evil.test/admin', 'http://evil.test/', '/wp-content/app.js?url=evil',
             '/wp-content/app.css?_divi_mcp_ss_sig=SENSITIVE',
             '/wp-content/x.css#fragment', '/wp-content\secret.css',
@@ -107,6 +108,51 @@ final class QemuSameOriginRelayTest extends TestCase {
             return array('status' => 200, 'mime' => 'text/css', 'body' => str_repeat('x', 2097153));
         });
         self::assertStringContainsString('502 Bad Gateway', $huge->respond('GET /wp-content/x.css HTTP/1.1'));
+    }
+
+    public function test_relay_authentication_is_unguessable_and_not_exposed_in_responses(): void {
+        $relay = $this->relay();
+        self::assertMatchesRegularExpression('/^[a-f0-9]{64}$/D', $relay->auth_token());
+        self::assertNotSame($relay->auth_token(), $this->relay()->auth_token());
+        $resp = $relay->respond('GET /wp-admin/ HTTP/1.1');
+        self::assertStringNotContainsString($relay->auth_token(), $resp);
+    }
+
+    public function test_local_http_request_without_secret_is_discarded(): void {
+        if (!function_exists('stream_socket_server')) {
+            self::markTestSkipped('Sockets unavailable.');
+        }
+        $relay = $this->relay();
+        $port = $relay->listen();
+        $client = stream_socket_client('tcp://127.0.0.1:' . $port, $errno, $errstr, 2);
+        self::assertIsResource($client);
+        fwrite($client, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        $relay->poll();
+        self::assertSame(1, $relay->statistics()['blocked']);
+        fclose($client);
+        $relay->close();
+    }
+
+    public function test_local_http_request_with_helper_secret_is_authorized(): void {
+        if (!function_exists('stream_socket_server')) {
+            self::markTestSkipped('Sockets unavailable.');
+        }
+        $relay = $this->relay(static function (string $url): array {
+            return array('status'=>200, 'mime'=>'text/html', 'body'=>'<body>OK</body>');
+        });
+        $port = $relay->listen();
+        $client = stream_socket_client('tcp://127.0.0.1:' . $port, $errno, $errstr, 2);
+        self::assertIsResource($client);
+        fwrite($client, "MCP-RELAY-AUTH " . $relay->auth_token() .
+            "\r\nGET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        $relay->poll();
+        stream_set_timeout($client, 2);
+        $response = stream_get_contents($client);
+        self::assertStringContainsString('200 OK', $response);
+        self::assertStringContainsString('<body>OK</body>', $response);
+        self::assertStringNotContainsString($relay->auth_token(), $response);
+        fclose($client);
+        $relay->close();
     }
 
     public function test_listens_only_on_loopback_with_random_port(): void {

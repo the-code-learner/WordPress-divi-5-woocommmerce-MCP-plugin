@@ -132,7 +132,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          if grep -REn 'proc_open[[:space:]]*\(' build/mcp-bridge-for-divi-woocommerce/src --include='*.php' | grep -Ev '^build/mcp-bridge-for-divi-woocommerce/src/Divi/(GoCssRenderer|QemuBrowserProbe|LocalBrowserEngine).php:'; then
+          if grep -REn 'proc_open[[:space:]]*\(' build/mcp-bridge-for-divi-woocommerce/src --include='*.php' | grep -Ev '^build/mcp-bridge-for-divi-woocommerce/src/Divi/(GoCssRenderer|QemuBrowserProbe|LocalBrowserEngine|QemuScreenshotEngine).php:'; then
             echo '::error::Unapproved process launch outside fixed Go and offline QEMU probes'
             exit 1
           fi
@@ -140,10 +140,15 @@ jobs:
           grep -q "'bypass_shell' => true" src/Divi/GoCssRenderer.php
           grep -q "proc_open(" src/Divi/QemuBrowserProbe.php
           grep -q "bypass_shell" src/Divi/QemuBrowserProbe.php
+          grep -q 'proc_open(' src/Divi/QemuScreenshotEngine.php
+          grep -q "bypass_shell" src/Divi/QemuScreenshotEngine.php
+          grep -q 'restrict=on' src/Divi/QemuScreenshotEngine.php
+          grep -q 'QemuSameOriginRelay' src/Divi/QemuScreenshotEngine.php
           ! grep -Fq "LocalBrowserEngine::class, 'register'" src/Divi/ScreenshotRenderer.php
           ! grep -Fq 'LocalBrowserProbe::run()' src/Divi/Abilities.php
           ! grep -Fq 'LocalBrowserEngine::diagnostics()' src/WordPress/Abilities.php
           ! grep -Eq -- '--no-sandbox|shell_exec|passthru\(' src/Divi/QemuBrowserProbe.php
+          ! grep -Eq -- '--no-sandbox|shell_exec|passthru\(' src/Divi/QemuScreenshotEngine.php
           ! grep -Eq -- '--no-sandbox|shell_exec|passthru\(' src/Divi/GoCssRenderer.php
 
       - name: Preload official MariaDB for WordPress Plugin Check

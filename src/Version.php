@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace CodeLearner\Divi5WooCommerceMCP;
 
 final class Version {
-	public const NUMBER = '1.4.0-beta.121';
+	public const NUMBER = '1.4.0-beta.122';
 
 	/**
 	 * Identify what is actually installed, independently of whether
