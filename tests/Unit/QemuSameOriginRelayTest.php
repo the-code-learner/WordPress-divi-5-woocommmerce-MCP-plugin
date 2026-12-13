@@ -337,4 +337,63 @@ final class QemuSameOriginRelayTest extends TestCase {
         self::assertLessThanOrEqual(65535, $port);
         $relay->close();
     }
+
+    public function test_root_document_status_is_fail_closed_and_redacted(): void {
+        $good = $this->relay(static function (): array {
+            return array('status'=>200, 'mime'=>'text/html; charset=UTF-8', 'body'=>'<html>ok</html>');
+        });
+        self::assertStringContainsString('200 OK', $good->respond('GET / HTTP/1.1'));
+        self::assertSame('ok', $good->statistics()['root_document_result']);
+
+        $samples = array(
+            array('status'=>503, 'mime'=>'text/html', 'body'=>'down'),
+            array('status'=>200, 'mime'=>'text/html'),
+            array('status'=>200, 'mime'=>'text/html', 'body'=>''),
+            array('status'=>200, 'mime'=>'text/html', 'body'=>str_repeat('x', 2097153)),
+            array('status'=>200, 'mime'=>'text/plain', 'body'=>'binary'),
+            array('status'=>200, 'mime'=>'text/css', 'body'=>'style{}'),
+        );
+        $expected = array(
+            'upstream_non200', 'invalid_response', 'empty_document',
+            'body_too_large', 'mime_unsupported', 'document_not_html',
+        );
+        $gate = new \ReflectionMethod(
+            \CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotEngine::class,
+            'root_document_failure'
+        );
+        $gate->setAccessible(true);
+        self::assertNull($gate->invoke(null, $good->statistics()));
+        foreach ($samples as $i => $sample) {
+            $relay = $this->relay(static function () use ($sample): array {
+                return $sample;
+            });
+            self::assertStringContainsString('502 Bad Gateway', $relay->respond('GET / HTTP/1.1'));
+            $stats = $relay->statistics();
+            self::assertSame($expected[$i], $stats['root_document_result']);
+            $failure = $gate->invoke(null, $stats);
+            self::assertFalse($failure['success']);
+            self::assertSame('qemu_capture_document_unavailable', $failure['error_code']);
+            self::assertStringContainsString('result='.$expected[$i], $failure['warnings'][0]);
+            self::assertStringNotContainsString('example.test', json_encode($failure));
+            self::assertStringNotContainsString('SENSITIVE', json_encode($failure));
+        }
+    }
+
+    public function test_root_gate_never_trusts_missing_or_unsanitized_results(): void {
+        $gate = new \ReflectionMethod(
+            \CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotEngine::class,
+            'root_document_failure'
+        );
+        $gate->setAccessible(true);
+        foreach (array(
+            array(),
+            array('root_document_result'=>'bad/raw/url', 'root_upstream_status'=>999),
+            array('root_document_result'=>'ok', 'root_upstream_status'=>502),
+        ) as $stats) {
+            $failure = $gate->invoke(null, $stats);
+            self::assertSame('qemu_capture_document_unavailable', $failure['error_code']);
+            self::assertStringNotContainsString('bad/raw/url', json_encode($failure));
+        }
+    }
+
 }

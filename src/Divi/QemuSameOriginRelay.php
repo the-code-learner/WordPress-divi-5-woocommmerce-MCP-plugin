@@ -37,6 +37,7 @@ final class QemuSameOriginRelay {
     private int $accepted = 0;
     private int $authenticated = 0;
     private int $rootUpstreamStatus = -1;
+    private string $rootDocumentResult = 'not_requested';
     private int $upstreamFailures = 0;
 
     /**
@@ -140,6 +141,7 @@ final class QemuSameOriginRelay {
             ++$this->blocked;
             return self::http(403, 'text/plain', 'Forbidden');
         }
+        $is_root = $url === $this->page_url;
         $response = $this->fetcher !== null
             ? ($this->fetcher)($url)
             : self::wordpress_fetch($url);
@@ -147,8 +149,9 @@ final class QemuSameOriginRelay {
         // headers, response body, WP_Error message or auth credentials.
         $upstream = is_array($response) ? (int) ($response['status'] ?? 0) : 0;
         $safe_status = $upstream >= 100 && $upstream <= 599 ? $upstream : 0;
-        if ($url === $this->page_url) {
+        if ($is_root) {
             $this->rootUpstreamStatus = $safe_status;
+            $this->rootDocumentResult = $safe_status === 200 ? 'invalid_response' : 'upstream_non200';
         }
         if ($safe_status !== 200) {
             ++$this->upstreamFailures;
@@ -160,11 +163,19 @@ final class QemuSameOriginRelay {
         }
         $body = $response['body'];
         $mime = strtolower(trim(explode(';', $response['mime'], 2)[0]));
-        if (strlen($body) > self::MAX_BODY ||
-            !preg_match('~^(?:text/html|text/css|(?:text|application)/(?:javascript|json)|image/[a-z0-9.+-]+|font/[a-z0-9.+-]+|application/(?:font-woff|octet-stream))$~D', $mime)) {
+        if ($is_root && $body === '') {
+            $this->rootDocumentResult = 'empty_document';
             return self::http(502, 'text/plain', 'Asset unavailable');
         }
-        if ($url === $this->page_url && $mime !== 'text/html') {
+        if (strlen($body) > self::MAX_BODY ||
+            !preg_match('~^(?:text/html|text/css|(?:text|application)/(?:javascript|json)|image/[a-z0-9.+-]+|font/[a-z0-9.+-]+|application/(?:font-woff|octet-stream))$~D', $mime)) {
+            if ($is_root) {
+                $this->rootDocumentResult = strlen($body) > self::MAX_BODY ? 'body_too_large' : 'mime_unsupported';
+            }
+            return self::http(502, 'text/plain', 'Asset unavailable');
+        }
+        if ($is_root && $mime !== 'text/html') {
+            $this->rootDocumentResult = 'document_not_html';
             return self::http(502, 'text/plain', 'Document unavailable');
         }
         if ($mime === 'text/html' || $mime === 'text/css' || $mime === 'application/javascript' || $mime === 'text/javascript') {
@@ -178,9 +189,15 @@ final class QemuSameOriginRelay {
         }
         $n = strlen($body);
         if ($n > self::MAX_BODY || $this->bytes + $n > self::MAX_TOTAL) {
+            if ($is_root) {
+                $this->rootDocumentResult = $n > self::MAX_BODY ? 'body_too_large' : 'relay_budget_exceeded';
+            }
             return self::http(503, 'text/plain', 'Relay budget exhausted');
         }
         $this->bytes += $n;
+        if ($is_root) {
+            $this->rootDocumentResult = 'ok';
+        }
         return self::http(200, $mime, $body);
     }
 
@@ -399,7 +416,7 @@ final class QemuSameOriginRelay {
     }
 
     public function statistics(): array {
-        return array('requests' => $this->requests, 'blocked' => $this->blocked, 'accepted' => $this->accepted, 'authenticated' => $this->authenticated, 'bytes_served' => $this->bytes, 'root_upstream_status' => $this->rootUpstreamStatus, 'upstream_failures' => $this->upstreamFailures);
+        return array('requests' => $this->requests, 'blocked' => $this->blocked, 'accepted' => $this->accepted, 'authenticated' => $this->authenticated, 'bytes_served' => $this->bytes, 'root_upstream_status' => $this->rootUpstreamStatus, 'root_document_result' => $this->rootDocumentResult, 'upstream_failures' => $this->upstreamFailures);
     }
 
     /** Whether a native helper entered the private Unix transport path. */
