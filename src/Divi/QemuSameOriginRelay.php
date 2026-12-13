@@ -40,6 +40,8 @@ final class QemuSameOriginRelay {
     private string $rootDocumentResult = 'not_requested';
     private int $upstreamFailures = 0;
     private int $rootDocumentBytes = 0;
+    private int $rootWireBytes = 0;
+    private string $rootContentEncoding = 'identity';
     private int $rootFetchMillis = 0;
     private int $serialFramesQueued = 0;
     private int $serialFramesSent = 0;
@@ -203,12 +205,28 @@ final class QemuSameOriginRelay {
             }
             return self::http(503, 'text/plain', 'Relay budget exhausted');
         }
+        // Enforce all budgets on UNCOMPRESSED trusted WordPress bytes. The
+        // low-bandwidth virtio-serial transport need not carry 300-KiB Divi
+        // HTML when the isolated Chromium client can decode gzip natively.
+        // Never compress untrusted binary formats or unsafe HTTP error pages.
+        $wire = $body;
+        $encoding = 'identity';
+        if ($n >= 8192 && function_exists('gzencode') &&
+            in_array($mime, array('text/html', 'text/css', 'application/javascript', 'text/javascript'), true)) {
+            $compressed = gzencode($body, 1);
+            if (is_string($compressed) && strlen($compressed) < (int) ($n * 0.9)) {
+                $wire = $compressed;
+                $encoding = 'gzip';
+            }
+        }
         $this->bytes += $n;
         if ($is_root) {
             $this->rootDocumentBytes = $n;
+            $this->rootWireBytes = strlen($wire);
+            $this->rootContentEncoding = $encoding;
             $this->rootDocumentResult = 'ok';
         }
-        return self::http(200, $mime, $body);
+        return self::http(200, $mime, $wire, $encoding);
     }
 
     private static function wordpress_fetch(string $url): array {
@@ -234,10 +252,11 @@ final class QemuSameOriginRelay {
         );
     }
 
-    private static function http(int $status, string $mime, string $body): string {
+    private static function http(int $status, string $mime, string $body, string $encoding = 'identity'): string {
         $reasons = array(200 => 'OK', 403 => 'Forbidden', 502 => 'Bad Gateway', 503 => 'Service Unavailable');
         return 'HTTP/1.1 ' . $status . ' ' . $reasons[$status] . "\r\n" .
             'Content-Type: ' . $mime . "\r\n" .
+            ($encoding === 'gzip' ? "Content-Encoding: gzip\r\n" : '') .
             'Content-Length: ' . strlen($body) . "\r\n" .
             "Cache-Control: no-store\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n\r\n" . $body;
     }
@@ -431,7 +450,7 @@ final class QemuSameOriginRelay {
     }
 
     public function statistics(): array {
-        return array('requests' => $this->requests, 'blocked' => $this->blocked, 'accepted' => $this->accepted, 'authenticated' => $this->authenticated, 'bytes_served' => $this->bytes, 'root_upstream_status' => $this->rootUpstreamStatus, 'root_document_result' => $this->rootDocumentResult, 'root_document_bytes' => $this->rootDocumentBytes, 'root_fetch_ms' => $this->rootFetchMillis, 'serial_frames_queued' => $this->serialFramesQueued, 'serial_frames_sent' => $this->serialFramesSent, 'serial_bytes_sent' => $this->serialBytesSent, 'serial_pending_bytes' => strlen($this->serialSend), 'upstream_failures' => $this->upstreamFailures);
+        return array('requests' => $this->requests, 'blocked' => $this->blocked, 'accepted' => $this->accepted, 'authenticated' => $this->authenticated, 'bytes_served' => $this->bytes, 'root_upstream_status' => $this->rootUpstreamStatus, 'root_document_result' => $this->rootDocumentResult, 'root_document_bytes' => $this->rootDocumentBytes, 'root_wire_bytes' => $this->rootWireBytes, 'root_content_encoding' => $this->rootContentEncoding, 'root_fetch_ms' => $this->rootFetchMillis, 'serial_frames_queued' => $this->serialFramesQueued, 'serial_frames_sent' => $this->serialFramesSent, 'serial_bytes_sent' => $this->serialBytesSent, 'serial_pending_bytes' => strlen($this->serialSend), 'upstream_failures' => $this->upstreamFailures);
     }
 
     /** Whether a native helper entered the private Unix transport path. */

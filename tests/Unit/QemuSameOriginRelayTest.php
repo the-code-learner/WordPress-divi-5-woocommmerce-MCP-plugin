@@ -404,4 +404,43 @@ final class QemuSameOriginRelayTest extends TestCase {
         }
     }
 
+    public function test_large_authorized_html_is_gzipped_without_relaxing_uncompressed_bounds(): void {
+        if (!function_exists('gzencode') || !function_exists('gzdecode')) {
+            self::markTestSkipped('zlib unavailable');
+        }
+        $body = '<!doctype html><body>' . str_repeat(
+            '<!-- WordPress Divi serialized HTML markup: data-controller="mcp">', 5000
+        ) . '<p>REAL_PAGE</p></body>';
+        self::assertGreaterThan(300000, strlen($body));
+        $relay = $this->relay(static function () use ($body): array {
+            return array('status'=>200, 'mime'=>'text/html; charset=UTF-8', 'body'=>$body);
+        });
+        $response = $relay->respond('GET / HTTP/1.1');
+        self::assertStringContainsString('HTTP/1.1 200 OK', $response);
+        self::assertStringContainsString("\r\nContent-Encoding: gzip\r\n", $response);
+        $split = explode("\r\n\r\n", $response, 2);
+        self::assertCount(2, $split);
+        self::assertSame($body, gzdecode($split[1]));
+        self::assertLessThan(30000, strlen($split[1]));
+        self::assertStringContainsString('Content-Length: ' . strlen($split[1]), $split[0]);
+        $stats = $relay->statistics();
+        self::assertSame('ok', $stats['root_document_result']);
+        self::assertSame('gzip', $stats['root_content_encoding']);
+        self::assertSame(strlen($body), $stats['root_document_bytes']);
+        self::assertSame(strlen($split[1]), $stats['root_wire_bytes']);
+        self::assertSame(strlen($body), $stats['bytes_served']);
+        self::assertStringNotContainsString('SENSITIVE', json_encode($stats));
+        self::assertStringNotContainsString('example.test', json_encode($stats));
+
+        // Compression must NEVER make an oversized original document valid.
+        $oversized = $this->relay(static function (): array {
+            return array('status'=>200, 'mime'=>'text/html',
+                'body'=>str_repeat('x', 2097153));
+        });
+        $rejected = $oversized->respond('GET / HTTP/1.1');
+        self::assertStringContainsString('502 Bad Gateway', $rejected);
+        self::assertStringNotContainsString('Content-Encoding: gzip', $rejected);
+        self::assertSame('body_too_large', $oversized->statistics()['root_document_result']);
+    }
+
 }

@@ -20,7 +20,11 @@ $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
             return array('status'=>200, 'mime'=>'text/html', 'body'=>
                 '<!doctype html><meta charset="utf-8">' .
                 '<link rel="stylesheet" href="https://example.test/wp-content/screen.css?ver=1">' .
-                '<body>MCP<script src="https://example.test/wp-content/screen.js?ver=1"></script>');
+                '<body>MCP<script src="https://example.test/wp-content/screen.js?ver=1"></script>' .
+                // The live Hostinger pages contain ~310 KiB of WordPress HTML.
+                // Exercise gzip+virtio-serial transport with equivalent size,
+                // while preserving the original real CSS/JS pixel assertion.
+                str_repeat('<!-- Divi editor-rendered markup and styles fixture -->', 6500));
         }
         if ($url === 'https://example.test/wp-content/screen.css?ver=1') {
             return array('status'=>200, 'mime'=>'text/css',
@@ -63,7 +67,7 @@ if (!$result['success']) {
     // Never print native output, signed fixture URL or private response bytes.
     foreach (($result['warnings'] ?? array()) as $warning) {
         if (is_string($warning) && strlen($warning) < 800 &&
-            preg_match('/^qemu_capture_diagnostic:v7;[a-z0-9_=;\\-]+$/D', $warning)) {
+            preg_match('/^qemu_capture_diagnostic:v9;[a-z0-9_=;\\-]+$/D', $warning)) {
             fwrite(STDERR, "PHP_QEMU_SAFE_DIAGNOSTIC " . $warning . "\n");
         }
     }
