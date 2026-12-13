@@ -122,7 +122,8 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             '-nic', 'none',
             '-chardev', 'socket,id=mcp_serial,path=' . $socket_path,
             '-device', 'virtio-serial-device,id=mcpserial',
-            '-device', 'virtserialport,bus=mcpserial.0,nr=1,chardev=mcp_serial,name=mcp.relay',
+            // microvm officially supports virtconsole with a virtio-mmio bus.
+            '-device', 'virtconsole,chardev=mcp_serial',
             '-display', 'none', '-serial', 'stdio', '-monitor', 'none',
             '-no-reboot', '-snapshot',
             '-drive', 'if=none,id=rootdisk,format=qcow2,cache=writeback,file=' . $paths['disk'],
