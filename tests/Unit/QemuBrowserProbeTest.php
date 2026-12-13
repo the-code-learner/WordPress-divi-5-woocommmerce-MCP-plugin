@@ -185,6 +185,12 @@ final class QemuBrowserProbeTest extends TestCase {
         foreach ( array( 'SECRET', '/home/', '1608130', 'abcdef', 'tcg_tb_alloc' ) as $private ) {
             self::assertStringNotContainsString( $private, json_encode( $actual ) );
         }
+        $no_timestamp = $reflect->invoke( null, "memory_region_update size SECRET /tmp/config\n"
+            . "qdev_init done SECRET\n"
+            . "ordinary stderr line with SECRET", false );
+        self::assertSame( 2, $no_timestamp['trace_records_captured'] );
+        self::assertSame( array( 'memory', 'machine_cpu' ), $no_timestamp['trace_family_transitions'] );
+        self::assertStringNotContainsString( 'SECRET', json_encode( $no_timestamp ) );
         $empty = $reflect->invoke( null, 'Bail out! no tracepoint', false );
         self::assertSame( 0, $empty['trace_records_captured'] );
         self::assertSame( 'none', $empty['last_trace_family'] );

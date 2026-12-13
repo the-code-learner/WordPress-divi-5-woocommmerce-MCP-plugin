@@ -152,7 +152,19 @@ final class QemuBrowserProbe {
             // unchanged baseline and never expose its raw arguments/messages.
             $trace = !empty($stage['trace']);
             if ($trace) {
-                array_push($args, '-trace', 'enable=*');
+                // -trace enable=* on a paused runner floods the bounded
+                // capture with high-frequency synchronization records and
+                // loses the interesting early startup history. Focus on
+                // initialization-related public tracepoint families.
+                // Keep native trace logging on stderr only, never on disk.
+                array_push($args, '-msg', 'timestamp=off');
+                foreach (array(
+                    'memory_region_*', 'flatview_*', 'address_space_*',
+                    'object_*', 'qdev_*', 'machine_*', 'cpu_*',
+                    'tcg_*', 'tb_*', 'rcu_*',
+                ) as $pattern) {
+                    array_push($args, '-trace', 'enable=' . $pattern);
+                }
             }
             $probe_env = $trace ? array_merge($env, array('G_MESSAGES_DEBUG'=>'all')) : $env;
             $probe = self::spawn($args, 3, $probe_env);
@@ -371,10 +383,11 @@ final class QemuBrowserProbe {
         );
         $events = array();
         $seen = 0;
-        if (preg_match_all('/(?:^|[\r\n])\s*[0-9]{1,12}@[0-9]{1,16}(?:\.[0-9]{1,9})?:([a-z][a-z0-9_]{2,63})\b/i',
+        // QEMU may emit the tid@timestamp:event syntax from the docs,
+        // or a plain event-name prefix when -msg timestamp=off is active.
+        if (preg_match_all('/(?:^|[\r\n])\s*(?:[0-9]{1,12}@[0-9]{1,18}(?:\.[0-9]{1,9})?:)?([a-z][a-z0-9_]{2,63})\b/i',
             $output, $matches)) {
             foreach ($matches[1] as $name) {
-                ++$seen;
                 $group = 'other';
                 foreach ($families as $label=>$pattern) {
                     if (1===preg_match($pattern, strtolower($name))) {
@@ -382,6 +395,10 @@ final class QemuBrowserProbe {
                         break;
                     }
                 }
+                if ('other' === $group) {
+                    continue;
+                }
+                ++$seen;
                 // One category per distinct transition. Never return event
                 // names, their parameters, guest strings, or numeric pointers.
                 if (empty($events) || end($events) !== $group) {
