@@ -47,6 +47,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             'qemu_capture_timeout' => 'The isolated Chromium did not finish within the deadline.',
             'qemu_capture_guest_failed' => 'The isolated browser did not complete the requested PNG capture.',
             'qemu_capture_png_invalid' => 'The guest did not return valid bounded PNG bytes.',
+            'qemu_capture_document_unavailable' => 'The isolated browser captured a non-HTML or unavailable WordPress root document.',
         );
         return array('success' => false, 'error_code' => $code, 'error_message' => $messages[$code] ?? 'QEMU capture failed.');
     }
@@ -235,7 +236,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $reason = strtolower($reason_matches[1]);
             }
             $diagnostic = sprintf(
-                'qemu_capture_diagnostic:v7;transport=virtio_serial;serial_ready=%d;serial_failed=%d;timed_out=%d;kernel_boot=%d;guest_boot=%d;capture_done=%d;exit=%d;network_ready=%d;network_failed=%d;route_ready=%d;route_failed=%d;browser_started=%d;capture_rc=%d;reason=%s;probe_ok=%d;probe_failed=%d;qemu_host=%s;guest_helper_spawned=%d;php_loopback=%s;helper_direct=%s;png_begin=%d;png_end=%d;accepts=%d;authenticated=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d',
+                'qemu_capture_diagnostic:v7;transport=virtio_serial;serial_ready=%d;serial_failed=%d;timed_out=%d;kernel_boot=%d;guest_boot=%d;capture_done=%d;exit=%d;network_ready=%d;network_failed=%d;route_ready=%d;route_failed=%d;browser_started=%d;capture_rc=%d;reason=%s;probe_ok=%d;probe_failed=%d;qemu_host=%s;guest_helper_spawned=%d;php_loopback=%s;helper_direct=%s;png_begin=%d;png_end=%d;accepts=%d;authenticated=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d;root_result=%s',
                 (int) (strpos($prefix, 'GUEST_CAPTURE_SERIAL_READY') !== false),
                 (int) (strpos($prefix, 'GUEST_CAPTURE_SERIAL_FAILED') !== false),
                 (int) $timed_out,
@@ -259,7 +260,8 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 min(128, (int) ($statistics['requests'] ?? 0)),
                 min(128, (int) ($statistics['blocked'] ?? 0)),
                 min(128, (int) ($statistics['upstream_failures'] ?? 0)),
-                $safe_root
+                $safe_root,
+                self::safe_root_result($statistics['root_document_result'] ?? null)
             );
             return array_merge(
                 self::error($timed_out ? 'qemu_capture_timeout' : 'qemu_capture_guest_failed'),
@@ -275,9 +277,50 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             unpack('N', substr($image, 20, 4))[1] !== $height) {
             return self::error('qemu_capture_png_invalid');
         }
+        // A syntactically valid PNG may simply depict the relay's 502
+        // "Asset unavailable" text. Root HTML acceptance is mandatory.
+        $document_failure = self::root_document_failure($relay->statistics());
+        if ($document_failure !== null) {
+            return $document_failure;
+        }
         return array(
             'success' => true, 'image_data' => $image, 'render_method' => $this->id(),
             'warnings' => array('Third-party assets and navigation outside the WordPress static asset allowlist are blocked by the private browser network.'),
+        );
+    }
+
+    /** Strictly fixed diagnostic codes; never return URL, HTML or headers. */
+    private static function safe_root_result($value): string {
+        $allowed = array(
+            'not_requested', 'upstream_non200', 'invalid_response',
+            'empty_document', 'body_too_large', 'mime_unsupported',
+            'document_not_html', 'relay_budget_exceeded', 'ok',
+        );
+        return is_string($value) && in_array($value, $allowed, true)
+            ? $value : 'unknown';
+    }
+
+    /**
+     * Reject even a valid PNG if it depicts an unavailable WordPress page.
+     * The upstream HTTP code alone is insufficient: a 200 response may fail
+     * our HTML MIME or bounded-size checks and be relayed as synthetic 502.
+     */
+    private static function root_document_failure(array $stats): ?array {
+        $result = self::safe_root_result($stats['root_document_result'] ?? null);
+        $raw_status = $stats['root_upstream_status'] ?? null;
+        $status = is_int($raw_status) && $raw_status >= 100 && $raw_status <= 599
+            ? $raw_status : -1;
+        if ($result === 'ok' && $status === 200) {
+            return null;
+        }
+        $count = $stats['requests'] ?? null;
+        $count = is_int($count) ? min(128, max(0, $count)) : 0;
+        return array_merge(
+            self::error('qemu_capture_document_unavailable'),
+            array('warnings' => array(sprintf(
+                'qemu_root_document:v1;result=%s;upstream_http=%d;requests=%d',
+                $result, $status, $count
+            )))
         );
     }
 
