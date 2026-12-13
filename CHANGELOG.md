@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 71-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 72-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,18 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
-## [1.4.0-beta.132] - 2026-12-13
+## [1.4.0-beta.133] - 2026-12-13
 
 ### Fixed (candidate; genuine Hostinger Divi/WooCommerce pixels still pending)
+
+- Authenticate exact-target, short-lived HMAC screenshot draft previews at WordPress init priority 0 even when another plugin has cached an anonymous current user. Preserve editor edit_post check, target hash, signature and expiration; never publish the draft.
+- Prove real disposable WordPress HTTP screenshot preview access without cookies, including token tampering rejection. All signed URLs and cookies remain confined to a private CI file, not logs.
+- Distinguish Chromium timeout from PHP relay response delivery using bounded upstream HTML bytes/fetch duration and virtio-serial frames queued, sent and pending. No new guest network, Chromium binary or QEMU CPU changes.
+- Hostinger beta.132 is installed, QEMU/TCG boot and synthetic Chromium159 PNG/JS already pass; real Divi draft #231 got 404 from HTTP self-fetch and published WooCommerce Shop #211 timed out rc137. These changes are not yet a real-page visual pass.
+
+## [1.4.0-beta.132] - 2026-12-13
+
+### Fixed (published; genuine Hostinger Divi/WooCommerce pixels still pending)
 
 - Fail closed when QEMU/Chromium generates a syntactically valid PNG of the relay's synthetic 502 `Asset unavailable` response rather than the pinned WordPress frontend HTML. Require verified status-200 HTML root document independently of PNG dimensions/signature.
 - Return only a fixed, privacy-safe root-document result enum plus numeric upstream HTTP status/limited request count; discriminate upstream HTTP failure, invalid/empty body, >2 MiB response, unsupported MIME, non-HTML document and relay budget. Never disclose page content, signed preview URLs, secret keys or raw browser logs. Preserve strict same-origin, networkless guest and authentic Chromium raster.

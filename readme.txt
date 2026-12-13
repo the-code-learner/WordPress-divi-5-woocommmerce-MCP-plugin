@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.132
+Stable tag: 1.4.0-beta.133
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 71 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 72 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,7 +122,14 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.133 =
+* Authenticate exact-target HMAC private draft screenshots before WordPress frontend routing even when an early plugin has cached an anonymous user; preserve short-lived tokens and edit_post checks.
+* Prove signed draft authorization via actual HTTP in WordPress/Divi CI, including tampered-token rejection, without logging any signed URL or cookie.
+* Expose bounded, privacy-safe virtio-serial request/response frame delivery counts and root HTML fetch size/time when Chromium times out; no Chromium/QEMU binary changes.
+* Actual Hostinger Divi draft and WooCommerce PNG acceptance remains pending.
+
 = 1.4.0-beta.132 =
+* Published: 2026-12-13 20:26:52 UTC. Official beta rejecting synthetic 502 PNG false positives, exposing safe root document failure enums. Installed on Hostinger; Divi draft #231 returned upstream HTTP 404 and WooCommerce Shop #211 timed out rc137 despite upstream 200, pending exact diagnostics.
 * Reject genuine Chromium PNG captures of failed WordPress root HTTP documents, preventing synthetic 502 "Asset unavailable" pages from masquerading as screenshots.
 * Return only fixed redacted document/HTTP failure classes to isolate the on-host self-fetch problem without leaking signed draft previews, URLs, HTML or browser logs.
 * Keep QEMU/Chromium unchanged and require both packaged JavaScript pixel acceptance and genuine Hostinger Divi/WooCommerce visual QA; the latter remains pending.
