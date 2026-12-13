@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.135
+Stable tag: 1.4.0-beta.136
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -122,10 +122,16 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.136 =
+* Add two strictly administrator-gated MCP probes to test whether a detached local worker survives the end of the calling PHP/MCP request on Hostinger; no page content, QEMU or Chromium is used in this harmless three-second test.
+* Add independent PHP-process lifecycle verification in CI and explicit execution-security checks, retaining the existing browser sandbox, signed draft preview permissions, relay networking and synchronous screenshot behavior unchanged.
+* Plan durable start/status/result screenshot jobs only after detached PHP worker viability is proven on the actual host; beta.135 genuine Divi draft and Shop captures still exit guest Chromium watchdog rc137 without PNG.
+
 = 1.4.0-beta.135 =
+* Published: 2026-12-13 22:27:14 UTC. Official bounded Chromium screenshot timeout; both real Divi draft #231 and WooCommerce Shop #211 on Hostinger still ended rc137 without a PNG.
 * Force bounded Chromium screenshot capture after up to 60s of real waiting, even if first-party assets remain in flight and the 5s virtual-time budget is paused. Preserve 110s guest/135s host watchdogs, same-origin HMAC security and offline guest.
 * Enhance QEMU screenshot acceptance with a slow first-party resource and exact fixed launcher-flag assertion; check >300 KiB original WordPress-like HTML is compressed into gzip and transmitted completely over guest serial to produce real JS/CSS green pixels.
-* Hostinger beta.134 verified 92 first-party HTTP frames and compressed Divi draft HTML, but Chromium returned timeout137 and no PNG. Official on-host beta.135 visual fidelity remains to be verified.
+* Hostinger beta.134 verified 92 first-party HTTP frames and compressed Divi draft HTML, but Chromium returned timeout137 and no PNG. Beta.135 Hostinger QA confirmed no real PNG: both draft and Shop Chromium screenshot captures hit the guest watchdog rc137.
 
 = 1.4.0-beta.134 =
 * Published: 2026-12-13 21:43:55 UTC. Compress allowed WordPress HTML/CSS/JS when smaller; carry 311KB Divi HTML as 49KB gzip. Hostinger installed and verified beta.134, fetched 92 first-party resources, but no real PNG: guest browser still timed out rc137.
