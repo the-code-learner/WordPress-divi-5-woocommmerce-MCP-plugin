@@ -125,7 +125,8 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         );
         $env = array('PATH' => '/usr/bin:/bin', 'HOME' => '/tmp',
             'LANG' => 'C', 'TMPDIR' => sys_get_temp_dir(),
-            'QEMU_GUESTFWD_HOST_PORT' => (string) $port);
+            'QEMU_GUESTFWD_HOST_PORT' => (string) $port,
+            'QEMU_GUESTFWD_AUTH' => $relay->auth_token());
         $pipes = array();
         $descriptors = array(0=>array('pipe','r'), 1=>array('pipe','w'), 2=>array('pipe','w'));
         $proc = @proc_open($args, $descriptors, $pipes, null, $env, array('bypass_shell'=>true));
