@@ -78,7 +78,7 @@ static int chrome_connect(void) {
 
 static int http_browser_page_path(char *path, size_t capacity) {
     /* Chromium may need a little TCG time before opening its CDP port. */
-    for (unsigned int attempt = 0; attempt < 75; ++attempt) {
+    for (unsigned int attempt = 0; attempt < 150; ++attempt) {
         int fd = chrome_connect();
         if (fd < 0) {
             usleep(200000);
@@ -143,8 +143,8 @@ static int read_http_upgrade(int fd) {
         if (n >= 4 && !strcmp(headers + n - 4, "\r\n\r\n")) break;
     }
     if (!strstr(headers, " 101 ") ||
-        !strstr(headers, "Upgrade: websocket") &&
-        !strstr(headers, "Upgrade: WebSocket")) return -1;
+        (!strstr(headers, "Upgrade: websocket") &&
+         !strstr(headers, "Upgrade: WebSocket"))) return -1;
     return 0;
 }
 
