@@ -33,6 +33,25 @@ $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
         return array('status'=>404);
     }
 );
+// Independently exercise the identical distributed static helper directly,
+// with no guest/Chromium and no signed document fetch. This distinguishes a
+// host helper permission/connect failure from guestfwd/SLIRP failures.
+$isolated = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
+    $document, $origin . '/',
+    static function (): array {
+        throw new \RuntimeException('forbidden_probe_must_not_reach_upstream');
+    }
+);
+$method = (new \ReflectionClass(\CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotEngine::class))
+    ->getMethod('probe_helper_loopback');
+$method->setAccessible(true);
+$helper_result = $method->invoke(null,
+    DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/host-loopback-relay', $isolated);
+if ($helper_result !== 'pass') {
+    fwrite(STDERR, 'PHP_QEMU_HOST_HELPER_PROBE_FAILED class=' . $helper_result . "\n");
+    exit(4);
+}
+echo "PHP_QEMU_HOST_HELPER_LOOPBACK_PASS\n";
 $engine = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotEngine();
 $result = $engine->render_with_relay(
     array('url'=>$document, 'width'=>390, 'height'=>360, 'full_page'=>false, 'format'=>'png'),
