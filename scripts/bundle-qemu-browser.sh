@@ -39,6 +39,7 @@ cp -a "$QEMU_BUILD" "$OUT/qemu"
 # module on Ubuntu. The packaged private loader MUST include it; a runner
 # could otherwise find the absent module in its own system installation.
 test -s "$OUT/qemu/modules/accel-tcg-x86_64.so"
+test -s "$OUT/qemu/firmware/bios-microvm.bin"
 python3 - "$OUT/qemu" <<'PYMODULE'
 import hashlib,json,sys
 from pathlib import Path
@@ -49,7 +50,17 @@ entry=manifest['accelerator_modules']['accel-tcg-x86_64.so']
 assert mod.stat().st_size==entry['bytes']
 assert hashlib.sha256(mod.read_bytes()).hexdigest()==entry['sha256']
 assert 'export QEMU_MODULE_DIR="$d/modules"' in (root/'run-qemu').read_text()
+assert '"$d/bin/qemu-system-x86_64" -L "$d/firmware" "$@"' in (root/'run-qemu').read_text()
+firmware=manifest['firmware_files']
+assert 'bios-microvm.bin' in firmware
+for name, entry in firmware.items():
+    assert name in {'bios-microvm.bin', 'linuxboot.bin', 'linuxboot_dma.bin', 'kvmvapic.bin', 'qboot.rom'}
+    path=root/'firmware'/name
+    assert path.is_file() and not path.is_symlink()
+    assert path.stat().st_size==entry['bytes']
+    assert hashlib.sha256(path.read_bytes()).hexdigest()==entry['sha256']
 print("QEMU_TCG_ACCEL_MODULE_BUNDLED_AND_VERIFIED")
+print("QEMU_PRIVATE_MICROVM_FIRMWARE_BUNDLED_AND_VERIFIED")
 PYMODULE
 install -m 0644 "$RESEARCH_ROOT/guest-vmlinuz" "$OUT/guest-vmlinuz"
 install -m 0644 "$RESEARCH_ROOT/guest-small.cpio.gz" "$OUT/guest-small.cpio.gz"

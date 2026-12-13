@@ -6,6 +6,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 
 | Published (UTC) | Plugin release | Type | Main change |
 | --- | --- | --- | --- |
+| 2026-12-13 02:53:03 | [`v1.4.0-beta.120`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.120) | Beta | Added fixed-enum QEMU pre-kernel A/B diagnostics. Installed on Hostinger: explicit TCG no-machine starts, all nine microvm variants exit 1 with `machine/could_not`, no kernel boot or PNG/JS. |
 | 2026-12-13 02:28:54 | [`v1.4.0-beta.119`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.119) | Beta | Bundled SHA-verified modular QEMU TCG accelerator and private dependencies. Installed on Hostinger: `-machine none` now starts (old SIGABRT removed); seven microvm configurations exit 1 without GLib assertion before Linux kernel. No on-host Chromium PNG/JS. |
 | 2026-12-13 02:00:36 | [`v1.4.0-beta.118`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.118) | Beta | Detailed QEMU startup trace and exact safe fatal assertion classification on Hostinger proved missing modular TCG accelerator class at `accel/accel-softmmu.c:82`, `ops != NULL`; all nine paused stages and full guest SIGABRT before kernel. No PNG/JS on host. |
 | 2026-12-13 01:20:36 | [`v1.4.0-beta.117`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.117) | Beta | 4-KiB RX/RWX and memfd memory checks passed on Hostinger; normal and split-WX QEMU both SIGABRT, even -machine none. Fatal source tree narrowed to `accel`, failed invariant; no guest kernel or browser screenshot. |
@@ -66,7 +67,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 | 2026-08-30 01:40:27 | [`v0.1.4`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.4) | Stable | Add OAuth MCP endpoint with PKCE S256 and token rotation. |
 | 2026-08-29 23:40:46 | [`v0.1.3`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.3) | Stable | Initial published plugin release; MCP-scoped updater and early platform bootstrap. |
 
-**Total: 59 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
+**Total: 60 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
 
 ## Chronology versus version numbers
 

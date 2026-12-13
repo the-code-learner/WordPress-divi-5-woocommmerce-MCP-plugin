@@ -23,6 +23,7 @@ final class QemuBrowserProbe {
         $required = array(
             'qemu/run-qemu', 'qemu/bin/qemu-system-x86_64',
             'qemu/lib/ld-linux-x86-64.so.2', 'qemu/manifest.json',
+            'qemu/modules/accel-tcg-x86_64.so', 'qemu/firmware/bios-microvm.bin',
             'guest-vmlinuz', 'guest-small.cpio.gz', 'guest-root.qcow2',
             'host-capabilities',
         );
@@ -61,6 +62,7 @@ final class QemuBrowserProbe {
         $helper = $base . 'host-capabilities';
         $binary = $base . 'qemu/bin/qemu-system-x86_64';
         $loader = $base . 'qemu/lib/ld-linux-x86-64.so.2';
+        $firmware = $base . 'qemu/firmware/bios-microvm.bin';
         $result = array(
             'success' => false,
             'backend' => 'qemu-microvm-chromium159',
@@ -79,7 +81,7 @@ final class QemuBrowserProbe {
             $result['error_code'] = 'qemu_process_functions_unavailable';
             return $result;
         }
-        foreach (array($launcher, $binary, $loader, $helper, $disk, $kernel, $initrd) as $path) {
+        foreach (array($launcher, $binary, $loader, $firmware, $helper, $disk, $kernel, $initrd) as $path) {
             if (!is_file($path) || is_link($path)) {
                 $result['error_code'] = 'qemu_package_missing';
                 return $result;
@@ -463,6 +465,7 @@ final class QemuBrowserProbe {
         }
         $component = 'unknown';
         $components = array(
+            'bios_firmware'=>'/(?:could not load PC BIOS|can.t open BIOS image|bios-microvm\\.bin|qboot\\.rom|BIOS image not found)/i',
             'module_loader'=>'/(?:\\bmodules?\\b|shared object|undefined symbol|\\bdlopen\\b|dynamic library)/i',
             'accelerator'=>'/(?:\\btcg\\b|\\baccel(?:erator)?\\b|translation buffer)/i',
             'cpu'=>'/(?:\\bcpu\\b|vCPU|processor model)/i',
@@ -604,6 +607,7 @@ final class QemuBrowserProbe {
             'launcher' => $base . 'qemu/run-qemu',
             'binary' => $base . 'qemu/bin/qemu-system-x86_64',
             'loader' => $base . 'qemu/lib/ld-linux-x86-64.so.2',
+            'firmware' => $base . 'qemu/firmware/bios-microvm.bin',
             'manifest' => $base . 'qemu/manifest.json',
             'kernel' => $base . 'guest-vmlinuz',
             'initrd' => $base . 'guest-small.cpio.gz',

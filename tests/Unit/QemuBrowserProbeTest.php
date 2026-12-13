@@ -202,6 +202,7 @@ final class QemuBrowserProbeTest extends TestCase {
         $reflect = new \ReflectionMethod( QemuBrowserProbe::class, 'classify_startup_error_signature' );
         $reflect->setAccessible( true );
         $cases = array(
+            array( 'qemu-system-x86_64: could not load PC BIOS \'bios-microvm.bin\' /home/SECRET', 'bios_firmware', 'could_not' ),
             array( 'qemu-system-x86_64: failed to load module /home/private/SECRET.so', 'module_loader', 'failed' ),
             array( 'qemu-system-x86_64: Could not create TCG accelerator /tmp/SECRET', 'accelerator', 'could_not' ),
             array( 'qemu-system-x86_64: Unable to initialize CPU /home/private/SECRET', 'cpu', 'unable' ),
