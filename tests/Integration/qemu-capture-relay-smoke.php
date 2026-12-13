@@ -67,7 +67,7 @@ if (!$result['success']) {
     // Never print native output, signed fixture URL or private response bytes.
     foreach (($result['warnings'] ?? array()) as $warning) {
         if (is_string($warning) && strlen($warning) < 800 &&
-            preg_match('/^qemu_capture_diagnostic:v9;[a-z0-9_=;\\-]+$/D', $warning)) {
+            preg_match('/^qemu_capture_diagnostic:v10;[a-z0-9_=;\\-]+$/D', $warning)) {
             fwrite(STDERR, "PHP_QEMU_SAFE_DIAGNOSTIC " . $warning . "\n");
         }
     }
