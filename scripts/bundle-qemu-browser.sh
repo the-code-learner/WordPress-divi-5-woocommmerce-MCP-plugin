@@ -56,7 +56,7 @@ done
 for flag in mmap_rx4k mprotect_rx4k mprotect_rwx4k; do
   grep -Eq "^$flag=(ok|eagain|eperm|enomem|enosys|fd_limit|other)$" "$CAP_RESULT"
 done
-grep -Eq '^membarrier=(ok|eagain|eperm|enomem|enosys|fd_limit|other)
+grep -Eq '^membarrier=(ok|eagain|eperm|enomem|enosys|fd_limit|other)$' "$CAP_RESULT"
 grep -Eq '^membarrier_global=(supported|not_supported)$' "$CAP_RESULT"
 grep -Eq '^membarrier_private=(supported|not_supported)$' "$CAP_RESULT"
 rm -f -- "$CAP_RESULT"
