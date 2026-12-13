@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.116
+Stable tag: 1.4.0-beta.117
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 55 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 56 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,7 +122,12 @@ The MCP `divi-screenshot` ability is currently unavailable for real-page renderi
 
 == Changelog ==
 
+= 1.4.0-beta.117 =
+* Candidate: 2026-12-13. Add four fixed-result 4-KiB executable-memory probes and one optional QEMU split-W^X 64-MiB no-disk preflight to distinguish host restrictions from early QEMU assertions.
+* Keep original Chromium 159 and QEMU guest binaries, no guest networking, no real-page browser screenshot claim; native Go and PHP CSS-subset fallback labels remain independent.
+
 = 1.4.0-beta.116 =
+* Published: 2026-12-13 00:47:01 UTC. Installed via MCP update-self on Hostinger; all six QEMU startup configurations still SIGABRT before guest kernel with GLib Bail out and no recognized source component.
 * Candidate: 2026-12-13. Classify the on-host pre-kernel GLib/QEMU SIGABRT by fixed, allowlisted assertion domain/source-component enums; no raw stderr or private host paths/tokens are emitted.
 * No change to QEMU or Chromium executables, guest networking, sandbox settings, or real-page screenshot support.
 
