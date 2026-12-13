@@ -28,6 +28,8 @@ final class QemuSameOriginRelay {
     private int $requests = 0;
     private int $bytes = 0;
     private int $blocked = 0;
+    private int $accepted = 0;
+    private int $authenticated = 0;
     private int $rootUpstreamStatus = -1;
     private int $upstreamFailures = 0;
 
@@ -242,6 +244,7 @@ final class QemuSameOriginRelay {
         if (!is_resource($peer)) {
             return;
         }
+        ++$this->accepted;
         stream_set_timeout($peer, 1);
         $header = '';
         while (strlen($header) < self::MAX_HEADER && strpos($header, "\r\n\r\n") === false) {
@@ -260,6 +263,7 @@ final class QemuSameOriginRelay {
             fclose($peer);
             return;
         }
+        ++$this->authenticated;
         $http_header = substr($header, strlen($auth_line));
         $line = strpos($http_header, "\r\n") !== false ? substr($http_header, 0, strpos($http_header, "\r\n")) : '';
         $data = $this->respond($line);
@@ -275,7 +279,7 @@ final class QemuSameOriginRelay {
     }
 
     public function statistics(): array {
-        return array('requests' => $this->requests, 'blocked' => $this->blocked, 'bytes_served' => $this->bytes, 'root_upstream_status' => $this->rootUpstreamStatus, 'upstream_failures' => $this->upstreamFailures);
+        return array('requests' => $this->requests, 'blocked' => $this->blocked, 'accepted' => $this->accepted, 'authenticated' => $this->authenticated, 'bytes_served' => $this->bytes, 'root_upstream_status' => $this->rootUpstreamStatus, 'upstream_failures' => $this->upstreamFailures);
     }
 
     public function close(): void {
