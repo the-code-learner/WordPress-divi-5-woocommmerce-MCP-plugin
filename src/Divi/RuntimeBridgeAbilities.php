@@ -134,7 +134,6 @@ final class RuntimeBridgeAbilities {
 			)
 		);
 
-
 		wp_register_ability(
 			'divi5-woocommerce-mcp/divi-qemu-async-preflight-start',
 			array(
@@ -143,7 +142,10 @@ final class RuntimeBridgeAbilities {
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'async_preflight_start' ),
 				'permission_callback' => array( self::class, 'can_run_async_preflight' ),
-				'input_schema'        => array( 'type' => 'object', 'additionalProperties' => false ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'additionalProperties' => false,
+				),
 				'output_schema'       => self::generic_output_schema(),
 				'meta'                => self::mcp_meta( false, false, false ),
 			)
@@ -162,7 +164,10 @@ final class RuntimeBridgeAbilities {
 					'required'             => array( 'job_id' ),
 					'additionalProperties' => false,
 					'properties'           => array(
-						'job_id' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{32}$' ),
+						'job_id' => array(
+							'type'    => 'string',
+							'pattern' => '^[a-f0-9]{32}$',
+						),
 					),
 				),
 				'output_schema'       => self::generic_output_schema(),
