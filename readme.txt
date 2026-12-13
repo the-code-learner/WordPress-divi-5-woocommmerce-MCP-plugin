@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.123
+Stable tag: 1.4.0-beta.124
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -121,6 +121,9 @@ No. Current beta versions retain conservative draft-first runtime authoring and 
 Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240–4096-pixel-wide WordPress/Divi viewport when the on-host QEMU package and authenticated relay are operational. Use `full_page=false` and `format=png`; unlimited full-page or JPEG output is intentionally unavailable. The exact PHP relay-to-Chromium-to-PNG path passed synthetic CI with external first-party CSS and JavaScript, including pixel verification. Real Hostinger draft-page acceptance has not passed in beta.122; the next candidate adds only privacy-safe diagnostics to isolate the failed host capture stage. Go/PHP previews remain separately labelled approximations.
 
 == Changelog ==
+
+= 1.4.0-beta.124 =
+* Candidate: bounded QEMU guest route and Chromium error-class markers plus a failure-only guestfwd HTTP probe. Add loopback acceptance/authentication counters; no native output, signed pages, URLs or secrets leave the host. Beta.123 was installed on Hostinger but real page screenshots still fail and two repeated synthetic probes timed out; this release remains pending Hostinger visual QA.
 
 = 1.4.0-beta.123 =
 * Candidate 2026-12-13: Add fixed-format, bounded diagnostic warnings when on-host QEMU real-page capture fails, reporting QEMU exit, guest network/capture/PNG phase markers, safe relay request counts and integer-only upstream response status. No page HTML, signed draft URL, credentials, native stderr, path or PNG bytes in diagnostics.
