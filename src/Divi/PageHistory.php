@@ -21,6 +21,7 @@ final class PageHistory {
 	private const CLEANUP_BATCH_SIZE       = 100;
 	private const CLEANUP_EVENT            = 'mcp_divi_history_cleanup';
 	private const CLEANUP_OPTION_PREFIX    = 'mcp_divi_history_cleanup_';
+	private const CLEANUP_CURSOR_OPTION    = 'mcp_divi_history_scan_position';
 	private static bool $recording         = false;
 	private static array $mcp_sources      = array();
 	private static array $suppress_capture = array();
@@ -136,11 +137,26 @@ final class PageHistory {
 		global $wpdb;
 		$prefix = self::CLEANUP_OPTION_PREFIX;
 		$like   = $wpdb->esc_like( $prefix ) . '%';
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Indexed single option-name lookup, no user or page data, for WP-Cron-disabled recovery.
-		$option = $wpdb->get_var( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_name ASC LIMIT 1", $like ) );
+		// Use a small, durable round-robin cursor: one failed or malformed
+		// cleanup marker must not permanently starve other deleted pages.
+		// The cursor is not itself under CLEANUP_OPTION_PREFIX.
+		$stored = get_option( self::CLEANUP_CURSOR_OPTION, '' );
+		$cursor = is_string( $stored ) && strlen( $stored ) <= 191 &&
+			0 === strpos( $stored, $prefix ) ? $stored : '';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Indexed, bounded option-name lookup only; no page content is read.
+		$option = $wpdb->get_var( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s AND option_name > %s ORDER BY option_name ASC LIMIT 1", $like, $cursor ) );
+		if ( ( ! is_string( $option ) || 0 !== strpos( $option, $prefix ) ) && '' !== $cursor ) {
+			// Wrap once after reaching the final marker, using another
+			// indexed single-row lookup. Never loop over all option rows.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded fallback for disabled/missed WP-Cron.
+			$option = $wpdb->get_var( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_name ASC LIMIT 1", $like ) );
+		}
 		if ( ! is_string( $option ) || 0 !== strpos( $option, $prefix ) ) {
 			return;
 		}
+		// Advance before deletion, so even a persistent post-level delete
+		// failure does not monopolize every later administrator request.
+		update_option( self::CLEANUP_CURSOR_OPTION, $option, false );
 		$id = substr( $option, strlen( $prefix ) );
 		if ( 1 === preg_match( '/^[1-9][0-9]*$/D', $id ) ) {
 			self::cleanup_scheduled( (int) $id );

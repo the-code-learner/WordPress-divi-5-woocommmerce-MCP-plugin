@@ -520,6 +520,20 @@ mcp_divi_history_assert( $failed_parent_deleted instanceof WP_Post, 'Parent dele
 mcp_divi_history_assert( get_post( $blocked_snapshot_id ) instanceof WP_Post, 'Injected snapshot deletion failure was not preserved' );
 $retry_flag = 'mcp_divi_history_cleanup_' . $failed_parent;
 mcp_divi_history_assert( '1' === get_option( $retry_flag ), 'Failed snapshot deletion did not persist a recovery marker' );
+
+// A malformed earlier marker must not permanently starve this real pending
+// cleanup when WP-Cron is disabled. The admin path must advance through
+// entries rather than repeatedly selecting the same first option.
+$malformed_flag = 'mcp_divi_history_cleanup_0';
+add_option( $malformed_flag, '1', '', false );
+for ( $attempt = 0; $attempt < 3; $attempt++ ) {
+	PageHistory::cleanup_admin();
+}
+mcp_divi_history_assert( null === get_post( $blocked_snapshot_id ), 'An earlier malformed cleanup marker starved a valid deleted page' );
+mcp_divi_history_assert( false === get_option( $retry_flag, false ), 'Fair admin cleanup left the real pending marker' );
+delete_option( $malformed_flag );
+
+// A subsequent cron retry remains safe after administrator recovery.
 PageHistory::cleanup_scheduled( $failed_parent );
 mcp_divi_history_assert( null === get_post( $blocked_snapshot_id ), 'Retry did not remove the previously blocked snapshot' );
 mcp_divi_history_assert( false === get_option( $retry_flag, false ), 'Retry left a stale failed-delete recovery marker' );
