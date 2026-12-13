@@ -324,6 +324,20 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             case 26:
             case 27:
                 return 'auth_write_failed';
+            case 28:
+                return 'connect_refused';
+            case 29:
+                return 'connect_denied';
+            case 30:
+                return 'connect_unreachable';
+            case 31:
+                return 'connect_resource';
+            case 32:
+                return 'connect_addr_unavailable';
+            case 33:
+                return 'socket_denied';
+            case 34:
+                return 'socket_resource';
             case 126:
             case 127:
                 return 'exec_failed';
