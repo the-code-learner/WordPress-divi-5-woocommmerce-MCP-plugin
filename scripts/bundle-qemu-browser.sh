@@ -35,6 +35,22 @@ PY
 OUT="$STAGE_DIR/browser/qemu-chromium159"
 mkdir -p "$OUT"
 cp -a "$QEMU_BUILD" "$OUT/qemu"
+# The upstream QEMU 6.2 TCG ops live in a dynamically loaded accelerator
+# module on Ubuntu. The packaged private loader MUST include it; a runner
+# could otherwise find the absent module in its own system installation.
+test -s "$OUT/qemu/modules/accel-tcg-x86_64.so"
+python3 - "$OUT/qemu" <<'PYMODULE'
+import hashlib,json,sys
+from pathlib import Path
+root=Path(sys.argv[1])
+mod=root/'modules/accel-tcg-x86_64.so'
+manifest=json.loads((root/'manifest.json').read_text())
+entry=manifest['accelerator_modules']['accel-tcg-x86_64.so']
+assert mod.stat().st_size==entry['bytes']
+assert hashlib.sha256(mod.read_bytes()).hexdigest()==entry['sha256']
+assert 'export QEMU_MODULE_DIR="$d/modules"' in (root/'run-qemu').read_text()
+print("QEMU_TCG_ACCEL_MODULE_BUNDLED_AND_VERIFIED")
+PYMODULE
 install -m 0644 "$RESEARCH_ROOT/guest-vmlinuz" "$OUT/guest-vmlinuz"
 install -m 0644 "$RESEARCH_ROOT/guest-small.cpio.gz" "$OUT/guest-small.cpio.gz"
 qemu-img convert -f raw -O qcow2 -c "$RESEARCH_ROOT/guest-root.ext4" "$OUT/guest-root.qcow2"

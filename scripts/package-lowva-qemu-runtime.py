@@ -25,18 +25,45 @@ def main(runtime, report):
             raise ValueError("refuse_existing_runtime")
         (runtime / "lib").mkdir(parents=True)
         (runtime / "bin").mkdir()
+        (runtime / "modules").mkdir()
         qemu = shutil.which("qemu-system-x86_64")
         if not qemu:
             raise RuntimeError("qemu_binary_missing")
         binary = runtime / "bin/qemu-system-x86_64"
         shutil.copyfile(Path(qemu).resolve(), binary)
         binary.chmod(0o755)
-        ldd = subprocess.run(["ldd", qemu], check=True,
-                             text=True, capture_output=True).stdout
-        if "not found" in ldd:
-            raise RuntimeError("qemu_library_missing")
-        paths = {m.group(0) for m in re.finditer(r"/[A-Za-z0-9_./+\-]+", ldd)
-                 if Path(m.group(0)).is_file()}
+        # Ubuntu 22.04 packages TCG accelerator operations as a dynamic
+        # QEMU module. QEMU --version does NOT load it. The original bundle
+        # copied only the main executable and ELF libraries; a GitHub runner
+        # silently found this module in its system installation, whereas
+        # Hostinger aborted at accel/accel-softmmu.c:82 (ops == NULL).
+        module_name = "accel-tcg-x86_64.so"
+        module_sources = [
+            Path("/usr/lib/x86_64-linux-gnu/qemu") / module_name,
+            Path("/usr/lib/qemu") / module_name,
+        ]
+        module_source = next((p for p in module_sources if p.is_file()), None)
+        if module_source is None:
+            module_source = next(iter(sorted(
+                Path("/usr/lib").glob("*/qemu/" + module_name)
+            )), None)
+        if module_source is None or not module_source.is_file():
+            raise RuntimeError("qemu_tcg_accel_module_missing")
+        module = runtime / "modules" / module_name
+        shutil.copyfile(module_source.resolve(), module)
+        module.chmod(0o755)
+        # Include the dependency closure of the module as well as that of
+        # qemu-system-x86_64. This is a separate ELF object loaded by GLib,
+        # so those DT_NEEDED libraries are not visible to ldd(qemu).
+        paths = set()
+        for artifact in (qemu, str(module_source)):
+            ldd = subprocess.run(["ldd", artifact], check=True,
+                                 text=True, capture_output=True).stdout
+            if "not found" in ldd:
+                raise RuntimeError("qemu_library_missing")
+            paths.update(m.group(0) for m in
+                         re.finditer(r"/[A-Za-z0-9_./+\-]+", ldd)
+                         if Path(m.group(0)).is_file())
         loader = Path("/lib64/ld-linux-x86-64.so.2")
         if not loader.is_file():
             raise RuntimeError("loader_missing")
@@ -59,11 +86,15 @@ def main(runtime, report):
         launcher = runtime / "run-qemu"
         launcher.write_text('#!/bin/sh\nset -eu\n'
             'd="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"\n'
+            'export QEMU_MODULE_DIR="$d/modules"\n'
             'exec "$d/lib/ld-linux-x86-64.so.2" --library-path "$d/lib" '
             '"$d/bin/qemu-system-x86_64" "$@"\n')
         launcher.chmod(0o755)
         (runtime / "manifest.json").write_text(json.dumps({
             "binary_sha256": sha(binary), "libraries": manifest,
+            "accelerator_modules": {module_name: {
+                "sha256": sha(module), "bytes": module.stat().st_size,
+            }},
             "source": "Ubuntu 22.04 pinned CI",
         }, sort_keys=True, indent=2)+"\n")
         env = {"PATH":"/usr/bin:/bin", "HOME":"/tmp", "LANG":"C"}
@@ -71,10 +102,24 @@ def main(runtime, report):
                            capture_output=True, timeout=30, check=True)
         if "QEMU emulator version" not in p.stdout:
             raise RuntimeError("private_qemu_start_failed")
+        # A real paused QEMU startup MUST succeed with the bundled module.
+        # Merely inspecting --version would miss the original Hostinger bug.
+        paused = subprocess.run([
+            "timeout", "--signal=TERM", "--kill-after=2s", "4s",
+            str(launcher), "-machine", "none", "-nodefaults",
+            "-nic", "none", "-display", "none", "-monitor", "none", "-S",
+        ], env=env, text=True, capture_output=True, timeout=12)
+        if paused.returncode != 124:
+            raise RuntimeError("private_qemu_accel_module_start_failed")
         for name, info in manifest.items():
             if sha(runtime / "lib" / name) != info["sha256"]:
                 raise RuntimeError("library_hash_invalid")
+        if sha(module) != sha(module_source.resolve()):
+            raise RuntimeError("qemu_accel_module_hash_invalid")
         data.update({"packaging_pass": True,
+                     "tcg_accelerator_module_bundled": True,
+                     "tcg_accelerator_module_bytes": module.stat().st_size,
+                     "private_paused_qemu_started": True,
                      "library_count": len(manifest),
                      "qemu_binary_bytes": binary.stat().st_size,
                      "qemu_library_bytes": sum(x["bytes"] for x in manifest.values()),
