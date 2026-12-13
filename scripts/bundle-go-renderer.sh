@@ -10,7 +10,13 @@ for program in git go sha256sum; do
 done
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-git clone --quiet --filter=blob:none --depth=1 https://github.com/go-webengine/engine.git "$TMP/engine"
+# Fetch the pinned tree by its immutable commit instead of cloning moving
+# default-branch HEAD. The old clone --depth=1 rejected legitimate upstream
+# commits with "Unpinned source commit detected", blocking CI/release.
+git init --quiet "$TMP/engine"
+git -C "$TMP/engine" remote add origin https://github.com/go-webengine/engine.git
+git -C "$TMP/engine" fetch --quiet --depth=1 --filter=blob:none origin "$SHA"
+git -C "$TMP/engine" checkout --quiet --detach FETCH_HEAD
 test "$(git -C "$TMP/engine" rev-parse HEAD)" = "$SHA" || {
   echo 'Unpinned source commit detected: refusing build.' >&2
   exit 1

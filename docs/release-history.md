@@ -1,11 +1,12 @@
 # Published plugin releases — chronological history
 
-This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **13 December 2026**. It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
+This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **13 December 2026** (61 published versions). It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
 
 A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asset is a **Divi test fixture**, not a release of MCP Bridge, and is intentionally excluded from the plugin count.
 
 | Published (UTC) | Plugin release | Type | Main change |
 | --- | --- | --- | --- |
+| 2026-12-13 11:35:25 | [`v1.4.0-beta.121`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.121) | Beta | Bundled private QEMU microvm BIOS/ROM files; installed through the WordPress updater on Hostinger. All 12 startup preflight tests passed; genuine Chromium 159 synthetic fixture PNG+JavaScript and clean QEMU exit passed twice (~53 and ~57 sec). Actual real Divi page screenshots still pending. |
 | 2026-12-13 02:53:03 | [`v1.4.0-beta.120`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.120) | Beta | Added fixed-enum QEMU pre-kernel A/B diagnostics. Installed on Hostinger: explicit TCG no-machine starts, all nine microvm variants exit 1 with `machine/could_not`, no kernel boot or PNG/JS. |
 | 2026-12-13 02:28:54 | [`v1.4.0-beta.119`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.119) | Beta | Bundled SHA-verified modular QEMU TCG accelerator and private dependencies. Installed on Hostinger: `-machine none` now starts (old SIGABRT removed); seven microvm configurations exit 1 without GLib assertion before Linux kernel. No on-host Chromium PNG/JS. |
 | 2026-12-13 02:00:36 | [`v1.4.0-beta.118`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.118) | Beta | Detailed QEMU startup trace and exact safe fatal assertion classification on Hostinger proved missing modular TCG accelerator class at `accel/accel-softmmu.c:82`, `ops != NULL`; all nine paused stages and full guest SIGABRT before kernel. No PNG/JS on host. |

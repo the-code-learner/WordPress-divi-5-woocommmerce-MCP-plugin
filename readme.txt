@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 60 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 61 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -128,8 +128,8 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 * The exact packaged microVM passed GitHub CI with green JavaScript pixels, PNG bytes returned over serial, and a PHP screenshot end-to-end regression under a 2-GiB host address-space ceiling. Preserve the existing Go/PHP CSS-subset fallbacks; full-page and JPEG are explicitly unsupported.
 
 = 1.4.0-beta.121 =
-* Candidate: 2026-12-13. Bundle SHA-256-verified microvm BIOS and selected ROM files in QEMU private firmware directory; use explicit -L so GitHub runner system firmware cannot falsely satisfy packaged acceptance.
-* Preflight and synthetic guest require the private BIOS; fixed redacted firmware error classification. Direct Hostinger Linux/Chromium PNG+JS verification is still necessary.
+* Published: 2026-12-13 11:35:25 UTC. Installed on Hostinger through the authenticated in-plugin updater; private SHA-256-verified QEMU microvm BIOS/ROM firmware fixes the earlier pre-kernel machine startup failure, and all 12 paused CPU-start preflight stages pass.
+* Genuine Chromium 159 boot, PNG and JavaScript tests passed twice on Hostinger with clean QEMU exit (~53 and ~57 seconds). These were fixed synthetic offline fixtures, not a real WordPress/Divi page screenshot; the real-page relay is introduced separately by candidate beta.122.
 
 = 1.4.0-beta.120 =
 * Published: 2026-12-13 02:53:03 UTC. Installed on Hostinger; all no-machine cases start but every microvm reports machine/could_not exit 1. Classify pre-kernel microvm exit 1 with redacted fixed-vocabulary error signatures and three offline CPU-paused TCG, accelerator and CPU-model A/B controls; never return stderr or host paths.

@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 60-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 61-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -28,12 +28,12 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 ## [1.4.0-beta.121] - 2026-12-13
 
-### Fixed (candidate; actual Hostinger Linux boot acceptance required)
+### Fixed (published 2026-12-13 11:35:25 UTC; Hostinger full synthetic Chromium/JS acceptance passed)
 
 - Bundle the missing, SHA-256-manifested QEMU `bios-microvm.bin` from the pinned Ubuntu build runner, plus a bounded allowlist of optional boot ROMs. Launch QEMU with its **private firmware search directory** (`-L`) rather than relying on system QEMU data on GitHub Actions that is absent on Hostinger.
 - Verify every shipped firmware blob and its manifest in the **exact distributable**, not just the runner research bundle. QEMU TCG accelerator module remains privately loaded; native Chromium is still removed.
 - Require the executable QEMU package to report firmware presence before preflight/full synthetic-guest diagnostics, and classify BIOS load failure as a fixed, privacy-safe `bios_firmware` error signature.
-- Official beta.120 was installed through `update-self` on Hostinger. Three no-machine controls including explicit TCG passed, but all nine paused microvm variants exited 1 before kernel with `component=machine, action=could_not`. Missing default microvm firmware is a **specific, testable hypothesis**, not yet a proven Hostinger fix. The acceptance gate remains Linux boot, genuine Chromium 159 PNG and JavaScript, and clean exit on Hostinger.
+- Official beta.120 was installed on Hostinger but all nine microvm variants exited 1 before kernel. Beta.121 fixed missing microvm firmware and was subsequently **published and installed** through `update-self`: all 12 QEMU startup/preflight stages pass, plus two independent full on-host Chromium 159 synthetic PNG/JavaScript executions complete with QEMU exit 0 in ~53 and ~57 seconds. This established browser viability, **not** authorized real WordPress/Divi frontend screenshots (added separately in beta.122 candidate).
 
 ## [1.4.0-beta.120] - 2026-12-13
 
