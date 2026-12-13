@@ -23,9 +23,11 @@ ASSETS = {
     "/": ("text/html", b'<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/fixture.css"><body>MCP<script src="/fixture.js"></script><img src="/pending.png" width="1" height="1" alt="">'),
     "/fixture.css": ("text/css", b"body{background:#d30000;color:white}"),
     "/fixture.js": ("application/javascript", b"document.body.style.backgroundColor='#00a050';document.body.dataset.ready='1';"),
-    # A deliberately incomplete first-party image response must keep the
-    # page's load event pending, while the actual CSS/JS pixel stays ready.
-    # This proves Chrome --timeout produces PNG without page load completion.
+    # Exercise an incomplete first-party image response. Legacy guestfwd
+    # closes idle connections after a bounded interval, so this fixture only
+    # tests real PNG/CSS/JS resilience to slow assets; it does NOT by itself
+    # prove --timeout fired. The CLI switch is asserted below; the live
+    # Hostinger workload is the actual forced-capture acceptance.
     "/pending.png": ("image/png", b"\x89PNG\r\n\x1a\n"),
 }
 HITS = {name: 0 for name in ASSETS}
@@ -61,6 +63,13 @@ def limit_host():
     resource.setrlimit(resource.RLIMIT_STACK, (2097152, 2097152))
 
 def run():
+    # The legacy helper's ~21-second idle bound is shorter than Chrome's
+    # 60-second forced capture. Assert the shipped *capture* launcher actually
+    # includes both flags. This is a source contract, not a proof of runtime
+    # fallback; that needs the live many-asset Hostinger test.
+    launcher_source = (ROOT / "scripts/lowva-qemu-chromium159.py").read_text()
+    if '"--virtual-time-budget=5000","--timeout=60000"' not in launcher_source:
+        raise RuntimeError("qemu_chromium_bounded_capture_flag_missing")
     for path in ("qemu/run-qemu", "host-loopback-relay", "guest-root.qcow2",
                  "guest-vmlinuz", "guest-small.cpio.gz"):
         if not (DIST / path).is_file():
