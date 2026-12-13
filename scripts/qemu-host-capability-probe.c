@@ -67,6 +67,42 @@ int main(int argc, char **argv) {
     printf("mmap16m=%s\n", status(err));
 
     /*
+     * TCG emits native code into executable memory. A writable anonymous
+     * mmap succeeding does not establish that this host permits the small
+     * RX / RWX protection transitions required by some QEMU versions.
+     *
+     * Probe just one 4-KiB mapping at a time: never write machine code,
+     * never jump to it, and unmap immediately. No W+X page is left resident.
+     * These calls change only this process's private memory protections.
+     */
+    const size_t page = 4096u;
+    void *rx = mmap(NULL, page, PROT_READ | PROT_EXEC,
+                    MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    err = rx == MAP_FAILED ? errno : 0;
+    if (rx != MAP_FAILED) munmap(rx, page);
+    printf("mmap_rx4k=%s\n", status(err));
+
+    void *jit = mmap(NULL, page, PROT_READ | PROT_WRITE,
+                     MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    err = jit == MAP_FAILED ? errno : 0;
+    if (jit != MAP_FAILED) {
+        err = mprotect(jit, page, PROT_READ | PROT_EXEC) == 0 ? 0 : errno;
+    }
+    printf("mprotect_rx4k=%s\n", status(err));
+    if (jit != MAP_FAILED) {
+        /* Return to writable protection before testing the RWX transition. */
+        int rw_err = mprotect(jit, page, PROT_READ | PROT_WRITE);
+        err = rw_err == 0
+            ? (mprotect(jit, page, PROT_READ | PROT_WRITE | PROT_EXEC) == 0
+                ? 0 : errno)
+            : errno;
+        printf("mprotect_rwx4k=%s\n", status(err));
+        munmap(jit, page);
+    } else {
+        printf("mprotect_rwx4k=%s\n", status(err));
+    }
+
+    /*
      * Membarrier was implicated in a QEMU pre-monitor RCU failure upstream.
      * QUERY is read-only: do not invoke host-wide barrier commands on shared
      * hosting. Expose only fixed statuses, never the raw bitmask or errno.
