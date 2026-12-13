@@ -212,6 +212,14 @@ jobs:
       - name: Validate QEMU package script shell syntax
         run: bash -n scripts/bundle-qemu-browser.sh
 
+      - name: Compile static, guest-local CDP screenshot client and Python image builder
+        run: |
+          set -Eeuo pipefail
+          python3 -m py_compile scripts/lowva-qemu-chromium159.py tests/Integration/verify-cdp-png.py
+          cc -static -O2 -Wall -Wextra -Werror \
+            scripts/qemu-guest-cdp-screenshot.c -o "$RUNNER_TEMP/mcp-cdp-capture"
+          test -x "$RUNNER_TEMP/mcp-cdp-capture"
+
       - name: Install QEMU guest packaging dependencies (no native Chromium)
         run: |
           sudo apt-get update -qq
@@ -249,6 +257,16 @@ jobs:
           assert n < 250_000_000, f"QEMU-only ZIP budget exceeded: {n}"
           print(f"QEMU_ONLY_ZIP_PASS bytes={n}")
           PY
+
+      - name: Prove guest CDP screenshot captures real CSS and JavaScript pixels over PHP serial relay
+        run: |
+          set -Eeuo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          timeout --signal=TERM --kill-after=8s 170s \
+            php tests/Integration/qemu-capture-relay-smoke.php \
+              "$PWD/build/mcp-bridge-for-divi-woocommerce" "$scratch/cdp.png"
+          python3 tests/Integration/verify-cdp-png.py "$scratch/cdp.png" 390 360
 
       - name: Verify independent bundled Go actually rasterizes offline Divi CSS
         shell: bash
