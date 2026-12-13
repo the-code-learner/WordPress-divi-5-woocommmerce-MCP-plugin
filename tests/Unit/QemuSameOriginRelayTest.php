@@ -193,6 +193,44 @@ final class QemuSameOriginRelayTest extends TestCase {
         self::assertFalse(file_exists($dir));
     }
 
+    public function test_private_guest_helper_spawn_marker_is_boolean_and_cleaned(): void {
+        if (PHP_OS_FAMILY !== 'Linux' || !function_exists('stream_socket_server')) {
+            self::markTestSkipped('Unix sockets unavailable.');
+        }
+        $relay = $this->relay();
+        $socket = $relay->listen_unix();
+        $marker = dirname($socket) . '/spawned';
+        self::assertFalse($relay->helper_spawned());
+        self::assertSame(0, file_put_contents($marker, ''));
+        chmod($marker, 0600);
+        $relay->close();
+        self::assertTrue($relay->helper_spawned());
+        self::assertFalse(file_exists($marker));
+        self::assertFalse(file_exists($socket));
+        self::assertFalse(file_exists(dirname($socket)));
+    }
+
+    public function test_qemu_native_stderr_maps_to_only_fixed_classes(): void {
+        $reflection = new \ReflectionClass(\CodeLearner\\Divi5WooCommerceMCP\\Divi\\QemuScreenshotEngine::class);
+        $method = $reflection->getMethod('classify_qemu_host_stderr');
+        $method->setAccessible(true);
+        foreach (array(
+            '' => 'none',
+            'guestfwd failed to spawn child /private/path/token' => 'guestfwd_spawn',
+            'slirp network setup failed for user-net' => 'user_net',
+            'socket: permission denied /private/path/token' => 'socket_denied',
+            'connect failed /private/path/token' => 'socket_error',
+            'resource temporarily unavailable' => 'resource',
+            'invalid guest forwarding rule' => 'config',
+            '/private/path/TOKEN-DO-NOT-EXPOSE' => 'other',
+        ) as $raw => $expected) {
+            $result = $method->invoke(null, $raw);
+            self::assertSame($expected, $result);
+            self::assertStringNotContainsString('TOKEN', $result);
+            self::assertStringNotContainsString('/private', $result);
+        }
+    }
+
     public function test_diagnostic_counters_reveal_no_urls_html_or_preview_secrets(): void {
         $relay = $this->relay(static function (string $url): array {
             return array('status'=>502, 'mime'=>'text/html', 'body'=>'secret=' . $url);
