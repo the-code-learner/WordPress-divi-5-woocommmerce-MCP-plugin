@@ -245,7 +245,7 @@ final class QemuSameOriginRelay {
      */
     public function listen_unix(): string {
         if ($this->listener !== null) {
-            throw new \\LogicException('relay_already_listening');
+            throw new \LogicException('relay_already_listening');
         }
         $directory = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) .
             DIRECTORY_SEPARATOR . 'mcpq-' . bin2hex(random_bytes(12));
@@ -253,13 +253,13 @@ final class QemuSameOriginRelay {
         // Linux sockaddr_un.sun_path is typically 108 bytes including NUL.
         // Leave headroom for the terminating byte and platform constraints.
         if (strlen($socket) > 95 || !@mkdir($directory, 0700)) {
-            throw new \\RuntimeException('relay_unix_directory_unavailable');
+            throw new \RuntimeException('relay_unix_directory_unavailable');
         }
         $this->unixDirectory = $directory;
         $this->unixSocket = $socket;
         if (!@chmod($directory, 0700) || is_link($directory)) {
             $this->close();
-            throw new \\RuntimeException('relay_unix_directory_unsafe');
+            throw new \RuntimeException('relay_unix_directory_unsafe');
         }
         $errno = 0;
         $errstr = '';
@@ -269,12 +269,12 @@ final class QemuSameOriginRelay {
         );
         if (!is_resource($server)) {
             $this->close();
-            throw new \\RuntimeException('relay_unix_socket_unavailable');
+            throw new \RuntimeException('relay_unix_socket_unavailable');
         }
         $this->listener = $server;
         if (!@chmod($socket, 0600) || is_link($socket)) {
             $this->close();
-            throw new \\RuntimeException('relay_unix_socket_unsafe');
+            throw new \RuntimeException('relay_unix_socket_unsafe');
         }
         return $socket;
     }
