@@ -58,6 +58,22 @@ def main():
     if status != 200 or new not in current or old in current or len(current) > MAX_HTML:
         raise AssertionError("Authenticated actual frontend did not render CURRENT document")
 
+    # This is an actual unauthenticated HTTP request authorized solely by the
+    # exact-target 60-second HMAC: test the browser relay's draft access path.
+    status, signed_preview = read_response(probe["signed_screenshot_url"])
+    if status != 200 or new not in signed_preview or old in signed_preview or len(signed_preview) > MAX_HTML:
+        raise AssertionError("Signed screenshot draft preview HTTP authentication failed")
+
+    parts = urllib.parse.urlsplit(probe["signed_screenshot_url"])
+    fields = urllib.parse.parse_qsl(parts.query, keep_blank_values=True)
+    tampered = [(key, "0" * 64 if key == "_divi_mcp_ss_sig" else value) for key, value in fields]
+    invalid_url = urllib.parse.urlunsplit((
+        parts.scheme, parts.netloc, parts.path, urllib.parse.urlencode(tampered), parts.fragment,
+    ))
+    status, invalid_body = read_response(invalid_url)
+    if status == 200 and new in invalid_body:
+        raise AssertionError("Tampered screenshot token exposed unpublished draft content")
+
     status, historic = read_response(probe["historic_url"], cookie)
     if status != 200 or old not in historic or new in historic or len(historic) > MAX_HTML:
         raise AssertionError("Historical preview did not render ONLY selected full snapshot")
@@ -70,7 +86,7 @@ def main():
     if status == 200 and old in response:
         raise AssertionError("Historical draft content leaked without an authenticated editor")
 
-    print("PASS Divi full snapshot historical frontend HTTP: current/new, selected/old,"
+    print("PASS Signed screenshot draft preview HTTP + tamper rejection; historical frontend: current/new, selected/old,"
           " expired/403, anonymous access denied; no database page was modified")
 
 

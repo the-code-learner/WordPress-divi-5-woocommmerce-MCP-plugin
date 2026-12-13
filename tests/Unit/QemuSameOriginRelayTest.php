@@ -234,6 +234,11 @@ final class QemuSameOriginRelayTest extends TestCase {
         self::assertSame(1, $relay->statistics()['accepted']);
         self::assertSame(2, $relay->statistics()['requests']);
         self::assertSame(1, $relay->statistics()['blocked']);
+        self::assertSame(2, $relay->statistics()['serial_frames_queued']);
+        self::assertSame(2, $relay->statistics()['serial_frames_sent']);
+        self::assertGreaterThan(0, $relay->statistics()['serial_bytes_sent']);
+        self::assertSame(0, $relay->statistics()['serial_pending_bytes']);
+        self::assertSame(strlen('<body>OK</body>'), $relay->statistics()['root_document_bytes']);
         fclose($peer);
         $relay->close();
         self::assertFalse(file_exists($path));
@@ -284,6 +289,9 @@ final class QemuSameOriginRelayTest extends TestCase {
         self::assertStringContainsString('502 Bad Gateway', $relay->respond('GET / HTTP/1.1'));
         $stats = $relay->statistics();
         self::assertSame(502, $stats['root_upstream_status']);
+        self::assertSame(0, $stats['root_document_bytes']);
+        self::assertSame(0, $stats['serial_frames_sent']);
+        self::assertSame(0, $stats['serial_bytes_sent']);
         self::assertSame(1, $stats['upstream_failures']);
         self::assertSame(1, $stats['requests']);
         self::assertSame(0, $stats['accepted']);

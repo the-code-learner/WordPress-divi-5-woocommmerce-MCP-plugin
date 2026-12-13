@@ -39,6 +39,11 @@ final class QemuSameOriginRelay {
     private int $rootUpstreamStatus = -1;
     private string $rootDocumentResult = 'not_requested';
     private int $upstreamFailures = 0;
+    private int $rootDocumentBytes = 0;
+    private int $rootFetchMillis = 0;
+    private int $serialFramesQueued = 0;
+    private int $serialFramesSent = 0;
+    private int $serialBytesSent = 0;
 
     /**
      * @param callable|null $fetcher Optional deterministic test callback; production uses WordPress HTTP API.
@@ -142,9 +147,13 @@ final class QemuSameOriginRelay {
             return self::http(403, 'text/plain', 'Forbidden');
         }
         $is_root = $url === $this->page_url;
+        $fetch_start = microtime(true);
         $response = $this->fetcher !== null
             ? ($this->fetcher)($url)
             : self::wordpress_fetch($url);
+        if ($is_root) {
+            $this->rootFetchMillis = min(30000, max(0, (int) round((microtime(true) - $fetch_start) * 1000)));
+        }
         // Keep only an integer HTTP status, never the signed draft URL,
         // headers, response body, WP_Error message or auth credentials.
         $upstream = is_array($response) ? (int) ($response['status'] ?? 0) : 0;
@@ -196,6 +205,7 @@ final class QemuSameOriginRelay {
         }
         $this->bytes += $n;
         if ($is_root) {
+            $this->rootDocumentBytes = $n;
             $this->rootDocumentResult = 'ok';
         }
         return self::http(200, $mime, $body);
@@ -329,7 +339,11 @@ final class QemuSameOriginRelay {
         if ($this->serialSend !== '') {
             $written = @fwrite($peer, substr($this->serialSend, 0, 32768));
             if (is_int($written) && $written > 0) {
+                $this->serialBytesSent = min(30000000, $this->serialBytesSent + $written);
                 $this->serialSend = substr($this->serialSend, $written);
+                if ($this->serialSend === '') {
+                    ++$this->serialFramesSent;
+                }
             }
             // Never handle another request while a large asset response is
             // pending, to bound memory and enforce serialized guest traffic.
@@ -370,6 +384,7 @@ final class QemuSameOriginRelay {
                 "Content-Length: 0\r\nConnection: close\r\n\r\n";
         }
         $this->serialSend = pack('N', strlen($response)) . $response;
+        ++$this->serialFramesQueued;
     }
 
     /** One connection per poll; caller must also drain the QEMU serial pipe. */
@@ -416,7 +431,7 @@ final class QemuSameOriginRelay {
     }
 
     public function statistics(): array {
-        return array('requests' => $this->requests, 'blocked' => $this->blocked, 'accepted' => $this->accepted, 'authenticated' => $this->authenticated, 'bytes_served' => $this->bytes, 'root_upstream_status' => $this->rootUpstreamStatus, 'root_document_result' => $this->rootDocumentResult, 'upstream_failures' => $this->upstreamFailures);
+        return array('requests' => $this->requests, 'blocked' => $this->blocked, 'accepted' => $this->accepted, 'authenticated' => $this->authenticated, 'bytes_served' => $this->bytes, 'root_upstream_status' => $this->rootUpstreamStatus, 'root_document_result' => $this->rootDocumentResult, 'root_document_bytes' => $this->rootDocumentBytes, 'root_fetch_ms' => $this->rootFetchMillis, 'serial_frames_queued' => $this->serialFramesQueued, 'serial_frames_sent' => $this->serialFramesSent, 'serial_bytes_sent' => $this->serialBytesSent, 'serial_pending_bytes' => strlen($this->serialSend), 'upstream_failures' => $this->upstreamFailures);
     }
 
     /** Whether a native helper entered the private Unix transport path. */

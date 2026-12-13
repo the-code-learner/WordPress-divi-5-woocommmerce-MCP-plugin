@@ -69,6 +69,15 @@ if ( ! is_string( $historic_url ) || '' === $historic_url ||
 	! is_string( $current_url ) || '' === $current_url ) {
 	throw new RuntimeException( 'Cannot generate authorized frontend preview URLs.' );
 }
+// Render the CURRENT draft through the screenshot HMAC without any cookie.
+// URLs and credentials remain in a private CI file, never Actions stdout.
+$signer = new ReflectionMethod( \CodeLearner\Divi5WooCommerceMCP\Divi\ScreenshotRenderer::class, 'sign_preview_url' );
+$signer->setAccessible( true );
+$signed_screenshot_url = $signer->invoke( null, $current_url, $page_id );
+if ( ! is_string( $signed_screenshot_url ) || '' === $signed_screenshot_url ||
+	false === strpos( $signed_screenshot_url, '_divi_mcp_ss_sig=' ) ) {
+	throw new RuntimeException( 'Cannot generate HTTP screenshot preview fixture.' );
+}
 $expired_url = add_query_arg( 'mcp_divi_history_exp', (string) ( time() - 10 ), $historic_url );
 
 $probe = array(
@@ -76,6 +85,7 @@ $probe = array(
 	'cookie_value' => $auth_cookie,
 	'historic_url' => $historic_url,
 	'current_url' => $current_url,
+	'signed_screenshot_url' => $signed_screenshot_url,
 	'expired_url' => $expired_url,
 	'old_marker' => 'MCP_HISTORY_CI_ORIGINAL_WORDS',
 	'new_marker' => 'MCP_HISTORY_CI_CURRENT_WORDS',

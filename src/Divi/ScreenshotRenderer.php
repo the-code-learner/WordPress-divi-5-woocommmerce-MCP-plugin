@@ -36,6 +36,7 @@ final class ScreenshotRenderer {
 		// Use genuine isolated Chromium only when the bundled guest and restricted relay exist.
 		add_filter( 'divi5_woocommerce_mcp_screenshot_engine', array( QemuScreenshotEngine::class, 'register' ), 10, 2 );
 		add_filter( 'determine_current_user', array( self::class, 'determine_preview_user' ), 5 );
+		add_action( 'init', array( self::class, 'authenticate_signed_preview' ), 0 );
 		add_filter( 'show_admin_bar', array( self::class, 'filter_admin_bar' ), PHP_INT_MAX );
 	}
 
@@ -352,6 +353,26 @@ final class ScreenshotRenderer {
 
 		$GLOBALS['divi5_mcp_screenshot_preview_active'] = true;
 		return $preview_uid;
+	}
+
+	/**
+	 * Complete authorization before WP_Query handles draft routes.
+	 *
+	 * Some themes/plugins resolve the current user during plugins_loaded;
+	 * WordPress then caches that anonymous identity and never invokes the
+	 * determine_current_user filter again. The exact-target HMAC and edit_post
+	 * checks are identical to the existing authentication filter; this early
+	 * init hook only makes that verified identity effective for front-end
+	 * routing. Invalid/expired tokens never change the request user.
+	 */
+	public static function authenticate_signed_preview(): void {
+		if ( '1' !== self::query_scalar( self::QUERY_FLAG ) || ! function_exists( 'wp_set_current_user' ) ) {
+			return;
+		}
+		$authorized = self::determine_preview_user( false );
+		if ( is_int( $authorized ) && $authorized > 0 ) {
+			wp_set_current_user( $authorized );
+		}
 	}
 
 	/**
