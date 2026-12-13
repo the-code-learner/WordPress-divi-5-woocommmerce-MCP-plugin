@@ -25,6 +25,7 @@ final class QemuSameOriginRelay {
     private $listener = null;
     private ?string $unixSocket = null;
     private ?string $unixDirectory = null;
+    private bool $helperSpawned = false;
     private $fetcher;
     private string $authToken;
     private int $requests = 0;
@@ -247,6 +248,7 @@ final class QemuSameOriginRelay {
         if ($this->listener !== null) {
             throw new \LogicException('relay_already_listening');
         }
+        $this->helperSpawned = false;
         $directory = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) .
             DIRECTORY_SEPARATOR . 'mcpq-' . bin2hex(random_bytes(12));
         $socket = $directory . DIRECTORY_SEPARATOR . 'relay.sock';
@@ -326,11 +328,23 @@ final class QemuSameOriginRelay {
         return array('requests' => $this->requests, 'blocked' => $this->blocked, 'accepted' => $this->accepted, 'authenticated' => $this->authenticated, 'bytes_served' => $this->bytes, 'root_upstream_status' => $this->rootUpstreamStatus, 'upstream_failures' => $this->upstreamFailures);
     }
 
+    /** Whether a native helper entered the private Unix transport path. */
+    public function helper_spawned(): bool {
+        return $this->helperSpawned;
+    }
+
     public function close(): void {
         if (is_resource($this->listener)) {
             fclose($this->listener);
         }
         $this->listener = null;
+        if ($this->unixDirectory !== null) {
+            $marker = $this->unixDirectory . DIRECTORY_SEPARATOR . 'spawned';
+            if (is_file($marker) && !is_link($marker)) {
+                $this->helperSpawned = true;
+                @unlink($marker);
+            }
+        }
         if ($this->unixSocket !== null) {
             @unlink($this->unixSocket);
             $this->unixSocket = null;
