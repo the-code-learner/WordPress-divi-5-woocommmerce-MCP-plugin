@@ -16,6 +16,14 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.130] - 2026-12-13
+
+### Added (candidate; Hostinger active-boot observations pending)
+
+- Isolate **unpaused** QEMU software-TCG Linux boot with three short, fixed, no-network experiments. Distinguish kernel entry, early initramfs, ext4 root mount and guest init from Chromium/browser or WordPress relay failures, preserving an authenticated administrator-only ability.
+- Return only bounded enum/boolean observations for CPU cgroup quota, KVM presence, guest boot phases, disk/mount failures, timeout and kernel panic. Never return raw QEMU stdout/stderr, paths or website content. No Chromium recompilation and no change to the production browser transport.
+- Prior Hostinger beta.129 paused microVM preflight passed all 12 stages and host syscall controls; separate 110-second Chromium fixture timed out before early init. Paused QEMU success is not proof of guest CPU execution, so genuine active-boot measurements remain required.
+
 ## [1.4.0-beta.129] - 2026-12-13
 
 ### Added (candidate; genuine Hostinger screenshot acceptance pending)
