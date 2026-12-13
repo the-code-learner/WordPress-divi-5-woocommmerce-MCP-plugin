@@ -26,6 +26,7 @@ def main(runtime, report):
         (runtime / "lib").mkdir(parents=True)
         (runtime / "bin").mkdir()
         (runtime / "modules").mkdir()
+        (runtime / "firmware").mkdir()
         qemu = shutil.which("qemu-system-x86_64")
         if not qemu:
             raise RuntimeError("qemu_binary_missing")
@@ -52,6 +53,38 @@ def main(runtime, report):
         module = runtime / "modules" / module_name
         shutil.copyfile(module_source.resolve(), module)
         module.chmod(0o755)
+        # A QEMU microvm requires PC BIOS firmware even for a host-provided
+        # Linux kernel. The runner previously resolved bios-microvm.bin from
+        # its system QEMU data directory while Hostinger has no such files.
+        # Ship a fixed allowlist from the pinned runner; fail closed if the
+        # required firmware is absent, never fetch a runtime download.
+        firmware_candidates = {
+            "bios-microvm.bin": [
+                "/usr/share/qemu/bios-microvm.bin",
+                "/usr/share/seabios/bios-microvm.bin",
+            ],
+            "linuxboot.bin": ["/usr/share/qemu/linuxboot.bin"],
+            "linuxboot_dma.bin": ["/usr/share/qemu/linuxboot_dma.bin"],
+            "kvmvapic.bin": ["/usr/share/qemu/kvmvapic.bin"],
+            "qboot.rom": ["/usr/share/qemu/qboot.rom"],
+        }
+        firmware_manifest = {}
+        for name, candidates in firmware_candidates.items():
+            source = next((Path(p) for p in candidates if Path(p).is_file()), None)
+            if source is None:
+                if name == "bios-microvm.bin":
+                    raise RuntimeError("qemu_microvm_bios_missing")
+                continue
+            resolved = source.resolve(strict=True)
+            size = resolved.stat().st_size
+            if size < 1024 or size > 4194304:
+                raise RuntimeError("qemu_firmware_size_out_of_bounds")
+            destination = runtime / "firmware" / name
+            shutil.copyfile(resolved, destination)
+            destination.chmod(0o644)
+            firmware_manifest[name] = {
+                "sha256": sha(destination), "bytes": destination.stat().st_size,
+            }
         # Include the dependency closure of the module as well as that of
         # qemu-system-x86_64. This is a separate ELF object loaded by GLib,
         # so those DT_NEEDED libraries are not visible to ldd(qemu).
@@ -88,13 +121,14 @@ def main(runtime, report):
             'd="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"\n'
             'export QEMU_MODULE_DIR="$d/modules"\n'
             'exec "$d/lib/ld-linux-x86-64.so.2" --library-path "$d/lib" '
-            '"$d/bin/qemu-system-x86_64" "$@"\n')
+            '"$d/bin/qemu-system-x86_64" -L "$d/firmware" "$@"\n')
         launcher.chmod(0o755)
         (runtime / "manifest.json").write_text(json.dumps({
             "binary_sha256": sha(binary), "libraries": manifest,
             "accelerator_modules": {module_name: {
                 "sha256": sha(module), "bytes": module.stat().st_size,
             }},
+            "firmware_files": firmware_manifest,
             "source": "Ubuntu 22.04 pinned CI",
         }, sort_keys=True, indent=2)+"\n")
         env = {"PATH":"/usr/bin:/bin", "HOME":"/tmp", "LANG":"C"}
@@ -116,8 +150,14 @@ def main(runtime, report):
                 raise RuntimeError("library_hash_invalid")
         if sha(module) != sha(module_source.resolve()):
             raise RuntimeError("qemu_accel_module_hash_invalid")
+        for name, info in firmware_manifest.items():
+            file = runtime / "firmware" / name
+            if file.stat().st_size != info["bytes"] or sha(file) != info["sha256"]:
+                raise RuntimeError("qemu_private_firmware_hash_invalid")
         data.update({"packaging_pass": True,
                      "tcg_accelerator_module_bundled": True,
+                     "private_microvm_bios_bundled": True,
+                     "firmware_count": len(firmware_manifest),
                      "tcg_accelerator_module_bytes": module.stat().st_size,
                      "private_paused_qemu_started": True,
                      "library_count": len(manifest),

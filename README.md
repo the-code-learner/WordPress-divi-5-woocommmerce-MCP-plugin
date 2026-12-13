@@ -8,7 +8,7 @@ A WordPress plugin that exposes controlled WordPress and Divi 5 capabilities to 
 
 The primary Divi surface is the **clean-break Runtime + Document API**: runtime-driven discovery, normalized document reads, dry-run validation, atomic semantic/native mutation, server-side render inspection, and an optional real-pixel screenshot ability.
 
-> **Latest published plugin release (2026-12-13):** `1.4.0-beta.119` (prerelease; stable remains `1.3.0`)  
+> **Latest published plugin release (2026-12-13):** `1.4.0-beta.120` (prerelease; stable remains `1.3.0`)  
 > **Clean-break API generation:** `clean-break-1`  
 > **Clean-break API version:** `1.2.0-alpha.1`  
 > **Primary API:** `clean-break-runtime-document+generic-runtime-bridge`
@@ -43,19 +43,19 @@ A source checkout is not the distributable package. Production builds are create
 
 ## Current release, deployment, and renderer support (verified 2026-12-13)
 
-**Published beta:** [`v1.4.0-beta.119`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.119) (2026-12-13 02:28:54 UTC). **Last stable plugin release:** [`v1.3.0`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.3.0). The authorized Hostinger development site was checked after the official beta.119 self-update with the read-only MCP `get-status` Ability and reports **1.4.0-beta.119 installed**, not an experimental branch. Installation of a published prerelease does not imply stable-production readiness.
+**Published beta:** [`v1.4.0-beta.120`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.120) (2026-12-13 02:53:03 UTC). **Last stable plugin release:** [`v1.3.0`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.3.0). The authorized Hostinger development site was checked after the official beta.120 self-update with the read-only MCP `get-status` Ability and reports **1.4.0-beta.120 installed**, not an experimental branch. Installation of a published prerelease does not imply stable-production readiness.
 
 **Hostinger beta.109 QA (11 December 2026):** Updated through the plugin's own `update-self` MCP Ability; the installed version and six history Abilities were confirmed. Created a private draft QA page #259: initial full snapshot `snap:260`, later complete copies `snap:261` and `snap:263`, rejected a stale restore with no mutation, then restored the original as **new full commit `snap:266`**, retaining the older versions and native WordPress revisions. Historic PNGs from PHP/GD and pinned Go both succeeded, carried the selected snapshot SHA, and differed from current-page PNGs. Chromium `--version` still SIGTRAPs under Hostinger's 2–4 GiB RLIMIT_AS bucket; **no browser screenshot has passed**.
 
 | Feature | Actual deployed status on the verified Hostinger site | Important limitation |
 | --- | --- | --- |
 | WordPress MCP OAuth and Divi 5 runtime/document authoring | Active, with permissions delegated to the authenticated WordPress user | Divi operations depend on supported runtime schema and edit rights |
-| On-host Chromium 159 in bundled QEMU microvm | Native Chromium was removed in beta.111. Beta.119 packs the missing TCG module: on Hostinger, `-machine none` succeeds but all seven microvm starts exit 1 before kernel. Beta.120 candidate adds fixed-enum diagnostics. | Hostinger kernel boot and Chromium PNG/JavaScript remain unverified; real-page Divi screenshot is not enabled. |
+| On-host Chromium 159 in bundled QEMU microvm | Native Chromium was removed in beta.111. Beta.120 is installed on Hostinger: explicit TCG/no-machine starts, all nine microvm variants exit 1 (`machine/could_not`) before kernel. Beta.121 candidate packages missing firmware in the private QEMU data directory. | Hostinger kernel boot and Chromium PNG/JavaScript remain unverified; real-page Divi screenshot is not enabled. |
 | On-host Go WebEngine (`divi-go-css-preview`) | Verified CSS-subset PNG on existing Divi 5 draft #231 (390 × 1588) | **Not a real frontend screenshot**; no site JavaScript or full Divi CSS |
 | PHP Dompdf/GD (`divi-php-css-preview`) | Verified CSS-subset PNG on draft #231 (390 × 800) | No child process; GD/DOM required; not browser-fidelity |
 | Emergency PHP/zlib wireframe and layout diagram | Available separately from real screenshot | Structural or approximate image only; never passes visual QA |
 
-**Current QEMU blocker:** Beta.118 had a missing modular accelerator and SIGABRT at upstream QEMU 6.2 `accel/accel-softmmu.c:82`. Official beta.119 packages its verified `accel-tcg-x86_64.so` dependencies and was installed through the plugin updater. On Hostinger, no-machine tests now start, but the microvm still fails before kernel with `exit_code=1`, `qemu_other_error`, without signal or known assertion. A beta.120 diagnostic candidate adds isolated no-CPU TCG, default-accelerator and default-CPU A/B plus privacy-bounded error signatures. **No on-host Chromium PNG, JS or real Divi browser screenshot has passed.**
+**Current QEMU blocker:** Beta.118 had a missing modular accelerator and SIGABRT at upstream QEMU 6.2 `accel/accel-softmmu.c:82`. Official beta.119 packages its verified `accel-tcg-x86_64.so` dependencies and was installed through the plugin updater. On Hostinger, no-machine tests now start, but the microvm still fails before kernel with `exit_code=1`, `qemu_other_error`, without signal or known assertion. Official beta.120 adds isolated no-CPU TCG, default-accelerator and default-CPU A/B plus privacy-bounded error signatures. On Hostinger, all no-machine stages survive; every microvm exits 1 with `machine/could_not`. Upstream microvm requires PC BIOS. The beta.121 candidate adds a checksum-verified private `bios-microvm.bin` and uses `-L` to remove any dependency on the system QEMU firmware directory. **No on-host Chromium PNG, JS or real Divi browser screenshot has passed.**
 
 **Historical native Chromium failure diagnosis:** administrator-only, privacy-bounded Hostinger diagnostics report `RLIMIT_AS` (soft and hard) in the **2–4 GiB** bucket; anonymous `mmap` of 16/32 GiB fails with `ENOMEM`. An instrumented Chromium startup records two 32-GiB `mmap64` failures and a main-program SIGTRAP at ELF file offset `0x84057f6`. A separate exact-release static disassembly identifies `INT3` at RIP-1 and a source pattern consistent with `partition_alloc::internal::HandlePoolAllocFailure()`. This strongly implicates exhaustion of *virtual address reservations*, **not physical RAM usage or a faulty libgpg-error library**. A complete symbolic call stack and a working on-host Chromium build are still missing.
 
@@ -67,7 +67,7 @@ A source checkout is not the distributable package. Production builds are create
 
 ### Complete chronological release history
 
-The [timestamp-ordered published release ledger](docs/release-history.md) records all **59 published plugin GitHub releases through beta.119**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
+The [timestamp-ordered published release ledger](docs/release-history.md) records all **60 published plugin GitHub releases through beta.120**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
 
 ## MCP endpoint and OAuth
 
