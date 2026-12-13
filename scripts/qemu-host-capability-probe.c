@@ -6,6 +6,7 @@
 #define _GNU_SOURCE
 #include <errno.h>
 #include <linux/membarrier.h>
+#include <linux/memfd.h>
 #include <sys/syscall.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -101,6 +102,32 @@ int main(int argc, char **argv) {
     } else {
         printf("mprotect_rwx4k=%s\n", status(err));
     }
+
+    /*
+     * QEMU 6.2 split-W^X TCG uses memfd + an RX shared view.
+     * Create only a private 4-KiB anonymous memfd with a fixed name;
+     * truncate to one page and map RX without writing or executing code.
+     * Closing the fd and unmapping leave no filesystem object behind.
+     */
+    int jit_fd = -1;
+#ifdef SYS_memfd_create
+    jit_fd = (int)syscall(SYS_memfd_create, "qemu-jit-probe", MFD_CLOEXEC);
+    err = jit_fd < 0 ? errno : 0;
+#else
+    err = ENOSYS;
+#endif
+    if (jit_fd >= 0) {
+        if (ftruncate(jit_fd, (off_t)page) != 0) {
+            err = errno;
+        } else {
+            void *memrx = mmap(NULL, page, PROT_READ | PROT_EXEC,
+                               MAP_SHARED, jit_fd, 0);
+            err = memrx == MAP_FAILED ? errno : 0;
+            if (memrx != MAP_FAILED) munmap(memrx, page);
+        }
+        close(jit_fd);
+    }
+    printf("memfd_rx4k=%s\n", status(err));
 
     /*
      * Membarrier was implicated in a QEMU pre-monitor RCU failure upstream.
