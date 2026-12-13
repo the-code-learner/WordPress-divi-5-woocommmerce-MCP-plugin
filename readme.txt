@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.121
+Stable tag: 1.4.0-beta.122
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -20,7 +20,7 @@ MCP Bridge for Divi 5 and WooCommerce is a WordPress plugin that exposes careful
 * Updates: Settings > MCP Bridge selects stable-only or latest-including-beta GitHub Releases. The built-in updater and permission-gated update-self Ability accept only this plugin's official versioned ZIP and require the exact expected version. Since 1.4.0-beta.90, candidate selection uses semantic version comparison rather than alphabetic GitHub release ordering.
 * Telemetry: optional, pseudonymous weekly heartbeat and bounded lifecycle/diagnostic events, with acknowledgment, retry limits, settings and opt-out. The event collector is separate from the local browser; it is not a screenshot or rendering service.
 
-The direct/native Chromium executable has been retired from official ZIPs because it consistently fails with SIGTRAP on the tested Hostinger shared host. Chromium 159 now ships only inside an offline QEMU microvm for a fixed synthetic PNG and JavaScript diagnostic probe. The QEMU backend does not yet render real WordPress/Divi pages. The `divi-screenshot` Ability correctly reports unavailable until a permission-gated real-page QEMU relay has been implemented; do not confuse PHP/Go approximate previews with real browser screenshots.
+The direct/native Chromium executable remains retired after reproducible SIGTRAP on Hostinger. Chromium 159 runs inside the local QEMU microvm. The beta.122 candidate adds a permission-checked WordPress same-origin relay and authentic real PNG viewport screenshots (`full_page=false`, `format=png`), with JavaScript and CSS. CI has proven the complete PHP-to-QEMU-to-PNG path; **actual Divi page acceptance on Hostinger is still required after installation**. External domains, full-page and JPEG capture remain unsupported. Go/PHP previews are independently labelled approximations.
 
 Screenshots are derived only from a WordPress post_id. The plugin checks same-site targets, uses time-limited HMAC authorization for non-published previews and validates image bytes and dimensions whenever a compatible real screenshot backend is installed. MCP callers cannot provide arbitrary page URLs.
 
@@ -50,7 +50,7 @@ The plugin exposes bridge abilities through the WordPress MCP Adapter gateway, i
 * `divi5-woocommerce-mcp/divi-document-native-validate` - dry-run runtime-proven native set/unset, responsive/state, preset, and Custom Attribute operations.
 * `divi5-woocommerce-mcp/divi-document-native-mutate` - persist the same native operations after complete validation.
 * `divi5-woocommerce-mcp/divi-render` - server-side render and inspect HTML metadata, classes, IDs, inline CSS, warnings, and basic selectors.
-* `divi5-woocommerce-mcp/divi-screenshot` - real frontend screenshots when an authorized backend exists; currently unavailable because the QEMU real-page relay is not implemented.
+* `divi5-woocommerce-mcp/divi-screenshot` - genuine Chromium PNG viewport screenshots through an authenticated same-origin on-host QEMU relay (`full_page=false`, `format=png`) when the packaged backend is available; real Divi acceptance on Hostinger is still pending.
 * `divi5-woocommerce-mcp/divi-wireframe-preview` - return a JSON-safe Base64 PNG diagram of native block hierarchy with explicit structural-only metadata using PHP/zlib; NOT a real CSS/JS frontend screenshot.
 * `divi5-woocommerce-mcp/divi-layout-approximation` - return a separately labelled Base64 PNG approximate arrangement of native Divi sections, rows, columns, selected text and colors; never claim CSS/JS or real browser screenshot fidelity.
 * `divi5-woocommerce-mcp/divi-go-css-preview` - optional bundled Go CSS-subset PNG on this WordPress host, not a browser screenshot.
@@ -82,11 +82,11 @@ Use the separately labelled CSS-subset renderers: `divi-go-css-preview` (bundled
 
 = Does divi-screenshot always work? =
 
-No. QEMU-only builds ship Chromium 159 inside an offline microvm and a bounded diagnostic Ability, not an unrestricted browser. Previous native Chromium binaries failed with local_browser_sigtrap on the tested Hostinger shared hosting account; the native binary is no longer packaged in beta.111. Rendering actual WordPress/Divi frontend screenshots is not yet available through QEMU. The CSS-subset fallbacks remain separate and must not be presented as browser pixels. Other modes never fabricate image pixels.
+Only when the bundled on-host Chromium QEMU backend starts and the requested page belongs to the authenticated WordPress site. Since beta.122 the backend accepts real PNG **viewport** screenshots only (`full_page=false`), not full-page/JPEG or external sites. The trusted PHP relay fetches only the authorized frontend document and allowlisted first-party CSS, JS, images and fonts; an ephemeral helper secret protects the local connection. CI proves real JS pixel output, but actual Divi/Hostinger page validation remains pending. CSS-subset fallbacks remain separate.
 
 = Does the plugin bundle a browser or send pages to a screenshot SaaS? =
 
-QEMU-only packages contain verified Chromium 159 inside a local virtual machine, with a bundled QEMU executable and guest disk. The browser does not run natively on the WordPress host. The current QEMU diagnostic renders only inert test fixtures and does not relay real WordPress pages, request screen sharing or use third-party screenshot services.
+QEMU-only packages contain verified Chromium 159 inside a local virtual machine, with a bundled QEMU executable and guest disk. The browser does not run natively on the WordPress host. Since beta.122 its real-page renderer uses a local, nonce-authenticated PHP relay for same-origin static resources only; no external screenshot service or visitor's browser is required. The separate administrator-only offline fixture probe remains available.
 
 = Can divi-screenshot capture draft/private content? =
 
@@ -118,9 +118,14 @@ No. Current beta versions retain conservative draft-first runtime authoring and 
 
 == Screenshots ==
 
-The MCP `divi-screenshot` ability is currently unavailable for real-page rendering through QEMU: only the synthetic offline Chromium diagnostic has been proven on GitHub Actions. Earlier Hostinger beta.109 native Chromium attempts failed with SIGTRAP. Go/PHP previews are separate approximations and never count as real browser screenshots.
+Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240–4096-pixel-wide WordPress/Divi viewport when the on-host QEMU package and authenticated relay are operational. Use `full_page=false` and `format=png`; unlimited full-page or JPEG output is intentionally unavailable. The exact PHP relay-to-Chromium-to-PNG path passed synthetic CI with external first-party CSS and JavaScript, including pixel verification. Real Hostinger draft-page acceptance is required and not yet claimed. Go/PHP previews remain separately labelled approximations.
 
 == Changelog ==
+
+= 1.4.0-beta.122 =
+* Candidate 2026-12-13: On-host QEMU/Chromium 159 now captures genuine PNG viewport pixels for authorized WordPress/Divi pages through `ScreenshotEngineInterface`, including signed draft previews, bounded HTML/CSS/JavaScript/image/font retrieval, and no external browser service. Real Hostinger Divi page acceptance follows official installation; never claim it before testing.
+* Restrict virtual-machine egress to a fixed guestfwd bridge, authenticate each private localhost relay request with a fresh 256-bit host-helper secret, enforce same-origin/static-only paths, reject multi-encoded traversal, redirects, cookies and arbitrary admin/REST/PHP URLs.
+* The exact packaged microVM passed GitHub CI with green JavaScript pixels, PNG bytes returned over serial, and a PHP screenshot end-to-end regression under a 2-GiB host address-space ceiling. Preserve the existing Go/PHP CSS-subset fallbacks; full-page and JPEG are explicitly unsupported.
 
 = 1.4.0-beta.121 =
 * Candidate: 2026-12-13. Bundle SHA-256-verified microvm BIOS and selected ROM files in QEMU private firmware directory; use explicit -L so GitHub runner system firmware cannot falsely satisfy packaged acceptance.

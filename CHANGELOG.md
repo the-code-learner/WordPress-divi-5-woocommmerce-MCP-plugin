@@ -16,6 +16,16 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.122] - 2026-12-13
+
+### Added (candidate; actual Hostinger Divi page acceptance pending)
+
+- Enable genuine on-host Chromium 159 **PNG viewport** screenshots for authorized WordPress and Divi 5 content using `ScreenshotEngineInterface`. Preserve per-page edit permission checks and a short-lived target-specific HMAC for draft previews. Explicitly refuse full-page and JPEG requests pending separate accurate implementations.
+- Introduce a private PHP same-origin HTTP relay for the guest's fixed `http://10.0.2.100:8080/` URL. Allow only the signed WordPress root document and bounded first-party CSS, JavaScript, font and image assets; reject external networks, redirects, arbitrary routes, unsafe URL encoding, cookies and PHP/admin/REST targets.
+- Bind the local relay to 127.0.0.1 with a **fresh 256-bit helper-only authentication secret per capture**. The secret and signed preview target never enter the guest browser or native process arguments. No native Chromium duplication or remote screenshot service is introduced.
+- Add a bounded static PNG base64 encoder to the already bundled Chromium guest launcher. The stock BusyBox package lacked the base64 applet; the new transport is verified by exact byte decoding and a genuine JavaScript-modified green pixel under 2-GiB host virtual address limit.
+- Establish CI acceptance of the full **WordPress-like PHP relay → QEMU guestfwd → Chromium → serial PNG → PHP screenshot engine** path with an authorized synthetic draft fixture and first-party external CSS/JS. Runtime Hostinger proof on a real Divi page is not yet asserted; the independent Go/PHP approximations remain unchanged.
+
 ## [1.4.0-beta.121] - 2026-12-13
 
 ### Fixed (candidate; actual Hostinger Linux boot acceptance required)
