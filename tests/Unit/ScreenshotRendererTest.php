@@ -45,6 +45,36 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			self::assertSame( 4872, $result['height'] );
 		}
 
+		public function test_real_png_image_payload_is_json_safe_and_roundtrips_exact_bytes(): void {
+			// These deliberately non-UTF-8 bytes made the previous raw-MCP
+			// screenshot response impossible to encode using wp_json_encode().
+			$png = "\x89PNG\r\n\x1a\n" . "\xff\xfe\x00\x80" . str_repeat( "\xab", 64 );
+			$metadata = array(
+				'success' => true,
+				'post_id' => 231,
+				'width' => 390,
+				'height' => 360,
+				'error_code' => null,
+				'error_message' => null,
+			);
+			$method = new ReflectionMethod( ScreenshotRenderer::class, 'mcp_image_payload' );
+			$method->setAccessible( true );
+			$result = $method->invoke( null, $png, 'image/png', $metadata );
+
+			self::assertSame( true, $result['success'] );
+			self::assertSame( 'image', $result['type'] );
+			self::assertSame( 'base64', $result['encoding'] );
+			self::assertSame( 'image/png', $result['mimeType'] );
+			self::assertSame( strlen( $png ), $result['image_byte_size'] );
+			self::assertSame( $png, base64_decode( $result['image_base64'], true ) );
+			self::assertArrayNotHasKey( 'results', $result );
+			self::assertArrayNotHasKey( 'image_data', $result );
+			$json = json_encode( $result, JSON_THROW_ON_ERROR );
+			self::assertIsString( $json );
+			self::assertStringContainsString( '"image_base64":', $json );
+			self::assertSame( 'image', json_decode( $json, true, 512, JSON_THROW_ON_ERROR )['type'] );
+		}
+
 		public function test_rejects_non_image_renderer_output(): void {
 			$method = new ReflectionMethod( ScreenshotRenderer::class, 'image_info' );
 			$method->setAccessible( true );
