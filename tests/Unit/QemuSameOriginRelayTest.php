@@ -161,6 +161,38 @@ final class QemuSameOriginRelayTest extends TestCase {
         $relay->close();
     }
 
+    public function test_private_unix_relay_authenticates_and_removes_socket_on_close(): void {
+        if (PHP_OS_FAMILY !== 'Linux' || !function_exists('stream_socket_server')) {
+            self::markTestSkipped('Unix sockets unavailable.');
+        }
+        $relay = $this->relay(static function (): array {
+            throw new \RuntimeException('forbidden_probe_must_not_reach_upstream');
+        });
+        $socket = $relay->listen_unix();
+        $dir = dirname($socket);
+        self::assertTrue(file_exists($socket));
+        self::assertTrue(is_dir($dir));
+        self::assertSame(0700, fileperms($dir) & 0777);
+        self::assertSame(0600, fileperms($socket) & 0777);
+        $errno = 0;
+        $errstr = '';
+        $client = @stream_socket_client('unix://' . $socket, $errno, $errstr, 2);
+        self::assertIsResource($client);
+        fwrite($client, "MCP-RELAY-AUTH " . $relay->auth_token() .
+            "\r\nGET /wp-admin/ HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        $relay->poll();
+        stream_set_timeout($client, 2);
+        $response = stream_get_contents($client);
+        self::assertStringContainsString('403 Forbidden', $response);
+        self::assertSame(1, $relay->statistics()['accepted']);
+        self::assertSame(1, $relay->statistics()['authenticated']);
+        self::assertSame(1, $relay->statistics()['blocked']);
+        fclose($client);
+        $relay->close();
+        self::assertFalse(file_exists($socket));
+        self::assertFalse(file_exists($dir));
+    }
+
     public function test_diagnostic_counters_reveal_no_urls_html_or_preview_secrets(): void {
         $relay = $this->relay(static function (string $url): array {
             return array('status'=>502, 'mime'=>'text/html', 'body'=>'secret=' . $url);
