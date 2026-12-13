@@ -97,6 +97,12 @@ jobs:
       - name: Unit tests
         run: composer run test
 
+      - name: Verify fixed detached worker survives an exited PHP request (inert CI)
+        run: |
+          php -l src/Divi/QemuAsyncWorkerPreflight.php
+          php -l tests/Integration/async-worker-lifecycle-smoke.php
+          bash tests/Integration/async-worker-lifecycle-smoke.sh
+
       - name: Setup Node.js for isolated Cloudflare Worker checks
         uses: actions/setup-node@v4
         with:
