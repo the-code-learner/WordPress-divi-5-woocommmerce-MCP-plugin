@@ -24,6 +24,7 @@ final class QemuSameOriginRelay {
     private string $origin;
     private $listener = null;
     private $fetcher;
+    private string $authToken;
     private int $requests = 0;
     private int $bytes = 0;
     private int $blocked = 0;
@@ -47,6 +48,7 @@ final class QemuSameOriginRelay {
         $this->origin = $site['scheme'] . '://' . $site['host'] .
             ($site['port'] === ($site['scheme'] === 'https' ? 443 : 80) ? '' : ':' . $site['port']);
         $this->fetcher = $fetcher;
+        $this->authToken = bin2hex(random_bytes(32));
     }
 
     private static function url_parts(string $url): ?array {
@@ -91,6 +93,11 @@ final class QemuSameOriginRelay {
         }
         $path = (string) $parts['path'];
         $decoded = rawurldecode($path);
+        // Reject percent-encoded percent signs to prevent multi-stage URL
+        // decoding from turning a static asset into traversal or PHP routes.
+        if (preg_match('/%25/i', $path)) {
+            return null;
+        }
         if (strpos($decoded, '\\') !== false ||
             preg_match('~(?:^|/)\.{1,2}(?:/|$)|//|%2[ef]|%5c~i', $decoded) ||
             preg_match('/[\x00-\x1f\x7f]/', $decoded)) {
@@ -188,7 +195,12 @@ final class QemuSameOriginRelay {
             "Cache-Control: no-store\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n\r\n" . $body;
     }
 
-    /** Bind only random loopback port. Port is public; signed URL stays in PHP memory. */
+    /** Auth token is passed to the trusted native helper's environment only. */
+    public function auth_token(): string {
+        return $this->authToken;
+    }
+
+    /** Bind only random loopback port; production requires the secret prelude. */
     public function listen(): int {
         if ($this->listener !== null) {
             throw new \LogicException('relay_already_listening');
@@ -227,7 +239,17 @@ final class QemuSameOriginRelay {
             }
             $header .= $part;
         }
-        $line = strpos($header, "\r\n") !== false ? substr($header, 0, strpos($header, "\r\n")) : '';
+        // Authenticate the *host helper*, never the guest. The Chrome
+        // request remains unchanged; no secret is exposed to page content.
+        $auth_line = 'MCP-RELAY-AUTH ' . $this->authToken . "\r\n";
+        if (substr($header, 0, strlen($auth_line)) !== $auth_line ||
+            !hash_equals($auth_line, substr($header, 0, strlen($auth_line)))) {
+            ++$this->blocked;
+            fclose($peer);
+            return;
+        }
+        $http_header = substr($header, strlen($auth_line));
+        $line = strpos($http_header, "\r\n") !== false ? substr($http_header, 0, strpos($http_header, "\r\n")) : '';
         $data = $this->respond($line);
         $offset = 0;
         while ($offset < strlen($data)) {

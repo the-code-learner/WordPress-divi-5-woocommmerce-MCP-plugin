@@ -1,4 +1,5 @@
-// Research-only fixed-destination guestfwd helper.
+// Fixed-destination guestfwd helper; production listeners enforce an
+// additional per-render secret handshake that never reaches the guest.
 //
 // One helper process is spawned by QEMU for EACH guest TCP connection via
 // "guestfwd=...-cmd:<absolute trusted helper>". It connects only to a
@@ -48,6 +49,25 @@ int main(void) {
     if (sock < 0) return 23;
     if (connect(sock, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
         close(sock); return 24;
+    }
+
+    // Optional research mode: legacy synthetic fixture server has no auth.
+    // Production MUST set a cryptographically random 64-hex relay secret.
+    // The helper attaches it before forwarding any guest bytes, so Chromium
+    // never knows it and other local processes cannot steal preview content.
+    const char *auth=getenv("QEMU_GUESTFWD_AUTH");
+    if (auth && *auth) {
+        if (strlen(auth) != 64) { close(sock); return 25; }
+        for (size_t i=0;i<64;i++)
+            if (!((auth[i]>='0'&&auth[i]<='9')||(auth[i]>='a'&&auth[i]<='f'))) {
+                close(sock); return 26;
+            }
+        const char prefix[]="MCP-RELAY-AUTH ";
+        if (!write_all(sock,(const unsigned char*)prefix,sizeof(prefix)-1) ||
+            !write_all(sock,(const unsigned char*)auth,64) ||
+            !write_all(sock,(const unsigned char*)"\r\n",2)) {
+            close(sock); return 27;
+        }
     }
 
     struct pollfd p[2] = {{0,POLLIN,0},{sock,POLLIN,0}};
