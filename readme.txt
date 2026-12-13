@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.118
+Stable tag: 1.4.0-beta.119
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 57 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 58 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,8 +122,12 @@ The MCP `divi-screenshot` ability is currently unavailable for real-page renderi
 
 == Changelog ==
 
+= 1.4.0-beta.119 =
+* Candidate: 2026-12-13. Bundle QEMU's modular TCG accelerator and its ELF dependencies, verify module SHA-256 and private QEMU_MODULE_DIR, and test actual paused QEMU startup in packaging.
+* This fixes the isolated pre-kernel missing accelerator class on Hostinger beta.118; direct on-host Linux kernel / Chromium 159 PNG+JS acceptance is still required. No extra native Chromium or external browser service.
+
 = 1.4.0-beta.118 =
-* Candidate: 2026-12-13. Trace isolated native QEMU CPU-paused startup with selected built-in QEMU event families, ordered privacy-safe logs and fixed upstream accel assertion identity to identify Hostinger pre-kernel SIGABRT.
+* Published: 2026-12-13 02:00:36 UTC. Installed on Hostinger; all nine stages and full guest SIGABRT on missing modular QEMU TCG class before Linux kernel. Trace isolated native QEMU CPU-paused startup with selected built-in QEMU event families, ordered privacy-safe logs and fixed upstream accel assertion identity to identify Hostinger pre-kernel SIGABRT.
 * Keep QEMU/Chromium package, no guest networking, no real-page browser screenshot claim; Go and PHP CSS-subset fallbacks remain unchanged.
 
 = 1.4.0-beta.117 =
