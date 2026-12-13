@@ -44,7 +44,7 @@ final class QemuBrowserProbeTest extends TestCase {
     }
 
     public function test_assertion_context_is_a_fixed_privacy_safe_enum(): void {
-        $reflect = new \\ReflectionMethod( QemuBrowserProbe::class, 'classify_assertion_context' );
+        $reflect = new \ReflectionMethod( QemuBrowserProbe::class, 'classify_assertion_context' );
         $reflect->setAccessible( true );
         $cases = array(
             array( 'GLib-ERROR **: ../glib/gthread-posix.c:142: assertion failed /home/secret/token=SECRET',
