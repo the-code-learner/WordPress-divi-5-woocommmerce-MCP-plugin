@@ -6,6 +6,7 @@
 #define _GNU_SOURCE
 #include <errno.h>
 #include <linux/membarrier.h>
+#include <linux/memfd.h>
 #include <sys/syscall.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -65,6 +66,68 @@ int main(int argc, char **argv) {
     err = p == MAP_FAILED ? errno : 0;
     if (p != MAP_FAILED) munmap(p, 16u * 1024u * 1024u);
     printf("mmap16m=%s\n", status(err));
+
+    /*
+     * TCG emits native code into executable memory. A writable anonymous
+     * mmap succeeding does not establish that this host permits the small
+     * RX / RWX protection transitions required by some QEMU versions.
+     *
+     * Probe just one 4-KiB mapping at a time: never write machine code,
+     * never jump to it, and unmap immediately. No W+X page is left resident.
+     * These calls change only this process's private memory protections.
+     */
+    const size_t page = 4096u;
+    void *rx = mmap(NULL, page, PROT_READ | PROT_EXEC,
+                    MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    err = rx == MAP_FAILED ? errno : 0;
+    if (rx != MAP_FAILED) munmap(rx, page);
+    printf("mmap_rx4k=%s\n", status(err));
+
+    void *jit = mmap(NULL, page, PROT_READ | PROT_WRITE,
+                     MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    err = jit == MAP_FAILED ? errno : 0;
+    if (jit != MAP_FAILED) {
+        err = mprotect(jit, page, PROT_READ | PROT_EXEC) == 0 ? 0 : errno;
+    }
+    printf("mprotect_rx4k=%s\n", status(err));
+    if (jit != MAP_FAILED) {
+        /* Return to writable protection before testing the RWX transition. */
+        int rw_err = mprotect(jit, page, PROT_READ | PROT_WRITE);
+        err = rw_err == 0
+            ? (mprotect(jit, page, PROT_READ | PROT_WRITE | PROT_EXEC) == 0
+                ? 0 : errno)
+            : errno;
+        printf("mprotect_rwx4k=%s\n", status(err));
+        munmap(jit, page);
+    } else {
+        printf("mprotect_rwx4k=%s\n", status(err));
+    }
+
+    /*
+     * QEMU 6.2 split-W^X TCG uses memfd + an RX shared view.
+     * Create only a private 4-KiB anonymous memfd with a fixed name;
+     * truncate to one page and map RX without writing or executing code.
+     * Closing the fd and unmapping leave no filesystem object behind.
+     */
+    int jit_fd = -1;
+#ifdef SYS_memfd_create
+    jit_fd = (int)syscall(SYS_memfd_create, "qemu-jit-probe", MFD_CLOEXEC);
+    err = jit_fd < 0 ? errno : 0;
+#else
+    err = ENOSYS;
+#endif
+    if (jit_fd >= 0) {
+        if (ftruncate(jit_fd, (off_t)page) != 0) {
+            err = errno;
+        } else {
+            void *memrx = mmap(NULL, page, PROT_READ | PROT_EXEC,
+                               MAP_SHARED, jit_fd, 0);
+            err = memrx == MAP_FAILED ? errno : 0;
+            if (memrx != MAP_FAILED) munmap(memrx, page);
+        }
+        close(jit_fd);
+    }
+    printf("memfd_rx4k=%s\n", status(err));
 
     /*
      * Membarrier was implicated in a QEMU pre-monitor RCU failure upstream.

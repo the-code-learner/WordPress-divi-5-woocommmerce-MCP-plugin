@@ -28,6 +28,26 @@ final class QemuBrowserProbeTest extends TestCase {
         self::assertNull( $method->invoke( null, 999 ) );
     }
 
+    public function test_executable_memory_statuses_are_privacy_safe_fixed_enums(): void {
+        $reflect = new \ReflectionMethod( QemuBrowserProbe::class, 'parse_host_capabilities' );
+        $reflect->setAccessible( true );
+        $payload = "pthread=ok\n"
+            . "mmap_rx4k=ok\n"
+            . "mprotect_rx4k=eperm\n"
+            . "mprotect_rwx4k=untrusted:/home/private/token=SECRET\n"
+            . "memfd_rx4k=enosys\n"
+            . "membarrier=ok\n";
+        $actual = $reflect->invoke( null, $payload, true, null );
+        self::assertTrue( $actual['available'] );
+        self::assertSame( 'ok', $actual['mmap_rx4k'] );
+        self::assertSame( 'eperm', $actual['mprotect_rx4k'] );
+        self::assertSame( 'unknown', $actual['mprotect_rwx4k'] );
+        self::assertSame( 'enosys', $actual['memfd_rx4k'] );
+        self::assertSame( 'ok', $actual['membarrier'] );
+        self::assertStringNotContainsString( 'SECRET', json_encode( $actual ) );
+        self::assertStringNotContainsString( '/home/', json_encode( $actual ) );
+    }
+
     public function test_rcu_assertion_indicators_are_only_safe_booleans(): void {
         $reflect = new \ReflectionMethod( QemuBrowserProbe::class, 'classify_runtime_indicators' );
         $reflect->setAccessible( true );

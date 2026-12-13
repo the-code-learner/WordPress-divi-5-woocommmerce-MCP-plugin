@@ -111,6 +111,9 @@ final class QemuBrowserProbe {
         $stages = array(
             array('name'=>'machine_none_paused', 'type'=>'none', 'ram'=>'0', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'', 'tb'=>16),
             array('name'=>'microvm_64_tcg16_no_disk', 'type'=>'microvm', 'ram'=>'64M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'qemu64', 'tb'=>16),
+            // QEMU 6.2 supports split-wx=on: test a W^X-safe TCG buffer
+            // independently, never change the normal guest acceptance path.
+            array('name'=>'microvm_64_tcg16_splitwx_no_disk', 'type'=>'microvm', 'ram'=>'64M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'qemu64', 'tb'=>16, 'splitwx'=>true),
             array('name'=>'microvm_128_no_disk', 'type'=>'microvm', 'ram'=>'128M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'max', 'tb'=>128),
             array('name'=>'microvm_896_no_disk', 'type'=>'microvm', 'ram'=>'896M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'max', 'tb'=>128),
             array('name'=>'microvm_896_readonly_disk', 'type'=>'microvm', 'ram'=>'896M', 'disk'=>'readonly', 'snapshot'=>false, 'cpu'=>'max', 'tb'=>128),
@@ -124,7 +127,7 @@ final class QemuBrowserProbe {
             );
             if ($stage['type'] === 'microvm') {
                 array_push(
-                    $args, '-accel', 'tcg,thread=single,tb-size=' . $stage['tb'],
+                    $args, '-accel', 'tcg,thread=single,tb-size=' . $stage['tb'] . (!empty($stage['splitwx']) ? ',split-wx=on' : ''),
                     '-cpu', $stage['cpu'], '-smp', '1', '-m', $stage['ram'],
                     '-kernel', $kernel, '-initrd', $initrd,
                     '-append', 'console=ttyS0,115200 rdinit=/init loglevel=6 panic=5'
@@ -168,9 +171,16 @@ final class QemuBrowserProbe {
      */
     private static function probe_host_capabilities(string $path, array $env): array {
         $probe = self::spawn(array($path), 6, $env);
+        return self::parse_host_capabilities(
+            $probe['output'], $probe['exit_code'] === 0, $probe['termination_signal']
+        );
+    }
+
+    /** Parse only enumerated fixed statuses; never expose helper stdout/stderr. */
+    private static function parse_host_capabilities(string $output, bool $available, ?string $signal): array {
         $result = array(
-            'available'=>$probe['exit_code'] === 0,
-            'termination_signal'=>$probe['termination_signal'],
+            'available'=>$available,
+            'termination_signal'=>$signal,
         );
         $fields = array(
             'pthread'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
@@ -178,6 +188,10 @@ final class QemuBrowserProbe {
             'epoll'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
             'timerfd'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
             'mmap16m'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
+            'mmap_rx4k'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
+            'mprotect_rx4k'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
+            'mprotect_rwx4k'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
+            'memfd_rx4k'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
             'membarrier'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
             'membarrier_global'=>'supported|not_supported',
             'membarrier_private'=>'supported|not_supported',
@@ -186,7 +200,7 @@ final class QemuBrowserProbe {
         );
         foreach ($fields as $key=>$choices) {
             $pattern = '/^' . preg_quote($key, '/') . '=(' . $choices . ')\\r?$/m';
-            $result[$key] = preg_match($pattern, $probe['output'], $m) ? $m[1] : 'unknown';
+            $result[$key] = preg_match($pattern, $output, $m) ? $m[1] : 'unknown';
         }
         return $result;
     }
