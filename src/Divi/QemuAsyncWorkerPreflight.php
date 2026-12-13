@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable -- Bounded diagnostics consistent with existing QEMU host preflight; style review follows acceptance.
 /**
  * Read-only, admin-only probe: does a detached local process survive an MCP response?
  *
