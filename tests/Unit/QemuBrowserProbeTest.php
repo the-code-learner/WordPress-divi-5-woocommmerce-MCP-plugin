@@ -197,6 +197,39 @@ final class QemuBrowserProbeTest extends TestCase {
         self::assertSame( array( 'glib_fatal_or_abort' ), $empty['observed_markers'] );
     }
 
+
+    public function test_qemu_early_exit_signatures_redact_paths_and_tokens(): void {
+        $reflect = new \ReflectionMethod( QemuBrowserProbe::class, 'classify_startup_error_signature' );
+        $reflect->setAccessible( true );
+        $cases = array(
+            array( 'qemu-system-x86_64: failed to load module /home/private/SECRET.so', 'module_loader', 'failed' ),
+            array( 'qemu-system-x86_64: Could not create TCG accelerator /tmp/SECRET', 'accelerator', 'could_not' ),
+            array( 'qemu-system-x86_64: Unable to initialize CPU /home/private/SECRET', 'cpu', 'unable' ),
+            array( 'qemu-system-x86_64: Cannot set up guest memory /tmp/SECRET', 'guest_memory', 'cannot' ),
+            array( 'qemu-system-x86_64: failed to load kernel /home/private/SECRET', 'kernel', 'failed' ),
+            array( 'qemu-system-x86_64: Invalid machine type /tmp/SECRET', 'machine', 'invalid' ),
+            array( 'qemu-system-x86_64: failed to open qcow2 /tmp/SECRET', 'disk', 'failed' ),
+        );
+        foreach ($cases as $case) {
+            $actual = $reflect->invoke( null, $case[0] );
+            self::assertSame( 'qemu_prefixed', $actual['format'] );
+            self::assertSame( $case[1], $actual['component'] );
+            self::assertSame( $case[2], $actual['action'] );
+            self::assertSame( 1, $actual['error_records'] );
+            self::assertStringNotContainsString( 'SECRET', json_encode( $actual ) );
+            self::assertStringNotContainsString( '/home/', json_encode( $actual ) );
+            self::assertStringNotContainsString( '/tmp/', json_encode( $actual ) );
+        }
+        $unknown = $reflect->invoke( null, 'arbitrary private URL https://secret.example/SECRET' );
+        self::assertSame( 'other_output', $unknown['format'] );
+        self::assertSame( 'unknown', $unknown['component'] );
+        self::assertSame( 'unknown', $unknown['action'] );
+        self::assertSame( 0, $unknown['error_records'] );
+        self::assertStringNotContainsString( 'SECRET', json_encode( $unknown ) );
+        $empty = $reflect->invoke( null, '' );
+        self::assertSame( 'none', $empty['format'] );
+    }
+
     public function test_redacted_error_classifier_never_exposes_paths_or_tokens(): void {
         $cases = array(
             array( 'qemu-system-x86_64: Cannot allocate memory /home/private/wp-config.php?token=SECRET', 'address_space_or_memory' ),

@@ -113,6 +113,12 @@ final class QemuBrowserProbe {
             // QEMU's built-in trace backend, separate from normal acceptance.
             // -S pauses all guest CPUs, so these log only host startup paths.
             array('name'=>'machine_none_verbose_trace', 'type'=>'none', 'ram'=>'0', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'', 'tb'=>16, 'trace'=>true),
+            // Isolate TCG module loading independently of creating any vCPU.
+            array('name'=>'machine_none_explicit_tcg', 'type'=>'none', 'ram'=>'0', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'', 'tb'=>16, 'force_accel'=>true),
+            // Contrast the original explicit TCG / qemu64 setup against the
+            // upstream defaults without disk access or host networking.
+            array('name'=>'microvm_64_default_accel', 'type'=>'microvm', 'ram'=>'64M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'qemu64', 'tb'=>16, 'default_accel'=>true),
+            array('name'=>'microvm_64_default_cpu', 'type'=>'microvm', 'ram'=>'64M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'qemu64', 'tb'=>16, 'default_cpu'=>true),
             array('name'=>'microvm_64_tcg16_no_disk', 'type'=>'microvm', 'ram'=>'64M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'qemu64', 'tb'=>16),
             array('name'=>'microvm_64_verbose_trace', 'type'=>'microvm', 'ram'=>'64M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'qemu64', 'tb'=>16, 'trace'=>true),
             // QEMU 6.2 supports split-wx=on: test a W^X-safe TCG buffer
@@ -130,12 +136,18 @@ final class QemuBrowserProbe {
                 '-monitor', 'none', '-S',
             );
             if ($stage['type'] === 'microvm') {
-                array_push(
-                    $args, '-accel', 'tcg,thread=single,tb-size=' . $stage['tb'] . (!empty($stage['splitwx']) ? ',split-wx=on' : ''),
-                    '-cpu', $stage['cpu'], '-smp', '1', '-m', $stage['ram'],
+                if (empty($stage['default_accel'])) {
+                    array_push($args, '-accel', 'tcg,thread=single,tb-size=' . $stage['tb'] .
+                        (!empty($stage['splitwx']) ? ',split-wx=on' : ''));
+                }
+                if (empty($stage['default_cpu'])) {
+                    array_push($args, '-cpu', $stage['cpu']);
+                }
+                array_push($args, '-smp', '1', '-m', $stage['ram'],
                     '-kernel', $kernel, '-initrd', $initrd,
-                    '-append', 'console=ttyS0,115200 rdinit=/init loglevel=6 panic=5'
-                );
+                    '-append', 'console=ttyS0,115200 rdinit=/init loglevel=6 panic=5');
+            } elseif (!empty($stage['force_accel'])) {
+                array_push($args, '-accel', 'tcg,thread=single,tb-size=16');
             }
             if ($stage['snapshot']) {
                 $args[] = '-snapshot';
@@ -172,6 +184,7 @@ final class QemuBrowserProbe {
                 'name'=>$stage['name'],
                 'status'=>$probe['timed_out'] ? 'machine_started' : 'exited',
                 'error_class'=>self::classify_runtime_output($probe['output']),
+                'early_error_signature'=>self::classify_startup_error_signature($probe['output']),
                 'error_indicators'=>self::classify_runtime_indicators($probe['output']),
                 'assertion_context'=>self::classify_assertion_context($probe['output']),
                 'exit_code'=>self::safe_exit_code($probe['exit_code']),
@@ -433,6 +446,72 @@ final class QemuBrowserProbe {
         );
     }
 
+
+    /**
+     * Classify one early QEMU diagnostic by literal, allowlisted vocabulary.
+     * Never emit a source line, dynamic filename, path, argument, URL or the
+     * underlying stderr; these may contain private installation locations.
+     */
+    private static function classify_startup_error_signature(string $output): array {
+        $record = '';
+        $count = 0;
+        foreach (preg_split('/\\r?\\n/', $output) as $line) {
+            if (preg_match('/(?:^|\\s)(?:qemu-system-x86_64:|qemu:|error:|failed:)/i', $line)) {
+                $record = substr($line, 0, 512);
+                ++$count;
+            }
+        }
+        $component = 'unknown';
+        $components = array(
+            'module_loader'=>'/(?:\\bmodules?\\b|shared object|undefined symbol|\\bdlopen\\b|dynamic library)/i',
+            'accelerator'=>'/(?:\\btcg\\b|\\baccel(?:erator)?\\b|translation buffer)/i',
+            'cpu'=>'/(?:\\bcpu\\b|vCPU|processor model)/i',
+            'guest_memory'=>'/(?:guest memory|\\bram\\b|memory region|memory backend|address space|\\bmmap\\b)/i',
+            'kernel'=>'/(?:\\bkernel\\b|\\binitrd\\b|initramfs|vmlinuz)/i',
+            'device'=>'/(?:\\bdevice\\b|\\bqdev\\b|virtio|\\bsysbus\\b)/i',
+            'disk'=>'/(?:\\bdisk\\b|qcow2|blockdev|\\bdrive\\b|image format|snapshot)/i',
+            'machine'=>'/(?:\\bmicrovm\\b|machine type|machine init|\\bmachine\\b)/i',
+            'host_thread'=>'/(?:\\bthread\\b|pthread|clone3?)/i',
+            'stdio'=>'/(?:\\bstdio\\b|\\bserial\\b|character backend|chardev)/i',
+        );
+        foreach ($components as $key=>$pattern) {
+            if ('' !== $record && 1 === preg_match($pattern, $record)) {
+                $component = $key;
+                break;
+            }
+        }
+        $action = 'unknown';
+        $actions = array(
+            'failed'=>'/\\b(?:failed|failure|error)\\b/i',
+            'could_not'=>'/\\bcould not\\b/i',
+            'unable'=>'/\\bunable\\b/i',
+            'cannot'=>'/\\b(?:cannot|can.t)\\b/i',
+            'invalid'=>'/\\b(?:invalid|unrecognized|bad parameter)\\b/i',
+            'unsupported'=>'/\\b(?:unsupported|not supported)\\b/i',
+            'missing'=>'/\\b(?:missing|not found|no such file|not available)\\b/i',
+            'denied'=>'/\\b(?:denied|not permitted|forbidden)\\b/i',
+        );
+        foreach ($actions as $key=>$pattern) {
+            if ('' !== $record && 1 === preg_match($pattern, $record)) {
+                $action = $key;
+                break;
+            }
+        }
+        $format = 'none';
+        if ('' !== $record) {
+            $format = 1===preg_match('/(?:qemu-system-x86_64:|qemu:)/i', $record)
+                ? 'qemu_prefixed' : 'error_prefixed';
+        } elseif ('' !== $output) {
+            $format = 'other_output';
+        }
+        return array(
+            'format'=>$format,
+            'component'=>$component,
+            'action'=>$action,
+            'error_records'=>min(32, $count),
+        );
+    }
+
     /** Return a fixed enum, never raw QEMU stdout/stderr. */
     public static function classify_runtime_output(string $output): string {
         if (preg_match('/(?:qemu_thread_create|pthread_create|g_thread_new|clone3?|Resource temporarily unavailable)/i', $output)) {
@@ -598,6 +677,7 @@ final class QemuBrowserProbe {
         $result['guest_finished'] = strpos($out, 'GUEST_CHROMIUM_TESTS_DONE') !== false;
         $result['qemu_exit_zero'] = $guest['exit_code'] === 0;
         $result['qemu_host_error_class'] = self::classify_runtime_output($out);
+        $result['qemu_early_error_signature'] = self::classify_startup_error_signature($out);
         $result['qemu_host_error_indicators'] = self::classify_runtime_indicators($out);
         $result['qemu_host_assertion_context'] = self::classify_assertion_context($out);
         $result['qemu_startup_log'] = self::classify_startup_trace($out, $guest['output_truncated']);

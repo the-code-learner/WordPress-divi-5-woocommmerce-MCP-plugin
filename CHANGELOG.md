@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 58-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 59-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,13 +16,22 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.120] - 2026-12-13
+
+### Added (candidate; direct Hostinger microvm discriminator required)
+
+- Add strictly bounded, admin-only QEMU startup A/B controls: no-machine with explicit TCG initialization, microvm with the upstream default accelerator, and microvm with default CPU model; keep the existing baseline and trace stages intact, no guest networking.
+- Add a fixed-vocabulary early-exit diagnostic signature (`format`, `component`, `action`, capped error count) for each paused stage and the independent Chromium synthetic-guest probe. Parse QEMU output **only in memory** and never return original stderr, private paths, tokens, dynamically derived error messages or guest data.
+- Real Hostinger beta.119: no-machine startup fixed by the bundled TCG module, but every microvm exits 1 before kernel with `qemu_other_error`. This candidate distinguishes accelerator/CPU/machine/loader and kernel-image hypotheses without guessing the cause.
+- Run full CI and ephemeral WordPress/Divi/WooCommerce before release. On Hostinger, do not claim Chromium PNG/JavaScript success until independently observed.
+
 ## [1.4.0-beta.119] - 2026-12-13
 
-### Fixed (candidate; direct Hostinger guest boot required)
+### Fixed (published 2026-12-13 02:28:54 UTC; Hostinger early assertion resolved, microvm still blocked)
 
 - Include the missing QEMU 6.2 modular TCG accelerator `accel-tcg-x86_64.so` in the private bundled QEMU runtime, including its independent ELF dependency closure and SHA-256 manifest. Set private `QEMU_MODULE_DIR` so Hostinger does not need system QEMU modules.
 - Require an actual CPU-paused `-machine none` QEMU process to remain alive until a bounded watchdog, beyond the previously insufficient `--version` test; verify the exact module, hash, and launcher in the distributable package.
-- PR #176 passed CI, dependency and exact QEMU distribution acceptance on GitHub Actions. This is **not yet Hostinger acceptance**. After publication install via authenticated `update-self` and confirm Linux guest boot plus genuine Chromium 159 CSS/JS/PNG synthetic output on Hostinger. No native Chromium duplication, unrestricted guest networking or false real-page browser screenshot claim.
+- PR #176 passed CI, dependency and exact QEMU distribution acceptance on GitHub Actions. Official beta.119 was installed via authenticated `update-self` on Hostinger; `-machine none` remains alive to the watchdog rather than SIGABRT. The seven microvm variants and independent Chromium diagnostic now exit with code 1 in ~100–335 ms, without a GLib assertion, before Linux kernel. No PNG or JavaScript; next diagnostic beta.120 isolates this new error. No native Chromium duplication, unrestricted guest networking or false real-page browser screenshot claim.
 
 ## [1.4.0-beta.118] - 2026-12-13
 
