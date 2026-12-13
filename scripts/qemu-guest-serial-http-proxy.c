@@ -24,6 +24,7 @@
 #include <sys/socket.h>
 #include <sys/types.h>
 #include <sys/time.h>
+#include <termios.h>
 #include <unistd.h>
 
 #define REQUEST_MAX 2048U
@@ -76,6 +77,24 @@ int main(void) {
         usleep(100000);
     }
     if (serial < 0) return 41;
+
+    // virtconsole presents a Linux TTY. The default canonical/echo mode
+    // corrupts arbitrary BE32 HTTP response frames by echoing payload bytes
+    // back to PHP and translating CR/LF. Raw mode is REQUIRED for binary
+    // framing and prevents a returned HTTP body from becoming a fake request.
+    struct termios original;
+    if (tcgetattr(serial, &original) != 0) {
+        close(serial);
+        return 44;
+    }
+    struct termios binary = original;
+    cfmakeraw(&binary);
+    binary.c_cc[VMIN] = 1;
+    binary.c_cc[VTIME] = 0;
+    if (tcsetattr(serial, TCSANOW, &binary) != 0) {
+        close(serial);
+        return 45;
+    }
 
     int listener = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (listener < 0) { close(serial); return 42; }
@@ -131,6 +150,7 @@ int main(void) {
         if (size != 0) break;
     }
     close(listener);
+    (void)tcsetattr(serial, TCSANOW, &original);
     close(serial);
     return 0;
 }
