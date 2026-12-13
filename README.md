@@ -8,7 +8,7 @@ A WordPress plugin that exposes controlled WordPress and Divi 5 capabilities to 
 
 The primary Divi surface is the **clean-break Runtime + Document API**: runtime-driven discovery, normalized document reads, dry-run validation, atomic semantic/native mutation, server-side render inspection, and an optional real-pixel screenshot ability.
 
-> **Latest published plugin release (2026-12-13):** `1.4.0-beta.117` (prerelease; stable remains `1.3.0`)  
+> **Latest published plugin release (2026-12-13):** `1.4.0-beta.118` (prerelease; stable remains `1.3.0`)  
 > **Clean-break API generation:** `clean-break-1`  
 > **Clean-break API version:** `1.2.0-alpha.1`  
 > **Primary API:** `clean-break-runtime-document+generic-runtime-bridge`
@@ -43,19 +43,21 @@ A source checkout is not the distributable package. Production builds are create
 
 ## Current release, deployment, and renderer support (verified 2026-12-13)
 
-**Published beta:** [`v1.4.0-beta.117`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.117) (2026-12-13 01:20:36 UTC). **Last stable plugin release:** [`v1.3.0`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.3.0). The authorized Hostinger development site was checked after the official beta.117 self-update with the read-only MCP `get-status` Ability and reports **1.4.0-beta.117 installed**, not an experimental branch. Installation of a published prerelease does not imply stable-production readiness.
+**Published beta:** [`v1.4.0-beta.118`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.118) (2026-12-13 02:00:36 UTC). **Last stable plugin release:** [`v1.3.0`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.3.0). The authorized Hostinger development site was checked after the official beta.118 self-update with the read-only MCP `get-status` Ability and reports **1.4.0-beta.118 installed**, not an experimental branch. Installation of a published prerelease does not imply stable-production readiness.
 
 **Hostinger beta.109 QA (11 December 2026):** Updated through the plugin's own `update-self` MCP Ability; the installed version and six history Abilities were confirmed. Created a private draft QA page #259: initial full snapshot `snap:260`, later complete copies `snap:261` and `snap:263`, rejected a stale restore with no mutation, then restored the original as **new full commit `snap:266`**, retaining the older versions and native WordPress revisions. Historic PNGs from PHP/GD and pinned Go both succeeded, carried the selected snapshot SHA, and differed from current-page PNGs. Chromium `--version` still SIGTRAPs under Hostinger's 2–4 GiB RLIMIT_AS bucket; **no browser screenshot has passed**.
 
 | Feature | Actual deployed status on the verified Hostinger site | Important limitation |
 | --- | --- | --- |
 | WordPress MCP OAuth and Divi 5 runtime/document authoring | Active, with permissions delegated to the authenticated WordPress user | Divi operations depend on supported runtime schema and edit rights |
-| On-host Chromium 159 headless-shell | Bundled with private ELF loader/glibc and diagnostics, but **startup fails SIGTRAP before `--version`** | No browser-faithful Divi PNG has passed Hostinger acceptance |
+| On-host Chromium 159 in bundled QEMU microvm | Native Chromium was removed in beta.111; beta.118 QEMU fails **SIGABRT** before Linux kernel because its separately loaded TCG accelerator module is missing. Beta.119 candidate packages that module. | Hostinger kernel boot and Chromium PNG/JavaScript remain unverified; real-page Divi screenshot is not enabled. |
 | On-host Go WebEngine (`divi-go-css-preview`) | Verified CSS-subset PNG on existing Divi 5 draft #231 (390 × 1588) | **Not a real frontend screenshot**; no site JavaScript or full Divi CSS |
 | PHP Dompdf/GD (`divi-php-css-preview`) | Verified CSS-subset PNG on draft #231 (390 × 800) | No child process; GD/DOM required; not browser-fidelity |
 | Emergency PHP/zlib wireframe and layout diagram | Available separately from real screenshot | Structural or approximate image only; never passes visual QA |
 
-**Chromium failure diagnosis:** administrator-only, privacy-bounded Hostinger diagnostics report `RLIMIT_AS` (soft and hard) in the **2–4 GiB** bucket; anonymous `mmap` of 16/32 GiB fails with `ENOMEM`. An instrumented Chromium startup records two 32-GiB `mmap64` failures and a main-program SIGTRAP at ELF file offset `0x84057f6`. A separate exact-release static disassembly identifies `INT3` at RIP-1 and a source pattern consistent with `partition_alloc::internal::HandlePoolAllocFailure()`. This strongly implicates exhaustion of *virtual address reservations*, **not physical RAM usage or a faulty libgpg-error library**. A complete symbolic call stack and a working on-host Chromium build are still missing.
+**Current QEMU blocker and candidate fix:** On Hostinger beta.118, every paused QEMU variant and the full offline Chromium guest fails at upstream QEMU 6.2 `accel/accel-softmmu.c:82`, `ops != NULL`, before Linux kernel. PR #176 (merged into main) fixes packaging of the separate `accel-tcg-x86_64.so` module, its integrity and ELF dependencies, and adds a real paused startup package check. A new numbered beta and **direct on-host guest acceptance** are necessary; the working GitHub runner does not prove a Hostinger screenshot.
+
+**Historical native Chromium failure diagnosis:** administrator-only, privacy-bounded Hostinger diagnostics report `RLIMIT_AS` (soft and hard) in the **2–4 GiB** bucket; anonymous `mmap` of 16/32 GiB fails with `ENOMEM`. An instrumented Chromium startup records two 32-GiB `mmap64` failures and a main-program SIGTRAP at ELF file offset `0x84057f6`. A separate exact-release static disassembly identifies `INT3` at RIP-1 and a source pattern consistent with `partition_alloc::internal::HandlePoolAllocFailure()`. This strongly implicates exhaustion of *virtual address reservations*, **not physical RAM usage or a faulty libgpg-error library**. A complete symbolic call stack and a working on-host Chromium build are still missing.
 
 **Full-Chromium build research is not a release:** pinned A/B/C/D experimental full-source builds are tested separately in free public GitHub Actions runners. A/B/C experiment with a disabled V8 heap sandbox and must **not** be presented as production-safe browsers; D experimentally reduces PartitionAlloc pools and likewise requires validation/security review. The [binary-producing A/B/C/D workflow](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/actions/runs/48672710259) is separate from the existing diagnostic-only runs; a successful CI preflight or a standalone V8 `d8` test is **not** proof that a complete Chromium binary starts or renders on Hostinger. No experimental browser binary has been installed on the site. See [Chromium compatibility and QA](docs/chromium-compatibility-status.md).
 
@@ -65,7 +67,7 @@ A source checkout is not the distributable package. Production builds are create
 
 ### Complete chronological release history
 
-The [timestamp-ordered published release ledger](docs/release-history.md) records all **54 plugin GitHub releases through beta.114**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
+The [timestamp-ordered published release ledger](docs/release-history.md) records all **58 published plugin GitHub releases through beta.118**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
 
 ## MCP endpoint and OAuth
 

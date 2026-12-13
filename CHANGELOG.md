@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 57-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 58-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,13 +16,22 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.119] - 2026-12-13
+
+### Fixed (candidate; direct Hostinger guest boot required)
+
+- Include the missing QEMU 6.2 modular TCG accelerator `accel-tcg-x86_64.so` in the private bundled QEMU runtime, including its independent ELF dependency closure and SHA-256 manifest. Set private `QEMU_MODULE_DIR` so Hostinger does not need system QEMU modules.
+- Require an actual CPU-paused `-machine none` QEMU process to remain alive until a bounded watchdog, beyond the previously insufficient `--version` test; verify the exact module, hash, and launcher in the distributable package.
+- PR #176 passed CI, dependency and exact QEMU distribution acceptance on GitHub Actions. This is **not yet Hostinger acceptance**. After publication install via authenticated `update-self` and confirm Linux guest boot plus genuine Chromium 159 CSS/JS/PNG synthetic output on Hostinger. No native Chromium duplication, unrestricted guest networking or false real-page browser screenshot claim.
+
 ## [1.4.0-beta.118] - 2026-12-13
 
-### Added (candidate; Hostinger startup trace required)
+### Added (published 2026-12-13 02:00:36 UTC; Hostinger identified missing QEMU TCG accelerator)
 
 - Add strictly bounded, offline native QEMU startup tracing in two independent CPU-paused stages: no-machine/no-CPU and 64-MiB microvm. Use targeted upstream QEMU 6.2 tracepoint families, return normalized ordered families, counts, last category, safe fatal markers, captured truncation and elapsed time. No raw command output, timestamps, paths, memory pointers or sensitive data are returned.
 - Identify the exact public upstream QEMU `accel/` file and known assertion invariant via fixed enum allowlists; preserve `unknown` for unexpected records.
 - GitHub CI showed 1,244 and 1,469 captured native trace records in the two new stages (QOM and memory initialization families) with no VM failure. These runner results do not prove Hostinger guest boot. Direct Hostinger comparison is required; beta.117 on Hostinger still SIGABRTs before Linux with `source_tree=accel` and `assertion_kind=failed_invariant`.
+- Hostinger beta.118 traced the precise QEMU 6.2 invariant `accel/accel-softmmu.c:82` / `ops != NULL` to an unregistered modular TCG accelerator class. All nine paused stages and the full synthetic guest SIGABRT before Linux kernel; no on-host Chromium screenshot was produced. Fixed by candidate #176, awaiting on-host verification.
 - QEMU/Chromium binaries, guest network policy, synthetic fixture, PHP and Go fallback renderers and real-page screenshot availability are unchanged.
 
 ## [1.4.0-beta.117] - 2026-12-13
