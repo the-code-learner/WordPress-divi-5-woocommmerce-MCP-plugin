@@ -10,6 +10,8 @@ on:
       - 'src/Divi/QemuSameOriginRelay.php'
       - 'scripts/lowva-qemu-host-guestfwd-relay.c'
       - 'scripts/test-qemu-guest-capture.py'
+      - 'src/Divi/QemuScreenshotEngine.php'
+      - 'tests/Integration/qemu-capture-relay-smoke.php'
       - '.github/workflows/qemu-hostinger-plugin-package.yml'
   workflow_dispatch:
 permissions:
@@ -54,8 +56,26 @@ jobs:
         run: |
           set -Eeuo pipefail
           python3 scripts/test-qemu-guest-capture.py "$RUNNER_TEMP/distribution"
+      - name: Real PNG via PHP WordPress same-origin relay, assert JavaScript pixel
+        run: |
+          set -Eeuo pipefail
+          prlimit --as=2147483648:2147483648 --stack=2097152:2097152 -- \
+            php tests/Integration/qemu-capture-relay-smoke.php \
+            "$RUNNER_TEMP/distribution" "$RUNNER_TEMP/php-capture.png"
+          python3 - "$RUNNER_TEMP/php-capture.png" <<'PYPIXEL'
+          import importlib.util,sys
+          from pathlib import Path
+          spec=importlib.util.spec_from_file_location("qemu_pixel","scripts/lowva-qemu-chromium159.py")
+          mod=importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(mod)
+          result=mod.validate_png_js_pixel(Path(sys.argv[1]))
+          if not result["js_pixel_proof_pass"]:
+              raise SystemExit("PHP QEMU real browser relay pixel test FAIL")
+          print("PHP_QEMU_GUESTFWD_CSS_JS_PIXEL_PASS rgb="+str(result["center_pixel_rgb"]))
+          PYPIXEL
+          rm -f "$RUNNER_TEMP/php-capture.png"
       - name: PHP syntax check
-        run: php -l src/Divi/QemuBrowserProbe.php && php -l src/Divi/QemuSameOriginRelay.php && php -l src/Divi/Abilities.php
+        run: php -l src/Divi/QemuBrowserProbe.php && php -l src/Divi/QemuSameOriginRelay.php && php -l src/Divi/QemuScreenshotEngine.php && php -l src/Divi/Abilities.php
       - name: Record sanitized distribution size
         run: |
           du -h "$RUNNER_TEMP/distribution/browser/qemu-chromium159/guest-root.qcow2"

@@ -1,0 +1,240 @@
+<?php
+// phpcs:disable -- Restricted real-browser QEMU backend under live acceptance.
+/**
+ * Real viewport PNG capture using the packaged, network-restricted QEMU guest.
+ *
+ * Browser never sees the WordPress hostname, preview HMAC or user cookies.
+ * Only safe static assets and the pinned root document may cross the relay.
+ */
+declare(strict_types=1);
+
+namespace CodeLearner\Divi5WooCommerceMCP\Divi;
+
+final class QemuScreenshotEngine implements ScreenshotEngineInterface {
+    private const MAX_ENCODED = 36700160;
+    private const MAX_PNG = 26214400;
+    private const DEADLINE_SECONDS = 135;
+    private const BEGIN = 'MCP_CAPTURE_PNG_BEGIN';
+    private const END = 'MCP_CAPTURE_PNG_END';
+
+    public static function register($engine, array $context = array()) {
+        return $engine instanceof ScreenshotEngineInterface ? $engine : new self();
+    }
+
+    public function id(): string {
+        return 'qemu-chromium159-restricted-wordpress';
+    }
+
+    public function is_available(): bool {
+        $package = QemuBrowserProbe::package_status();
+        return !empty($package['qemu_package_present']) &&
+            PHP_OS_FAMILY === 'Linux' &&
+            in_array(php_uname('m'), array('x86_64', 'amd64'), true) &&
+            function_exists('stream_socket_server') &&
+            function_exists('proc_open') &&
+            function_exists('proc_get_status') &&
+            function_exists('proc_terminate');
+    }
+
+    private static function error(string $code): array {
+        // Fixed codes/messages only; no native output, signed URL or file paths.
+        $messages = array(
+            'qemu_capture_unavailable' => 'The packaged QEMU capture backend is unavailable.',
+            'qemu_capture_unsupported' => 'Only bounded PNG viewport captures are currently supported.',
+            'qemu_capture_origin_invalid' => 'The WordPress screenshot URL is not the configured site origin.',
+            'qemu_capture_relay_failed' => 'The host could not start the private loopback asset relay.',
+            'qemu_capture_process_failed' => 'The host could not start the packaged QEMU process.',
+            'qemu_capture_timeout' => 'The isolated Chromium did not finish within the deadline.',
+            'qemu_capture_guest_failed' => 'The isolated browser did not complete the requested PNG capture.',
+            'qemu_capture_png_invalid' => 'The guest did not return valid bounded PNG bytes.',
+        );
+        return array('success' => false, 'error_code' => $code, 'error_message' => $messages[$code] ?? 'QEMU capture failed.');
+    }
+
+    public function render(array $request): array {
+        if (!isset($request['url']) || !is_string($request['url']) || !function_exists('home_url')) {
+            return self::error('qemu_capture_origin_invalid');
+        }
+        try {
+            $relay = new QemuSameOriginRelay($request['url'], home_url('/'));
+        } catch (\Throwable $e) {
+            return self::error('qemu_capture_origin_invalid');
+        }
+        return $this->render_with_relay($request, $relay);
+    }
+
+    /**
+     * CI supplies a deterministic in-memory frontend fixture; production
+     * uses the WordPress HTTP API through render() exclusively.
+     */
+    public function render_with_relay(array $request, QemuSameOriginRelay $relay): array {
+        if (!$this->is_available()) {
+            return self::error('qemu_capture_unavailable');
+        }
+        $width = $request['width'] ?? null;
+        $height = $request['height'] ?? null;
+        if (!is_int($width) || $width < 240 || $width > 4096 ||
+            !is_int($height) || $height < 100 || $height > 8192 ||
+            !empty($request['full_page']) || ($request['format'] ?? '') !== 'png') {
+            return self::error('qemu_capture_unsupported');
+        }
+
+        $root = DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/';
+        $paths = array(
+            'launcher' => $root . 'qemu/run-qemu',
+            'helper' => $root . 'host-loopback-relay',
+            'kernel' => $root . 'guest-vmlinuz',
+            'initrd' => $root . 'guest-small.cpio.gz',
+            'disk' => $root . 'guest-root.qcow2',
+        );
+        foreach ($paths as $path) {
+            if (!is_file($path) || is_link($path)) {
+                return self::error('qemu_capture_unavailable');
+            }
+        }
+        foreach (array('launcher', 'helper') as $key) {
+            $path = $paths[$key];
+            if (!is_executable($path) && is_writable($path)) {
+                @chmod($path, 0755);
+                clearstatcache(true, $path);
+            }
+            if (!is_executable($path)) {
+                return self::error('qemu_capture_unavailable');
+            }
+        }
+
+        try {
+            $port = $relay->listen();
+        } catch (\Throwable $e) {
+            return self::error('qemu_capture_relay_failed');
+        }
+        // The guest-facing address and destination helper are fixed. Browser
+        // args are numeric. The signed URL never leaves host PHP memory.
+        $args = array(
+            $paths['launcher'], '-machine', 'microvm',
+            '-accel', 'tcg,thread=single,tb-size=128', '-cpu', 'max',
+            '-smp', '1', '-m', '896M', '-nodefaults',
+            '-netdev', 'user,id=n0,restrict=on,ipv6=off,guestfwd=tcp:10.0.2.100:8080-cmd:' . $paths['helper'],
+            '-device', 'virtio-net-device,netdev=n0',
+            '-display', 'none', '-serial', 'stdio', '-monitor', 'none',
+            '-no-reboot', '-snapshot',
+            '-drive', 'if=none,id=rootdisk,format=qcow2,cache=writeback,file=' . $paths['disk'],
+            '-device', 'virtio-blk-device,drive=rootdisk',
+            '-kernel', $paths['kernel'], '-initrd', $paths['initrd'],
+            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=4 panic=5 mcp_capture=1 mcp_width=' . $width . ' mcp_height=' . $height,
+        );
+        $env = array('PATH' => '/usr/bin:/bin', 'HOME' => '/tmp',
+            'LANG' => 'C', 'TMPDIR' => sys_get_temp_dir(),
+            'QEMU_GUESTFWD_HOST_PORT' => (string) $port);
+        $pipes = array();
+        $descriptors = array(0=>array('pipe','r'), 1=>array('pipe','w'), 2=>array('pipe','w'));
+        $proc = @proc_open($args, $descriptors, $pipes, null, $env, array('bypass_shell'=>true));
+        if (!is_resource($proc)) {
+            $relay->close();
+            return self::error('qemu_capture_process_failed');
+        }
+
+        fclose($pipes[0]);
+        stream_set_blocking($pipes[1], false);
+        stream_set_blocking($pipes[2], false);
+        $prefix = '';
+        $base64 = '';
+        $started = false;
+        $finished = false;
+        $too_large = false;
+        $timed_out = false;
+        $exit = null;
+        $deadline = microtime(true) + self::DEADLINE_SECONDS;
+        try {
+            while (true) {
+                $relay->poll();
+                $out = @stream_get_contents($pipes[1]);
+                if (is_string($out) && $out !== '') {
+                    self::collect($out, $prefix, $base64, $started, $finished);
+                }
+                // Drain and discard native diagnostics without exposing
+                // real frontend content or filesystem paths in the MCP API.
+                @stream_get_contents($pipes[2]);
+                if (strlen($base64) > self::MAX_ENCODED) {
+                    $too_large = true;
+                    proc_terminate($proc, 9);
+                    break;
+                }
+                $status = proc_get_status($proc);
+                if (!$status['running']) {
+                    $exit = (int) $status['exitcode'];
+                    $tail = @stream_get_contents($pipes[1]);
+                    if (is_string($tail) && $tail !== '') {
+                        self::collect($tail, $prefix, $base64, $started, $finished);
+                    }
+                    break;
+                }
+                if (microtime(true) >= $deadline) {
+                    $timed_out = true;
+                    proc_terminate($proc, 9);
+                    break;
+                }
+                usleep(12000);
+            }
+        } finally {
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            $closed = proc_close($proc);
+            $relay->close();
+            if ($exit === null || $exit < 0) {
+                $exit = $closed;
+            }
+        }
+        if ($timed_out) {
+            return self::error('qemu_capture_timeout');
+        }
+        if ($too_large) {
+            return self::error('qemu_capture_png_invalid');
+        }
+        if (!$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false) {
+            return self::error('qemu_capture_guest_failed');
+        }
+        $base64 = preg_replace('/\s+/', '', $base64);
+        $image = is_string($base64) && strlen($base64) <= self::MAX_ENCODED
+            ? base64_decode($base64, true) : false;
+        if (!is_string($image) || strlen($image) < 33 || strlen($image) > self::MAX_PNG ||
+            substr($image, 0, 8) !== "\x89PNG\r\n\x1a\n" ||
+            unpack('N', substr($image, 16, 4))[1] !== $width ||
+            unpack('N', substr($image, 20, 4))[1] !== $height) {
+            return self::error('qemu_capture_png_invalid');
+        }
+        return array(
+            'success' => true, 'image_data' => $image, 'render_method' => $this->id(),
+            'warnings' => array('Third-party assets and navigation outside the WordPress static asset allowlist are blocked by the private browser network.'),
+        );
+    }
+
+    /** Parse bounded base64 between unique guest-console sentinels. */
+    private static function collect(
+        string $chunk,
+        string &$prefix,
+        string &$encoded,
+        bool &$started,
+        bool &$finished
+    ): void {
+        if ($finished) {
+            return;
+        }
+        if (!$started) {
+            $prefix = substr($prefix . $chunk, -65536);
+            $at = strpos($prefix, self::BEGIN);
+            if ($at === false) {
+                return;
+            }
+            $chunk = substr($prefix, $at + strlen(self::BEGIN));
+            $prefix = substr($prefix, 0, $at);
+            $started = true;
+        }
+        $encoded .= $chunk;
+        $at = strpos($encoded, self::END);
+        if ($at !== false) {
+            $encoded = substr($encoded, 0, $at);
+            $finished = true;
+        }
+    }
+}
