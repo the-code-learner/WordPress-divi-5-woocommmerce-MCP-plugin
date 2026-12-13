@@ -106,7 +106,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         }
 
         try {
-            $port = $relay->listen();
+            $socket_path = $relay->listen_unix();
         } catch (\Throwable $e) {
             return self::error('qemu_capture_relay_failed');
         }
@@ -127,7 +127,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         );
         $env = array('PATH' => '/usr/bin:/bin', 'HOME' => '/tmp',
             'LANG' => 'C', 'TMPDIR' => sys_get_temp_dir(),
-            'QEMU_GUESTFWD_HOST_PORT' => (string) $port,
+            'QEMU_GUESTFWD_HOST_UNIX' => $socket_path,
             'QEMU_GUESTFWD_AUTH' => $relay->auth_token());
         $pipes = array();
         $descriptors = array(0=>array('pipe','r'), 1=>array('pipe','w'), 2=>array('pipe','w'));
@@ -363,13 +363,13 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         }
         try {
             // Previous guest listener has been closed by the QEMU finally.
-            $port = $relay->listen();
+            $socket_path = $relay->listen_unix();
         } catch (\Throwable $e) {
             return 'listen_failed';
         }
         $before = $relay->statistics();
         $env = array('PATH'=>'/usr/bin:/bin', 'HOME'=>'/tmp', 'LANG'=>'C',
-            'QEMU_GUESTFWD_HOST_PORT'=>(string) $port,
+            'QEMU_GUESTFWD_HOST_UNIX'=>$socket_path,
             'QEMU_GUESTFWD_AUTH'=>$relay->auth_token());
         $descriptors = array(0=>array('pipe','r'), 1=>array('pipe','w'), 2=>array('pipe','w'));
         $pipes = array();
