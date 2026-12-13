@@ -46,6 +46,11 @@ final class QemuSameOriginRelay {
     private int $serialFramesQueued = 0;
     private int $serialFramesSent = 0;
     private int $serialBytesSent = 0;
+    // Fixed bounded timing only. Never record request paths or signed document URLs.
+    private float $startedAt = 0.0;
+    private int $firstRequestMillis = -1;
+    private int $lastRequestMillis = -1;
+    private int $requestsAfter60s = 0;
 
     /**
      * @param callable|null $fetcher Optional deterministic test callback; production uses WordPress HTTP API.
@@ -67,6 +72,7 @@ final class QemuSameOriginRelay {
             ($site['port'] === ($site['scheme'] === 'https' ? 443 : 80) ? '' : ':' . $site['port']);
         $this->fetcher = $fetcher;
         $this->authToken = bin2hex(random_bytes(32));
+        $this->startedAt = microtime(true);
     }
 
     private static function url_parts(string $url): ?array {
@@ -137,6 +143,15 @@ final class QemuSameOriginRelay {
 
     /** Return a complete bounded HTTP/1.1 response, with no upstream cookies or redirects. */
     public function respond(string $request_line): string {
+        // Request arrival includes failed/blocked attempts, but never their content.
+        $elapsed = min(135000, max(0, (int) round((microtime(true) - $this->startedAt) * 1000)));
+        if ($this->firstRequestMillis < 0) {
+            $this->firstRequestMillis = $elapsed;
+        }
+        $this->lastRequestMillis = $elapsed;
+        if ($elapsed >= 60000) {
+            ++$this->requestsAfter60s;
+        }
         ++$this->requests;
         if ($this->requests > self::MAX_REQUESTS ||
             !preg_match('/^(GET) (\/[^ ]*) HTTP\/1\.[01]$/D', $request_line, $m)) {
@@ -450,7 +465,7 @@ final class QemuSameOriginRelay {
     }
 
     public function statistics(): array {
-        return array('requests' => $this->requests, 'blocked' => $this->blocked, 'accepted' => $this->accepted, 'authenticated' => $this->authenticated, 'bytes_served' => $this->bytes, 'root_upstream_status' => $this->rootUpstreamStatus, 'root_document_result' => $this->rootDocumentResult, 'root_document_bytes' => $this->rootDocumentBytes, 'root_wire_bytes' => $this->rootWireBytes, 'root_content_encoding' => $this->rootContentEncoding, 'root_fetch_ms' => $this->rootFetchMillis, 'serial_frames_queued' => $this->serialFramesQueued, 'serial_frames_sent' => $this->serialFramesSent, 'serial_bytes_sent' => $this->serialBytesSent, 'serial_pending_bytes' => strlen($this->serialSend), 'upstream_failures' => $this->upstreamFailures);
+        return array('requests' => $this->requests, 'blocked' => $this->blocked, 'accepted' => $this->accepted, 'authenticated' => $this->authenticated, 'bytes_served' => $this->bytes, 'root_upstream_status' => $this->rootUpstreamStatus, 'root_document_result' => $this->rootDocumentResult, 'root_document_bytes' => $this->rootDocumentBytes, 'root_wire_bytes' => $this->rootWireBytes, 'root_content_encoding' => $this->rootContentEncoding, 'root_fetch_ms' => $this->rootFetchMillis, 'serial_frames_queued' => $this->serialFramesQueued, 'serial_frames_sent' => $this->serialFramesSent, 'serial_bytes_sent' => $this->serialBytesSent, 'serial_pending_bytes' => strlen($this->serialSend), 'upstream_failures' => $this->upstreamFailures, 'request_first_ms' => $this->firstRequestMillis, 'request_last_ms' => $this->lastRequestMillis, 'requests_after60s' => min(self::MAX_REQUESTS + 1, $this->requestsAfter60s));
     }
 
     /** Whether a native helper entered the private Unix transport path. */

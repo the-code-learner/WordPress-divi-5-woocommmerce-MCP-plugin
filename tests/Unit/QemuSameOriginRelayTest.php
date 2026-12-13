@@ -282,6 +282,13 @@ final class QemuSameOriginRelayTest extends TestCase {
         }
     }
 
+    public function test_empty_relay_has_no_guest_request_timestamps(): void {
+        $stats = $this->relay()->statistics();
+        self::assertSame(-1, $stats['request_first_ms']);
+        self::assertSame(-1, $stats['request_last_ms']);
+        self::assertSame(0, $stats['requests_after60s']);
+    }
+
     public function test_diagnostic_counters_reveal_no_urls_html_or_preview_secrets(): void {
         $relay = $this->relay(static function (string $url): array {
             return array('status'=>502, 'mime'=>'text/html', 'body'=>'secret=' . $url);
@@ -296,6 +303,10 @@ final class QemuSameOriginRelayTest extends TestCase {
         self::assertSame(1, $stats['requests']);
         self::assertSame(0, $stats['accepted']);
         self::assertSame(0, $stats['authenticated']);
+        self::assertGreaterThanOrEqual(0, $stats['request_first_ms']);
+        self::assertGreaterThanOrEqual($stats['request_first_ms'], $stats['request_last_ms']);
+        self::assertLessThanOrEqual(135000, $stats['request_last_ms']);
+        self::assertSame(0, $stats['requests_after60s']);
         self::assertStringNotContainsString('secret', json_encode($stats));
         self::assertStringNotContainsString('example.test', json_encode($stats));
         self::assertStringNotContainsString($relay->auth_token(), json_encode($stats));
