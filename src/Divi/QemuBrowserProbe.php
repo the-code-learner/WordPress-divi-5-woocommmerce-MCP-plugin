@@ -25,7 +25,7 @@ final class QemuBrowserProbe {
             'qemu/lib/ld-linux-x86-64.so.2', 'qemu/manifest.json',
             'qemu/modules/accel-tcg-x86_64.so', 'qemu/firmware/bios-microvm.bin',
             'guest-vmlinuz', 'guest-small.cpio.gz', 'guest-root.qcow2',
-            'host-capabilities',
+            'host-capabilities', 'host-loopback-relay',
         );
         $ready = '' !== $base && PHP_OS_FAMILY === 'Linux'
             && in_array( php_uname( 'm' ), array( 'x86_64', 'amd64' ), true );
