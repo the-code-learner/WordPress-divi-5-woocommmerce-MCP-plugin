@@ -1,11 +1,12 @@
 # Published plugin releases — chronological history
 
-This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **13 December 2026** (66 published versions). It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
+This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **13 December 2026** (67 published versions). It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
 
 A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asset is a **Divi test fixture**, not a release of MCP Bridge, and is intentionally excluded from the plugin count.
 
 | Published (UTC) | Plugin release | Type | Main change |
 | --- | --- | --- | --- |
+| 2026-12-13 15:33:46 | [`v1.4.0-beta.127`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.127) | Beta | Deployed private authenticated AF_UNIX relay on Hostinger. Native direct-helper test now passes, proving the Unix helper can authenticate with PHP, but real Divi #231 and WooCommerce #214 PNGs still fail before QEMU guestfwd initiates a relay connection. Next diagnostic isolates whether QEMU spawned a helper process; visual QA not accepted. |
 | 2026-12-13 15:03:49 | [`v1.4.0-beta.126`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.126) | Beta | Added fixed socket/connect errno classes and a PHP-only TCP loopback probe. Deployed on Hostinger; Divi #231 and WooCommerce #214 both returned `php_loopback=connect_failed;helper_direct=connect_refused` with no PNG or relay request. Host local TCP loopback is unavailable, so the next candidate tries a private authenticated Unix socket; visual QA not accepted. |
 | 2026-12-13 14:42:01 | [`v1.4.0-beta.125`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.125) | Beta | Restored executable permissions and added a direct host-local authenticated helper test. Deployed on Hostinger; Divi #231 and WooCommerce #214 both still fail with `capture_rc=1;reason=network;helper_direct=no_connect`, no PHP relay accept and no PNG. Next candidate classifies helper exit versus local TCP socket availability; visual QA not accepted. |
 | 2026-12-13 14:16:53 | [`v1.4.0-beta.124`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.124) | Beta | Published and deployed on Hostinger after green main CI. Initial screenshot exit 126 caused by nested QEMU executable permission loss until preflight repair; later both real Divi and WooCommerce captures returned Chromium network errors and no guestfwd relay accepts despite configured guest IP and route. The next candidate diagnoses helper versus SLIRP forwarding; Hostinger visual QA not accepted. |
@@ -73,7 +74,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 | 2026-08-30 01:40:27 | [`v0.1.4`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.4) | Stable | Add OAuth MCP endpoint with PKCE S256 and token rotation. |
 | 2026-08-29 23:40:46 | [`v0.1.3`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.3) | Stable | Initial published plugin release; MCP-scoped updater and early platform bootstrap. |
 
-**Total: 66 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
+**Total: 67 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
 
 ## Chronology versus version numbers
 
