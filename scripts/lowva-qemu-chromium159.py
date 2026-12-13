@@ -143,7 +143,7 @@ LAUNCHER = r'''
 #include <unistd.h>
 static const char *B = "/opt/chrome/chrome-headless-shell-linux64/chrome-headless-shell";
 int main(int argc, char **argv) {
-  if(argc!=2) return 65;
+  if(argc!=2 && !(argc==4 && !strcmp(argv[1],"capture"))) return 65;
   if(!strcmp(argv[1],"verify")){
     unsigned char b[24]={0};
     FILE *f=fopen("/tmp/inert.png","rb");
@@ -160,6 +160,22 @@ int main(int argc, char **argv) {
   setenv("HOME","/home/user",1);
   setenv("XDG_CONFIG_HOME","/home/user",1);
   setenv("LANG","C",1);
+  if(!strcmp(argv[1],"capture")) {
+    char *end=NULL;
+    long width=strtol(argv[2],&end,10);
+    if(!end || *end || width<240 || width>4096) return 70;
+    long height=strtol(argv[3],&end,10);
+    if(!end || *end || height<100 || height>8192) return 71;
+    char dims[48];
+    if(snprintf(dims,sizeof(dims),"--window-size=%ld,%ld",width,height)>=sizeof(dims)) return 72;
+    execl(B,B,"--headless","--disable-gpu",
+          "--disable-background-networking","--disable-extensions",
+          "--no-first-run","--no-default-browser-check",
+          "--virtual-time-budget=5000","--user-data-dir=/tmp/chrome-capture-profile",
+          dims,"--screenshot=/tmp/mcp-image.png",
+          "http://10.0.2.100:8080/",(char*)NULL);
+    return 73;
+  }
   if(!strcmp(argv[1],"version")) {
     execl(B,B,"--version",(char*)NULL);
   } else if(!strcmp(argv[1],"raster") || !strcmp(argv[1],"js")) {
@@ -187,6 +203,41 @@ exec </dev/console >/dev/console 2>&1
 /bin/busybox mount -t sysfs sysfs /sys
 /bin/busybox mount -t tmpfs -o size=64m tmpfs /dev/shm
 echo GUEST_CHROME_BOOTED
+# Production capture mode is strictly opt-in with non-secret numeric kernel flags.
+# The historical offline Chromium fixture stays unchanged by default.
+case " $(/bin/busybox cat /proc/cmdline) " in
+  *" mcp_capture=1 "*)
+    width=0
+    height=0
+    for part in $(/bin/busybox cat /proc/cmdline); do
+      case "$part" in
+        mcp_width=*) width=$(/bin/busybox echo "$part" | /bin/busybox cut -d= -f2) ;;
+        mcp_height=*) height=$(/bin/busybox echo "$part" | /bin/busybox cut -d= -f2) ;;
+      esac
+    done
+    /bin/busybox ifconfig eth0 10.0.2.15 netmask 255.255.255.0 up
+    net_rc=$?
+    /bin/busybox route add default gw 10.0.2.2
+    if [ "$net_rc" -ne 0 ]; then
+      echo GUEST_CAPTURE_NETWORK_FAILED
+      /bin/busybox poweroff -f
+      /bin/busybox sleep 2
+    fi
+    echo GUEST_CAPTURE_NETWORK_READY
+    /bin/busybox rm -rf /tmp/chrome-capture-profile /tmp/mcp-image.png
+    /bin/busybox timeout -s KILL 110 /bin/chrome-launch capture "$width" "$height" > /tmp/mcp-capture-logs 2>&1
+    capture_rc=$?
+    echo "GUEST_CAPTURE_EXIT=$capture_rc"
+    if [ "$capture_rc" -eq 0 ] && [ -s /tmp/mcp-image.png ]; then
+      echo MCP_CAPTURE_PNG_BEGIN
+      /bin/busybox base64 /tmp/mcp-image.png
+      echo MCP_CAPTURE_PNG_END
+    fi
+    echo GUEST_CAPTURE_DONE
+    /bin/busybox poweroff -f
+    /bin/busybox sleep 2
+    ;;
+esac
 # Each reboot starts a fresh browser session, not a reused profile.
 /bin/busybox rm -rf /tmp/chrome-profile /tmp/chrome-js-profile /tmp/inert.png
 /bin/busybox timeout -s KILL 95 /bin/chrome-launch version
