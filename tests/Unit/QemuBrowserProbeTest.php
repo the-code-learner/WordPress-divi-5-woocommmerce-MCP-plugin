@@ -43,6 +43,30 @@ final class QemuBrowserProbeTest extends TestCase {
         self::assertStringNotContainsString( '/home/', json_encode( $actual ) );
     }
 
+    public function test_assertion_context_is_a_fixed_privacy_safe_enum(): void {
+        $reflect = new \\ReflectionMethod( QemuBrowserProbe::class, 'classify_assertion_context' );
+        $reflect->setAccessible( true );
+        $cases = array(
+            array( 'GLib-ERROR **: ../glib/gthread-posix.c:142: assertion failed /home/secret/token=SECRET',
+                'glib_error', 'glib_thread' ),
+            array( 'qemu: ../util/qemu-thread-posix.c:92: assertion mutex->initialized failed',
+                'qemu_assertion', 'qemu_thread' ),
+            array( 'GLib-CRITICAL **: gmain.c:999 /home/private/wp-config.php',
+                'glib_critical', 'glib_main' ),
+            array( 'qemu: ../util/sys_membarrier.c:45: assertion failed /tmp/SECRET',
+                'qemu_assertion', 'qemu_membarrier' ),
+            array( 'untrusted /home/private/password?token=SECRET',
+                'unknown', 'unknown' ),
+        );
+        foreach ( $cases as $case ) {
+            $actual = $reflect->invoke( null, $case[0] );
+            self::assertSame( array( 'domain'=>$case[1], 'source_component'=>$case[2] ), $actual );
+            self::assertStringNotContainsString( 'SECRET', json_encode( $actual ) );
+            self::assertStringNotContainsString( '/home/', json_encode( $actual ) );
+            self::assertStringNotContainsString( '/tmp/', json_encode( $actual ) );
+        }
+    }
+
     public function test_redacted_error_classifier_never_exposes_paths_or_tokens(): void {
         $cases = array(
             array( 'qemu-system-x86_64: Cannot allocate memory /home/private/wp-config.php?token=SECRET', 'address_space_or_memory' ),
