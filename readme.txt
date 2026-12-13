@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.127
+Stable tag: 1.4.0-beta.128
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 66 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 67 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,7 +122,12 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.128 =
+* Add a private per-capture native guestfwd spawn marker and report only its boolean status; the helper marker is owned by the authenticated AF_UNIX relay directory and deleted with the socket, never exposed with site URLs, paths, or credentials.
+* Add fixed-class native QEMU/SLIRP stderr diagnostics to isolate guest forwarding failures. Beta.127 proved the helper and Unix transport work on Hostinger, but real screenshots still fail before the relay receives any guest request; visual QA remains pending.
+
 = 1.4.0-beta.127 =
+* Published: 2026-12-13 15:33:46 UTC. Official beta installed on Hostinger; direct authenticated Unix helper returned pass on both real-page failures, while the QEMU guest did not reach the relay.
 * Replace the unavailable Hostinger localhost TCP transport with an authenticated, per-capture AF_UNIX PHP relay whose random private directory and socket have restrictive filesystem permissions; preserve the exact restricted QEMU guest destination and signed preview protections.
 * Keep the stock Chromium 159 and existing QEMU PNG/JavaScript fixture. Add a Unix transport and cleanup unit test and full PHP/QEMU end-to-end gate; beta.126 installed on Hostinger shows both native and PHP-only TCP loopback failed, while Unix mode awaits real-page PNG acceptance.
 

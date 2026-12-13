@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 66-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 67-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -15,6 +15,14 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Browser-based preview and DOM/CSS inspection.
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
+
+## [1.4.0-beta.128] - 2026-12-13
+
+### Added (candidate; authentic Hostinger screenshot acceptance pending)
+
+- Add a fixed private, mode-0600 helper spawn marker in the existing random mode-0700 AF_UNIX directory. The trusted static guestfwd helper creates the marker before attempting its Unix connection; the PHP relay reads only a boolean before securely cleaning up. This distinguishes **QEMU did not invoke the helper** from **helper invoked but failed to authenticate/connect** without capturing guest page content, signed URLs, raw process logs or filesystem paths in MCP responses.
+- Add a bounded classification of native QEMU stderr into a small allowlist (guestfwd spawn, user-net, socket-denied/error, resource, config, other/none) in `qemu_capture_diagnostic:v6`. The untrusted original message is never returned, persisted or logged. Expand unit and packaged QEMU direct-helper acceptance for the marker.
+- Official beta.127 deployed on Hostinger: both Divi #231 and WooCommerce #214 still fail real PNG capture with `capture_rc=1;reason=network;probe_failed=1;accepts=0`, but critically `helper_direct=pass` proves that the authenticated Unix helper and PHP relay function **outside QEMU**. The guest-to-QEMU guestfwd stage remains under investigation; Chromium 159 is unchanged.
 
 ## [1.4.0-beta.127] - 2026-12-13
 

@@ -47,7 +47,7 @@ $method = (new \ReflectionClass(\CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreen
 $method->setAccessible(true);
 $helper_result = $method->invoke(null,
     DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/host-loopback-relay', $isolated);
-if ($helper_result !== 'pass') {
+if ($helper_result !== 'pass' || !$isolated->helper_spawned()) {
     fwrite(STDERR, 'PHP_QEMU_HOST_HELPER_PROBE_FAILED class=' . $helper_result . "\n");
     exit(4);
 }
@@ -63,7 +63,7 @@ if (!$result['success']) {
     // Never print native output, signed fixture URL or private response bytes.
     foreach (($result['warnings'] ?? array()) as $warning) {
         if (is_string($warning) && strlen($warning) < 800 &&
-            preg_match('/^qemu_capture_diagnostic:v5;[a-z0-9_=;\\-]+$/D', $warning)) {
+            preg_match('/^qemu_capture_diagnostic:v6;[a-z0-9_=;\\-]+$/D', $warning)) {
             fwrite(STDERR, "PHP_QEMU_SAFE_DIAGNOSTIC " . $warning . "\n");
         }
     }

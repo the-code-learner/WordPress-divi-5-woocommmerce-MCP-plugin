@@ -10,6 +10,7 @@
 #define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdint.h>
@@ -54,6 +55,23 @@ int main(void) {
         memcpy(addr.sun_path, unixpath, n + 1);
         memcpy(&destination, &addr, sizeof(addr));
         dest_len = (socklen_t)sizeof(addr);
+        // Fixed private marker for QEMU guestfwd helper *invocation*.
+        // Never create a URL-, host-, or guest-controlled output file.
+        // The socket lives in the request-scoped 0700 directory created
+        // by trusted PHP. Marker is 0600 and deleted on relay close.
+        // No marker for the legacy TCP-only CI fixture.
+        const char *slash = strrchr(unixpath, '/');
+        if (slash) {
+            size_t prefix = (size_t)(slash - unixpath) + 1U;
+            char marker[sizeof(addr.sun_path)];
+            const char name[] = "spawned";
+            if (prefix + sizeof(name) <= sizeof(marker)) {
+                memcpy(marker, unixpath, prefix);
+                memcpy(marker + prefix, name, sizeof(name));
+                int fd = open(marker, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
+                if (fd >= 0) close(fd);
+            }
+        }
     } else {
         const char *portstr = getenv("QEMU_GUESTFWD_HOST_PORT");
         if (!portstr || !*portstr || strlen(portstr) > 5) return 20;

@@ -147,6 +147,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         $too_large = false;
         $timed_out = false;
         $exit = null;
+        $qemu_stderr_tail = '';
         $deadline = microtime(true) + self::DEADLINE_SECONDS;
         try {
             while (true) {
@@ -155,9 +156,13 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 if (is_string($out) && $out !== '') {
                     self::collect($out, $prefix, $base64, $started, $finished);
                 }
-                // Drain and discard native diagnostics without exposing
-                // real frontend content or filesystem paths in the MCP API.
-                @stream_get_contents($pipes[2]);
+                // Native stderr stays private. Retain at most a bounded tail
+                // to classify known QEMU/SLIRP failures into fixed enum codes.
+                // Never return stderr, paths, guest output, or relay secrets.
+                $stderr_chunk = @stream_get_contents($pipes[2]);
+                if (is_string($stderr_chunk) && $stderr_chunk !== '') {
+                    $qemu_stderr_tail = substr($qemu_stderr_tail . $stderr_chunk, -4096);
+                }
                 if (strlen($base64) > self::MAX_ENCODED) {
                     $too_large = true;
                     proc_terminate($proc, 9);
@@ -169,6 +174,10 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                     $tail = @stream_get_contents($pipes[1]);
                     if (is_string($tail) && $tail !== '') {
                         self::collect($tail, $prefix, $base64, $started, $finished);
+                    }
+                    $err_tail = @stream_get_contents($pipes[2]);
+                    if (is_string($err_tail) && $err_tail !== '') {
+                        $qemu_stderr_tail = substr($qemu_stderr_tail . $err_tail, -4096);
                     }
                     break;
                 }
@@ -199,6 +208,10 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             // Snapshot actual guestfwd traffic BEFORE the independent
             // host-only probe. The probe must never masquerade as guest hits.
             $statistics = $relay->statistics();
+            // Snapshot QEMU guestfwd helper activity before the independent
+            // direct-helper probe overwrites the relay's per-listener marker.
+            $guest_helper_spawned = $relay->helper_spawned();
+            $qemu_host_error = self::classify_qemu_host_stderr($qemu_stderr_tail);
             // The guest may have been killed with a helper still active.
             // Avoid new socket tests on timeout: return observed phases only.
             $php_probe = $timed_out ? 'skipped' : self::probe_php_loopback();
@@ -218,7 +231,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $reason = strtolower($reason_matches[1]);
             }
             $diagnostic = sprintf(
-                'qemu_capture_diagnostic:v5;timed_out=%d;kernel_boot=%d;guest_boot=%d;capture_done=%d;exit=%d;network_ready=%d;network_failed=%d;route_ready=%d;route_failed=%d;browser_started=%d;capture_rc=%d;reason=%s;probe_ok=%d;probe_failed=%d;php_loopback=%s;helper_direct=%s;png_begin=%d;png_end=%d;accepts=%d;authenticated=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d',
+                'qemu_capture_diagnostic:v6;timed_out=%d;kernel_boot=%d;guest_boot=%d;capture_done=%d;exit=%d;network_ready=%d;network_failed=%d;route_ready=%d;route_failed=%d;browser_started=%d;capture_rc=%d;reason=%s;probe_ok=%d;probe_failed=%d;qemu_host=%s;guest_helper_spawned=%d;php_loopback=%s;helper_direct=%s;png_begin=%d;png_end=%d;accepts=%d;authenticated=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d',
                 (int) $timed_out,
                 (int) (strpos($prefix, 'Linux version ') !== false),
                 (int) (strpos($prefix, 'GUEST_CHROME_BOOTED') !== false),
@@ -232,6 +245,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $capture_rc, $reason,
                 (int) (strpos($prefix, 'GUEST_CAPTURE_HTTP_PROBE_OK') !== false),
                 (int) (strpos($prefix, 'GUEST_CAPTURE_HTTP_PROBE_FAILED') !== false),
+                $qemu_host_error, (int) $guest_helper_spawned,
                 $php_probe, $helper_probe,
                 (int) $started, (int) $finished,
                 min(128, (int) ($statistics['accepted'] ?? 0)),
@@ -259,6 +273,35 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             'success' => true, 'image_data' => $image, 'render_method' => $this->id(),
             'warnings' => array('Third-party assets and navigation outside the WordPress static asset allowlist are blocked by the private browser network.'),
         );
+    }
+
+    /**
+     * Classify native QEMU stderr without returning any original bytes.
+     * Fixed status classes only, no untrusted dynamic native output.
+     */
+    private static function classify_qemu_host_stderr(string $stderr): string {
+        if ($stderr === '') {
+            return 'none';
+        }
+        if (preg_match('/(?:guestfwd|guest.forward).*(?:exec|spawn|fork|failed)|(?:execvp|g_spawn_.*failed)/i', $stderr)) {
+            return 'guestfwd_spawn';
+        }
+        if (preg_match('/(?:slirp|user.net|netdev).*(?:fail|error|denied|invalid)/i', $stderr)) {
+            return 'user_net';
+        }
+        if (preg_match('/(?:socket|bind|connect).*(?:permission denied|operation not permitted)/i', $stderr)) {
+            return 'socket_denied';
+        }
+        if (preg_match('/(?:socket|bind|connect).*(?:fail|error|refused|unreachable)/i', $stderr)) {
+            return 'socket_error';
+        }
+        if (preg_match('/(?:resource temporarily unavailable|cannot allocate memory|out of memory)/i', $stderr)) {
+            return 'resource';
+        }
+        if (preg_match('/(?:invalid option|invalid guest forwarding|could not set up guest forward)/i', $stderr)) {
+            return 'config';
+        }
+        return 'other';
     }
 
     /**
