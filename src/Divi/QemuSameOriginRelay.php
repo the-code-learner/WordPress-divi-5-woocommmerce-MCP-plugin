@@ -23,6 +23,9 @@ final class QemuSameOriginRelay {
     private string $page_url;
     private string $origin;
     private $listener = null;
+    private $serialPeer = null;
+    private string $serialReceive = '';
+    private string $serialSend = '';
     private ?string $unixSocket = null;
     private ?string $unixDirectory = null;
     private bool $helperSpawned = false;
@@ -281,6 +284,77 @@ final class QemuSameOriginRelay {
         return $socket;
     }
 
+    /**
+     * Persistent, per-capture virtio-serial transport, without QEMU host TCP.
+     * QEMU's direct AF_UNIX connection is protected by a cryptographically
+     * random directory restricted to the PHP worker's UID (mode 0700). The
+     * guest sees neither the path nor the WordPress preview credentials.
+     *
+     * Protocol: BE32 request-line length + request line, then BE32 response
+     * length + complete HTTP/1.1 response. There is NO guest-supplied host,
+     * cookies, request body or upstream URL: respond() enforces the original
+     * pinned, static-asset-only WordPress boundary for every frame.
+     */
+    public function poll_serial(): void {
+        if (!is_resource($this->listener)) {
+            return;
+        }
+        if (!is_resource($this->serialPeer)) {
+            $peer = @stream_socket_accept($this->listener, 0);
+            if (!is_resource($peer)) {
+                return;
+            }
+            $this->serialPeer = $peer;
+            stream_set_blocking($peer, false);
+            ++$this->accepted;
+        }
+        $peer = $this->serialPeer;
+        if ($this->serialSend !== '') {
+            $written = @fwrite($peer, substr($this->serialSend, 0, 32768));
+            if (is_int($written) && $written > 0) {
+                $this->serialSend = substr($this->serialSend, $written);
+            }
+            // Never handle another request while a large asset response is
+            // pending, to bound memory and enforce serialized guest traffic.
+            return;
+        }
+        $received = @fread($peer, 4096);
+        if (is_string($received) && $received !== '') {
+            $this->serialReceive .= $received;
+        }
+        if (@feof($peer) || strlen($this->serialReceive) > 4100) {
+            fclose($peer);
+            $this->serialPeer = null;
+            $this->serialReceive = '';
+            $this->serialSend = '';
+            return;
+        }
+        if (strlen($this->serialReceive) < 4) {
+            return;
+        }
+        $frame = unpack('Nbytes', substr($this->serialReceive, 0, 4));
+        $length = is_array($frame) ? (int) $frame['bytes'] : 0;
+        if ($length < 1 || $length > 2048) {
+            ++$this->blocked;
+            fclose($peer);
+            $this->serialPeer = null;
+            $this->serialReceive = '';
+            return;
+        }
+        if (strlen($this->serialReceive) < 4 + $length) {
+            return;
+        }
+        $request_line = substr($this->serialReceive, 4, $length);
+        $this->serialReceive = substr($this->serialReceive, 4 + $length);
+        $response = $this->respond($request_line);
+        // respond() bounds bodies to <= 2 MiB. Add a conservative header cap.
+        if (strlen($response) > 2105344) {
+            $response = "HTTP/1.1 503 Service Unavailable\r\n" .
+                "Content-Length: 0\r\nConnection: close\r\n\r\n";
+        }
+        $this->serialSend = pack('N', strlen($response)) . $response;
+    }
+
     /** One connection per poll; caller must also drain the QEMU serial pipe. */
     public function poll(): void {
         if (!is_resource($this->listener)) {
@@ -334,6 +408,12 @@ final class QemuSameOriginRelay {
     }
 
     public function close(): void {
+        if (is_resource($this->serialPeer)) {
+            fclose($this->serialPeer);
+        }
+        $this->serialPeer = null;
+        $this->serialReceive = '';
+        $this->serialSend = '';
         if (is_resource($this->listener)) {
             fclose($this->listener);
         }

@@ -249,21 +249,55 @@ case " $(/bin/busybox cat /proc/cmdline) " in
         mcp_height=*) height=$(/bin/busybox echo "$part" | /bin/busybox cut -d= -f2) ;;
       esac
     done
-    /bin/busybox ifconfig eth0 10.0.2.15 netmask 255.255.255.0 up
-    net_rc=$?
-    /bin/busybox route add default gw 10.0.2.2
-    route_rc=$?
-    if [ "$route_rc" -eq 0 ]; then
-      echo GUEST_CAPTURE_ROUTE_READY
-    else
-      echo GUEST_CAPTURE_ROUTE_FAILED
-    fi
-    if [ "$net_rc" -ne 0 ]; then
-      echo GUEST_CAPTURE_NETWORK_FAILED
-      /bin/busybox poweroff -f
-      /bin/busybox sleep 2
-    fi
-    echo GUEST_CAPTURE_NETWORK_READY
+    case " $(/bin/busybox cat /proc/cmdline) " in
+      *" mcp_serial=1 "*)
+        # Entirely guest-local HTTP endpoint: no guest NIC and no host TCP.
+        # Only the private virtio-serial port connects to host-side PHP.
+        /bin/busybox ifconfig lo 10.0.2.100 netmask 255.255.255.255 up
+        net_rc=$?
+        if [ "$net_rc" -ne 0 ]; then
+          echo GUEST_CAPTURE_NETWORK_FAILED
+          /bin/busybox poweroff -f
+          /bin/busybox sleep 2
+        fi
+        echo GUEST_CAPTURE_NETWORK_READY
+        /bin/mcp-serial-proxy >/tmp/mcp-serial-proxy-log 2>&1 &
+        serial_ready=0
+        attempts=0
+        while [ "$attempts" -lt 50 ]; do
+          if [ -f /tmp/mcp-serial-listener-ready ]; then
+            serial_ready=1
+            break
+          fi
+          /bin/busybox sleep 0.1
+          attempts=$((attempts + 1))
+        done
+        if [ "$serial_ready" -eq 0 ]; then
+          echo GUEST_CAPTURE_SERIAL_FAILED
+          /bin/busybox poweroff -f
+          /bin/busybox sleep 2
+        fi
+        echo GUEST_CAPTURE_SERIAL_READY
+        echo GUEST_CAPTURE_ROUTE_READY
+        ;;
+      *)
+        /bin/busybox ifconfig eth0 10.0.2.15 netmask 255.255.255.0 up
+        net_rc=$?
+        /bin/busybox route add default gw 10.0.2.2
+        route_rc=$?
+        if [ "$route_rc" -eq 0 ]; then
+          echo GUEST_CAPTURE_ROUTE_READY
+        else
+          echo GUEST_CAPTURE_ROUTE_FAILED
+        fi
+        if [ "$net_rc" -ne 0 ]; then
+          echo GUEST_CAPTURE_NETWORK_FAILED
+          /bin/busybox poweroff -f
+          /bin/busybox sleep 2
+        fi
+        echo GUEST_CAPTURE_NETWORK_READY
+        ;;
+    esac
     /bin/busybox rm -rf /tmp/chrome-capture-profile /tmp/mcp-image.png
     echo GUEST_CAPTURE_BROWSER_STARTED
     /bin/busybox timeout -s KILL 110 /bin/chrome-launch capture "$width" "$height" > /tmp/mcp-capture-logs 2>&1
@@ -384,6 +418,12 @@ def prepare_disk_and_tiny_initramfs():
     source.write_text(launcher_source)
     run(["cc", "-static", "-O2", "-Wall", "-Wextra", "-Werror",
          str(source), "-o", str(GUEST / "bin/chrome-launch")])
+    # Small, guest-only HTTP bridge for hosts where SLIRP AF_INET is denied.
+    # This never bundles another Chromium. The exact same WordPress relay
+    # validates all requests on the host over a private Unix chardev.
+    proxy_source = Path(__file__).with_name("qemu-guest-serial-http-proxy.c")
+    run(["cc", "-static", "-O2", "-Wall", "-Wextra", "-Werror",
+         str(proxy_source), "-o", str(GUEST / "bin/mcp-serial-proxy")])
     # The full official Chromium binary and libraries reside ONLY on this
     # guest block disk, not in QEMU's mapped initrd. Sparse ext4: no loop mount,
     # no root permissions required for mkfs -d, and no browser payload artifact.

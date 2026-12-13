@@ -193,6 +193,52 @@ final class QemuSameOriginRelayTest extends TestCase {
         self::assertFalse(file_exists($dir));
     }
 
+    public function test_virtio_serial_frames_allow_only_pinned_origin_and_multiple_assets(): void {
+        if (PHP_OS_FAMILY !== 'Linux' || !function_exists('stream_socket_server')) {
+            self::markTestSkipped('Unix sockets unavailable.');
+        }
+        $relay = $this->relay(static function (string $url): array {
+            return array('status'=>200, 'mime'=>'text/html', 'body'=>'<body>OK</body>');
+        });
+        $path = $relay->listen_unix();
+        $errno = 0;
+        $error = '';
+        $peer = @stream_socket_client('unix://' . $path, $errno, $error, 2);
+        self::assertIsResource($peer);
+        stream_set_blocking($peer, false);
+        $relay->poll_serial();
+        foreach (array(
+            'GET / HTTP/1.1' => '200 OK',
+            'GET /wp-admin/ HTTP/1.1' => '403 Forbidden',
+        ) as $line => $expected) {
+            $frame = pack('N', strlen($line)) . $line;
+            self::assertSame(strlen($frame), fwrite($peer, $frame));
+            $buffer = '';
+            for ($i = 0; $i < 300; $i++) {
+                $relay->poll_serial();
+                $chunk = @fread($peer, 8192);
+                if (is_string($chunk) && $chunk !== '') {
+                    $buffer .= $chunk;
+                }
+                if (strlen($buffer) >= 4) {
+                    $size = unpack('Nbytes', substr($buffer, 0, 4));
+                    if (strlen($buffer) >= 4 + $size['bytes']) {
+                        self::assertStringContainsString($expected, substr($buffer, 4, $size['bytes']));
+                        break;
+                    }
+                }
+                usleep(1000);
+            }
+            self::assertGreaterThan(4, strlen($buffer));
+        }
+        self::assertSame(1, $relay->statistics()['accepted']);
+        self::assertSame(2, $relay->statistics()['requests']);
+        self::assertSame(1, $relay->statistics()['blocked']);
+        fclose($peer);
+        $relay->close();
+        self::assertFalse(file_exists($path));
+    }
+
     public function test_private_guest_helper_spawn_marker_is_boolean_and_cleaned(): void {
         if (PHP_OS_FAMILY !== 'Linux' || !function_exists('stream_socket_server')) {
             self::markTestSkipped('Unix sockets unavailable.');

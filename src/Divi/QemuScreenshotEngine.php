@@ -42,7 +42,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             'qemu_capture_unavailable' => 'The packaged QEMU capture backend is unavailable.',
             'qemu_capture_unsupported' => 'Only bounded PNG viewport captures are currently supported.',
             'qemu_capture_origin_invalid' => 'The WordPress screenshot URL is not the configured site origin.',
-            'qemu_capture_relay_failed' => 'The host could not start the private loopback asset relay.',
+            'qemu_capture_relay_failed' => 'The host could not start the private Unix asset relay.',
             'qemu_capture_process_failed' => 'The host could not start the packaged QEMU process.',
             'qemu_capture_timeout' => 'The isolated Chromium did not finish within the deadline.',
             'qemu_capture_guest_failed' => 'The isolated browser did not complete the requested PNG capture.',
@@ -116,19 +116,23 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             $paths['launcher'], '-machine', 'microvm',
             '-accel', 'tcg,thread=single,tb-size=128', '-cpu', 'max',
             '-smp', '1', '-m', '896M', '-nodefaults',
-            '-netdev', 'user,id=n0,restrict=on,ipv6=off,guestfwd=tcp:10.0.2.100:8080-cmd:' . $paths['helper'],
-            '-device', 'virtio-net-device,netdev=n0',
+            // No host AF_INET socket and no QEMU SLIRP dependency.
+            // Chromium reaches a guest-only 10.0.2.100/32 listener; its
+            // allowed HTTP request lines travel via virtio-serial to PHP.
+            '-nic', 'none',
+            '-chardev', 'socket,id=mcp_serial,path=' . $socket_path,
+            '-device', 'virtio-serial-device,id=mcpserial',
+            // microvm officially supports virtconsole with a virtio-mmio bus.
+            '-device', 'virtconsole,chardev=mcp_serial',
             '-display', 'none', '-serial', 'stdio', '-monitor', 'none',
             '-no-reboot', '-snapshot',
             '-drive', 'if=none,id=rootdisk,format=qcow2,cache=writeback,file=' . $paths['disk'],
             '-device', 'virtio-blk-device,drive=rootdisk',
             '-kernel', $paths['kernel'], '-initrd', $paths['initrd'],
-            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=4 panic=5 mcp_capture=1 mcp_width=' . $width . ' mcp_height=' . $height,
+            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=4 panic=5 mcp_capture=1 mcp_serial=1 mcp_width=' . $width . ' mcp_height=' . $height,
         );
         $env = array('PATH' => '/usr/bin:/bin', 'HOME' => '/tmp',
-            'LANG' => 'C', 'TMPDIR' => sys_get_temp_dir(),
-            'QEMU_GUESTFWD_HOST_UNIX' => $socket_path,
-            'QEMU_GUESTFWD_AUTH' => $relay->auth_token());
+            'LANG' => 'C', 'TMPDIR' => sys_get_temp_dir());
         $pipes = array();
         $descriptors = array(0=>array('pipe','r'), 1=>array('pipe','w'), 2=>array('pipe','w'));
         $proc = @proc_open($args, $descriptors, $pipes, null, $env, array('bypass_shell'=>true));
@@ -151,7 +155,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         $deadline = microtime(true) + self::DEADLINE_SECONDS;
         try {
             while (true) {
-                $relay->poll();
+                $relay->poll_serial();
                 $out = @stream_get_contents($pipes[1]);
                 if (is_string($out) && $out !== '') {
                     self::collect($out, $prefix, $base64, $started, $finished);
@@ -231,7 +235,9 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $reason = strtolower($reason_matches[1]);
             }
             $diagnostic = sprintf(
-                'qemu_capture_diagnostic:v6;timed_out=%d;kernel_boot=%d;guest_boot=%d;capture_done=%d;exit=%d;network_ready=%d;network_failed=%d;route_ready=%d;route_failed=%d;browser_started=%d;capture_rc=%d;reason=%s;probe_ok=%d;probe_failed=%d;qemu_host=%s;guest_helper_spawned=%d;php_loopback=%s;helper_direct=%s;png_begin=%d;png_end=%d;accepts=%d;authenticated=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d',
+                'qemu_capture_diagnostic:v7;transport=virtio_serial;serial_ready=%d;serial_failed=%d;timed_out=%d;kernel_boot=%d;guest_boot=%d;capture_done=%d;exit=%d;network_ready=%d;network_failed=%d;route_ready=%d;route_failed=%d;browser_started=%d;capture_rc=%d;reason=%s;probe_ok=%d;probe_failed=%d;qemu_host=%s;guest_helper_spawned=%d;php_loopback=%s;helper_direct=%s;png_begin=%d;png_end=%d;accepts=%d;authenticated=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d',
+                (int) (strpos($prefix, 'GUEST_CAPTURE_SERIAL_READY') !== false),
+                (int) (strpos($prefix, 'GUEST_CAPTURE_SERIAL_FAILED') !== false),
                 (int) $timed_out,
                 (int) (strpos($prefix, 'Linux version ') !== false),
                 (int) (strpos($prefix, 'GUEST_CHROME_BOOTED') !== false),

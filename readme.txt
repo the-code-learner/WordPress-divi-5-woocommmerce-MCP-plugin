@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.128
+Stable tag: 1.4.0-beta.129
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 67 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 68 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,7 +122,12 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.129 =
+* Replace QEMU SLIRP guestfwd in real WordPress screenshots with an isolated guest-local HTTP listener and a private virtio-serial channel to the same pinned WordPress PHP asset relay; no host TCP socket, no unrestricted networking and no additional Chromium binary.
+* Add static guest serial proxy and PHP framed-request tests. Beta.128 on Hostinger proved QEMU socket errors prevent guestfwd spawning even while the direct Unix helper works. Genuine beta.129 screenshot acceptance is pending.
+
 = 1.4.0-beta.128 =
+* Published: 2026-12-13 15:58:49 UTC. Official beta installed on Hostinger; QEMU host socket errors prevent guestfwd spawning, although the native helper can communicate with PHP via private Unix.
 * Add a private per-capture native guestfwd spawn marker and report only its boolean status; the helper marker is owned by the authenticated AF_UNIX relay directory and deleted with the socket, never exposed with site URLs, paths, or credentials.
 * Add fixed-class native QEMU/SLIRP stderr diagnostics to isolate guest forwarding failures. Beta.127 proved the helper and Unix transport work on Hostinger, but real screenshots still fail before the relay receives any guest request; visual QA remains pending.
 
