@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 72-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 73-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,18 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.134] - 2026-12-13
+
+### Fixed (candidate; authentic Hostinger page pixel acceptance pending)
+
+- Compress only authorized first-party HTML/CSS/JavaScript bodies larger than 8 KiB when the bounded gzip result is substantially smaller, to reduce the virtio-serial transfer cost inside the networkless QEMU/Chromium159 microVM. Preserve original uncompressed 2 MiB per-body and 24 MiB overall limits, same-origin allowlist and private HMAC draft authorization. Emit standards-compliant gzip Content-Encoding and encoded Content-Length. Never gzip unsupported binary types or error pages.
+- Extend fail-only, redacted QEMU screenshot diagnostics to `v9` with integer-only original/wire byte sizes and fixed gzip/identity encoding, without exposing drafts, URLs, credentials or native Chromium logs.
+- Test exact >300 KiB HTML gzip roundtrip and original-size rejection in PHP unit tests; enforce end-to-end CSS/JS green pixel after transferring >300 KiB original HTML through the packaged QEMU/Chromium PHP relay in isolated CI. The Chromium binary, guest VM and timeout settings are unchanged.
+- Hostinger beta.133 verified real private Divi draft #231 (HTTP 200, 311,473 bytes) and published Shop #211 (HTTP 200, 308,638 bytes) with both host-side serial response frames completely written, but Chromium capture still timed out rc137. This candidate targets transport size only; no live pixel success is claimed before deployment and visual inspection.
+
 ## [1.4.0-beta.133] - 2026-12-13
 
-### Fixed (candidate; genuine Hostinger Divi/WooCommerce pixels still pending)
+### Fixed (published; genuine Hostinger Divi/WooCommerce pixels still pending)
 
 - Authenticate exact-target, short-lived HMAC screenshot draft previews at WordPress init priority 0 even when another plugin has cached an anonymous current user. Preserve editor edit_post check, target hash, signature and expiration; never publish the draft.
 - Prove real disposable WordPress HTTP screenshot preview access without cookies, including token tampering rejection. All signed URLs and cookies remain confined to a private CI file, not logs.
