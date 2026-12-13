@@ -5,6 +5,8 @@
  */
 #define _GNU_SOURCE
 #include <errno.h>
+#include <linux/membarrier.h>
+#include <sys/syscall.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <sys/epoll.h>
@@ -63,6 +65,22 @@ int main(int argc, char **argv) {
     err = p == MAP_FAILED ? errno : 0;
     if (p != MAP_FAILED) munmap(p, 16u * 1024u * 1024u);
     printf("mmap16m=%s\n", status(err));
+
+    /*
+     * Membarrier was implicated in a QEMU pre-monitor RCU failure upstream.
+     * QUERY is read-only: do not invoke host-wide barrier commands on shared
+     * hosting. Expose only fixed statuses, never the raw bitmask or errno.
+     */
+    long barrier_commands = syscall(SYS_membarrier, MEMBARRIER_CMD_QUERY, 0);
+    err = barrier_commands < 0 ? errno : 0;
+    printf("membarrier=%s\n", status(err));
+    printf("membarrier_global=%s\n",
+           barrier_commands >= 0 && (barrier_commands & MEMBARRIER_CMD_GLOBAL)
+           ? "supported" : "not_supported");
+    printf("membarrier_private=%s\n",
+           barrier_commands >= 0 &&
+           (barrier_commands & MEMBARRIER_CMD_PRIVATE_EXPEDITED)
+           ? "supported" : "not_supported");
 
     int sc = prctl(PR_GET_SECCOMP, 0, 0, 0, 0);
     const char *seccomp = sc == 0 ? "disabled" :

@@ -17,6 +17,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Validate QEMU package script shell syntax
+        run: bash -n scripts/bundle-qemu-browser.sh
+
       - name: Install trusted QEMU and Linux guest build dependencies
         run: |
           set -Eeuo pipefail

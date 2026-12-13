@@ -177,6 +177,9 @@ final class QemuBrowserProbe {
             'epoll'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
             'timerfd'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
             'mmap16m'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
+            'membarrier'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
+            'membarrier_global'=>'supported|not_supported',
+            'membarrier_private'=>'supported|not_supported',
             'seccomp'=>'disabled|strict|filtered|unknown',
             'nproc'=>'unlimited|under32|32to127|128to1023|1024plus|unknown',
         );
@@ -197,6 +200,10 @@ final class QemuBrowserProbe {
             'memory'=>1===preg_match('/(?:mmap|ENOMEM|out of memory|allocation)/i', $output),
             'seccomp'=>1===preg_match('/(?:seccomp|not permitted|permission denied)/i', $output),
             'tcg'=>1===preg_match('/(?:TCG|accel|vCPU)/i', $output),
+            'membarrier'=>1===preg_match('/membarrier|smp_mb_global/i', $output),
+            'rcu'=>1===preg_match('/rcu_init|rcu_/i', $output),
+            'mutex_uninitialized'=>1===preg_match('/mutex->initialized|qemu_mutex_lock_impl/i', $output),
+            'early_monitor'=>1===preg_match('/monitor_cur|monitor_init_globals/i', $output),
         );
     }
 
