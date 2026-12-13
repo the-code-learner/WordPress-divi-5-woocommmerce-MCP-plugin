@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 62-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 63-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -15,6 +15,14 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Browser-based preview and DOM/CSS inspection.
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
+
+## [1.4.0-beta.124] - 2026-12-13
+
+### Added (candidate; Hostinger acceptance pending)
+
+- Diagnose on-host Chromium `capture_rc=1` before any HTTP request with bounded guest route checks, fixed-vocabulary classification of private browser diagnostics, and one failure-only first-party HTTP probe. Never return raw Chromium logs, page HTML, preview signatures, or tokens.
+- Distinguish QEMU guest TCP/guestfwd failure from Chromium startup using loopback accepted/authenticated counters and sanitized `qemu_capture_diagnostic:v2` fields. The guest probe targets only the already-authorized same-origin root after a failed capture.
+- Hostinger beta.123 confirmed installed. Both Divi #231 and WooCommerce #214 real viewport captures still failed with zero relay requests; isolated synthetic Chromium tests unexpectedly timed out twice even though 12/12 paused QEMU preflights pass. See issue #185. Do not mark visual QA successful until both on-host screenshot and synthetic PNG/JS gates pass.
 
 ## [1.4.0-beta.123] - 2026-12-13
 
