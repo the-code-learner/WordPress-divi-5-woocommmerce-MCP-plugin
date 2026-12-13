@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 70-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 71-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,17 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.132] - 2026-12-13
+
+### Fixed (candidate; genuine Hostinger Divi/WooCommerce pixels still pending)
+
+- Fail closed when QEMU/Chromium generates a syntactically valid PNG of the relay's synthetic 502 `Asset unavailable` response rather than the pinned WordPress frontend HTML. Require verified status-200 HTML root document independently of PNG dimensions/signature.
+- Return only a fixed, privacy-safe root-document result enum plus numeric upstream HTTP status/limited request count; discriminate upstream HTTP failure, invalid/empty body, >2 MiB response, unsupported MIME, non-HTML document and relay budget. Never disclose page content, signed preview URLs, secret keys or raw browser logs. Preserve strict same-origin, networkless guest and authentic Chromium raster.
+- Live Hostinger beta.131 proved both software-TCG 896 MiB microVM CPU variants boot Linux/init/ext4, and complete Chromium 159 PNG+JavaScript fixture passes in 59.0s exit0. Real Divi draft #231 returned a 2,549-byte PNG that visually contained only `Asset unavailable` (false positive), and WooCommerce #214 at 1280x720 timed out with capture exit137 after HTTP200 root fetch. Real-page screenshots remain **not accepted**.
+
 ## [1.4.0-beta.131] - 2026-12-13
 
-### Fixed (candidate; Hostinger acceptance pending)
+### Fixed (published; Hostinger partial acceptance only)
 
 - Return real validated Chromium PNG/JPEG screenshots through MCP as JSON-safe Base64 with exact byte counts, MIME and a strict non-UTF8 roundtrip test; the image pixels, WordPress permissions, and isolated QEMU rendering are unchanged.
 - Use WordPress's single-plugin `Plugin_Upgrader::upgrade()` instead of `bulk_upgrade()` for this plugin's official releases, narrowing site-wide maintenance to the installation phase instead of the large ZIP download. Preserve exact-version GitHub validation, plugin activation restoration and strict success handling.
