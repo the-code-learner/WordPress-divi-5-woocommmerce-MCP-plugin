@@ -268,13 +268,30 @@ final class ScreenshotRenderer {
 			'error_message' => null,
 		);
 
+		return self::mcp_image_payload( $image_data, $image_info['mime_type'], $metadata );
+	}
+
+	/**
+	 * Rendered image bytes must never be embedded as a raw string in a
+	 * WordPress Ability/MCP JSON response: PNG and JPEG contain invalid UTF-8.
+	 * This was invisible while Chromium captures failed but can turn a valid
+	 * real PNG into an unstructured adapter/transport exception on success.
+	 *
+	 * @param string               $image_data Exact validated PNG/JPEG bytes.
+	 * @param string               $mime       Validated image MIME type.
+	 * @param array<string, mixed> $metadata   Public, bounded screenshot metadata.
+	 * @return array<string, mixed> JSON-safe MCP image response.
+	 */
+	private static function mcp_image_payload( string $image_data, string $mime, array $metadata ): array {
 		return array_merge(
 			$metadata,
 			array(
-				'type'     => 'image',
-				'results'  => $image_data,
-				'mimeType' => $image_info['mime_type'],
-				'_meta'    => $metadata,
+				'type'            => 'image',
+				'encoding'        => 'base64',
+				'image_base64'    => base64_encode( $image_data ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Binary screenshot must be JSON-safe.
+				'image_byte_size' => strlen( $image_data ),
+				'mimeType'        => $mime,
+				'_meta'           => $metadata,
 			)
 		);
 	}
