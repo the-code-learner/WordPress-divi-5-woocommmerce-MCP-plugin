@@ -168,9 +168,16 @@ final class QemuBrowserProbe {
      */
     private static function probe_host_capabilities(string $path, array $env): array {
         $probe = self::spawn(array($path), 6, $env);
+        return self::parse_host_capabilities(
+            $probe['output'], $probe['exit_code'] === 0, $probe['termination_signal']
+        );
+    }
+
+    /** Parse only enumerated fixed statuses; never expose helper stdout/stderr. */
+    private static function parse_host_capabilities(string $output, bool $available, ?string $signal): array {
         $result = array(
-            'available'=>$probe['exit_code'] === 0,
-            'termination_signal'=>$probe['termination_signal'],
+            'available'=>$available,
+            'termination_signal'=>$signal,
         );
         $fields = array(
             'pthread'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
@@ -178,6 +185,9 @@ final class QemuBrowserProbe {
             'epoll'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
             'timerfd'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
             'mmap16m'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
+            'mmap_rx4k'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
+            'mprotect_rx4k'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
+            'mprotect_rwx4k'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
             'membarrier'=>'ok|eagain|eperm|enomem|enosys|fd_limit|other',
             'membarrier_global'=>'supported|not_supported',
             'membarrier_private'=>'supported|not_supported',
@@ -186,7 +196,7 @@ final class QemuBrowserProbe {
         );
         foreach ($fields as $key=>$choices) {
             $pattern = '/^' . preg_quote($key, '/') . '=(' . $choices . ')\\r?$/m';
-            $result[$key] = preg_match($pattern, $probe['output'], $m) ? $m[1] : 'unknown';
+            $result[$key] = preg_match($pattern, $output, $m) ? $m[1] : 'unknown';
         }
         return $result;
     }
