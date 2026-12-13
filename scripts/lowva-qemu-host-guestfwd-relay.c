@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/un.h>
 #include <unistd.h>
 
 static int write_all(int fd, const unsigned char *data, size_t count) {
@@ -33,29 +34,50 @@ static int write_all(int fd, const unsigned char *data, size_t count) {
 int main(void) {
     signal(SIGPIPE, SIG_IGN);
     alarm(20);
-    const char *portstr = getenv("QEMU_GUESTFWD_HOST_PORT");
-    if (!portstr || !*portstr || strlen(portstr) > 5) return 20;
-    char *end = NULL;
-    errno = 0;
-    long port = strtol(portstr, &end, 10);
-    if (errno || !end || *end != '\0' || port < 1024 || port > 65535) return 21;
-
-    struct sockaddr_in addr;
-    memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons((unsigned short)port);
-    if (inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr) != 1) return 22;
-    int sock = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    // Production: PHP creates a per-capture, owner-only AF_UNIX listener.
+    // Avoid host TCP loopback, which is denied even for PHP on Hostinger.
+    // The pinned guest IP and the authenticated HTTP prelude are unchanged.
+    // Legacy CI research fixtures may still supply a numeric TCP port.
+    const char *unixpath = getenv("QEMU_GUESTFWD_HOST_UNIX");
+    struct sockaddr_storage destination;
+    memset(&destination, 0, sizeof(destination));
+    socklen_t dest_len = 0;
+    int family = AF_UNIX;
+    if (unixpath && *unixpath) {
+        struct sockaddr_un addr;
+        memset(&addr, 0, sizeof(addr));
+        size_t n = strlen(unixpath);
+        if (n < 2 || n >= sizeof(addr.sun_path) ||
+            unixpath[0] != '/' || strstr(unixpath, "..") ||
+            strchr(unixpath, '\n') || strchr(unixpath, '\r')) return 35;
+        addr.sun_family = AF_UNIX;
+        memcpy(addr.sun_path, unixpath, n + 1);
+        memcpy(&destination, &addr, sizeof(addr));
+        dest_len = (socklen_t)sizeof(addr);
+    } else {
+        const char *portstr = getenv("QEMU_GUESTFWD_HOST_PORT");
+        if (!portstr || !*portstr || strlen(portstr) > 5) return 20;
+        char *end = NULL;
+        errno = 0;
+        long port = strtol(portstr, &end, 10);
+        if (errno || !end || *end != '\0' || port < 1024 || port > 65535) return 21;
+        struct sockaddr_in addr;
+        memset(&addr, 0, sizeof(addr));
+        addr.sin_family = AF_INET;
+        addr.sin_port = htons((unsigned short)port);
+        if (inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr) != 1) return 22;
+        memcpy(&destination, &addr, sizeof(addr));
+        dest_len = (socklen_t)sizeof(addr);
+        family = AF_INET;
+    }
+    int sock = socket(family, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (sock < 0) {
-        // Fixed status only: no errno string, port, address or secret on wire.
         if (errno == EPERM || errno == EACCES) return 33;
         if (errno == EMFILE || errno == ENFILE ||
             errno == ENOMEM || errno == ENOBUFS) return 34;
         return 23;
     }
-    if (connect(sock, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
-        // Safe, finite error classes for restricted shared-host networking.
-        // The helper emits no output and its stdout remains the guest stream.
+    if (connect(sock, (struct sockaddr *)&destination, dest_len) < 0) {
         int code = 24;
         if (errno == ECONNREFUSED) code = 28;
         else if (errno == EPERM || errno == EACCES) code = 29;
