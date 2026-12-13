@@ -127,6 +127,7 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 * Add separate loopback accepted and helper-authenticated counters and fixed-version diagnostic fields. Beta.123 was installed on Hostinger but real page screenshots still fail and two repeated synthetic probes timed out; beta.124 is pending on-host visual acceptance.
 
 = 1.4.0-beta.123 =
+* Published: 2026-12-13 13:29:03 UTC. Official beta release installed on Hostinger; real Divi and WooCommerce captures returned `qemu_capture_guest_failed` before any HTTP relay request, while two later serial fixture probes timed out.
 * Candidate 2026-12-13: Add fixed-format, bounded diagnostic warnings when on-host QEMU real-page capture fails, reporting QEMU exit, guest network/capture/PNG phase markers, safe relay request counts and integer-only upstream response status. No page HTML, signed draft URL, credentials, native stderr, path or PNG bytes in diagnostics.
 * Preserve working offline Chromium fixture and beta.122 real PHP-to-Chromium screenshot implementation. On Hostinger, beta.122 offline fixture still passes, but both a real Divi draft and a published WooCommerce page returned `qemu_capture_guest_failed`; use the sanitized status to identify whether the guest network, internal HTTP relay or PNG phase is responsible before changing the browser.
 
