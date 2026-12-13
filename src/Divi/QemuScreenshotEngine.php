@@ -200,6 +200,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             // Snapshot actual guestfwd traffic BEFORE the independent
             // host-only probe. The probe must never masquerade as guest hits.
             $statistics = $relay->statistics();
+            $php_probe = self::probe_php_loopback();
             $helper_probe = self::probe_helper_loopback($paths['helper'], $relay);
             $capture_rc = -1;
             if (preg_match('/(?:^|\\n)GUEST_CAPTURE_EXIT=([0-9]{1,3})(?:\\r?\\n|$)/', $prefix, $matches)) {
@@ -216,7 +217,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $reason = strtolower($reason_matches[1]);
             }
             $diagnostic = sprintf(
-                'qemu_capture_diagnostic:v3;exit=%d;network_ready=%d;network_failed=%d;route_ready=%d;route_failed=%d;browser_started=%d;capture_rc=%d;reason=%s;probe_ok=%d;probe_failed=%d;helper_direct=%s;png_begin=%d;png_end=%d;accepts=%d;authenticated=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d',
+                'qemu_capture_diagnostic:v4;exit=%d;network_ready=%d;network_failed=%d;route_ready=%d;route_failed=%d;browser_started=%d;capture_rc=%d;reason=%s;probe_ok=%d;probe_failed=%d;php_loopback=%s;helper_direct=%s;png_begin=%d;png_end=%d;accepts=%d;authenticated=%d;requests=%d;blocked=%d;upstream_failures=%d;root_http=%d',
                 $safe_exit,
                 (int) (strpos($prefix, 'GUEST_CAPTURE_NETWORK_READY') !== false),
                 (int) (strpos($prefix, 'GUEST_CAPTURE_NETWORK_FAILED') !== false),
@@ -226,7 +227,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $capture_rc, $reason,
                 (int) (strpos($prefix, 'GUEST_CAPTURE_HTTP_PROBE_OK') !== false),
                 (int) (strpos($prefix, 'GUEST_CAPTURE_HTTP_PROBE_FAILED') !== false),
-                $helper_probe,
+                $php_probe, $helper_probe,
                 (int) $started, (int) $finished,
                 min(128, (int) ($statistics['accepted'] ?? 0)),
                 min(128, (int) ($statistics['authenticated'] ?? 0)),
@@ -250,6 +251,84 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             'success' => true, 'image_data' => $image, 'render_method' => $this->id(),
             'warnings' => array('Third-party assets and navigation outside the WordPress static asset allowlist are blocked by the private browser network.'),
         );
+    }
+
+    /**
+     * Independent socket-only control in the same PHP worker. No WordPress
+     * request, preview URL, helper process or credential is sent on the wire.
+     * Return a fixed class, never errno, socket names or platform details.
+     */
+    private static function probe_php_loopback(): string {
+        $errno = 0;
+        $error = '';
+        $server = @stream_socket_server(
+            'tcp://127.0.0.1:0', $errno, $error,
+            STREAM_SERVER_BIND | STREAM_SERVER_LISTEN
+        );
+        if (!is_resource($server)) {
+            return 'listen_failed';
+        }
+        try {
+            $endpoint = stream_socket_get_name($server, false);
+            $pos = is_string($endpoint) ? strrpos($endpoint, ':') : false;
+            $port = $pos !== false ? (int) substr($endpoint, $pos + 1) : 0;
+            if ($port < 1024 || $port > 65535) {
+                return 'listen_failed';
+            }
+            $client = @stream_socket_client(
+                'tcp://127.0.0.1:' . $port, $errno, $error, 2, STREAM_CLIENT_CONNECT
+            );
+            if (!is_resource($client)) {
+                return 'connect_failed';
+            }
+            try {
+                $peer = @stream_socket_accept($server, 1);
+                if (!is_resource($peer)) {
+                    return 'accept_failed';
+                }
+                fclose($peer);
+                return 'pass';
+            } finally {
+                fclose($client);
+            }
+        } finally {
+            fclose($server);
+        }
+    }
+
+    /**
+     * Classify only the helper's defined static exit codes and a few generic
+     * process-launch statuses. Never export dynamic errno or native stderr.
+     */
+    private static function classify_helper_exit(?int $exit, bool $signaled, bool $timed_out): string {
+        if ($timed_out) {
+            return 'timeout';
+        }
+        if ($signaled) {
+            return 'signal';
+        }
+        switch ($exit) {
+            case 20:
+            case 21:
+                return 'env_invalid';
+            case 22:
+                return 'addr_invalid';
+            case 23:
+                return 'socket_failed';
+            case 24:
+                return 'connect_failed';
+            case 25:
+            case 26:
+            case 27:
+                return 'auth_write_failed';
+            case 126:
+            case 127:
+                return 'exec_failed';
+            case 0:
+                return 'no_accept';
+            default:
+                return 'exit_other';
+        }
     }
 
     /**
@@ -289,6 +368,8 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         stream_set_blocking($pipes[2], false);
         $reply = '';
         $running = true;
+        $helper_exit = null;
+        $helper_signaled = false;
         $deadline = microtime(true) + 6;
         try {
             while (microtime(true) < $deadline) {
@@ -300,6 +381,9 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $status = proc_get_status($proc);
                 if (!$status['running']) {
                     $running = false;
+                    $helper_exit = isset($status['exitcode']) && is_int($status['exitcode'])
+                        ? $status['exitcode'] : null;
+                    $helper_signaled = !empty($status['signaled']);
                     break;
                 }
                 usleep(10000);
@@ -315,7 +399,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         }
         $after = $relay->statistics();
         if (($after['accepted'] ?? 0) <= ($before['accepted'] ?? 0)) {
-            return 'no_connect';
+            return self::classify_helper_exit($helper_exit, $helper_signaled, $running);
         }
         if (($after['authenticated'] ?? 0) <= ($before['authenticated'] ?? 0)) {
             return 'auth_failed';
