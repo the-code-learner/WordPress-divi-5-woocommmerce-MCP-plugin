@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 63-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 64-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -15,6 +15,14 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Browser-based preview and DOM/CSS inspection.
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
+
+## [1.4.0-beta.125] - 2026-12-13
+
+### Fixed (candidate; Hostinger screenshot and guestfwd acceptance pending)
+
+- Restore WordPress-ZIP-stripped executable permissions for the nested private QEMU ELF binary and glibc loader as well as the wrapper and static relay helper before a real screenshot. Beta.124 initially failed with QEMU exit 126 until the separate preflight repaired the package.
+- Add a failure-only, host-local direct relay-helper probe using the **same authenticated PHP loopback and packaged static helper**, but requesting an intentionally forbidden `/wp-admin/` path that cannot fetch signed drafts or WordPress content. Report only fixed pass/fail classes in `qemu_capture_diagnostic:v3`.
+- On beta.124 Hostinger, after permission repair both Divi #231 and WooCommerce #214 returned `capture_rc=1;reason=network;route_ready=1;probe_failed=1;accepts=0`: the independent guest BusyBox HTTP client cannot reach the relay. The new host-only helper control isolates guestfwd helper spawning from host helper or loopback failure before attempting a network redesign. Continue to require actual on-host PNG acceptance.
 
 ## [1.4.0-beta.124] - 2026-12-13
 
