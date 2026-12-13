@@ -252,6 +252,12 @@ case " $(/bin/busybox cat /proc/cmdline) " in
     /bin/busybox ifconfig eth0 10.0.2.15 netmask 255.255.255.0 up
     net_rc=$?
     /bin/busybox route add default gw 10.0.2.2
+    route_rc=$?
+    if [ "$route_rc" -eq 0 ]; then
+      echo GUEST_CAPTURE_ROUTE_READY
+    else
+      echo GUEST_CAPTURE_ROUTE_FAILED
+    fi
     if [ "$net_rc" -ne 0 ]; then
       echo GUEST_CAPTURE_NETWORK_FAILED
       /bin/busybox poweroff -f
@@ -259,9 +265,45 @@ case " $(/bin/busybox cat /proc/cmdline) " in
     fi
     echo GUEST_CAPTURE_NETWORK_READY
     /bin/busybox rm -rf /tmp/chrome-capture-profile /tmp/mcp-image.png
+    echo GUEST_CAPTURE_BROWSER_STARTED
     /bin/busybox timeout -s KILL 110 /bin/chrome-launch capture "$width" "$height" > /tmp/mcp-capture-logs 2>&1
     capture_rc=$?
     echo "GUEST_CAPTURE_EXIT=$capture_rc"
+    if [ "$capture_rc" -ne 0 ]; then
+      # Keep native Chromium output confined to the guest: emit only fixed
+      # vocabulary markers, never log lines, page content or signed URLs.
+      case "$capture_rc" in
+        68|69|70|71|72|73) echo GUEST_CAPTURE_REASON_WRAPPER ;;
+        124|137) echo GUEST_CAPTURE_REASON_TIMEOUT ;;
+        *)
+          if [ ! -s /tmp/mcp-capture-logs ]; then
+            echo GUEST_CAPTURE_REASON_EMPTY
+          elif /bin/busybox grep -Eiq 'error while loading shared libraries|symbol lookup error|cannot open shared object' /tmp/mcp-capture-logs; then
+            echo GUEST_CAPTURE_REASON_LIBRARY
+          elif /bin/busybox grep -Eiq 'no usable sandbox|sandbox|zygote' /tmp/mcp-capture-logs; then
+            echo GUEST_CAPTURE_REASON_SANDBOX
+          elif /bin/busybox grep -Eiq 'out of memory|allocation failed|cannot allocate memory|enomem' /tmp/mcp-capture-logs; then
+            echo GUEST_CAPTURE_REASON_MEMORY
+          elif /bin/busybox grep -Eiq 'permission denied|operation not permitted|user.data.dir|profile.*lock' /tmp/mcp-capture-logs; then
+            echo GUEST_CAPTURE_REASON_PERMISSION
+          elif /bin/busybox grep -Eiq 'ERR_CONNECTION|ERR_NETWORK|ERR_INTERNET|network is unreachable|failed to connect' /tmp/mcp-capture-logs; then
+            echo GUEST_CAPTURE_REASON_NETWORK
+          elif /bin/busybox grep -Eiq 'received signal|segmentation fault|illegal instruction|trace/breakpoint trap' /tmp/mcp-capture-logs; then
+            echo GUEST_CAPTURE_REASON_SIGNAL
+          else
+            echo GUEST_CAPTURE_REASON_OTHER
+          fi
+          ;;
+      esac
+      # Only on failure, test the exact already-authorized root URL to
+      # distinguish Chromium startup from guestfwd/loopback connectivity.
+      # Never print the HTTP response, URL, stderr, or browser log.
+      if /bin/busybox timeout -s KILL 8 /bin/busybox wget -q -T 6 -O /dev/null http://10.0.2.100:8080/ >/dev/null 2>&1; then
+        echo GUEST_CAPTURE_HTTP_PROBE_OK
+      else
+        echo GUEST_CAPTURE_HTTP_PROBE_FAILED
+      fi
+    fi
     if [ "$capture_rc" -eq 0 ] && [ -s /tmp/mcp-image.png ]; then
       echo MCP_CAPTURE_PNG_BEGIN
       /bin/chrome-launch emit
