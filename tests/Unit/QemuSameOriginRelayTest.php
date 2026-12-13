@@ -155,6 +155,20 @@ final class QemuSameOriginRelayTest extends TestCase {
         $relay->close();
     }
 
+    public function test_diagnostic_counters_reveal_no_urls_html_or_preview_secrets(): void {
+        $relay = $this->relay(static function (string $url): array {
+            return array('status'=>502, 'mime'=>'text/html', 'body'=>'secret=' . $url);
+        });
+        self::assertStringContainsString('502 Bad Gateway', $relay->respond('GET / HTTP/1.1'));
+        $stats = $relay->statistics();
+        self::assertSame(502, $stats['root_upstream_status']);
+        self::assertSame(1, $stats['upstream_failures']);
+        self::assertSame(1, $stats['requests']);
+        self::assertStringNotContainsString('secret', json_encode($stats));
+        self::assertStringNotContainsString('example.test', json_encode($stats));
+        self::assertStringNotContainsString($relay->auth_token(), json_encode($stats));
+    }
+
     public function test_listens_only_on_loopback_with_random_port(): void {
         if (!function_exists('stream_socket_server')) {
             self::markTestSkipped('Local loopback sockets unavailable.');

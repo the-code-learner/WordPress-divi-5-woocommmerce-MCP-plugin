@@ -28,6 +28,8 @@ final class QemuSameOriginRelay {
     private int $requests = 0;
     private int $bytes = 0;
     private int $blocked = 0;
+    private int $rootUpstreamStatus = -1;
+    private int $upstreamFailures = 0;
 
     /**
      * @param callable|null $fetcher Optional deterministic test callback; production uses WordPress HTTP API.
@@ -133,6 +135,16 @@ final class QemuSameOriginRelay {
         $response = $this->fetcher !== null
             ? ($this->fetcher)($url)
             : self::wordpress_fetch($url);
+        // Keep only an integer HTTP status, never the signed draft URL,
+        // headers, response body, WP_Error message or auth credentials.
+        $upstream = is_array($response) ? (int) ($response['status'] ?? 0) : 0;
+        $safe_status = $upstream >= 100 && $upstream <= 599 ? $upstream : 0;
+        if ($url === $this->page_url) {
+            $this->rootUpstreamStatus = $safe_status;
+        }
+        if ($safe_status !== 200) {
+            ++$this->upstreamFailures;
+        }
         if (!is_array($response) || ($response['status'] ?? 0) !== 200 ||
             !isset($response['body']) || !is_string($response['body']) ||
             !isset($response['mime']) || !is_string($response['mime'])) {
@@ -263,7 +275,7 @@ final class QemuSameOriginRelay {
     }
 
     public function statistics(): array {
-        return array('requests' => $this->requests, 'blocked' => $this->blocked, 'bytes_served' => $this->bytes);
+        return array('requests' => $this->requests, 'blocked' => $this->blocked, 'bytes_served' => $this->bytes, 'root_upstream_status' => $this->rootUpstreamStatus, 'upstream_failures' => $this->upstreamFailures);
     }
 
     public function close(): void {
