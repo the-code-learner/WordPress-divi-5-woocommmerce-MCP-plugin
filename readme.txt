@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.129
+Stable tag: 1.4.0-beta.130
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -121,6 +121,10 @@ No. Current beta versions retain conservative draft-first runtime authoring and 
 Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240–4096-pixel-wide WordPress/Divi viewport when the on-host QEMU package and authenticated relay are operational. Use `full_page=false` and `format=png`; unlimited full-page or JPEG output is intentionally unavailable. The exact PHP relay-to-Chromium-to-PNG path passed synthetic CI with external first-party CSS and JavaScript, including pixel verification. Real Hostinger draft-page acceptance has not passed in beta.122; the next candidate adds only privacy-safe diagnostics to isolate the failed host capture stage. Go/PHP previews remain separately labelled approximations.
 
 == Changelog ==
+
+= 1.4.0-beta.130 =
+* Add a new admin-only active QEMU microVM boot isolation test: three short software-TCG Linux boots compare 64 MiB with no disk, 896 MiB with production CPU and disk, and 896 MiB with qemu64 plus disk.
+* Report only fixed boot phases (kernel console, early init, root mounted, guest init), selected kernel/disk failures and cgroup CPU quota / KVM availability. This isolates possible Hostinger CPU throttling, restricted virtualization and guest startup independently from Chromium, networking and RPC timeout.
 
 = 1.4.0-beta.129 =
 * Replace QEMU SLIRP guestfwd in real WordPress screenshots with an isolated guest-local HTTP listener and a private virtio-serial channel to the same pinned WordPress PHP asset relay; no host TCP socket, no unrestricted networking and no additional Chromium binary.
