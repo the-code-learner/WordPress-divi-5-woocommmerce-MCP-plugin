@@ -285,8 +285,54 @@ final class QemuBrowserProbe {
         } elseif (1===preg_match('/GLib-(?:ERROR|GIO-ERROR|GObject-ERROR)/i', $output)) {
             $assertion_kind = 'glib_fatal';
         }
+        /*
+         * An upstream QEMU 6.2 g_assert diagnostic contains a public
+         * source-file header (for example ERROR:../accel/...). Return
+         * only allowlisted source identities, never a path, line number
+         * or original assertion expression.
+         */
+        $accel_file = 'unknown';
+        $accel_files = array(
+            'accel_common'=>'accel/accel-common\.c',
+            'accel_softmmu'=>'accel/accel-softmmu\.c',
+            'tcg_all'=>'accel/tcg/tcg-all\.c',
+            'tcg_accel_ops'=>'accel/tcg/tcg-accel-ops\.c',
+            'tcg_accel_ops_rr'=>'accel/tcg/tcg-accel-ops-rr\.c',
+            'tcg_accel_ops_mttcg'=>'accel/tcg/tcg-accel-ops-mttcg\.c',
+            'tcg_translate_all'=>'accel/tcg/translate-all\.c',
+        );
+        foreach ($accel_files as $name=>$file_pattern) {
+            if (1===preg_match('/(?:^|[\r\n])[^\r\n]{0,32}\bERROR:[^\r\n:]{0,192}' .
+                $file_pattern . ':[0-9]{1,7}:/i', $output)) {
+                $accel_file = $name;
+                break;
+            }
+        }
+        // Only classify a small number of public, literal QEMU g_assert
+        // predicates when the matching file identity is also recognized.
+        $accel_invariant = 'unknown';
+        if ('accel_softmmu' === $accel_file) {
+            if (1===preg_match('/assertion failed:\s*\(?\s*ops\s*!=\s*NULL\s*\)?/i', $output)) {
+                $accel_invariant = 'ops_class_missing';
+            } elseif (1===preg_match('/assertion failed:\s*\(?\s*ac_name\s*!=\s*NULL\s*\)?/i', $output)) {
+                $accel_invariant = 'accel_class_name_missing';
+            }
+        } elseif ('accel_common' === $accel_file &&
+            1===preg_match('/assertion failed:\s*\(?\s*ac_name\s*!=\s*NULL\s*\)?/i', $output)) {
+            $accel_invariant = 'accel_class_name_missing';
+        } elseif ('tcg_accel_ops' === $accel_file &&
+            1===preg_match('/assertion failed:\s*\(?\s*qemu_mutex_iothread_locked\(\)\s*\)?/i', $output)) {
+            $accel_invariant = 'iothread_lock_missing';
+        } elseif ('tcg_accel_ops_rr' === $accel_file &&
+            1===preg_match('/assertion failed:\s*\(?\s*tcg_enabled\(\)\s*\)?/i', $output)) {
+            $accel_invariant = 'tcg_state_missing';
+        }
+        if ('unknown' === $component && 'unknown' !== $accel_file) {
+            $component = $accel_file;
+        }
         return array('domain'=>$domain, 'source_component'=>$component,
-            'source_tree'=>$source_tree, 'assertion_kind'=>$assertion_kind);
+            'source_tree'=>$source_tree, 'assertion_kind'=>$assertion_kind,
+            'accel_file'=>$accel_file, 'accel_invariant'=>$accel_invariant);
     }
 
     /** Return a fixed enum, never raw QEMU stdout/stderr. */
