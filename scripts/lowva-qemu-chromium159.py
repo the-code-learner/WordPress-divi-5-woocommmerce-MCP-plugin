@@ -140,6 +140,7 @@ LAUNCHER = r'''
 #include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
+#include <sys/stat.h>
 #include <unistd.h>
 static const char *B = "/opt/chrome/chrome-headless-shell-linux64/chrome-headless-shell";
 int main(int argc, char **argv) {
@@ -155,6 +156,39 @@ int main(int argc, char **argv) {
        b[20]!=0 || b[21]!=0 || b[22]!=1 || b[23]!=104) return 67;
     puts("GUEST_CHROMIUM_VALID_PNG");
     return 0;
+  }
+  // Trusted bounded PNG base64 transport. Ubuntu busybox-static has no
+  // base64 applet: encode the PNG ourselves instead of relying on host tools.
+  if(!strcmp(argv[1],"emit") && argc==2) {
+    FILE *f=fopen("/tmp/mcp-image.png","rb");
+    if(!f) return 74;
+    struct stat st;
+    if(fstat(fileno(f),&st) || st.st_size<33 || st.st_size>26214400) {
+      fclose(f); return 75;
+    }
+    static const char table[]=
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    unsigned char b[3];
+    size_t n;
+    unsigned col=0;
+    while((n=fread(b,1,3,f))>0) {
+      unsigned v=((unsigned)b[0]<<16)|((n>1?(unsigned)b[1]:0)<<8)|
+        (n>2?(unsigned)b[2]:0);
+      char encoded[4]={
+        table[(v>>18)&63],table[(v>>12)&63],
+        n>1?table[(v>>6)&63]:'=',n>2?table[v&63]:'='
+      };
+      if(fwrite(encoded,1,4,stdout)!=4) { fclose(f); return 76; }
+      col+=4;
+      if(col>=76) {
+        if(fputc('\n',stdout)==EOF) { fclose(f); return 77; }
+        col=0;
+      }
+    }
+    if(ferror(f)) { fclose(f); return 78; }
+    fclose(f);
+    if(col && fputc('\n',stdout)==EOF) return 79;
+    return fflush(stdout)==0 ? 0 : 80;
   }
   if(setgid(1000) || setuid(1000)) return 68;
   setenv("HOME","/home/user",1);
@@ -230,8 +264,10 @@ case " $(/bin/busybox cat /proc/cmdline) " in
     echo "GUEST_CAPTURE_EXIT=$capture_rc"
     if [ "$capture_rc" -eq 0 ] && [ -s /tmp/mcp-image.png ]; then
       echo MCP_CAPTURE_PNG_BEGIN
-      /bin/busybox base64 /tmp/mcp-image.png
+      /bin/chrome-launch emit
+      encode_rc=$?
       echo MCP_CAPTURE_PNG_END
+      echo "GUEST_CAPTURE_ENCODING_EXIT=$encode_rc"
     fi
     echo GUEST_CAPTURE_DONE
     /bin/busybox poweroff -f
