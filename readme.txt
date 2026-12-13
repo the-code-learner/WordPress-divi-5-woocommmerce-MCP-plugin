@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.134
+Stable tag: 1.4.0-beta.135
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 73 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 74 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,7 +122,13 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.135 =
+* Force bounded Chromium screenshot capture after up to 60s of real waiting, even if first-party assets remain in flight and the 5s virtual-time budget is paused. Preserve 110s guest/135s host watchdogs, same-origin HMAC security and offline guest.
+* Enhance QEMU screenshot acceptance with a slow first-party resource and exact fixed launcher-flag assertion; check >300 KiB original WordPress-like HTML is compressed into gzip and transmitted completely over guest serial to produce real JS/CSS green pixels.
+* Hostinger beta.134 verified 92 first-party HTTP frames and compressed Divi draft HTML, but Chromium returned timeout137 and no PNG. Official on-host beta.135 visual fidelity remains to be verified.
+
 = 1.4.0-beta.134 =
+* Published: 2026-12-13 21:43:55 UTC. Compress allowed WordPress HTML/CSS/JS when smaller; carry 311KB Divi HTML as 49KB gzip. Hostinger installed and verified beta.134, fetched 92 first-party resources, but no real PNG: guest browser still timed out rc137.
 * Compress 300 KiB-class authorized Divi/WooCommerce HTML and first-party CSS/JavaScript through the isolated Chromium virtio-serial relay using standard gzip when useful; keep original uncompressed bounds and exact-site permissions.
 * Add v9 privacy-bounded root response wire-byte and fixed compression-state counters to failed captures, never raw page content or a signed URL.
 * Enforce a >300 KiB real QEMU/Chromium CSS/JavaScript PNG pixel regression plus gzip roundtrip and oversized-response rejection. Production visual success is pending Hostinger acceptance.

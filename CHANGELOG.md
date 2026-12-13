@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 73-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 74-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,18 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.135] - 2026-12-13
+
+### Fixed (candidate; genuine Hostinger Divi/WooCommerce PNG acceptance pending)
+
+- Add Chromium Headless Shell's official `--timeout=60000` screenshot wall-clock fallback alongside the existing 5000ms JavaScript virtual-time budget. Full Divi/WooCommerce requests can keep the virtual-time budget paused while 90+ first-party assets load; a bounded Chrome timeout forcibly captures the current page rather than being killed by the guest's 110-second watchdog. Keep QEMU host 135s deadline and flag remaining-resource fidelity limits.
+- Strengthen bundled microVM Chromium PNG/CSS/JavaScript fixture with an incomplete first-party image response, plus a source-level assertion that the distributed capture launcher contains both fixed timeout flags. The older guestfwd helper closes idle connections in about 21s, so this test does not alone prove that the 60s Chrome fallback was exercised; actual Hostinger PNG inspection is still mandatory.
+- Assert in the real PHP-to-QEMU bundled screenshot fixture that original WordPress-like HTML exceeds 300KiB, was actually served as gzip, and at least three guest serial response frames were queued and completely written. Retain the same static asset allowlist, short-lived HMAC draft authorization, no guest NIC and unchanged Chromium159 binary.
+- Hostinger beta.134 verified 311,473B signed Divi draft HTML gzipped to 49,387B; relay processed 92 first-party requests and wrote all 92 frames, but Chrome still timed out rc137 without a PNG. This is a targeted capture-completion attempt, not a claim of full pixel fidelity.
+
 ## [1.4.0-beta.134] - 2026-12-13
 
-### Fixed (candidate; authentic Hostinger page pixel acceptance pending)
+### Fixed (published; authentic Hostinger page pixel acceptance pending)
 
 - Compress only authorized first-party HTML/CSS/JavaScript bodies larger than 8 KiB when the bounded gzip result is substantially smaller, to reduce the virtio-serial transfer cost inside the networkless QEMU/Chromium159 microVM. Preserve original uncompressed 2 MiB per-body and 24 MiB overall limits, same-origin allowlist and private HMAC draft authorization. Emit standards-compliant gzip Content-Encoding and encoded Content-Length. Never gzip unsupported binary types or error pages.
 - Extend fail-only, redacted QEMU screenshot diagnostics to `v9` with integer-only original/wire byte sizes and fixed gzip/identity encoding, without exposing drafts, URLs, credentials or native Chromium logs.
