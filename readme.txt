@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.129
+Stable tag: 1.4.0-beta.130
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 68 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 69 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,7 +122,12 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.130 =
+* Encode verified Chromium PNG/JPEG screenshots as JSON-safe Base64 for WordPress MCP instead of returning raw non-UTF-8 binary under the results field. Return image dimensions, MIME, encoding and image byte size without changing the authentic screenshot, frontend restrictions or bundled Chromium.
+* Add a regression test for invalid UTF-8 bytes that must roundtrip exactly through Base64 and valid JSON. Beta.129 passed full QEMU virtconsole Chromium PNG/JavaScript acceptance in GitHub CI but real Hostinger MCP screenshot calls gave internal connector errors; beta.130 on-host acceptance remains pending.
+
 = 1.4.0-beta.129 =
+* Published: 2026-12-13 16:47:54 UTC. Installed on Hostinger after successful QEMU Chromium PNG and JavaScript acceptance in GitHub CI; live MCP screenshot attempts returned connector internal errors instead of a readable image or diagnostic.
 * Replace QEMU SLIRP guestfwd in real WordPress screenshots with an isolated guest-local HTTP listener and a private virtio-serial channel to the same pinned WordPress PHP asset relay; no host TCP socket, no unrestricted networking and no additional Chromium binary.
 * Add static guest serial proxy and PHP framed-request tests. Beta.128 on Hostinger proved QEMU socket errors prevent guestfwd spawning even while the direct Unix helper works. Genuine beta.129 screenshot acceptance is pending.
 
