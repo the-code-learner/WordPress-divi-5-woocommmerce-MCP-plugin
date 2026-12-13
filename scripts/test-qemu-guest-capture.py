@@ -88,7 +88,8 @@ def run():
     if completed.returncode != 0:
         raise RuntimeError("qemu_capture_guest_exit_nonzero")
     data = completed.stdout
-    if b"GUEST_CAPTURE_NETWORK_READY" not in data or b"GUEST_CAPTURE_EXIT=0" not in data or b"GUEST_CAPTURE_DONE" not in data:
+    if (b"GUEST_CAPTURE_NETWORK_READY" not in data or b"GUEST_CAPTURE_EXIT=0" not in data or
+        b"GUEST_CAPTURE_ENCODING_EXIT=0" not in data or b"GUEST_CAPTURE_DONE" not in data):
         raise RuntimeError("qemu_capture_guest_missing_markers")
     # Never print raw guest console/screenshot content. Classify the wire
     # markers/length/charset only, including BusyBox failures or interleaved
