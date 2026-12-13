@@ -8,7 +8,7 @@ A WordPress plugin that exposes controlled WordPress and Divi 5 capabilities to 
 
 The primary Divi surface is the **clean-break Runtime + Document API**: runtime-driven discovery, normalized document reads, dry-run validation, atomic semantic/native mutation, server-side render inspection, and an optional real-pixel screenshot ability.
 
-> **Latest published plugin release (2026-12-13):** `1.4.0-beta.123` (prerelease; stable remains `1.3.0`)  
+> **Latest published plugin release (2026-12-13):** `1.4.0-beta.124` (prerelease; stable remains `1.3.0`)  
 > **Clean-break API generation:** `clean-break-1`  
 > **Clean-break API version:** `1.2.0-alpha.1`  
 > **Primary API:** `clean-break-runtime-document+generic-runtime-bridge`
@@ -43,7 +43,7 @@ A source checkout is not the distributable package. Production builds are create
 
 ## Current release, deployment, and renderer support (verified 2026-12-13)
 
-**Published beta:** [`v1.4.0-beta.123`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.123) (2026-12-13 13:29:03 UTC). **Last stable plugin release:** [`v1.3.0`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.3.0). Installed via authenticated `update-self` on Hostinger: **1.4.0-beta.123**. Both real viewport screenshot calls (draft Divi #231 and WooCommerce #214) exit with `capture_rc=1`, no PNG and no HTTP relay requests. Two subsequent serial offline Chromium fixture probes timed out (~110 s) despite all 12 paused-VM preflights passing. Candidate beta.124 adds strictly classified guest, network and host helper diagnostics; real screenshot acceptance remains pending (issue #185).
+**Published beta:** [`v1.4.0-beta.124`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.124) (2026-12-13 14:16:53 UTC). **Last stable plugin release:** [`v1.3.0`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.3.0). Official beta.124 installed through authenticated `update-self` on Hostinger. Both real viewport screenshot requests first returned QEMU exit 126 until the host preflight restored nested QEMU executable permissions. Subsequent serial Divi draft #231 and WooCommerce #214 renders both returned `capture_rc=1;reason=network;route_ready=1;probe_failed=1;accepts=0`: even an independent BusyBox guest HTTP probe cannot reach the PHP relay. Candidate beta.125 repairs nested executable bits proactively and separately diagnoses static-helper loopback connectivity without loosening the security boundary. Real screenshot acceptance remains pending (issue #185).
 
 **Hostinger beta.109 QA (11 December 2026):** Updated through the plugin's own `update-self` MCP Ability; the installed version and six history Abilities were confirmed. Created a private draft QA page #259: initial full snapshot `snap:260`, later complete copies `snap:261` and `snap:263`, rejected a stale restore with no mutation, then restored the original as **new full commit `snap:266`**, retaining the older versions and native WordPress revisions. Historic PNGs from PHP/GD and pinned Go both succeeded, carried the selected snapshot SHA, and differed from current-page PNGs. Chromium `--version` still SIGTRAPs under Hostinger's 2–4 GiB RLIMIT_AS bucket; **no browser screenshot had passed at beta.109**.
 
@@ -67,7 +67,7 @@ A source checkout is not the distributable package. Production builds are create
 
 ### Complete chronological release history
 
-The [timestamp-ordered published release ledger](docs/release-history.md) records all **63 published plugin GitHub releases through beta.123**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
+The [timestamp-ordered published release ledger](docs/release-history.md) records all **64 published plugin GitHub releases through beta.124**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
 
 ## MCP endpoint and OAuth
 
