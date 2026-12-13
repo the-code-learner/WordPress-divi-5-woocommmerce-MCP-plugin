@@ -123,7 +123,7 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 == Changelog ==
 
 = 1.4.0-beta.126 =
-* Classify native guestfwd helper exit codes using a fixed privacy-safe vocabulary that distinguishes execution failure, socket creation failure, TCP connection failure, and authentication errors without exposing raw native output or signed URLs.
+* Classify native guestfwd helper exit statuses with a fixed privacy-safe vocabulary: execution, socket creation, TCP refusal, permission denial, unreachable network, resource exhaustion or authentication failures. A tiny native code path maps errno to dedicated bounded exit codes, never raw native output or signed URLs.
 * Run a separate local PHP-to-PHP TCP connectivity control when real Chromium capture fails, then report both results as bounded `qemu_capture_diagnostic:v4` fields. On Hostinger beta.125, both real Divi and WooCommerce screenshots still fail with no helper connection; visual acceptance remains pending.
 
 = 1.4.0-beta.125 =
