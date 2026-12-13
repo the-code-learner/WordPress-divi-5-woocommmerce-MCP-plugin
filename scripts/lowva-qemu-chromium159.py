@@ -144,7 +144,7 @@ LAUNCHER = r'''
 #include <unistd.h>
 static const char *B = "/opt/chrome/chrome-headless-shell-linux64/chrome-headless-shell";
 int main(int argc, char **argv) {
-  if(argc!=2 && !(argc==4 && !strcmp(argv[1],"capture"))) return 65;
+  if(argc!=2 && !(argc==4 && (!strcmp(argv[1],"capture") || !strcmp(argv[1],"capture-cdp")))) return 65;
   if(!strcmp(argv[1],"verify")){
     unsigned char b[24]={0};
     FILE *f=fopen("/tmp/inert.png","rb");
@@ -194,7 +194,7 @@ int main(int argc, char **argv) {
   setenv("HOME","/home/user",1);
   setenv("XDG_CONFIG_HOME","/home/user",1);
   setenv("LANG","C",1);
-  if(!strcmp(argv[1],"capture")) {
+  if(!strcmp(argv[1],"capture") || !strcmp(argv[1],"capture-cdp")) {
     char *end=NULL;
     long width=strtol(argv[2],&end,10);
     if(!end || *end || width<240 || width>4096) return 70;
@@ -202,6 +202,18 @@ int main(int argc, char **argv) {
     if(!end || *end || height<100 || height>8192) return 71;
     char dims[48];
     if(snprintf(dims,sizeof(dims),"--window-size=%ld,%ld",width,height)>=(int)sizeof(dims)) return 72;
+    if(!strcmp(argv[1],"capture-cdp")) {
+      // DevTools endpoint is guest-loopback ONLY; the page's actual origin
+      // remains the isolated 10.0.2.100 local proxy over PHP virtio-serial.
+      execl(B,B,"--headless","--disable-gpu",
+            "--disable-background-networking","--disable-extensions",
+            "--no-first-run","--no-default-browser-check",
+            "--remote-debugging-address=127.0.0.1",
+            "--remote-debugging-port=9222",
+            "--user-data-dir=/tmp/chrome-cdp-profile",
+            dims,"about:blank",(char*)NULL);
+      return 73;
+    }
     execl(B,B,"--headless","--disable-gpu",
           "--disable-background-networking","--disable-extensions",
           "--no-first-run","--no-default-browser-check",
@@ -305,10 +317,23 @@ case " $(/bin/busybox cat /proc/cmdline) " in
         echo GUEST_CAPTURE_NETWORK_READY
         ;;
     esac
-    /bin/busybox rm -rf /tmp/chrome-capture-profile /tmp/mcp-image.png
+    /bin/busybox rm -rf /tmp/chrome-capture-profile /tmp/chrome-cdp-profile /tmp/mcp-image.png
     echo GUEST_CAPTURE_BROWSER_STARTED
-    /bin/busybox timeout -s KILL 110 /bin/chrome-launch capture "$width" "$height" > /tmp/mcp-capture-logs 2>&1
-    capture_rc=$?
+    case " $(/bin/busybox cat /proc/cmdline) " in
+      *" mcp_cdp=1 "*)
+        # Chromium remains offline; the CDP client is guest-only and uses
+        # Page.captureScreenshot without waiting for loadEventFired.
+        /bin/chrome-launch capture-cdp "$width" "$height" > /tmp/mcp-cdp-browser-log 2>&1 &
+        browser_pid=$!
+        /bin/busybox timeout -s KILL 105 /bin/mcp-cdp-capture "$width" "$height" > /tmp/mcp-capture-logs 2>&1
+        capture_rc=$?
+        /bin/busybox kill "$browser_pid" >/dev/null 2>&1 || true
+        ;;
+      *)
+        /bin/busybox timeout -s KILL 110 /bin/chrome-launch capture "$width" "$height" > /tmp/mcp-capture-logs 2>&1
+        capture_rc=$?
+        ;;
+    esac
     echo "GUEST_CAPTURE_EXIT=$capture_rc"
     if [ "$capture_rc" -ne 0 ]; then
       # Keep native Chromium output confined to the guest: emit only fixed
@@ -431,6 +456,11 @@ def prepare_disk_and_tiny_initramfs():
     proxy_source = Path(__file__).with_name("qemu-guest-serial-http-proxy.c")
     run(["cc", "-static", "-O2", "-Wall", "-Wextra", "-Werror",
          str(proxy_source), "-o", str(GUEST / "bin/mcp-serial-proxy")])
+    # Explicit, bounded guest-loopback screenshot path. This program never
+    # receives a site URL, cookie, host path or signed preview token.
+    cdp_source = Path(__file__).with_name("qemu-guest-cdp-screenshot.c")
+    run(["cc", "-static", "-O2", "-Wall", "-Wextra", "-Werror",
+         str(cdp_source), "-o", str(GUEST / "bin/mcp-cdp-capture")])
     # The full official Chromium binary and libraries reside ONLY on this
     # guest block disk, not in QEMU's mapped initrd. Sparse ext4: no loop mount,
     # no root permissions required for mkfs -d, and no browser payload artifact.

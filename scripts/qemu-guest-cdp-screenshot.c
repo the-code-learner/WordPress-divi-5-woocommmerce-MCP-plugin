@@ -1,0 +1,381 @@
+/*
+ * Minimal guest-local Chrome DevTools Protocol PNG capture.
+ * No browser hostname, auth token, host socket, curl or third-party library.
+ * CDP connects ONLY to 127.0.0.1:9222 inside the isolated QEMU guest;
+ * WordPress content is still fetched solely through the existing guest
+ * 10.0.2.100:8080 -> virtio-serial -> authorized host PHP relay.
+ *
+ * The short-lived CDP client explicitly asks Page.captureScreenshot after a
+ * bounded rendering window instead of waiting for headless shell's
+ * --screenshot navigation / virtual time budget to finish all requests.
+ */
+#define _GNU_SOURCE
+#include <arpa/inet.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include <time.h>
+#include <unistd.h>
+
+#define MAX_HTTP 65536U
+#define MAX_CDP 36704256U
+#define MAX_PNG 26214400U
+#define LOCAL_PORT 9222
+#define SCREENSHOT "/tmp/mcp-image.png"
+
+static int exact_read(int fd, void *out, size_t count) {
+    unsigned char *p = out;
+    while (count) {
+        ssize_t n = recv(fd, p, count, 0);
+        if (n <= 0) {
+            if (n < 0 && errno == EINTR) continue;
+            return -1;
+        }
+        p += (size_t)n;
+        count -= (size_t)n;
+    }
+    return 0;
+}
+
+static int exact_send(int fd, const void *buf, size_t count) {
+    const unsigned char *p = buf;
+    while (count) {
+        ssize_t n = send(fd, p, count, MSG_NOSIGNAL);
+        if (n <= 0) {
+            if (n < 0 && errno == EINTR) continue;
+            return -1;
+        }
+        p += (size_t)n;
+        count -= (size_t)n;
+    }
+    return 0;
+}
+
+static int chrome_connect(void) {
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) return -1;
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(LOCAL_PORT);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    struct timeval tv = { .tv_sec = 50, .tv_usec = 0 };
+    if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)) ||
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv)) ||
+        connect(fd, (const struct sockaddr *)&addr, sizeof(addr))) {
+        close(fd);
+        return -1;
+    }
+    return fd;
+}
+
+static int http_browser_page_path(char *path, size_t capacity) {
+    /* Chromium may need a little TCG time before opening its CDP port. */
+    for (unsigned int attempt = 0; attempt < 150; ++attempt) {
+        int fd = chrome_connect();
+        if (fd < 0) {
+            usleep(200000);
+            continue;
+        }
+        const char request[] =
+            "GET /json/list HTTP/1.1\r\nHost: 127.0.0.1:9222\r\n"
+            "Connection: close\r\n\r\n";
+        if (exact_send(fd, request, sizeof(request) - 1)) {
+            close(fd);
+            usleep(200000);
+            continue;
+        }
+        char *buf = calloc(1, MAX_HTTP + 1U);
+        if (!buf) { close(fd); return -1; }
+        size_t used = 0;
+        while (used < MAX_HTTP) {
+            ssize_t n = recv(fd, buf + used, MAX_HTTP - used, 0);
+            if (n <= 0) break;
+            used += (size_t)n;
+            buf[used] = '\0';
+            if (strstr(buf, "webSocketDebuggerUrl") &&
+                strstr(buf, "/devtools/page/")) break;
+        }
+        close(fd);
+        char *key = strstr(buf, "\"webSocketDebuggerUrl\"");
+        char *start = key ? strstr(key, "/devtools/page/") : NULL;
+        if (start) {
+            char *end = strchr(start, '"');
+            size_t len = end ? (size_t)(end - start) : 0;
+            if (len >= sizeof("/devtools/page/") && len < capacity) {
+                size_t i;
+                for (i = 0; i < len; ++i) {
+                    char c = start[i];
+                    if (!((c >= 'a' && c <= 'z') ||
+                          (c >= 'A' && c <= 'Z') ||
+                          (c >= '0' && c <= '9') ||
+                          c == '-' || c == '_' || c == '/')) break;
+                }
+                if (i == len) {
+                    memcpy(path, start, len);
+                    path[len] = '\0';
+                    free(buf);
+                    return 0;
+                }
+            }
+        }
+        free(buf);
+        usleep(200000);
+    }
+    return -1;
+}
+
+static int read_http_upgrade(int fd) {
+    char headers[4096] = {0};
+    size_t n = 0;
+    while (n + 1 < sizeof(headers)) {
+        char c;
+        if (exact_read(fd, &c, 1)) return -1;
+        headers[n++] = c;
+        headers[n] = '\0';
+        if (n >= 4 && !strcmp(headers + n - 4, "\r\n\r\n")) break;
+    }
+    if (!strstr(headers, " 101 ") ||
+        (!strstr(headers, "Upgrade: websocket") &&
+         !strstr(headers, "Upgrade: WebSocket"))) return -1;
+    return 0;
+}
+
+static int websocket_connect(const char *path) {
+    int fd = chrome_connect();
+    if (fd < 0) return -1;
+    char headers[650];
+    int n = snprintf(headers, sizeof(headers),
+        "GET %s HTTP/1.1\r\n"
+        "Host: 127.0.0.1:9222\r\n"
+        "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+        "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+        "Sec-WebSocket-Version: 13\r\n\r\n", path);
+    if (n <= 0 || (size_t)n >= sizeof(headers) ||
+        exact_send(fd, headers, (size_t)n) || read_http_upgrade(fd)) {
+        close(fd);
+        return -1;
+    }
+    return fd;
+}
+
+static int random_mask(unsigned char mask[4]) {
+    int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return -1;
+    ssize_t n = read(fd, mask, 4);
+    close(fd);
+    return n == 4 ? 0 : -1;
+}
+
+static int ws_send(int fd, unsigned int opcode, const void *payload, size_t size) {
+    if (size > 4096U) return -1;
+    unsigned char header[8];
+    size_t header_size;
+    header[0] = (unsigned char)(0x80U | opcode);
+    if (size < 126U) {
+        header[1] = (unsigned char)(0x80U | size);
+        header_size = 2;
+    } else {
+        header[1] = 0xfe;
+        header[2] = (unsigned char)(size >> 8);
+        header[3] = (unsigned char)size;
+        header_size = 4;
+    }
+    unsigned char mask[4];
+    if (random_mask(mask)) return -1;
+    memcpy(header + header_size, mask, 4);
+    header_size += 4;
+    unsigned char *encoded = malloc(size + 1U);
+    if (!encoded) return -1;
+    const unsigned char *plain = payload;
+    for (size_t i = 0; i < size; i++) encoded[i] = plain[i] ^ mask[i % 4];
+    int result = exact_send(fd, header, header_size) ||
+                 exact_send(fd, encoded, size);
+    free(encoded);
+    return result ? -1 : 0;
+}
+
+static int command(int fd, const char *json) {
+    return ws_send(fd, 1, json, strlen(json));
+}
+
+static int ws_next_message(int fd, char **output, size_t *out_size) {
+    char *message = NULL;
+    size_t used = 0;
+    for (unsigned int fragments = 0; fragments < 64; fragments++) {
+        unsigned char header[2];
+        if (exact_read(fd, header, 2)) goto fail;
+        unsigned int opcode = header[0] & 15U;
+        uint64_t length = header[1] & 127U;
+        if (length == 126U) {
+            unsigned char b[2];
+            if (exact_read(fd, b, 2)) goto fail;
+            length = ((uint64_t)b[0] << 8) | b[1];
+        } else if (length == 127U) {
+            unsigned char b[8];
+            if (exact_read(fd, b, 8)) goto fail;
+            length = 0;
+            for (int i = 0; i < 8; i++) length = (length << 8) | b[i];
+        }
+        /* DevTools WS server frames are never client-masked. */
+        if ((header[1] & 0x80U) || length > MAX_CDP ||
+            length > MAX_CDP - used) goto fail;
+        if (opcode == 8U) goto fail;
+        if (opcode == 9U) {
+            if (length > 125U) goto fail;
+            char ping[125];
+            if (exact_read(fd, ping, (size_t)length) ||
+                ws_send(fd, 10, ping, (size_t)length)) goto fail;
+            continue;
+        }
+        if (opcode == 10U) {
+            if (length > 125U) goto fail;
+            unsigned char scratch[125];
+            if (exact_read(fd, scratch, (size_t)length)) goto fail;
+            continue;
+        }
+        if (opcode != 1U && opcode != 0U) goto fail;
+        char *grown = realloc(message, used + (size_t)length + 1U);
+        if (!grown) goto fail;
+        message = grown;
+        if (exact_read(fd, message + used, (size_t)length)) goto fail;
+        used += (size_t)length;
+        message[used] = '\0';
+        if (header[0] & 0x80U) {
+            *output = message;
+            *out_size = used;
+            return 0;
+        }
+    }
+fail:
+    free(message);
+    return -1;
+}
+
+static int response_id(const char *json, int expected) {
+    const char *id = strstr(json, "\"id\"");
+    if (!id) return 0;
+    id = strchr(id, ':');
+    if (!id) return 0;
+    id++;
+    while (*id == ' ' || *id == '\t') id++;
+    return atoi(id) == expected;
+}
+
+static int value64(char c) {
+    if (c >= 'A' && c <= 'Z') return c - 'A';
+    if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+    if (c >= '0' && c <= '9') return c - '0' + 52;
+    if (c == '+') return 62;
+    if (c == '/') return 63;
+    return -1;
+}
+
+static int decode_png(const char *encoded, size_t n, unsigned int width,
+                      unsigned int height) {
+    if (!n || n % 4 || n > MAX_CDP) return -1;
+    unsigned char *png = malloc(MAX_PNG);
+    if (!png) return -1;
+    size_t used = 0;
+    for (size_t i = 0; i < n; i += 4) {
+        int a = value64(encoded[i]), b = value64(encoded[i+1]);
+        int c = encoded[i+2] == '=' ? 0 : value64(encoded[i+2]);
+        int d = encoded[i+3] == '=' ? 0 : value64(encoded[i+3]);
+        if (a < 0 || b < 0 || c < 0 || d < 0 ||
+            (encoded[i+2] == '=' && encoded[i+3] != '=') ||
+            (i + 4 < n && (encoded[i+2] == '=' || encoded[i+3] == '='))) {
+            free(png); return -1;
+        }
+        int count = 3 - (encoded[i+2] == '=') - (encoded[i+3] == '=');
+        if (used + (size_t)count > MAX_PNG) { free(png); return -1; }
+        unsigned int v = ((unsigned int)a << 18) | ((unsigned int)b << 12) |
+                         ((unsigned int)c << 6) | (unsigned int)d;
+        png[used++] = (unsigned char)(v >> 16);
+        if (count > 1) png[used++] = (unsigned char)(v >> 8);
+        if (count > 2) png[used++] = (unsigned char)v;
+    }
+    static const unsigned char signature[8] = {137,80,78,71,13,10,26,10};
+    if (used < 33 || memcmp(png, signature, 8) ||
+        memcmp(png + 12, "IHDR", 4) ||
+        ((uint32_t)png[16] << 24 | (uint32_t)png[17] << 16 |
+         (uint32_t)png[18] << 8 | png[19]) != width ||
+        ((uint32_t)png[20] << 24 | (uint32_t)png[21] << 16 |
+         (uint32_t)png[22] << 8 | png[23]) != height) {
+        free(png); return -1;
+    }
+    int fd = open(SCREENSHOT, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+    if (fd < 0) { free(png); return -1; }
+    size_t offset = 0;
+    while (offset < used) {
+        ssize_t count = write(fd, png + offset, used - offset);
+        if (count <= 0) break;
+        offset += (size_t)count;
+    }
+    int ok = offset == used && fsync(fd) == 0;
+    close(fd);
+    if (!ok) unlink(SCREENSHOT);
+    free(png);
+    return ok ? 0 : -1;
+}
+
+static int screenshot(int fd, unsigned int width, unsigned int height) {
+    char cmd[256];
+    if (command(fd, "{\"id\":1,\"method\":\"Page.enable\"}")) return 91;
+    int n = snprintf(cmd, sizeof(cmd),
+        "{\"id\":2,\"method\":\"Emulation.setDeviceMetricsOverride\","
+        "\"params\":{\"width\":%u,\"height\":%u,"
+        "\"deviceScaleFactor\":1,\"mobile\":false}}", width, height);
+    if (n <= 0 || (size_t)n >= sizeof(cmd) || command(fd, cmd)) return 91;
+    if (command(fd, "{\"id\":3,\"method\":\"Page.navigate\","
+                    "\"params\":{\"url\":\"http://10.0.2.100:8080/\"}}"))
+        return 91;
+
+    /* Allow JS/CSS to arrive, but do not wait indefinitely for load. */
+    for (unsigned int i = 0; i < 25; ++i) sleep(1);
+    if (command(fd, "{\"id\":4,\"method\":\"Page.captureScreenshot\","
+                    "\"params\":{\"format\":\"png\","
+                    "\"fromSurface\":true,\"captureBeyondViewport\":false}}"))
+        return 91;
+    for (unsigned int frame = 0; frame < 4096; ++frame) {
+        char *message = NULL;
+        size_t size = 0;
+        if (ws_next_message(fd, &message, &size)) return 92;
+        if (response_id(message, 4)) {
+            const char *tag = strstr(message, "\"data\":\"");
+            if (!tag) { free(message); return 93; }
+            const char *begin = tag + 8;
+            const char *end = strchr(begin, '"');
+            if (!end || (size_t)(end - begin) > MAX_CDP) {
+                free(message); return 94;
+            }
+            int result = decode_png(begin, (size_t)(end - begin), width, height);
+            free(message);
+            return result == 0 ? 0 : 95;
+        }
+        free(message);
+    }
+    return 96;
+}
+
+int main(int argc, char **argv) {
+    if (argc != 3) return 80;
+    char *end = NULL;
+    long width = strtol(argv[1], &end, 10);
+    if (!end || *end || width < 240 || width > 4096) return 80;
+    long height = strtol(argv[2], &end, 10);
+    if (!end || *end || height < 100 || height > 8192) return 80;
+    char path[300] = {0};
+    if (http_browser_page_path(path, sizeof(path))) return 81;
+    int fd = websocket_connect(path);
+    if (fd < 0) return 82;
+    int result = screenshot(fd, (unsigned int)width, (unsigned int)height);
+    close(fd);
+    return result;
+}
