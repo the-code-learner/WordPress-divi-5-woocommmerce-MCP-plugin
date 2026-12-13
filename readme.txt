@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.115
+Stable tag: 1.4.0-beta.116
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 54 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 55 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,7 +122,12 @@ The MCP `divi-screenshot` ability is currently unavailable for real-page renderi
 
 == Changelog ==
 
+= 1.4.0-beta.116 =
+* Candidate: 2026-12-13. Classify the on-host pre-kernel GLib/QEMU SIGABRT by fixed, allowlisted assertion domain/source-component enums; no raw stderr or private host paths/tokens are emitted.
+* No change to QEMU or Chromium executables, guest networking, sandbox settings, or real-page screenshot support.
+
 = 1.4.0-beta.115 =
+* Published: 2026-12-13 00:20:19 UTC. Installed via MCP update-self on Hostinger. Native syscall probes pass, membarrier QUERY is supported including global/private flags, but all QEMU startup configurations and the full synthetic guest still SIGABRT before Linux kernel. RCU/membarrier error attribution was not established.
 * Candidate: 2026-12-13. Investigate host QEMU pre-machine SIGABRT/GLib assertion by querying membarrier capabilities with a tiny fixed syscall-only helper; no host-wide barrier is executed.
 * Add non-identifying RCU, membarrier, uninitialized mutex and monitor-init diagnostic indicators to QEMU startup tests. No raw stderr or host data is returned; real Divi browser screenshots are not enabled.
 

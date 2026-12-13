@@ -1,11 +1,12 @@
 # Published plugin releases — chronological history
 
-This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **12 December 2026**. It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
+This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **13 December 2026**. It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
 
 A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asset is a **Divi test fixture**, not a release of MCP Bridge, and is intentionally excluded from the plugin count.
 
 | Published (UTC) | Plugin release | Type | Main change |
 | --- | --- | --- | --- |
+| 2026-12-13 00:20:19 | [`v1.4.0-beta.115`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.115) | Beta | Read-only host membarrier QUERY and fixed RCU/monitor assertion hints. Installed through MCP on Hostinger: QEMU version passes, membarrier query/global/private supported, but all six preflight stages and full synthetic guest still SIGABRT before kernel; no screenshot. |
 | 2026-12-12 23:47:53 | [`v1.4.0-beta.114`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.114) | Beta | Native syscall/thread probes and no-CPU QEMU tests; installed on Hostinger. pthread, eventfd, epoll, timerfd and 16-MiB mmap passed, seccomp disabled. QEMU SIGABRT from GLib/QEMU assertion even with -machine none, before Linux kernel. |
 | 2026-12-12 23:25:22 | [`v1.4.0-beta.113`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.113) | Beta | Corrected the QEMU paused-machine preflight, fixed loader permissions, classified termination signals and added bounded CI retries for transient runner SIGABRT. Installed on Hostinger: QEMU --version passes, while a paused 128-MiB microvm without a disk aborts with SIGABRT before guest kernel boot. |
 | 2026-12-12 22:41:30 | [`v1.4.0-beta.112`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.112) | Beta | Added sanitized QEMU host preflight and kernel milestones; installed via MCP on Hostinger. QEMU --version passes; full guest still fails before kernel boot. Preflight no-disk stage was incomplete because microvm requires a kernel. |
@@ -61,7 +62,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 | 2026-08-30 01:40:27 | [`v0.1.4`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.4) | Stable | Add OAuth MCP endpoint with PKCE S256 and token rotation. |
 | 2026-08-29 23:40:46 | [`v0.1.3`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.3) | Stable | Initial published plugin release; MCP-scoped updater and early platform bootstrap. |
 
-**Total: 54 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
+**Total: 55 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
 
 ## Chronology versus version numbers
 
