@@ -222,13 +222,17 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             return;
         }
         if (!$started) {
-            $prefix = substr($prefix . $chunk, -65536);
-            $at = strpos($prefix, self::BEGIN);
+            // Search the *entire* newly drained chunk before trimming.
+            // A large DOM/image can fill >64KiB of QEMU serial output
+            // between polls, placing the BEGIN marker before the tail.
+            $candidate = $prefix . $chunk;
+            $at = strpos($candidate, self::BEGIN);
             if ($at === false) {
+                $prefix = substr($candidate, -65536);
                 return;
             }
-            $chunk = substr($prefix, $at + strlen(self::BEGIN));
-            $prefix = substr($prefix, 0, $at);
+            $chunk = substr($candidate, $at + strlen(self::BEGIN));
+            $prefix = substr($candidate, max(0, $at - 65536), min($at, 65536));
             $started = true;
         }
         $encoded .= $chunk;
