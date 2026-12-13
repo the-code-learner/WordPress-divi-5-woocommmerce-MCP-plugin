@@ -39,6 +39,7 @@ final class QemuSameOriginRelayTest extends TestCase {
             '/wp-json/wp/v2/users', '/xmlrpc.php', '/wp-content/plugins/evil/run.php',
             '/wp-content/../wp-config.php', '/wp-content/%2e%2e/wp-config.php',
             '/wp-content/%252e%252e/escape.css',
+            '/wp-content/%25252e%25252e/escape.css',
             '//evil.test/admin', 'http://evil.test/', '/wp-content/app.js?url=evil',
             '/wp-content/app.css?_divi_mcp_ss_sig=SENSITIVE',
             '/wp-content/x.css#fragment', '/wp-content\secret.css',
