@@ -111,6 +111,9 @@ final class QemuBrowserProbe {
         $stages = array(
             array('name'=>'machine_none_paused', 'type'=>'none', 'ram'=>'0', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'', 'tb'=>16),
             array('name'=>'microvm_64_tcg16_no_disk', 'type'=>'microvm', 'ram'=>'64M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'qemu64', 'tb'=>16),
+            // QEMU 6.2 supports split-wx=on: test a W^X-safe TCG buffer
+            // independently, never change the normal guest acceptance path.
+            array('name'=>'microvm_64_tcg16_splitwx_no_disk', 'type'=>'microvm', 'ram'=>'64M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'qemu64', 'tb'=>16, 'splitwx'=>true),
             array('name'=>'microvm_128_no_disk', 'type'=>'microvm', 'ram'=>'128M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'max', 'tb'=>128),
             array('name'=>'microvm_896_no_disk', 'type'=>'microvm', 'ram'=>'896M', 'disk'=>'none', 'snapshot'=>false, 'cpu'=>'max', 'tb'=>128),
             array('name'=>'microvm_896_readonly_disk', 'type'=>'microvm', 'ram'=>'896M', 'disk'=>'readonly', 'snapshot'=>false, 'cpu'=>'max', 'tb'=>128),
@@ -124,7 +127,7 @@ final class QemuBrowserProbe {
             );
             if ($stage['type'] === 'microvm') {
                 array_push(
-                    $args, '-accel', 'tcg,thread=single,tb-size=' . $stage['tb'],
+                    $args, '-accel', 'tcg,thread=single,tb-size=' . $stage['tb'] . (!empty($stage['splitwx']) ? ',split-wx=on' : ''),
                     '-cpu', $stage['cpu'], '-smp', '1', '-m', $stage['ram'],
                     '-kernel', $kernel, '-initrd', $initrd,
                     '-append', 'console=ttyS0,115200 rdinit=/init loglevel=6 panic=5'
