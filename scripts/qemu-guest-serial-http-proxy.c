@@ -61,7 +61,7 @@ static int read_request_line(int client, char *line, size_t limit) {
             line[i] = '\0';
             return (int)i;
         }
-        if (c == 0 || c < 0x20 && c != '\r') return -1;
+        if (c == 0 || (c < 0x20 && c != '\r')) return -1;
         line[i++] = (char)c;
     }
     return -1;
