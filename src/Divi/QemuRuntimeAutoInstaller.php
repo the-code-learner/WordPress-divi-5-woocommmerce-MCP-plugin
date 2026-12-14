@@ -45,6 +45,7 @@ final class QemuRuntimeAutoInstaller {
             'downloaded_bytes' => isset($state['downloaded_bytes']) ? (int) $state['downloaded_bytes'] : 0,
             'download_total_bytes' => self::ARCHIVE_BYTES,
             'files_installed' => isset($state['files_installed']) ? (int) $state['files_installed'] : 0,
+            'current_file_bytes' => isset($state['current_file_bytes']) ? (int) $state['current_file_bytes'] : 0,
             'runtime_abi' => QemuRuntimeStore::guest_abi(),
             'automatic' => true,
         );
@@ -323,7 +324,14 @@ final class QemuRuntimeAutoInstaller {
                 (int) $member['bytes'], (string) $member['crc32']
             );
             if (empty($result['success'])) {
-                self::failure('runtime_' . (string) ($result['error_code'] ?? 'extraction_failed'));
+                $reason = (string) ($result['error_code'] ?? 'extraction_failed');
+                // A CRC mismatch can reflect a previously interrupted or
+                // corrupted private partial. Discard it so the next tick
+                // can reconstruct the file from the authentic archive.
+                if (in_array($reason, array('extracted_crc_mismatch', 'invalid_partial_size'), true)) {
+                    @unlink($target . '.partial');
+                }
+                self::failure('runtime_' . $reason);
                 return;
             }
             if (empty($result['complete'])) {
