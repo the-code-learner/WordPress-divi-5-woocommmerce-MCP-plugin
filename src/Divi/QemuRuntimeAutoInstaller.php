@@ -47,6 +47,7 @@ final class QemuRuntimeAutoInstaller {
             'files_installed' => isset($state['files_installed']) ? (int) $state['files_installed'] : 0,
             'current_file_bytes' => isset($state['current_file_bytes']) ? (int) $state['current_file_bytes'] : 0,
             'runtime_abi' => QemuRuntimeStore::guest_abi(),
+            'installed_verified' => QemuRuntimeStore::source() === 'persistent_verified',
             'automatic' => true,
         );
     }
@@ -71,7 +72,19 @@ final class QemuRuntimeAutoInstaller {
         if (($state['phase'] ?? '') === 'ready'
             && is_file($root . '/runtime-manifest.json')
             && (int) ($state['verified_at'] ?? 0) > time() - DAY_IN_SECONDS) {
-            return;
+            // Fast lstat-only health check on normal WordPress requests.
+            // A missing executable must trigger the repair immediately,
+            // not wait for the next daily complete SHA-256 verification.
+            $present = !is_link($root);
+            foreach (QemuRuntimeStore::required_files() as $relative) {
+                if (!is_file($root . '/' . $relative) || is_link($root . '/' . $relative)) {
+                    $present = false;
+                    break;
+                }
+            }
+            if ($present) {
+                return;
+            }
         }
         if ((int) ($state['retry_at'] ?? 0) > time()) {
             return;
