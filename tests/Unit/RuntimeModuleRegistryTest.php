@@ -57,6 +57,37 @@ final class RuntimeModuleRegistryTest extends TestCase {
 		self::assertSame( array( 'divi/row' ), RuntimeModuleRegistry::describe_from_types( 'divi/section', $types )['allowed_children'] );
 	}
 
+	public function test_mutation_descriptors_are_scoped_to_existing_and_inserted_module_types(): void {
+		$registered = array(
+			'divi/text'       => $this->block_type( 'Text', 'module', $this->divi_attributes() ),
+			'divi/row'        => $this->block_type( 'Row', 'structure', $this->divi_attributes() ),
+			'acme/card'       => $this->block_type( 'Card', 'module', $this->divi_attributes(), array( 'acme/item' ) ),
+			'acme/item'       => $this->block_type( 'Item', 'child-module', $this->divi_attributes() ),
+			'divi/unrelated'  => $this->block_type( 'Unrelated', 'module', $this->divi_attributes() ),
+			'core/paragraph'  => $this->block_type( 'Paragraph', 'text', array( 'content' => array( 'type' => 'string' ) ) ),
+		);
+		$blocks = array(
+			array( 'blockName' => 'divi/row', 'innerBlocks' => array(
+				array( 'blockName' => 'divi/text' ),
+				array( 'blockName' => 'core/paragraph' ),
+			) ),
+			array( 'blockName' => 'divi/text' ),
+		);
+		$operations = array(
+			array( 'op' => 'set', 'value' => array( 'module_type' => 'divi/unrelated' ) ),
+			array( 'op' => 'insert', 'node' => array( 'module_type' => 'acme/card', 'children' => array(
+				array( 'module_type' => 'acme/item' ),
+				array( 'module_type' => 'unknown/missing' ),
+			) ) ),
+		);
+		$map = RuntimeModuleRegistry::mutation_descriptors_from_types( $blocks, $operations, $registered );
+		self::assertSame( array( 'divi/row', 'divi/text', 'acme/card', 'acme/item' ), array_keys( $map ) );
+		foreach ( $map as $name => $descriptor ) {
+			self::assertSame( RuntimeModuleRegistry::describe_from_types( $name, $registered ), $descriptor );
+		}
+		self::assertSame( array(), RuntimeModuleRegistry::mutation_descriptors_from_types( array(), array(), $registered ) );
+	}
+
 	public function test_discovers_third_party_runtime_modules_without_vendor_catalogs(): void {
 		$registered = array(
 			'divi/text'                 => $this->block_type( 'Text', 'module', $this->divi_attributes() ),
