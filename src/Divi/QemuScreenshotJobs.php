@@ -1,0 +1,342 @@
+<?php
+// phpcs:disable -- Private, bounded screenshot job lifecycle; security regression tested separately.
+/**
+ * One asynchronous real-browser screenshot job per WordPress site.
+ * WP-Cron runs the existing authenticated ScreenshotRenderer, not a new
+ * renderer. Never persist a signed preview URL, cookie, or OAuth token.
+ *
+ * @package Divi5WooCommerceMCP
+ */
+declare(strict_types=1);
+
+namespace CodeLearner\Divi5WooCommerceMCP\Divi;
+
+use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
+
+final class QemuScreenshotJobs {
+    private const RUN = 'divi5_wc_mcp_capture_job_run';
+    private const CLEAN = 'divi5_wc_mcp_capture_job_cleanup';
+    private const TTL = 900;
+    private const PENDING_LIMIT = 300;
+    private const RUNNING_LIMIT = 240;
+    private const MAX_RESULT = 36700160;
+
+    public static function hooks(): void {
+        add_action(self::RUN, array(self::class, 'run'));
+        add_action(self::CLEAN, array(self::class, 'cleanup'));
+    }
+
+    private static function error(string $code): array {
+        return array('success' => false, 'error_code' => $code, 'error_message' => null);
+    }
+
+    private static function authorized(int $post): bool {
+        return DelegatedPermissions::can('manage_options')
+            && DelegatedPermissions::can('edit_post', $post) && $post > 0;
+    }
+
+    private static function valid_id(string $id): bool {
+        return preg_match('/^[a-f0-9]{32}$/D', $id) === 1;
+    }
+
+    /** A fixed sibling of the canonical WP root, never an upload or URL. */
+    private static function directory(bool $create): ?string {
+        if (!defined('ABSPATH')) { return null; }
+        $runtime = QemuRuntimeStore::private_bundle_root((string) ABSPATH);
+        if ($runtime === '') { return null; }
+        $base = dirname(dirname($runtime));
+        // Refuse storage underneath the actual web server document root,
+        // including subdirectory WordPress installations.
+        $web = isset($_SERVER['DOCUMENT_ROOT']) && is_string($_SERVER['DOCUMENT_ROOT'])
+            ? realpath($_SERVER['DOCUMENT_ROOT']) : false;
+        if (is_string($web) && ($base === $web
+            || strpos($base . '/', rtrim($web, '/') . '/') === 0)) { return null; }
+        $site = hash('sha256', home_url('/') . ':' . get_current_blog_id());
+        $dir = $base . '/capture-jobs-' . $site;
+        foreach (array($base, $dir) as $path) {
+            if (is_link($path)) { return null; }
+            if (!is_dir($path) && (!$create || !@mkdir($path, 0700))) { return null; }
+            if ($create && !@chmod($path, 0700)) { return null; }
+            clearstatcache(true, $path);
+            $mode = @fileperms($path);
+            if (!is_int($mode) || ($mode & 0077) !== 0 || !is_dir($path)) { return null; }
+        }
+        return $dir;
+    }
+
+    private static function lock(string $dir) {
+        $path = $dir . '/job.lock';
+        if (is_link($path) || (file_exists($path) && !is_file($path))) { return null; }
+        $handle = @fopen($path, 'c+b');
+        if (!$handle) { return null; }
+        if (!@chmod($path, 0600) || !flock($handle, LOCK_EX | LOCK_NB)) {
+            fclose($handle);
+            return null;
+        }
+        return $handle;
+    }
+
+    private static function unlock($handle): void {
+        flock($handle, LOCK_UN);
+        fclose($handle);
+    }
+
+    private static function atomic_write(string $path, string $data): bool {
+        $tmp = $path . '.tmp';
+        if (is_link($path) || is_link($tmp)
+            || (file_exists($path) && !is_file($path))
+            || (file_exists($tmp) && !is_file($tmp))) { return false; }
+        $old = umask(0077);
+        try {
+            if (@file_put_contents($tmp, $data, LOCK_EX) !== strlen($data)
+                || !@chmod($tmp, 0600) || !@rename($tmp, $path)) {
+                @unlink($tmp);
+                return false;
+            }
+            return true;
+        } finally { umask($old); }
+    }
+
+    private static function read_state(string $dir): ?array {
+        $path = $dir . '/state.json';
+        if (!is_file($path) || is_link($path) || @filesize($path) > 32768) { return null; }
+        $raw = @file_get_contents($path);
+        $signed = is_string($raw) ? json_decode($raw, true) : null;
+        if (!is_array($signed) || !isset($signed['state'], $signed['hmac'])
+            || !is_array($signed['state']) || !is_string($signed['hmac'])) { return null; }
+        $encoded = json_encode($signed['state'], JSON_UNESCAPED_SLASHES);
+        $secret = wp_salt('auth');
+        if (!is_string($encoded) || strlen($secret) < 32
+            || !hash_equals(hash_hmac('sha256', $encoded, $secret), $signed['hmac'])) { return null; }
+        $s = $signed['state'];
+        return isset($s['id'], $s['owner'], $s['post_id'], $s['created'], $s['phase'])
+            && is_string($s['id']) && self::valid_id($s['id'])
+            && is_int($s['owner']) && $s['owner'] > 0 && is_int($s['post_id']) && $s['post_id'] > 0
+            && is_int($s['created']) && is_string($s['phase']) ? $s : null;
+    }
+
+    private static function save_state(string $dir, array $state): bool {
+        $encoded = json_encode($state, JSON_UNESCAPED_SLASHES);
+        $secret = wp_salt('auth');
+        if (!is_string($encoded) || strlen($secret) < 32) { return false; }
+        $signed = json_encode(array('state' => $state,
+            'hmac' => hash_hmac('sha256', $encoded, $secret)), JSON_UNESCAPED_SLASHES);
+        return is_string($signed) && self::atomic_write($dir . '/state.json', $signed);
+    }
+
+    private static function phase(array $s, int $now): string {
+        if ($now >= $s['created'] + self::TTL) { return 'expired'; }
+        if ($s['phase'] === 'pending' && $now >= $s['created'] + self::PENDING_LIMIT) { return 'stalled'; }
+        if ($s['phase'] === 'running' && $now >= (int) ($s['started'] ?? $s['created']) + self::RUNNING_LIMIT) {
+            return 'stalled';
+        }
+        return $s['phase'];
+    }
+
+    private static function public_state(array $s): array {
+        $phase = self::phase($s, time());
+        $failed = in_array($phase, array('failed', 'stalled', 'expired'), true);
+        return array('success' => !$failed, 'job_id' => $s['id'], 'post_id' => $s['post_id'],
+            'state' => $phase, 'created_at' => $s['created'],
+            'started_at' => $s['started'] ?? null, 'finished_at' => $s['finished'] ?? null,
+            'expires_at' => $s['created'] + self::TTL,
+            'image_available' => $phase === 'completed',
+            'error_code' => $phase === 'stalled' ? 'capture_worker_stalled' :
+                ($phase === 'expired' ? 'capture_job_expired' : ($s['error_code'] ?? null)),
+            'error_message' => null, 'warnings' => $s['warnings'] ?? array());
+    }
+
+    private static function input(array $args): ?array {
+        $post = $args['post_id'] ?? null;
+        $width = $args['width'] ?? null;
+        $full = $args['full_page'] ?? true;
+        $height = $args['height'] ?? null;
+        $js = $args['javascript'] ?? true;
+        if (!is_int($post) || $post < 1 || !is_int($width) || $width < 240 || $width > 4096
+            || !is_bool($full) || !is_bool($js) || ($args['format'] ?? 'png') !== 'png'
+            || ($height !== null && (!is_int($height) || $height < 100 || $height > 8192))) {
+            return null;
+        }
+        return array('post_id' => $post, 'width' => $width, 'full_page' => $full,
+            'height' => $full ? null : ($height ?? 900), 'javascript' => $js);
+    }
+
+    public static function start(array $args): array {
+        $request = self::input($args);
+        if ($request === null) { return self::error('capture_invalid_request'); }
+        if (!self::authorized($request['post_id'])) { return self::error('forbidden'); }
+        if (QemuRuntimeStore::source() !== 'persistent_verified') {
+            return self::error('render_engine_unavailable');
+        }
+        $dir = self::directory(true);
+        if ($dir === null) { return self::error('capture_private_storage_unavailable'); }
+        $lock = self::lock($dir);
+        if (!$lock) { return self::error('capture_job_busy'); }
+        try {
+            $previous = self::read_state($dir);
+            if ($previous !== null && in_array(self::phase($previous, time()), array('pending', 'running'), true)) {
+                return self::error('capture_job_busy');
+            }
+            // Single retained result per site. No unbounded queue/disk use.
+            if (is_link($dir . '/result.json')
+                || (file_exists($dir . '/result.json') && !@unlink($dir . '/result.json'))) {
+                return self::error('capture_private_storage_unavailable');
+            }
+            $id = bin2hex(random_bytes(16));
+            $state = array('id' => $id, 'owner' => get_current_user_id(),
+                'post_id' => $request['post_id'], 'created' => time(), 'phase' => 'pending',
+                'request' => $request);
+            if (!self::save_state($dir, $state)) { return self::error('capture_state_write_failed'); }
+            if (true !== wp_schedule_single_event(time() + self::TTL, self::CLEAN, array($id))
+                || true !== wp_schedule_single_event(time(), self::RUN, array($id))) {
+                $state['phase'] = 'failed'; $state['error_code'] = 'capture_schedule_failed';
+                self::save_state($dir, $state);
+                return self::error('capture_schedule_failed');
+            }
+        } catch (\Throwable $e) {
+            return self::error('capture_start_failed');
+        } finally { self::unlock($lock); }
+        // WordPress spawns a separate HTTP cron request (nonblocking).
+        // A busy/disabled loopback may delay execution; status stays pending.
+        if (function_exists('spawn_cron')) { @spawn_cron(); }
+        return self::public_state($state);
+    }
+
+    private static function safe_code($code): string {
+        return is_string($code) && preg_match('/^[a-z0-9_]{1,80}$/D', $code)
+            ? $code : 'capture_render_failed';
+    }
+
+    private static function safe_warnings($warnings): array {
+        $safe = array();
+        foreach (is_array($warnings) ? $warnings : array() as $warning) {
+            if (is_string($warning) && strlen($warning) <= 4096
+                && preg_match('/^qemu_capture_diagnostic:v[0-9]+;[a-zA-Z0-9_=;.-]+$/D', $warning)) {
+                $safe[] = $warning;
+                if (count($safe) >= 3) { break; }
+            }
+        }
+        return $safe;
+    }
+
+    /** Only the scheduled ID, never a URL/path/owner supplied by a caller. */
+    public static function run(string $id): void {
+        if (!self::valid_id($id)) { return; }
+        $dir = self::directory(false);
+        if ($dir === null) { return; }
+        $lock = self::lock($dir);
+        if (!$lock) {
+            wp_schedule_single_event(time() + 5, self::RUN, array($id));
+            return;
+        }
+        $previous_user = get_current_user_id();
+        try {
+            $s = self::read_state($dir);
+            if ($s === null || !hash_equals($s['id'], $id) || self::phase($s, time()) !== 'pending') { return; }
+            $s['phase'] = 'running'; $s['started'] = time();
+            if (!self::save_state($dir, $s)) { return; }
+            // Revalidate the initiating user and policy at execution time.
+            wp_set_current_user($s['owner']);
+            $request = self::input($s['request'] ?? array());
+            if ($request === null || $request['post_id'] !== $s['post_id'] || !self::authorized($s['post_id'])) {
+                $result = self::error('forbidden');
+            } else {
+                $result = ScreenshotRenderer::render($request['post_id'], $request['width'],
+                    $request['full_page'], $request['height'], 'png', null, $request['javascript']);
+            }
+            $s['warnings'] = self::safe_warnings($result['warnings'] ?? array());
+            $s['finished'] = time();
+            $s['phase'] = 'failed';
+            $s['error_code'] = self::safe_code($result['error_code'] ?? null);
+            if (!empty($result['success'])) {
+                // Return only validated image bytes and bounded public metadata,
+                // never a preview URL or arbitrary renderer exception text.
+                $png = $result['image_base64'] ?? null;
+                if (is_string($png) && strlen($png) <= 35000000 && substr($png, 0, 11) === 'iVBORw0KGgo'
+                    && isset($result['image_width'], $result['image_height'], $result['image_byte_size'])
+                    && is_int($result['image_width']) && is_int($result['image_height'])
+                    && is_int($result['image_byte_size'])) {
+                    $payload = array('success' => true, 'job_id' => $id, 'post_id' => $s['post_id'],
+                        'type' => 'image', 'encoding' => 'base64', 'mimeType' => 'image/png',
+                        'image_base64' => $png, 'image_width' => $result['image_width'],
+                        'image_height' => $result['image_height'], 'image_byte_size' => $result['image_byte_size'],
+                        'image_file' => 'divi-' . $s['post_id'] . '-' . $id . '.png',
+                        'render_method' => 'qemu-chromium159-restricted-wordpress',
+                        'error_code' => null, 'error_message' => null);
+                    $json = json_encode($payload, JSON_UNESCAPED_SLASHES);
+                    if (is_string($json) && strlen($json) <= self::MAX_RESULT
+                        && self::atomic_write($dir . '/result.json', $json)) {
+                        $s['phase'] = 'completed'; $s['error_code'] = null;
+                        $s['result_sha256'] = hash('sha256', $json);
+                    } else { $s['error_code'] = 'capture_result_write_failed'; }
+                } else { $s['error_code'] = 'capture_result_invalid'; }
+            }
+            self::save_state($dir, $s);
+        } catch (\Throwable $e) {
+            if (isset($s) && is_array($s) && $s['id'] === $id) {
+                $s['phase'] = 'failed'; $s['finished'] = time(); $s['error_code'] = 'capture_worker_failed';
+                self::save_state($dir, $s);
+            }
+        } finally {
+            wp_set_current_user($previous_user);
+            self::unlock($lock);
+        }
+    }
+
+    private static function owned(?array $state, string $id): bool {
+        return $state !== null && self::valid_id($id) && hash_equals($state['id'], $id)
+            && $state['owner'] === get_current_user_id() && self::authorized($state['post_id']);
+    }
+
+    public static function status(string $id): array {
+        $dir = self::directory(false);
+        $s = $dir === null ? null : self::read_state($dir);
+        if (!self::owned($s, $id)) { return self::error('invalid_or_unauthorized_job'); }
+        return self::public_state($s);
+    }
+
+    public static function result(string $id): array {
+        $dir = self::directory(false);
+        if ($dir === null || !self::valid_id($id)) { return self::error('invalid_or_unauthorized_job'); }
+        $s = self::read_state($dir);
+        if (!self::owned($s, $id)) { return self::error('invalid_or_unauthorized_job'); }
+        if (self::phase($s, time()) !== 'completed') { return self::public_state($s); }
+        $lock = self::lock($dir);
+        if (!$lock) { return self::error('capture_job_busy'); }
+        try {
+            $s = self::read_state($dir);
+            if (!self::owned($s, $id)) { return self::error('invalid_or_unauthorized_job'); }
+            if (self::phase($s, time()) !== 'completed') { return self::public_state($s); }
+            $path = $dir . '/result.json';
+            if (!is_file($path) || is_link($path) || @filesize($path) > self::MAX_RESULT) {
+                return self::error('capture_result_unavailable');
+            }
+            $raw = @file_get_contents($path);
+            if (!is_string($raw) || !isset($s['result_sha256'])
+                || !hash_equals($s['result_sha256'], hash('sha256', $raw))) {
+                return self::error('capture_result_invalid');
+            }
+            $payload = json_decode($raw, true);
+            return is_array($payload) && ($payload['job_id'] ?? '') === $id
+                ? $payload : self::error('capture_result_invalid');
+        } finally { self::unlock($lock); }
+    }
+
+    public static function cleanup(string $id): void {
+        if (!self::valid_id($id)) { return; }
+        $dir = self::directory(false);
+        if ($dir === null) { return; }
+        $lock = self::lock($dir);
+        if (!$lock) { wp_schedule_single_event(time() + 60, self::CLEAN, array($id)); return; }
+        try {
+            $s = self::read_state($dir);
+            if ($s !== null && hash_equals($s['id'], $id) && self::phase($s, time()) === 'expired') {
+                foreach (array('result.json', 'result.json.tmp', 'state.json.tmp', 'state.json') as $file) {
+                    if (is_file($dir . '/' . $file) && !is_link($dir . '/' . $file)) { @unlink($dir . '/' . $file); }
+                }
+            }
+        } finally { self::unlock($lock); }
+    }
+
+    private function __construct() {}
+}
