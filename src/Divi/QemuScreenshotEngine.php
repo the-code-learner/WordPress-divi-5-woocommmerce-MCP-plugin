@@ -74,6 +74,10 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         }
         $width = $request['width'] ?? null;
         $height = $request['height'] ?? null;
+        $javascript = $request['javascript'] ?? true;
+        if (!is_bool($javascript)) {
+            return self::error('qemu_capture_unsupported');
+        }
         if (!is_int($width) || $width < 240 || $width > 4096 ||
             !is_int($height) || $height < 100 || $height > 8192 ||
             !empty($request['full_page']) || ($request['format'] ?? '') !== 'png') {
@@ -130,7 +134,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             '-drive', 'if=none,id=rootdisk,format=qcow2,cache=writeback,file=' . $paths['disk'],
             '-device', 'virtio-blk-device,drive=rootdisk',
             '-kernel', $paths['kernel'], '-initrd', $paths['initrd'],
-            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=4 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_width=' . $width . ' mcp_height=' . $height,
+            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=4 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_nojs=' . ($javascript ? '0' : '1') . ' mcp_width=' . $width . ' mcp_height=' . $height,
         );
         $env = array('PATH' => '/usr/bin:/bin', 'HOME' => '/tmp',
             'LANG' => 'C', 'TMPDIR' => sys_get_temp_dir());
@@ -311,8 +315,15 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             return $document_failure;
         }
         return array(
-            'success' => true, 'image_data' => $image, 'render_method' => $this->id(),
-            'warnings' => array('Third-party assets and navigation outside the WordPress static asset allowlist are blocked by the private browser network.'),
+            'success' => true, 'image_data' => $image,
+            'render_method' => $this->id() . ($javascript ? '' : '-css-only'),
+            'javascript_enabled' => $javascript,
+            'warnings' => $javascript
+                ? array('Third-party assets and navigation outside the WordPress static asset allowlist are blocked by the private browser network.')
+                : array(
+                    'JavaScript was explicitly disabled for this Chromium screenshot; dynamic frontend behavior may be absent.',
+                    'Third-party assets and navigation outside the WordPress static asset allowlist are blocked by the private browser network.',
+                ),
         );
     }
 
