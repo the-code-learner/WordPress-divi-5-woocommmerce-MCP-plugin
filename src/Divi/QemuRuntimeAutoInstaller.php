@@ -137,8 +137,17 @@ final class QemuRuntimeAutoInstaller {
                     'downloaded_bytes' => self::ARCHIVE_BYTES,
                     'files_installed' => count(QemuRuntimeStore::required_files())));
             } else {
-                // Never overwrite or execute a previously installed invalid runtime.
-                self::failure('existing_bundle_invalid');
+                // Quarantine once: never execute or overwrite an invalid bundle.
+                // Keep its evidence for inspection without blocking a clean
+                // automatic download into the fixed expected digest path.
+                $quarantine = $base . '/quarantine-' . QemuRuntimeStore::pinned_archive_sha256();
+                if (file_exists($quarantine) || is_link($quarantine)
+                    || !@rename($root, $quarantine)) {
+                    self::failure('existing_bundle_quarantine_failed');
+                    return;
+                }
+                self::save(array('phase' => 'reinstalling'));
+                self::enqueue(5);
             }
             return;
         }
@@ -161,7 +170,15 @@ final class QemuRuntimeAutoInstaller {
         // change between cron invocations can never be signed as trusted.
         $inventory = QemuRuntimeArchive::inspect_official($zip_path);
         if (empty($inventory['success'])) {
-            self::failure('official_' . ($inventory['error_code'] ?? 'invalid_archive'));
+            $reason = (string) ($inventory['error_code'] ?? 'invalid_archive');
+            // A corrupted transfer must be downloaded afresh; preserving the
+            // bad ZIP forever would make automatic recovery impossible.
+            if (in_array($reason, array(
+                'archive_digest_mismatch', 'archive_size_invalid', 'archive_format_invalid',
+            ), true)) {
+                @unlink($zip_path);
+            }
+            self::failure('official_' . $reason);
             return;
         }
         $stage = $base . '/staging-' . QemuRuntimeStore::pinned_archive_sha256();
@@ -208,7 +225,7 @@ final class QemuRuntimeAutoInstaller {
             return;
         }
         $response = wp_safe_remote_get(self::SOURCE, array(
-            'timeout' => 40,
+            'timeout' => 20,
             'redirection' => 5,
             'sslverify' => true,
             'stream' => true,
