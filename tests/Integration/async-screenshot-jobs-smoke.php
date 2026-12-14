@@ -29,7 +29,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi {
                     'warnings'=>array('qemu_capture_diagnostic:v10;cdp_error=ack_timeout;cdp_stage=capture',
                         'secret URL must not be stored'));
             }
-            return array('success'=>true,'render_method'=>'qemu-chromium159-restricted-wordpress',
+            return array('success'=>true,'render_method'=>'qemu-chromium159-restricted-wordpress' . ($js ? '' : '-css-only'),
                 'image_base64'=>'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZsAAAAASUVORK5CYII=',
                 'image_width'=>1,'image_height'=>1,'image_byte_size'=>68,'page_url'=>'private signed preview URL');
         }
@@ -85,6 +85,16 @@ namespace {
         check($status['state']==='completed' && !isset($status['image_base64']),'lightweight completed status');
         $result=Jobs::result($id);
         check($result['success'] && $result['image_base64']!=='' && !isset($result['page_url']),'PNG result only');
+        $part=Jobs::result($id,0,16);
+        check(!isset($part['image_base64']) && strlen($part['image_base64_chunk'])===16,'bounded chunk');
+        $joined=$part['image_base64_chunk'];
+        while ($part['next_offset']!==null) {
+            $part=Jobs::result($id,$part['next_offset'],16);
+            $joined.=$part['image_base64_chunk'];
+        }
+        check($joined===$result['image_base64'] && hash('sha256',$joined)===$part['encoded_sha256'],'reassembled exact PNG');
+        check(Jobs::result($id,1,16)['error_code']==='capture_invalid_chunk','misaligned offset');
+        check(Jobs::result($id,0,262148)['error_code']==='capture_invalid_chunk','oversized chunk');
         $GLOBALS['test_allowed']=false;
         check(Jobs::result($id)['error_code']==='invalid_or_unauthorized_job','revoked permission result');
         $GLOBALS['test_allowed']=true;
@@ -114,6 +124,12 @@ namespace {
         check(Jobs::status($failed['job_id'])['state']==='expired','expiry enforced');
         Jobs::cleanup($failed['job_id']);
         check(!file_exists($dir.'/state.json') && !file_exists($dir.'/result.json'),'expired job cleanup');
+        $GLOBALS['test_fail_render']=false;
+        $css=Jobs::start(array_merge($args,array('javascript'=>false)));
+        Jobs::run($css['job_id']);
+        $css_result=Jobs::result($css['job_id']);
+        check($css_result['success'] && $css_result['javascript_enabled']===false
+            && $css_result['render_method']==='qemu-chromium159-restricted-wordpress-css-only','CSS-only real PNG accepted');
         $_SERVER['DOCUMENT_ROOT']=$root;
         check(Jobs::start($args)['error_code']==='capture_private_storage_unavailable','webroot refusal');
         echo "ASYNC_SCREENSHOT_JOB_LIFECYCLE_PASS\n";

@@ -146,6 +146,8 @@ final class QemuScreenshotJobs {
             'started_at' => $s['started'] ?? null, 'finished_at' => $s['finished'] ?? null,
             'expires_at' => $s['created'] + self::TTL,
             'image_available' => $phase === 'completed',
+            'image_width' => $s['image_width'] ?? null, 'image_height' => $s['image_height'] ?? null,
+            'image_byte_size' => $s['image_byte_size'] ?? null,
             'error_code' => $phase === 'stalled' ? 'capture_worker_stalled' :
                 ($phase === 'expired' ? 'capture_job_expired' : ($s['error_code'] ?? null)),
             'error_message' => null, 'warnings' => $s['warnings'] ?? array());
@@ -257,7 +259,8 @@ final class QemuScreenshotJobs {
                 // Return only validated image bytes and bounded public metadata,
                 // never a preview URL or arbitrary renderer exception text.
                 $png = $result['image_base64'] ?? null;
-                if (($result['render_method'] ?? '') === 'qemu-chromium159-restricted-wordpress'
+                $method = 'qemu-chromium159-restricted-wordpress' . ($request['javascript'] ? '' : '-css-only');
+                if (($result['render_method'] ?? '') === $method
                     && is_string($png) && strlen($png) <= 35000000 && substr($png, 0, 11) === 'iVBORw0KGgo'
                     && isset($result['image_width'], $result['image_height'], $result['image_byte_size'])
                     && is_int($result['image_width']) && is_int($result['image_height'])
@@ -267,13 +270,16 @@ final class QemuScreenshotJobs {
                         'image_base64' => $png, 'image_width' => $result['image_width'],
                         'image_height' => $result['image_height'], 'image_byte_size' => $result['image_byte_size'],
                         'image_file' => 'divi-' . $s['post_id'] . '-' . $id . '.png',
-                        'render_method' => 'qemu-chromium159-restricted-wordpress',
+                        'render_method' => $method, 'javascript_enabled' => $request['javascript'],
                         'error_code' => null, 'error_message' => null);
                     $json = json_encode($payload, JSON_UNESCAPED_SLASHES);
                     if (is_string($json) && strlen($json) <= self::MAX_RESULT
                         && self::atomic_write($dir . '/result.json', $json)) {
                         $s['phase'] = 'completed'; $s['error_code'] = null;
                         $s['result_sha256'] = hash('sha256', $json);
+                        $s['image_width'] = $result['image_width'];
+                        $s['image_height'] = $result['image_height'];
+                        $s['image_byte_size'] = $result['image_byte_size'];
                     } else { $s['error_code'] = 'capture_result_write_failed'; }
                 } else { $s['error_code'] = 'capture_result_invalid'; }
             }
@@ -301,7 +307,11 @@ final class QemuScreenshotJobs {
         return self::public_state($s);
     }
 
-    public static function result(string $id): array {
+    public static function result(string $id, ?int $offset = null, ?int $limit = null): array {
+        if (($offset !== null && ($offset < 0 || $offset % 4 !== 0))
+            || ($limit !== null && ($limit < 4 || $limit > 262144 || $limit % 4 !== 0))) {
+            return self::error('capture_invalid_chunk');
+        }
         $dir = self::directory(false);
         if ($dir === null || !self::valid_id($id)) { return self::error('invalid_or_unauthorized_job'); }
         $s = self::read_state($dir);
@@ -323,8 +333,25 @@ final class QemuScreenshotJobs {
                 return self::error('capture_result_invalid');
             }
             $payload = json_decode($raw, true);
-            return is_array($payload) && ($payload['job_id'] ?? '') === $id
-                ? $payload : self::error('capture_result_invalid');
+            if (!is_array($payload) || ($payload['job_id'] ?? '') !== $id
+                || !is_string($payload['image_base64'] ?? null)) {
+                return self::error('capture_result_invalid');
+            }
+            if ($offset === null && $limit === null) { return $payload; }
+            $encoded = $payload['image_base64'];
+            $total = strlen($encoded);
+            $offset = $offset ?? 0;
+            $limit = $limit ?? 262144;
+            if ($offset >= $total) { return self::error('capture_invalid_chunk'); }
+            $chunk = substr($encoded, $offset, $limit);
+            unset($payload['image_base64'], $payload['type']);
+            $next = $offset + strlen($chunk);
+            $payload['image_base64_chunk'] = $chunk;
+            $payload['encoded_offset'] = $offset;
+            $payload['encoded_total_bytes'] = $total;
+            $payload['encoded_sha256'] = hash('sha256', $encoded);
+            $payload['next_offset'] = $next < $total ? $next : null;
+            return $payload;
         } finally { self::unlock($lock); }
     }
 

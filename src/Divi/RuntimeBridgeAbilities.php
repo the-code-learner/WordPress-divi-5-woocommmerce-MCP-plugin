@@ -195,7 +195,7 @@ final class RuntimeBridgeAbilities {
 				'divi5-woocommerce-mcp/divi-screenshot-' . $action,
 				array(
 					'label'               => $label,
-					'description'         => __( 'Admin-only. Owner and current post permission are checked again. Status is lightweight; result returns validated base64 PNG only after completion. Jobs expire after 15 minutes; the next job replaces the previous result.', 'mcp-bridge-for-divi-woocommerce' ),
+					'description'         => __( 'Admin-only. Owner and current post permission are checked again. Status is lightweight; result returns validated base64 PNG only after completion (optional aligned offset and limit for large images). Jobs expire after 15 minutes; the next job replaces the previous result.', 'mcp-bridge-for-divi-woocommerce' ),
 					'category'            => self::CATEGORY,
 					'execute_callback'    => array( self::class, 'screenshot_' . $action ),
 					'permission_callback' => array( self::class, 'can_run_async_preflight' ),
@@ -208,7 +208,17 @@ final class RuntimeBridgeAbilities {
 								'type'    => 'string',
 								'pattern' => '^[a-f0-9]{32}$',
 							),
-						),
+						) + ( 'result' === $action ? array(
+							'offset' => array(
+								'type'    => 'integer',
+								'minimum' => 0,
+							),
+							'limit'  => array(
+								'type'    => 'integer',
+								'minimum' => 4,
+								'maximum' => 262144,
+							),
+						) : array() ),
 					),
 					'output_schema'       => self::generic_output_schema(),
 					'meta'                => self::mcp_meta( true, false, true ),
@@ -393,7 +403,11 @@ final class RuntimeBridgeAbilities {
 
 	public static function screenshot_result( array $input ): array {
 		return self::can_run_async_preflight()
-			? QemuScreenshotJobs::result( (string) ( $input['job_id'] ?? '' ) ) : DelegatedPermissions::forbidden();
+			? QemuScreenshotJobs::result(
+				(string) ( $input['job_id'] ?? '' ),
+				isset( $input['offset'] ) && is_int( $input['offset'] ) ? $input['offset'] : null,
+				isset( $input['limit'] ) && is_int( $input['limit'] ) ? $input['limit'] : null
+			) : DelegatedPermissions::forbidden();
 	}
 
 	public static function can_run_async_preflight(): bool {
