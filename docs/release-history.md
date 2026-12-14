@@ -1,11 +1,12 @@
 # Published plugin releases — chronological history
 
-This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **14 December 2026** (78 published versions). It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
+This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **14 December 2026** (79 published versions). It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
 
 A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asset is a **Divi test fixture**, not a release of MCP Bridge, and is intentionally excluded from the plugin count.
 
 | Published (UTC) | Plugin release | Type | Main change |
-| --- | --- | --- | --- |
+| --- | --- | --- |
+| 2026-12-14 12:55:45 | [`v1.4.0-beta.139`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.139) | Beta | Released the opt-in `javascript=false` Chromium CDP compatibility mode, with real CSS-red and default JS-green QEMU CI PNG proof. Installed and confirmed on Hostinger; genuine Shop #211 CSS-only still returned rc92/read_timeout, HTTP200 root and 30 authorized asset responses, but **no PNG**. Candidate beta.140 changes CDP command acknowledgments and continuous WebSocket event draining, tests larger DOM, and tries view-based capture. |
 | 2026-12-14 12:21:49 | [`v1.4.0-beta.138`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.138) | Beta | Released guest CDP `Page.stopLoading` after 14s, 24s classified WebSocket read deadline and fixed fail-safe diagnostics. Official ZIP installed and verified on Hostinger; genuine Shop #211 served HTTP200 and 30 authorized resource frames, but guest CDP still exited rc92 with `cdp_error=read_timeout` after 54,943ms host QEMU elapsed and **no PNG**. Candidate beta.139 explores explicitly JS-disabled real Chromium rendering without changing defaults. |
 | 2026-12-14 11:49:26 | [`v1.4.0-beta.137`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.137) | Beta | Released guest-only CDP `Page.captureScreenshot` with unmodified Chromium159, exact PHP same-origin virtio-serial relay and 390x360 JS/CSS green-pixel synthetic CI proof. Official release ZIP installed and verified on Hostinger; **real Shop #211 (30 frames) and private Divi draft #231 (92 frames) both returned guest CDP code 92, no PNG**, despite root HTTP200 and complete authorized asset delivery. Candidate beta.138 attempts bounded `Page.stopLoading` before screenshot. |
 | 2026-12-13 23:35:26 | [`v1.4.0-beta.136`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.136) | Beta | Released admin-only, fixed three-second detached-worker persistence start/status preflight. Official ZIP installed and independently verified on Hostinger; one MCP call returned pending in 2,277ms and a separate authenticated call returned completed, with one-shot status cleanup. No PHP CLI/WordPress worker or real-page screenshot existed in this beta; Divi draft #231 and Shop #211 old Chromium capture still timed out rc137 without PNG. |
@@ -85,7 +86,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 | 2026-08-30 01:40:27 | [`v0.1.4`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.4) | Stable | Add OAuth MCP endpoint with PKCE S256 and token rotation. |
 | 2026-08-29 23:40:46 | [`v0.1.3`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.3) | Stable | Initial published plugin release; MCP-scoped updater and early platform bootstrap. |
 
-**Total: 78 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
+**Total: 79 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
 
 ## Chronology versus version numbers
 
