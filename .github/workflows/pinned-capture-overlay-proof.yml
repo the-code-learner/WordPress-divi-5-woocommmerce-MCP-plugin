@@ -5,6 +5,8 @@ on:
     branches: [feature/pinned-runtime-cdp-overlay-proof]
     paths:
       - 'scripts/prove-pinned-capture-overlay.py'
+      - 'scripts/qemu-guest-cdp-screenshot.c'
+      - 'scripts/test-cdp-response-parser.c'
       - '.github/workflows/pinned-capture-overlay-proof.yml'
 
 permissions:
@@ -23,7 +25,9 @@ jobs:
       - name: Compile only the small static CDP helper
         run: |
           set -Eeuo pipefail
-          cc -static -O2 -Wall -Wextra -Werror scripts/qemu-guest-cdp-screenshot.c -o "$RUNNER_TEMP/cdp-helper"
+          cc -O2 -Wall -Wextra -Werror scripts/test-cdp-response-parser.c -o "$RUNNER_TEMP/parser-test"
+          "$RUNNER_TEMP/parser-test"
+          cc -static -O2 -Wall -Wextra -Werror -DMCP_CAPTURE_ACK_SECONDS=45 '-DMCP_CAPTURE_OPTIMIZE_FOR_SPEED="true"' scripts/qemu-guest-cdp-screenshot.c -o "$RUNNER_TEMP/cdp-helper"
       - name: Fetch and authenticate the exact published runtime
         env:
           GH_TOKEN: ${{ github.token }}
@@ -65,7 +69,19 @@ jobs:
           cp "$RUNNER_TEMP/guest-overlay.cpio.gz" "$root/guest-small.cpio.gz"
           php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/proof-package" "$RUNNER_TEMP/overlay.png" stress
           python3 tests/Integration/verify-cdp-png.py "$RUNNER_TEMP/overlay.png" 390 360
-          grep 'guest-root.qcow2$' "$RUNNER_TEMP/pinned-before" | sha256sum -c -
+          php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/proof-package" "$RUNNER_TEMP/fullpage.png" fullpage
+          python3 tests/Integration/verify-cdp-png.py "$RUNNER_TEMP/fullpage.png" 390 1835
+          grep 'guest-root.qcow2
+          echo PINNED_CAPTURE_OVERLAY_REAL_PIXELS_PASS
+      - name: Store the small experimental overlay and synthetic proof only
+        uses: actions/upload-artifact@v4
+        with:
+          name: experimental-capture-overlay-not-for-deployment
+          path: |
+            ${{ runner.temp }}/guest-overlay.cpio.gz
+            ${{ runner.temp }}/overlay.png
+          retention-days: 7
+ "$RUNNER_TEMP/pinned-before" | sha256sum -c -
           echo PINNED_CAPTURE_OVERLAY_REAL_PIXELS_PASS
       - name: Store the small experimental overlay and synthetic proof only
         uses: actions/upload-artifact@v4
