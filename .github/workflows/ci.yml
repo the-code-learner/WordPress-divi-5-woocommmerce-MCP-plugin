@@ -46,6 +46,47 @@ jobs:
       - name: Verify install did not modify lock
         run: git diff --exit-code -- composer.lock
 
+  derive-pinned-runtime-bootstrap:
+    name: Derive immutable beta.142 Chromium/QEMU runtime (diagnostic, no publication)
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/pinned-qemu-runtime-bootstrap-asset'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout trusted script
+        uses: actions/checkout@v4
+      - name: Download exact official beta.142 release ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          gh release download v1.4.0-beta.142 \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern mcp-bridge-for-divi-woocommerce.zip \
+            --dir "$RUNNER_TEMP"
+          test -s "$RUNNER_TEMP/mcp-bridge-for-divi-woocommerce.zip"
+      - name: Derive twice and prove fixed-byte reproducibility
+        run: |
+          set -Eeuo pipefail
+          for n in 1 2; do
+            python3 scripts/derive-pinned-qemu-runtime.py \
+              "$RUNNER_TEMP/mcp-bridge-for-divi-woocommerce.zip" \
+              "$RUNNER_TEMP/pinned-runtime-$n.zip" \
+              "$RUNNER_TEMP/pinned-runtime-$n.json"
+          done
+          cmp "$RUNNER_TEMP/pinned-runtime-1.zip" "$RUNNER_TEMP/pinned-runtime-2.zip"
+          cmp "$RUNNER_TEMP/pinned-runtime-1.json" "$RUNNER_TEMP/pinned-runtime-2.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          path=Path(os.environ["RUNNER_TEMP"]) / "pinned-runtime-1.json"
+          metadata=json.loads(path.read_text())
+          assert metadata["source_zip_sha256"] == "327ab05639e2cd59f3c69ba15fc4c745a460116a9e7fa762199f47a13118c120"
+          assert metadata["guest_abi"] == "chromium159-cdp-fullpage-v1"
+          print("REAL_OFFICIAL_QEMU_PIN_REPRODUCIBLE", metadata["runtime_zip_sha256"], metadata["runtime_zip_bytes"])
+          PY
+
   quality:
     name: PHP, tests, build, Plugin Check
     runs-on: ubuntu-22.04
@@ -93,6 +134,9 @@ jobs:
 
       - name: Offline proof of experimental separated plugin and Chromium ZIPs
         run: python3 tests/Integration/split-qemu-assets-smoke.py
+
+      - name: Offline pinned Chromium/QEMU runtime derivation smoke
+        run: python3 tests/Integration/derive-pinned-qemu-runtime-smoke.py
 
       - name: WordPress coding standards
         run: composer run lint
