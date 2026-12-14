@@ -85,7 +85,8 @@ final class ScreenshotRenderer {
 		bool $full_page = true,
 		?int $height = null,
 		string $format = 'png',
-		?int $quality = null
+		?int $quality = null,
+		bool $javascript = true
 	): array {
 		$warnings = array();
 		$format   = strtolower( trim( $format ) );
@@ -188,6 +189,7 @@ final class ScreenshotRenderer {
 			'full_page'        => $full_page,
 			'format'           => $format,
 			'quality'          => 'jpeg' === $format ? $quality : null,
+			'javascript'       => $javascript,
 			'timeout_seconds'  => self::TIMEOUT_SECONDS,
 			'max_bytes'        => self::MAX_BYTES,
 			'max_image_height' => self::MAX_IMAGE_HEIGHT,
@@ -260,6 +262,7 @@ final class ScreenshotRenderer {
 			'full_page'     => $full_page,
 			'format'        => $format,
 			'quality'       => $quality,
+			'javascript_enabled' => $javascript,
 			'image_file'    => $image_file,
 			'image_width'   => $image_info['width'],
 			'image_height'  => $image_info['height'],
