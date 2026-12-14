@@ -70,11 +70,13 @@ def validate_source(source: Path) -> list[zipfile.ZipInfo]:
                 if mode not in (0, stat.S_IFDIR):
                     raise ValueError("directory with invalid mode")
                 continue
-            if mode == stat.S_IFDIR or entry.file_size <= 0 or entry.file_size > MAX_MEMBER:
+            if mode == stat.S_IFDIR or entry.file_size < 0 or entry.file_size > MAX_MEMBER:
                 raise ValueError("source entry exceeds file limits")
             if not name.startswith(PREFIX):
                 continue
             rel = name[len(PREFIX):]
+            if entry.file_size == 0:
+                raise ValueError('empty runtime member')
             if not re.fullmatch(r"[a-zA-Z0-9._/-]{1,200}", rel) or any(
                 p in ("", ".", "..") for p in rel.split("/")
             ):
@@ -113,6 +115,7 @@ def derive(source: Path, output: Path, metadata: Path) -> dict:
                 }
                 info.external_attr = ((stat.S_IFREG | (0o700 if executable else 0o600)) << 16)
                 info.compress_type = zipfile.ZIP_DEFLATED
+                info._compresslevel = 6
                 h = hashlib.sha256()
                 count = 0
                 with original.open(src, "r") as reader, runtime.open(info, "w") as writer:
