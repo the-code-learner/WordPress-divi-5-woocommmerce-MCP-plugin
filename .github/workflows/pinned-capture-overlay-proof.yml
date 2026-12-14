@@ -1,0 +1,77 @@
+name: Pinned runtime capture-helper overlay proof
+
+on:
+  push:
+    branches: [feature/pinned-runtime-cdp-overlay-proof]
+    paths:
+      - 'scripts/prove-pinned-capture-overlay.py'
+      - '.github/workflows/pinned-capture-overlay-proof.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+      - name: Compile only the small static CDP helper
+        run: |
+          set -Eeuo pipefail
+          cc -static -O2 -Wall -Wextra -Werror scripts/qemu-guest-cdp-screenshot.c -o "$RUNNER_TEMP/cdp-helper"
+      - name: Fetch and authenticate the exact published runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          gh release download v1.4.0-beta.142 --repo "$GITHUB_REPOSITORY" --pattern mcp-qemu-chromium159-runtime-v1.zip --dir "$RUNNER_TEMP"
+          python3 scripts/prove-pinned-capture-overlay.py \
+            "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" \
+            "$RUNNER_TEMP/proof-package/browser/qemu-chromium159" \
+            "$RUNNER_TEMP/cdp-helper" "$RUNNER_TEMP/guest-overlay.cpio.gz"
+      - name: Prove helper replacement boots without mutating the pinned disk
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          root="$RUNNER_TEMP/proof-package/browser/qemu-chromium159"
+          sha256sum "$root/guest-root.qcow2" "$root/guest-small.cpio.gz" >"$RUNNER_TEMP/pinned-before"
+          (
+            ulimit -v 2097152
+            ulimit -s 2048
+            timeout --signal=TERM --kill-after=8s 125s \
+              "$root/qemu/run-qemu" -machine microvm -accel tcg,thread=single,tb-size=128 \
+              -cpu max -smp 1 -m 896M -nodefaults -nic none -display none -serial stdio \
+              -monitor none -no-reboot -snapshot \
+              -drive "if=none,id=rootdisk,format=qcow2,cache=writeback,file=$root/guest-root.qcow2" \
+              -device virtio-blk-device,drive=rootdisk -kernel "$root/guest-vmlinuz" \
+              -initrd "$RUNNER_TEMP/guest-overlay.cpio.gz" \
+              -append 'console=ttyS0,115200 rdinit=/init loglevel=6 panic=5'
+          ) >"$RUNNER_TEMP/overlay-boot.log" 2>&1
+          grep -Fq GUEST_CAPTURE_OVERLAY_APPLIED "$RUNNER_TEMP/overlay-boot.log"
+          grep -Fq GUEST_CHROMIUM_VALID_PNG "$RUNNER_TEMP/overlay-boot.log"
+          grep -Fq GUEST_CHROMIUM_JS_DOM_PASS "$RUNNER_TEMP/overlay-boot.log"
+          grep -Fq GUEST_CHROMIUM_TESTS_DONE "$RUNNER_TEMP/overlay-boot.log"
+          sha256sum -c "$RUNNER_TEMP/pinned-before"
+          echo PINNED_CAPTURE_OVERLAY_OFFLINE_BOOT_PASS
+      - name: Exercise unchanged restricted PHP relay with the overlay
+        run: |
+          set -Eeuo pipefail
+          root="$RUNNER_TEMP/proof-package/browser/qemu-chromium159"
+          cp "$RUNNER_TEMP/guest-overlay.cpio.gz" "$root/guest-small.cpio.gz"
+          php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/proof-package" "$RUNNER_TEMP/overlay.png" stress
+          python3 tests/Integration/verify-cdp-png.py "$RUNNER_TEMP/overlay.png" 390 360
+          grep 'guest-root.qcow2$' "$RUNNER_TEMP/pinned-before" | sha256sum -c -
+          echo PINNED_CAPTURE_OVERLAY_REAL_PIXELS_PASS
+      - name: Store the small experimental overlay and synthetic proof only
+        uses: actions/upload-artifact@v4
+        with:
+          name: experimental-capture-overlay-not-for-deployment
+          path: |
+            ${{ runner.temp }}/guest-overlay.cpio.gz
+            ${{ runner.temp }}/overlay.png
+          retention-days: 7
