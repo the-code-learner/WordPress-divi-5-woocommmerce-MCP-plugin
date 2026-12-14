@@ -336,13 +336,25 @@ case " $(/bin/busybox cat /proc/cmdline) " in
     esac
     echo "GUEST_CAPTURE_EXIT=$capture_rc"
     if [ "$capture_rc" -ne 0 ]; then
+      # Never emit CDP messages or page contents, only fixed enum markers.
+      if /bin/busybox grep -Fq MCP_CDP_ERROR_READ_TIMEOUT /tmp/mcp-capture-logs; then
+        echo GUEST_CDP_READ_TIMEOUT
+      elif /bin/busybox grep -Fq MCP_CDP_ERROR_PEER_CLOSED /tmp/mcp-capture-logs; then
+        echo GUEST_CDP_PEER_CLOSED
+      elif /bin/busybox grep -Fq MCP_CDP_ERROR_PROTOCOL /tmp/mcp-capture-logs; then
+        echo GUEST_CDP_PROTOCOL_ERROR
+      fi
       # Keep native Chromium output confined to the guest: emit only fixed
       # vocabulary markers, never log lines, page content or signed URLs.
       case "$capture_rc" in
         68|69|70|71|72|73) echo GUEST_CAPTURE_REASON_WRAPPER ;;
         124|137) echo GUEST_CAPTURE_REASON_TIMEOUT ;;
         *)
-          if [ ! -s /tmp/mcp-capture-logs ]; then
+          if /bin/busybox grep -Fq MCP_CDP_ERROR_READ_TIMEOUT /tmp/mcp-capture-logs; then
+            echo GUEST_CAPTURE_REASON_TIMEOUT
+          elif /bin/busybox grep -Fq MCP_CDP_ERROR_PEER_CLOSED /tmp/mcp-capture-logs; then
+            echo GUEST_CAPTURE_REASON_SIGNAL
+          elif [ ! -s /tmp/mcp-capture-logs ]; then
             echo GUEST_CAPTURE_REASON_EMPTY
           elif /bin/busybox grep -Eiq 'error while loading shared libraries|symbol lookup error|cannot open shared object' /tmp/mcp-capture-logs; then
             echo GUEST_CAPTURE_REASON_LIBRARY
