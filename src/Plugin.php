@@ -20,6 +20,7 @@ use CodeLearner\Divi5WooCommerceMCP\Divi\PageHistoryAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Divi\NativeModuleAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Divi\RuntimeBridgeAbilities;
 use CodeLearner\Divi5WooCommerceMCP\Divi\ScreenshotRenderer;
+use CodeLearner\Divi5WooCommerceMCP\Divi\QemuRuntimeAutoInstaller;
 use CodeLearner\Divi5WooCommerceMCP\MCP\Server;
 use CodeLearner\Divi5WooCommerceMCP\Telemetry\Telemetry;
 use CodeLearner\Divi5WooCommerceMCP\Telemetry\Abilities as TelemetryAbilities;
@@ -52,6 +53,7 @@ final class Plugin {
 		Telemetry::boot();
 		TelemetryAbilities::hooks();
 		ScreenshotRenderer::hooks();
+		QemuRuntimeAutoInstaller::hooks();
 		Abilities::hooks();
 		WooCommerceAbilities::hooks();
 		DiviAbilities::hooks();
