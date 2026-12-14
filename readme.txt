@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.137
+Stable tag: 1.4.0-beta.138
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 76 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 77 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,7 +122,13 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.138 =
+* Stop Chromium DevTools page navigation after 14s of bounded rendering and capture the current viewport after two additional seconds; unlike the previous 25s wait, this attempts to avoid blocking on persistent Divi/WooCommerce page loading. Keep JavaScript enabled, CSS and first-party assets restricted to the same signed local PHP serial relay.
+* Bound a stalled CDP WebSocket read to 24 seconds rather than 50 seconds, and distinguish fixed read_timeout, peer_closed and protocol failure categories without exposing URLs, browser frames, page content or native logs. Keep 105s guest and 135s host limits.
+* Official Hostinger beta.137 actually served 30 Shop and 92 Divi draft first-party requests and HTTP 200 on both roots, but captureScreenshot did not return before CDP failure rc92. This beta is a targeted unproven follow-up: **real Hostinger PNG pixels must still be verified**.
+
 = 1.4.0-beta.137 =
+* Published: 2026-12-14 11:49:26 UTC. CDP screenshot generated valid 390x360 green JavaScript pixels in CI, but live Hostinger Shop #211 and Divi draft #231 both failed rc92 with no PNG.
 * Replace the QEMU screenshot guest's page-load-dependent path with an explicitly requested Chrome DevTools Protocol PNG capture on guest-only 127.0.0.1:9222 after a fixed bounded rendering interval. The official Chromium159 binary is unchanged and the remote debugging port is never exposed to the host or internet.
 * Preserve the 10.0.2.100 guest HTTP proxy, private virtio-serial PHP same-origin relay, signed preview authorization, strict resource budgets, PNG dimensions, 25 MiB image limit, and 105s guest / 135s host execution watchdogs. No third-party browser, extra network interface or WordPress content mutation.
 * Require an actual QEMU Chromium screenshot test via the exact PHP serial relay: 390x360 PNG from 300KiB-class WordPress-like HTML with separate CSS and JS, verified to have center RGB (0,160,80). Both primary CI runs passed this test; genuine Hostinger Divi draft #231 and WooCommerce Shop #211 screenshot acceptance remains pending.
