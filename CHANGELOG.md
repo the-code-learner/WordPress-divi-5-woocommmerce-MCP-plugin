@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 79-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 80-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,14 +16,24 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.141] - 2026-12-14
+
+### Changed (candidate; genuine heavy-page Hostinger screenshot pixels pending)
+
+- Actual installed beta.140 on Hostinger served root HTML and first-party assets to published Shop #211 and private Divi draft #231, acknowledged Page.getLayoutMetrics, but then timed out specifically at Page.captureScreenshot (capture/ack_timeout). This is a heavy-page compositor-stage failure, not a universal WordPress draft authentication, QEMU boot or serial relay outage.
+- After layout ACK, activate ONLY the existing, owned guest-local CDP tab with acknowledged Page.bringToFront, drain one bounded second for a compositor frame, and request standard stock Chromium fromSurface=true viewport capture. No new browser target, host listener, guest NIC, arbitrary URL, Chrome binary change or sandbox bypass.
+- Add a fixed ACTIVATE diagnostic stage while preserving the original private signed PHP same-origin relay, no raw page/CDP content, 25 MiB PNG/dimension bounds, guest 105s and host 135s watchdogs.
+- Genuine QA draft #259 **did produce real WordPress/Divi Chromium PNGs at 390x360 on Hostinger beta.140**, both with JavaScript enabled and explicit CSS-only mode; its visible site navigation, search and QA snapshot heading prove capture can work for some real WordPress pages. This positive evidence does not establish a fix for heavier Shop or Divi pages.
+- Preserve mandatory real Chromium159 QEMU JS-green, CSS-red and 3000-DOM/30-resource JS-green PNG tests, independent WordPress/Divi/WooCommerce integration and official GitHub release gates. Mark heavy-page screenshot acceptance only after the actual Hostinger pixels are inspected.
+
 ## [1.4.0-beta.140] - 2026-12-14
 
-### Changed (candidate; actual Hostinger screenshot pixels pending)
+### Changed (published; genuine QA PNGs succeed but heavy Shop/Divi capture remains blocked)
 
 - Change the guest-only Chrome DevTools Protocol client from fire-and-forget commands plus a fixed sleep into **explicit matching command-response acknowledgments**. Wait for navigation to commit before the rendering interval, drain unsolicited WebSocket notifications during loading, confirm stopLoading and Page.getLayoutMetrics, and request a genuine Chromium `Page.captureScreenshot` with `fromSurface=false` instead of the previous stalled surface-compositor path.
 - Emit only bounded, privacy-safe `cdp_stage` and `cdp_error` enums on failures, distinguishing page, viewport, script, navigate, drain, stop, layout and capture phases. No native CDP frames, HTML, signed draft preview URLs, browser output, file paths or credentials leave the isolated guest.
 - Require actual Chromium159 PNG pixels through the original PHP virtio-serial origin relay in **three** independent QEMU CI boots: default JavaScript-green, opt-in CSS-only red, and a new first-party **30-resource / 3,000-DOM-element** large HTML/CSS/JavaScript load (390×360 screenshot, center RGB 0,160,80, PNG 5,241 bytes). Maintain authorization, no guest NIC, resource and 25MiB image limits, guest 105s and host 135s execution watchdogs.
-- **Not yet accepted on Hostinger:** official beta.139 with JavaScript explicitly disabled still returned `capture_rc=92;cdp_error=read_timeout` on Shop #211 after all 30 authorized resources arrived. This candidate is an experiment against that specific blocker, not a confirmed live PNG or complete asynchronous PHP screenshot job.
+- Official beta.140 was published 2026-12-14 14:04:17 UTC and installed on Hostinger. Shop #211 and draft #231 still reached layout ACK and then failed capture/ack_timeout after valid authorized resource delivery, but QA draft #259 returned real 390x360 Chromium site PNGs in both full-JavaScript and CSS-only modes. A complete asynchronous screenshot job remains unimplemented.
 
 ## [1.4.0-beta.139] - 2026-12-14
 
