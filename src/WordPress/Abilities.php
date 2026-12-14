@@ -13,6 +13,7 @@ use CodeLearner\Divi5WooCommerceMCP\Admin\Settings;
 use CodeLearner\Divi5WooCommerceMCP\Divi\Detector as DiviDetector;
 use CodeLearner\Divi5WooCommerceMCP\Divi\LayoutManager as DiviLayoutManager;
 use CodeLearner\Divi5WooCommerceMCP\Divi\QemuBrowserProbe;
+use CodeLearner\Divi5WooCommerceMCP\Divi\QemuRuntimeAutoInstaller;
 use CodeLearner\Divi5WooCommerceMCP\Updates\SelfUpdater;
 use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
 use CodeLearner\Divi5WooCommerceMCP\Version;
@@ -61,6 +62,10 @@ final class Abilities {
 						'divi_native_authoring'   => array( 'type' => 'boolean' ),
 						'woocommerce_detected'    => array( 'type' => 'boolean' ),
 						'local_browser'           => array(
+							'type'                 => 'object',
+							'additionalProperties' => true,
+						),
+						'runtime_module'          => array(
 							'type'                 => 'object',
 							'additionalProperties' => true,
 						),
@@ -196,6 +201,7 @@ final class Abilities {
 			'divi_native_authoring'   => DiviLayoutManager::is_native_authoring_available(),
 			'woocommerce_detected'    => WooCommerceDetector::is_available(),
 			'local_browser'           => QemuBrowserProbe::package_status(),
+			'runtime_module'          => QemuRuntimeAutoInstaller::status(),
 		);
 	}
 

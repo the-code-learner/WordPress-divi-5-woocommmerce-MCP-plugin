@@ -118,9 +118,15 @@ final class QemuRuntimeArchive {
                 if ($total > self::MAX_RUNTIME_BYTES) {
                     return self::fail('runtime_size_limit');
                 }
+                if (!isset($stat['crc']) || !is_int($stat['crc'])) {
+                    return self::fail('runtime_crc_unavailable');
+                }
                 $runtime[$relative] = array(
                     'archive_member' => $name,
                     'bytes' => $size,
+                    // Member CRC is authenticated by the pinned *entire ZIP* SHA-256.
+                    // Check after writing, before signing any installed binary.
+                    'crc32' => sprintf('%08x', $stat['crc']),
                 );
             }
             foreach (QemuRuntimeStore::required_files() as $required) {
