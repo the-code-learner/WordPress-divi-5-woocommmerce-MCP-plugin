@@ -14,9 +14,11 @@ module is missing or outdated, WordPress schedules a background cron job.
    exact `Content-Range`, length and total, then append to a private partial
    download. This is resumable after a PHP request ends or a worker exits.
 3. Before **each** extraction step, verify the entire official archive SHA-256
-   and inspect ZIP traversal, symlinks, member types and size limits. Extract
-   only one approved runtime member per cron invocation, and retain SHA-256
-   metadata for the extracted file.
+   and inspect ZIP traversal, symlinks, member types and size limits. Stream
+   at most 16 MiB of decompressed bytes per cron invocation, resume an
+   interrupted `.partial` member from disk, and require its CRC32 to match
+   the member CRC authenticated by the pinned ZIP SHA-256 *before* recording
+   SHA-256 metadata or signing any installed binary.
 4. Sign the completed manifest with the WordPress site's auth salt and
    atomically activate the entire runtime directory. The runtime resolver
    re-hashes the files and rejects an unsealed, missing or tampered module.
@@ -29,7 +31,7 @@ module is missing or outdated, WordPress schedules a background cron job.
 
 The standard `get-status` ability exposes `runtime_module` with
 `phase`, `downloaded_bytes`, `download_total_bytes`,
-`files_installed`, `runtime_abi` and sanitized `error_code`.
+`files_installed`, `current_file_bytes`, `runtime_abi` and sanitized `error_code`.
 There is no manual file-upload or separate Chromium-update action.
 
 ## Current immutable source and future optimization
