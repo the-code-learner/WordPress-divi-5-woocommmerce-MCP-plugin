@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 82-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 83-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,15 +16,24 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.144] - 2026-12-15
+
+### Added (candidate; Hostinger QA required after official publication)
+
+- Private asynchronous real Chromium PNG start/status/result abilities, initial administrator-only single-job scope, owner and live post permission checks, signed site-bound state, expiration, and optional bounded Base64 chunk retrieval with SHA-256 reconstruction verification. Existing sync screenshot path remains available.
+- Faster bounded multi-member runtime extraction, correct authenticated member count and progress timestamp. Future sidecar-aware releases remain below 30 MB and reuse the exact pinned runtime.
+- Scope semantic and native validation descriptors to used and inserted module types; skip unnecessary breakpoint discovery for set/unset/preset while retaining existing validation checks. Live dry-run acceptance still required.
+- No new browser binary or ABI. The real-page CDP capture ACK timeout remains unresolved; asynchronous jobs isolate request lifetime and expose structured failures. All official betas require live Hostinger upgrade and QA, not CI alone.
+
 ## [1.4.0-beta.143] - 2026-12-14
 
-### Changed (candidate; Hostinger migration and real-page PNG acceptance pending)
+### Changed (published 2026-12-14 19:06:45 UTC; persistent runtime migration verified, real-page PNG acceptance pending)
 
 - Separate the WordPress plugin code and Go fallback renderer from Chromium/QEMU. The official **beta.143 plugin ZIP is required to remain below 30 MB**; browser binaries and the Chromium guest image must not be bundled.
 - Use the **175,172,105-byte** sidecar `mcp-qemu-chromium159-runtime-v1.zip` from the official beta.142 release, derived reproducibly from its SHA-256-pinned 195 MB archive. Sidecar SHA-256: `f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69`. Fixed guest ABI: `chromium159-cdp-fullpage-v1`.
 - Check automatically for a verified private runtime on WordPress, retaining it between plugin updates. On absence or incompatibility, WP Cron resumes strict HTTP 206 4 MiB download chunks and 16 MiB ZIP-member extraction, verifies source hash, file CRCs, file SHA-256 and site-specific HMAC, then atomically activates the persistent runtime. Expose sanitized `get-status.runtime_module` progress; quarantine tampered installations.
 - Both main and tag release publishers **refuse beta.143** until GitHub confirms the exact pinned sidecar hash and size. CI proved real CDN HTTP 206 and real PHP verification of all **61 sidecar files**.
-- This is a release candidate, **not an accepted Hostinger deployment**. Hostinger was still on beta.140 at preparation. The first upgrade removes the old bundled Chromium; real screenshots may be temporarily unavailable while the module downloads. Verify the private destination, cron progress and non-white real-page screenshot on Hostinger before marking the migration successful.
+- Published official 20,419,380-byte ZIP; actual Hostinger installation completed all 61 private runtime files and verified HMAC. Offline QEMU/Chromium PNG and JavaScript diagnostics passed. Real-page captures on drafts #259/#231 and Shop #211 still failed at capture ACK or MCP timeout; installation performance and dry-run defects are tracked in #224/#232.
 
 ## [1.4.0-beta.142] - 2026-12-14
 
