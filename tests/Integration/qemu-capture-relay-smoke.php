@@ -4,8 +4,10 @@
  * Release gate uses a private fixture only; no live WordPress credentials.
  */
 declare(strict_types=1);
-$nojs = ($argv[3] ?? '') === 'nojs';
-if (isset($argv[3]) && !$nojs) {
+$mode = $argv[3] ?? 'normal';
+$nojs = $mode === 'nojs' || $mode === 'stress-nojs';
+$stress = $mode === 'stress' || $mode === 'stress-nojs';
+if (!in_array($mode, array('normal', 'nojs', 'stress', 'stress-nojs'), true)) {
     fwrite(STDERR, "invalid fixed smoke mode\n");
     exit(6);
 }
@@ -19,17 +21,32 @@ $document = $origin . '/draft/?_divi_mcp_ss_sig=SENSITIVE';
 $hits = array();
 $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
     $document, $origin . '/',
-    static function (string $url) use ($document, &$hits): array {
+    static function (string $url) use ($document, &$hits, $stress): array {
         $hits[] = $url;
         if ($url === $document) {
+            $extra = '';
+            if ($stress) {
+                // Thirty authorized first-party requests and a DOM with
+                // thousands of *actual elements*, not just HTML comments.
+                // No live site text, credentials, draft URLs or cookies.
+                for ($i = 1; $i <= 27; ++$i) {
+                    $extra .= '<link rel="stylesheet" href="https://example.test/wp-content/fixture-' .
+                        sprintf('%02d', $i) . '.css?ver=1">';
+                }
+            }
+            $markup = $stress
+                ? str_repeat('<section class="et_pb_section"><div class="et_pb_row"><div class="et_pb_text">sample product item</div></div></section>', 3000)
+                : str_repeat('<!-- Divi editor-rendered markup and styles fixture -->', 6500);
             return array('status'=>200, 'mime'=>'text/html', 'body'=>
                 '<!doctype html><meta charset="utf-8">' .
                 '<link rel="stylesheet" href="https://example.test/wp-content/screen.css?ver=1">' .
+                $extra .
                 '<body>MCP<script src="https://example.test/wp-content/screen.js?ver=1"></script>' .
-                // The live Hostinger pages contain ~310 KiB of WordPress HTML.
-                // Exercise gzip+virtio-serial transport with equivalent size,
-                // while preserving the original real CSS/JS pixel assertion.
-                str_repeat('<!-- Divi editor-rendered markup and styles fixture -->', 6500));
+                $markup);
+        }
+        if ($stress && preg_match('~^https://example\\.test/wp-content/fixture-[0-9]{2}\\.css\\?ver=1$~D', $url)) {
+            return array('status'=>200, 'mime'=>'text/css',
+                'body'=>'.et_pb_section{display:block}.et_pb_row{min-height:1px}');
         }
         if ($url === 'https://example.test/wp-content/screen.css?ver=1') {
             return array('status'=>200, 'mime'=>'text/css',
@@ -81,7 +98,8 @@ if (!$result['success']) {
 }
 if (!in_array($document, $hits, true) ||
     !in_array($origin . '/wp-content/screen.css?ver=1', $hits, true) ||
-    (!$nojs && !in_array($origin . '/wp-content/screen.js?ver=1', $hits, true))) {
+    (!$nojs && !in_array($origin . '/wp-content/screen.js?ver=1', $hits, true)) ||
+    ($stress && count($hits) < 20)) {
     fwrite(STDERR, "PHP_QEMU_SCREENSHOT_ASSETS_MISSING\n");
     exit(2);
 }
@@ -104,5 +122,7 @@ if (($result['javascript_enabled'] ?? null) !== !$nojs ||
     exit(3);
 }
 file_put_contents($argv[2], $result['image_data']);
-echo ($nojs ? 'PHP_QEMU_CSS_ONLY_REAL_PNG_PASS requests=' : 'PHP_QEMU_GUESTFWD_REAL_PNG_PASS requests=') . count($hits) .
+echo ($stress ? 'PHP_QEMU_LARGE_DOM_RELAY_PNG_PASS requests=' :
+    ($nojs ? 'PHP_QEMU_CSS_ONLY_REAL_PNG_PASS requests=' :
+    'PHP_QEMU_GUESTFWD_REAL_PNG_PASS requests=')) . count($hits) .
     ' bytes=' . strlen($result['image_data']) . "\n";

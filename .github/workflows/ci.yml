@@ -274,6 +274,13 @@ jobs:
             php tests/Integration/qemu-capture-relay-smoke.php \
               "$PWD/build/mcp-bridge-for-divi-woocommerce" "$scratch/nojs.png" nojs
           python3 tests/Integration/verify-cdp-png.py "$scratch/nojs.png" 390 360 red
+          # Realistic fixed WordPress-like page: 3000 DOM elements and
+          # 30 separate first-party resources, not just 3 tiny assets.
+          # Fail unless CDP returns a genuine 390x360 JS-green PNG.
+          timeout --signal=TERM --kill-after=8s 170s \
+            php tests/Integration/qemu-capture-relay-smoke.php \
+              "$PWD/build/mcp-bridge-for-divi-woocommerce" "$scratch/stress.png" stress
+          python3 tests/Integration/verify-cdp-png.py "$scratch/stress.png" 390 360
 
       - name: Upload real Chromium pixels from fixed synthetic test fixture
         if: success()

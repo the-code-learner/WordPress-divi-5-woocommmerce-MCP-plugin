@@ -14,6 +14,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -330,68 +331,177 @@ static int decode_png(const char *encoded, size_t n, unsigned int width,
     return ok ? 0 : -1;
 }
 
+
+/* Continuous command-response flow: never leave page event frames unread. */
+static uint64_t monotonic_millis(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts)) return 0;
+    return (uint64_t)ts.tv_sec * 1000U + (uint64_t)ts.tv_nsec / 1000000U;
+}
+
+static void receive_failure(void) {
+    const char *classification = last_receive_failure == 1
+        ? "MCP_CDP_ERROR_READ_TIMEOUT"
+        : last_receive_failure == 2 ? "MCP_CDP_ERROR_PEER_CLOSED"
+        : "MCP_CDP_ERROR_PROTOCOL";
+    fprintf(stderr, "%s\n", classification);
+}
+
+/*
+ * Wait for a precise matching top-level command id, discarding untrusted
+ * notifications and unrelated replies. Neither event bodies nor page data
+ * are ever written to the guest serial console.
+ */
+static int await_id(int fd, int expected, unsigned int seconds,
+                    char **matched) {
+    uint64_t deadline = monotonic_millis() + (uint64_t)seconds * 1000U;
+    for (unsigned int frames = 0; frames < 4096U; ++frames) {
+        uint64_t now = monotonic_millis();
+        if (now >= deadline) {
+            fprintf(stderr, "MCP_CDP_ERROR_ACK_TIMEOUT\n");
+            return -1;
+        }
+        int remaining = (int)(deadline - now);
+        if (remaining > 2500) remaining = 2500;
+        struct pollfd pfd = { .fd = fd, .events = POLLIN, .revents = 0 };
+        int ready = poll(&pfd, 1, remaining);
+        if (ready == 0) continue;
+        if (ready < 0 && errno == EINTR) continue;
+        if (ready < 0 || !(pfd.revents & POLLIN)) {
+            fprintf(stderr, "MCP_CDP_ERROR_PROTOCOL\n");
+            return -1;
+        }
+        char *message = NULL;
+        size_t size = 0;
+        if (ws_next_message(fd, &message, &size)) {
+            receive_failure();
+            return -1;
+        }
+        (void)size;
+        if (response_id(message, expected)) {
+            if (strstr(message, "\"error\"")) {
+                free(message);
+                fprintf(stderr, "MCP_CDP_ERROR_COMMAND\n");
+                return -1;
+            }
+            *matched = message;
+            return 0;
+        }
+        free(message);
+    }
+    fprintf(stderr, "MCP_CDP_ERROR_FRAME_LIMIT\n");
+    return -1;
+}
+
+static int command_ack(int fd, const char *json, int id,
+                       unsigned int seconds, const char *stage) {
+    if (command(fd, json)) return 91;
+    char *result = NULL;
+    if (await_id(fd, id, seconds, &result)) {
+        fprintf(stderr, "MCP_CDP_STAGE_%s_FAILED\n", stage);
+        return 92;
+    }
+    free(result);
+    fprintf(stderr, "MCP_CDP_STAGE_%s_OK\n", stage);
+    return 0;
+}
+
+/* Drain lifecycle events while the page renders instead of sleeping while
+ * Chrome backs up its WebSocket event producer on a busy real page. */
+static int drain_for(int fd, unsigned int seconds) {
+    uint64_t deadline = monotonic_millis() + (uint64_t)seconds * 1000U;
+    for (unsigned int frames = 0; frames < 4096U; ++frames) {
+        uint64_t now = monotonic_millis();
+        if (now >= deadline) return 0;
+        int remaining = (int)(deadline - now);
+        if (remaining > 1000) remaining = 1000;
+        struct pollfd pfd = { .fd = fd, .events = POLLIN, .revents = 0 };
+        int ready = poll(&pfd, 1, remaining);
+        if (ready == 0) continue;
+        if (ready < 0 && errno == EINTR) continue;
+        if (ready < 0 || !(pfd.revents & POLLIN)) {
+            fprintf(stderr, "MCP_CDP_STAGE_DRAIN_FAILED\n");
+            return 92;
+        }
+        char *message = NULL;
+        size_t size = 0;
+        if (ws_next_message(fd, &message, &size)) {
+            receive_failure();
+            fprintf(stderr, "MCP_CDP_STAGE_DRAIN_FAILED\n");
+            return 92;
+        }
+        (void)size;
+        free(message);
+    }
+    fprintf(stderr, "MCP_CDP_STAGE_DRAIN_FAILED\n");
+    return 92;
+}
+
 static int screenshot(int fd, unsigned int width, unsigned int height, int nojs) {
+    int result = command_ack(fd, "{\"id\":1,\"method\":\"Page.enable\"}",
+                             1, 12, "PAGE");
+    if (result) return result;
     char cmd[256];
-    if (command(fd, "{\"id\":1,\"method\":\"Page.enable\"}")) return 91;
     int n = snprintf(cmd, sizeof(cmd),
         "{\"id\":2,\"method\":\"Emulation.setDeviceMetricsOverride\","
         "\"params\":{\"width\":%u,\"height\":%u,"
         "\"deviceScaleFactor\":1,\"mobile\":false}}", width, height);
-    if (n <= 0 || (size_t)n >= sizeof(cmd) || command(fd, cmd)) return 91;
+    if (n <= 0 || (size_t)n >= sizeof(cmd)) return 91;
+    result = command_ack(fd, cmd, 2, 12, "VIEWPORT");
+    if (result) return result;
+    if (nojs) {
+        result = command_ack(fd,
+            "{\"id\":10,\"method\":\"Emulation.setScriptExecutionDisabled\","
+            "\"params\":{\"value\":true}}", 10, 12, "SCRIPT");
+        if (result) return result;
+    }
+    /* Ensure the real HTML document has committed before starting the
+     * rendering interval. Fixed endpoint; no arbitrary URL or token input. */
+    result = command_ack(fd, "{\"id\":3,\"method\":\"Page.navigate\","
+        "\"params\":{\"url\":\"http://10.0.2.100:8080/\"}}",
+        3, 35, "NAVIGATE");
+    if (result) return result;
+    result = drain_for(fd, 14);
+    if (result) return result;
+    result = command_ack(fd, "{\"id\":4,\"method\":\"Page.stopLoading\"}",
+                         4, 12, "STOP");
+    if (result) return result;
+    result = drain_for(fd, 2);
+    if (result) return result;
+    /* Page.getLayoutMetrics distinguishes a responsive renderer/layout
+     * from an unresponsive compositor without exposing geometry or content. */
+    result = command_ack(fd, "{\"id\":6,\"method\":\"Page.getLayoutMetrics\"}",
+                         6, 12, "LAYOUT");
+    if (result) return result;
     /*
-     * Explicit opt-in CSS-only mode for diagnosing Hostinger's heavy pages.
-     * Disable script execution on the page target BEFORE navigation; the
-     * default remains unchanged and still executes real JavaScript.
-     * Never disable Chrome's security boundary or expose debugging ports.
+     * fromSurface=false forces the view capture path. The earlier real site
+     * hung on fromSurface=true while the same command worked on tiny CI DOM.
+     * Both paths are Chromium screenshots, never synthetic host rasterizing.
      */
-    if (nojs && command(fd,
-        "{\"id\":10,\"method\":\"Emulation.setScriptExecutionDisabled\","
-        "\"params\":{\"value\":true}}")) return 91;
-    if (command(fd, "{\"id\":3,\"method\":\"Page.navigate\","
-                    "\"params\":{\"url\":\"http://10.0.2.100:8080/\"}}"))
-        return 91;
-
-    /*
-     * Full WordPress/Divi pages may hold open their load/network phase.
-     * Live beta.137 served all 30/92 authorized resources, but DevTools did
-     * not return captureScreenshot during 50s of waiting. Stop loading after
-     * a finite CSS+JS render window; keep JavaScript enabled, CSS intact,
-     * and preserve the signed PHP relay and browser's guest-only network.
-     */
-    for (unsigned int i = 0; i < 14; ++i) sleep(1);
-    if (command(fd, "{\"id\":4,\"method\":\"Page.stopLoading\"}"))
-        return 91;
-    sleep(2);
     if (command(fd, "{\"id\":5,\"method\":\"Page.captureScreenshot\","
                     "\"params\":{\"format\":\"png\","
-                    "\"fromSurface\":true,\"captureBeyondViewport\":false}}"))
+                    "\"fromSurface\":false,\"captureBeyondViewport\":false}}"))
         return 91;
-    for (unsigned int frame = 0; frame < 4096; ++frame) {
-        char *message = NULL;
-        size_t size = 0;
-        if (ws_next_message(fd, &message, &size)) {
-            const char *classification = last_receive_failure == 1
-                ? "MCP_CDP_ERROR_READ_TIMEOUT"
-                : last_receive_failure == 2 ? "MCP_CDP_ERROR_PEER_CLOSED"
-                : "MCP_CDP_ERROR_PROTOCOL";
-            fprintf(stderr, "%s\n", classification);
-            return 92;
-        }
-        if (response_id(message, 5)) {
-            const char *tag = strstr(message, "\"data\":\"");
-            if (!tag) { free(message); return 93; }
-            const char *begin = tag + 8;
-            const char *end = strchr(begin, '"');
-            if (!end || (size_t)(end - begin) > MAX_CDP) {
-                free(message); return 94;
-            }
-            int result = decode_png(begin, (size_t)(end - begin), width, height);
-            free(message);
-            return result == 0 ? 0 : 95;
-        }
-        free(message);
+    char *message = NULL;
+    if (await_id(fd, 5, 24, &message)) {
+        fprintf(stderr, "MCP_CDP_STAGE_CAPTURE_FAILED\n");
+        return 92;
     }
-    return 96;
+    const char *tag = strstr(message, "\"data\":\"");
+    if (!tag) {
+        free(message);
+        fprintf(stderr, "MCP_CDP_STAGE_CAPTURE_FAILED\n");
+        return 93;
+    }
+    const char *begin = tag + 8;
+    const char *end = strchr(begin, '"');
+    if (!end || (size_t)(end - begin) > MAX_CDP) {
+        free(message);
+        return 94;
+    }
+    result = decode_png(begin, (size_t)(end - begin), width, height);
+    free(message);
+    return result == 0 ? 0 : 95;
 }
 
 int main(int argc, char **argv) {

@@ -292,8 +292,28 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $cdp_error = 'peer_closed';
             } elseif (strpos($prefix, 'GUEST_CDP_PROTOCOL_ERROR') !== false) {
                 $cdp_error = 'protocol';
+            } elseif (strpos($prefix, 'GUEST_CDP_ACK_TIMEOUT') !== false) {
+                $cdp_error = 'ack_timeout';
+            } elseif (strpos($prefix, 'GUEST_CDP_COMMAND_ERROR') !== false) {
+                $cdp_error = 'command_error';
             }
-            $diagnostic .= ';cdp_error=' . $cdp_error;
+            $cdp_stage = 'unknown';
+            foreach (array(
+                'PAGE' => 'page',
+                'VIEWPORT' => 'viewport',
+                'SCRIPT' => 'script',
+                'NAVIGATE' => 'navigate',
+                'DRAIN' => 'drain',
+                'STOP' => 'stop',
+                'LAYOUT' => 'layout',
+                'CAPTURE' => 'capture',
+            ) as $marker => $label) {
+                if (strpos($prefix, 'GUEST_CDP_STAGE_' . $marker) !== false) {
+                    $cdp_stage = $label;
+                    break;
+                }
+            }
+            $diagnostic .= ';cdp_error=' . $cdp_error . ';cdp_stage=' . $cdp_stage;
             return array_merge(
                 self::error($timed_out ? 'qemu_capture_timeout' : 'qemu_capture_guest_failed'),
                 array('warnings' => array($diagnostic))
