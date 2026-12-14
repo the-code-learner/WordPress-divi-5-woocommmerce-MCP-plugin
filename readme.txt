@@ -122,6 +122,12 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.143 =
+* Lightweight WordPress plugin candidate (target under 30 MB) with the Go fallback retained; Chromium 159 and QEMU are no longer duplicated inside every new plugin update.
+* Download the separate pinned 175,172,105-byte Chromium/QEMU sidecar automatically from the official GitHub beta.142 release only when the verified private runtime is absent or outdated; reject wrong SHA-256, ABI, symlinks, and corrupted member CRC.
+* Transfer 4 MiB HTTPS 206 chunks and extract 16 MiB resumable chunks; HMAC-authenticate the persistent private runtime and report sanitized installation progress through get-status.runtime_module.
+* Release gating requires the exact published sidecar SHA-256 and a code-only ZIP under 30 MB. Hostinger was still on beta.140 at preparation; initial download and real-page screenshot acceptance remain pending.
+
 = 1.4.0-beta.142 =
 * Supports full_page=true PNG at existing viewport widths with genuine stock Chromium159/QEMU using CDP layout measurements and captureBeyondViewport, retaining isolated guest and HMAC-protected PHP relay.
 * Enforces 30,000px height, 100 million pixels and 25MiB image limits. Chromium CI tested real 390x1835 PNGs both with JavaScript and CSS-only.
