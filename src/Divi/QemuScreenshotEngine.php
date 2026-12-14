@@ -87,7 +87,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             return self::error('qemu_capture_unsupported');
         }
 
-        $root = DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/';
+        $root = QemuRuntimeStore::package_root();
         $paths = array(
             'launcher' => $root . 'qemu/run-qemu',
             'binary' => $root . 'qemu/bin/qemu-system-x86_64',
