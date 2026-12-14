@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 77-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 78-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,18 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.139] - 2026-12-14
+
+### Added (candidate; authentic Hostinger CSS-only pixels remain unverified)
+
+- Introduce **explicit, permission-gated `javascript=false`** for the existing `divi-screenshot` Ability, defaulting to `true` for full JavaScript behavior. The same isolated Chromium159 guest uses `Emulation.setScriptExecutionDisabled` on its guest-local CDP target **before** authorized page navigation. No guest NIC, external debugger, arbitrary URL, draft publishing, host cookies or changed HMAC authorization.
+- Return only genuine browser-rendered PNG data from this mode, explicitly labelled `javascript_enabled=false` and `render_method=...-css-only`, with a warning that dynamic widgets/layouts can be absent. This is a reduced-fidelity diagnostic path, **not** a pixel-perfect full-JavaScript solution or a server-side drawing.
+- Strengthen distribution CI: a second real QEMU/Chromium/CDP/virtio-serial PNG boot must preserve first-party CSS-red center pixels when JS is explicitly disabled, while the existing primary JavaScript-enabled green-pixel test remains mandatory.
+- Hostinger beta.138 is proven to serve Shop #211 HTTP200 with 30 first-party resources, but `Page.stopLoading` and a 24s read deadline still returned `rc92;cdp_error=read_timeout` and **no PNG**. Beta.139 is a targeted alternative to isolate complex page JavaScript from browser compositor progress; actual live pixels remain pending.
+
 ## [1.4.0-beta.138] - 2026-12-14
 
-### Fixed (candidate; real Hostinger PNG acceptance pending)
+### Fixed (published; real Hostinger PNG still blocked by CDP read timeout)
 
 - On genuine Hostinger beta.137, both a published WooCommerce Shop (#211, 30 accepted asset frames, root 316,972 bytes) and private Divi draft (#231, 92 accepted frames, root 311,473 bytes) completed the PHP virtio-serial relay but the guest CDP client timed out waiting for `Page.captureScreenshot` (`rc92`, no PNG). This validates the precise remaining blocker is the CDP/compositor stage, **not** authorized root loading, QEMU boot, HMAC draft permissions, nor the MCP transport.
 - In the same sealed Chromium159 guest, issue `Page.stopLoading` after 14s of genuine CSS/JavaScript rendering and `Page.captureScreenshot` 2s later rather than relying on continuing navigation at the previous 25s capture point. Preserve the original browser, JavaScript execution, no guest NIC, fixed guest-only CDP port, allowed origin, bounded relay and binary-safe PNG checks.

@@ -1,6 +1,6 @@
 # Guest-local CDP screenshot experiment
 
-**Status (14 December 2026):** beta.137 installed on Hostinger and tested against both genuine pages; **CDP capture failed rc92 without PNG**. Beta.138 candidate attempts explicit bounded stop-loading and a classified shorter WebSocket read. Synthetic PNG proof is not real-page acceptance.
+**Status (14 December 2026):** official beta.137 and beta.138 installed and verified on Hostinger. **Authentic full-JavaScript screenshots both failed CDP rc92 with no PNG**, even after beta.138's bounded stop-loading. Beta.139 candidate adds optional reduced-fidelity JavaScript-disabled CDP capture; real Hostinger outcome unverified. Synthetic PNG proof is not real-page acceptance.
 
 The existing Chrome Headless Shell `--screenshot` capture waits on a page's loading / virtual-time budget. Hostinger real Divi draft #231 and WooCommerce Shop #211 received real authorized page HTML/CSS/JS through the private virtio-serial relay but Chromium hit its guest watchdog (`rc137`) with no PNG.
 
@@ -17,3 +17,11 @@ This is *not* an asynchronous PHP job implementation. The independent detached p
 Live **Shop #211**: 30 authorized requests, root 316,972 bytes HTTP200, 30 serial frames sent, host QEMU 94,042ms, `capture_rc=92`, **no PNG**. Live **private Divi draft #231**: 92 authorized requests, root 311,473 bytes HTTP200, 92 serial frames sent, host QEMU 94,192ms, `capture_rc=92`, **no PNG**. Both completed network relay without blocked/upstream requests. The CDP client's receive function failed while waiting for the screenshot result, after the 50-second receive deadline. Browser workload or DevTools target responsiveness remains unproven; do not claim a particular browser root cause without more evidence.
 
 The beta.138 candidate invokes guest-only `Page.stopLoading` after **14 seconds** of rendering and requests `Page.captureScreenshot` after **2 further seconds**, retaining JavaScript enabled. The fixed CDP WebSocket read timeout becomes **24 seconds** rather than 50. Only fixed timeout/peer-closed/protocol markers cross the guest serial console; raw page/CDP contents never do. The identical 390x360 QEMU PHP serial HTML/CSS/JS green pixel test remains a mandatory CI gate. **No authentic WordPress PNG has yet passed.**
+
+## CSS-only compatibility experiment (candidate beta.139)
+
+The full-JS Hostinger Shop beta.138 test (390×360) still returned `capture_rc=92;reason=timeout;cdp_error=read_timeout`, despite 30 authorized requests, root HTTP200 with 316,972B original HTML, and every serial frame sent. No genuine site PNG was produced. This is not an asset relay or draft permission failure.
+
+The existing read-only, `edit_post`-gated `divi-screenshot` Ability now proposes optional `javascript=false` (default `true`). This instructs the isolated guest CDP session to call `Emulation.setScriptExecutionDisabled` **before** navigating to the exact authorized WordPress URL through the private PHP relay. It uses **the same real stock Chromium159 browser**, normal HTML/CSS, fonts, dimensions, format validation and same-origin HMAC rules. Because Divi/WooCommerce interactivity can require JavaScript, the resulting real PNG (if any) must clearly carry a `javascript_enabled=false` metadata field, a CSS-only renderer method and reduced-fidelity warning. It is not a server-side mockup and must not be mistaken for pixel-perfect full-JavaScript output.
+
+CI must independently boot Chrome twice through PHP serial relay: default enabled JS yields green RGB pixel; the explicitly disabled mode yields CSS red RGB pixel with the same viewport and PNG bounds. Neither test asserts a live Hostinger PNG. The next acceptance is an actual opt-in `javascript=false` 390×360 Shop #211 call, followed by the private Divi draft #231 if successful.
