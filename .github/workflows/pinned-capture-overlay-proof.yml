@@ -71,7 +71,7 @@ jobs:
           python3 tests/Integration/verify-cdp-png.py "$RUNNER_TEMP/overlay.png" 390 360
           php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/proof-package" "$RUNNER_TEMP/fullpage.png" fullpage
           python3 tests/Integration/verify-cdp-png.py "$RUNNER_TEMP/fullpage.png" 390 1835
-          grep 'guest-root.qcow2
+          grep 'guest-root.qcow2$' "$RUNNER_TEMP/pinned-before" | sha256sum -c -
           echo PINNED_CAPTURE_OVERLAY_REAL_PIXELS_PASS
       - name: Store the small experimental overlay and synthetic proof only
         uses: actions/upload-artifact@v4
@@ -80,14 +80,5 @@ jobs:
           path: |
             ${{ runner.temp }}/guest-overlay.cpio.gz
             ${{ runner.temp }}/overlay.png
-          retention-days: 7
- "$RUNNER_TEMP/pinned-before" | sha256sum -c -
-          echo PINNED_CAPTURE_OVERLAY_REAL_PIXELS_PASS
-      - name: Store the small experimental overlay and synthetic proof only
-        uses: actions/upload-artifact@v4
-        with:
-          name: experimental-capture-overlay-not-for-deployment
-          path: |
-            ${{ runner.temp }}/guest-overlay.cpio.gz
-            ${{ runner.temp }}/overlay.png
+            ${{ runner.temp }}/fullpage.png
           retention-days: 7
