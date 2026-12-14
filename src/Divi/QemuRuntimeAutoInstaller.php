@@ -16,6 +16,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 
 require_once __DIR__ . '/QemuRuntimeStore.php';
 require_once __DIR__ . '/QemuRuntimeArchive.php';
+require_once __DIR__ . '/QemuRuntimeZipChunk.php';
 
 final class QemuRuntimeAutoInstaller {
     private const HOOK = 'divi5_wc_mcp_runtime_install_tick';
@@ -295,7 +296,9 @@ final class QemuRuntimeAutoInstaller {
                 || !is_file($stage . '/' . $rel) || is_link($stage . '/' . $rel)
                 || !isset($info['bytes'], $info['sha256'])
                 || filesize($stage . '/' . $rel) !== $info['bytes']
-                || !hash_equals((string) $info['sha256'], (string) hash_file('sha256', $stage . '/' . $rel))) {
+                || $info['bytes'] !== $expected[$rel]['bytes']
+                || !hash_equals((string) $info['sha256'], (string) hash_file('sha256', $stage . '/' . $rel))
+                || !hash_equals((string) $expected[$rel]['crc32'], (string) hash_file('crc32b', $stage . '/' . $rel))) {
                 self::failure('staged_file_tampered');
                 return;
             }
@@ -304,36 +307,33 @@ final class QemuRuntimeAutoInstaller {
             if (isset($files[$relative])) {
                 continue;
             }
-            $work = $base . '/extraction-work';
-            if (is_link($work) || (file_exists($work) && !is_dir($work))) {
-                self::failure('unsafe_extraction_work');
-                return;
-            }
-            if (!is_dir($work) && !@mkdir($work, 0700)) {
-                self::failure('extraction_work_unavailable');
-                return;
-            }
-            $archive = new \ZipArchive();
-            if (true !== $archive->open($zip_path, \ZipArchive::RDONLY)) {
-                self::failure('archive_open_failed');
-                return;
-            }
-            $extracted = $archive->extractTo($work, array($member['archive_member']));
-            $archive->close();
-            $source = $work . '/' . self::PREFIX . $relative;
             $target = $stage . '/' . $relative;
-            if (!$extracted || !is_file($source) || is_link($source)
-                || filesize($source) !== $member['bytes'] || is_link($target)) {
-                self::failure('runtime_extraction_failed');
-                return;
-            }
             $parent = dirname($target);
-            if (!is_dir($parent) && !@mkdir($parent, 0700, true)) {
+            if (is_link($target) || is_link($target . '.partial')
+                || (!is_dir($parent) && !@mkdir($parent, 0700, true))
+                || !self::safe_child_directory($stage, $parent)) {
                 self::failure('runtime_directory_failed');
                 return;
             }
-            if (!self::safe_child_directory($stage, $parent)
-                || !@rename($source, $target)) {
+            // One compressed ZIP member is decoded a bounded amount per
+            // invocation. Resume from the existing partial size; never ask
+            // PHP-FPM to extract the entire Chromium disk in one request.
+            $result = QemuRuntimeZipChunk::extract(
+                $zip_path, (string) $member['archive_member'], $target . '.partial',
+                (int) $member['bytes'], (string) $member['crc32']
+            );
+            if (empty($result['success'])) {
+                self::failure('runtime_' . (string) ($result['error_code'] ?? 'extraction_failed'));
+                return;
+            }
+            if (empty($result['complete'])) {
+                self::save(array('phase' => 'extracting', 'downloaded_bytes' => self::ARCHIVE_BYTES,
+                    'files_installed' => count($files), 'current_file_bytes' => (int) $result['bytes'],
+                    'files' => $files));
+                self::enqueue(5);
+                return;
+            }
+            if (!@rename($target . '.partial', $target)) {
                 self::failure('runtime_file_install_failed');
                 return;
             }
