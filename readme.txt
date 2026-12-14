@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.136
+Stable tag: 1.4.0-beta.137
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 75 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 76 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,7 +122,13 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.137 =
+* Replace the QEMU screenshot guest's page-load-dependent path with an explicitly requested Chrome DevTools Protocol PNG capture on guest-only 127.0.0.1:9222 after a fixed bounded rendering interval. The official Chromium159 binary is unchanged and the remote debugging port is never exposed to the host or internet.
+* Preserve the 10.0.2.100 guest HTTP proxy, private virtio-serial PHP same-origin relay, signed preview authorization, strict resource budgets, PNG dimensions, 25 MiB image limit, and 105s guest / 135s host execution watchdogs. No third-party browser, extra network interface or WordPress content mutation.
+* Require an actual QEMU Chromium screenshot test via the exact PHP serial relay: 390x360 PNG from 300KiB-class WordPress-like HTML with separate CSS and JS, verified to have center RGB (0,160,80). Both primary CI runs passed this test; genuine Hostinger Divi draft #231 and WooCommerce Shop #211 screenshot acceptance remains pending.
+
 = 1.4.0-beta.136 =
+* Published: 2026-12-13 23:35:26 UTC. Official detached-worker preflight installed on Hostinger; separate MCP calls verified child persistence and one-shot status cleanup. No page screenshot was created.
 * Add two strictly administrator-gated MCP probes to test whether a detached local worker survives the end of the calling PHP/MCP request on Hostinger; no page content, QEMU or Chromium is used in this harmless three-second test.
 * Add independent PHP-process lifecycle verification in CI and explicit execution-security checks, retaining the existing browser sandbox, signed draft preview permissions, relay networking and synchronous screenshot behavior unchanged.
 * Plan durable start/status/result screenshot jobs only after detached PHP worker viability is proven on the actual host; beta.135 genuine Divi draft and Shop captures still exit guest Chromium watchdog rc137 without PNG.
