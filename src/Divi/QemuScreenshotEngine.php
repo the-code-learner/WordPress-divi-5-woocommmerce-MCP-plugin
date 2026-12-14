@@ -12,6 +12,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 
 // CLI/QEMU acceptance probes may require this class without Composer.
 require_once __DIR__ . '/QemuRuntimeStore.php';
+require_once __DIR__ . '/QemuCaptureOverlay.php';
 
 final class QemuScreenshotEngine implements ScreenshotEngineInterface {
     private const MAX_ENCODED = 36700160;
@@ -42,6 +43,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
     private static function error(string $code): array {
         // Fixed codes/messages only; no native output, signed URL or file paths.
         $messages = array(
+            'qemu_capture_overlay_invalid' => 'The release-owned capture overlay is missing, incompatible or did not activate.',
             'qemu_capture_unavailable' => 'The packaged QEMU capture backend is unavailable.',
             'qemu_capture_unsupported' => 'Only bounded PNG viewport or full-page captures are currently supported.',
             'qemu_capture_origin_invalid' => 'The WordPress screenshot URL is not the configured site origin.',
@@ -100,6 +102,12 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             'initrd' => $root . 'guest-small.cpio.gz',
             'disk' => $root . 'guest-root.qcow2',
         );
+        $overlay_required = QemuRuntimeStore::source() === 'persistent_verified';
+        if ($overlay_required) {
+            $overlay = QemuCaptureOverlay::resolve();
+            if ($overlay === null) { return self::error('qemu_capture_overlay_invalid'); }
+            $paths['initrd'] = $overlay;
+        }
         foreach ($paths as $path) {
             if (!is_file($path) || is_link($path)) {
                 return self::error('qemu_capture_unavailable');
@@ -221,7 +229,9 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         if ($too_large) {
             return self::error('qemu_capture_png_invalid');
         }
-        if ($timed_out || !$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false) {
+        $overlay_applied = strpos($prefix, 'GUEST_CAPTURE_OVERLAY_APPLIED') !== false;
+        if ($timed_out || !$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false
+            || ($overlay_required && !$overlay_applied)) {
             // Fixed, privacy-safe acceptance markers; no native output,
             // HTML, signed preview links, secrets or raw error strings.
             // Snapshot actual guestfwd traffic BEFORE the independent
@@ -322,9 +332,11 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                     break;
                 }
             }
-            $diagnostic .= ';cdp_error=' . $cdp_error . ';cdp_stage=' . $cdp_stage;
+            $diagnostic .= ';cdp_error=' . $cdp_error . ';cdp_stage=' . $cdp_stage
+                . ';overlay_required=' . (int) $overlay_required . ';overlay_applied=' . (int) $overlay_applied;
             return array_merge(
-                self::error($timed_out ? 'qemu_capture_timeout' : 'qemu_capture_guest_failed'),
+                self::error($timed_out ? 'qemu_capture_timeout' : (($overlay_required && !$overlay_applied)
+                    ? 'qemu_capture_overlay_invalid' : 'qemu_capture_guest_failed')),
                 array('warnings' => array($diagnostic))
             );
         }
@@ -347,16 +359,17 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         if ($document_failure !== null) {
             return $document_failure;
         }
+        $overlay_warning = $overlay_required ? array('qemu_capture_diagnostic:v10;overlay_applied=1;capture_profile=cdp-fast-png-ack45-v1') : array();
         return array(
             'success' => true, 'image_data' => $image,
             'render_method' => $this->id() . ($javascript ? '' : '-css-only'),
             'javascript_enabled' => $javascript,
-            'warnings' => $javascript
+            'warnings' => array_merge($overlay_warning, $javascript
                 ? array('Third-party assets and navigation outside the WordPress static asset allowlist are blocked by the private browser network.')
                 : array(
                     'JavaScript was explicitly disabled for this Chromium screenshot; dynamic frontend behavior may be absent.',
                     'Third-party assets and navigation outside the WordPress static asset allowlist are blocked by the private browser network.',
-                ),
+                )),
         );
     }
 

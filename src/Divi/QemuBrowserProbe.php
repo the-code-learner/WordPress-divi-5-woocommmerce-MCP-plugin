@@ -13,6 +13,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 
 // CLI/QEMU acceptance probes may require this class without Composer.
 require_once __DIR__ . '/QemuRuntimeStore.php';
+require_once __DIR__ . '/QemuCaptureOverlay.php';
 
 final class QemuBrowserProbe {
     /**
@@ -38,6 +39,9 @@ final class QemuBrowserProbe {
                 break;
             }
         }
+        $persistent = QemuRuntimeStore::source() === 'persistent_verified';
+        $overlay_ready = $persistent && QemuCaptureOverlay::resolve() !== null;
+        $capture_ready = $ready && (!$persistent || $overlay_ready);
         return array(
             'backend' => 'qemu-microvm-chromium159',
             'local_only' => true,
@@ -45,9 +49,11 @@ final class QemuBrowserProbe {
             'runtime_source' => QemuRuntimeStore::source(),
             'native_chromium_bundled' => false,
             'fixture_probe_supported' => $ready,
-            'real_page_screenshots_supported' => $ready,
-            'real_page_capture_modes' => $ready ? array('png_viewport', 'png_full_page') : array(),
-            'reason' => $ready ? 'same_origin_restricted_relay_bounded_png' : 'qemu_package_unavailable',
+            'capture_overlay_verified' => $overlay_ready,
+            'capture_profile' => $overlay_ready ? QemuCaptureOverlay::PROFILE : ($persistent ? null : 'bundled'),
+            'real_page_screenshots_supported' => $capture_ready,
+            'real_page_capture_modes' => $capture_ready ? array('png_viewport', 'png_full_page') : array(),
+            'reason' => !$ready ? 'qemu_package_unavailable' : ($capture_ready ? 'same_origin_restricted_relay_bounded_png' : 'capture_overlay_invalid'),
         );
     }
 

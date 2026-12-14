@@ -134,6 +134,11 @@ if (($stats['root_document_bytes'] ?? 0) <= 300000 ||
     fwrite(STDERR, "PHP_QEMU_LARGE_GZIP_RELAY_ASSERTION_FAILED\n");
     exit(5);
 }
+if (is_string($ci_wp_root) && $ci_wp_root !== ''
+    && !in_array('qemu_capture_diagnostic:v10;overlay_applied=1;capture_profile=cdp-fast-png-ack45-v1',
+        $result['warnings'] ?? array(), true)) {
+    throw new RuntimeException('actual capture overlay application not confirmed');
+}
 $image_height = is_string($result['image_data'] ?? null) && strlen($result['image_data']) >= 24
     ? (int) unpack('N', substr($result['image_data'], 20, 4))[1] : 0;
 if (($result['javascript_enabled'] ?? null) !== !$nojs ||
