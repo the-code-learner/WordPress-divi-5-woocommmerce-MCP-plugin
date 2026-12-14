@@ -10,7 +10,7 @@ import sys
 import zlib
 
 
-def png_pixel(path, wanted_width, wanted_height):
+def png_pixel(path, wanted_width, wanted_height, expected='green'):
     data = pathlib.Path(path).read_bytes()
     if not (33 <= len(data) <= 26214400) or data[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("not_a_bounded_png")
@@ -71,13 +71,22 @@ def png_pixel(path, wanted_width, wanted_height):
             x = width // 2
             middle = tuple(cur[x * channels:x * channels + 3])
         prev = cur
-    if not middle or middle[1] < middle[0] + 35 or middle[1] < middle[2] + 25:
-        raise ValueError("real_js_css_green_pixel_missing")
-    print("GUEST_CDP_REAL_CSS_JS_PNG_PASS", wanted_width, wanted_height,
+    if expected == 'green':
+        if not middle or middle[1] < middle[0] + 35 or middle[1] < middle[2] + 25:
+            raise ValueError("real_js_css_green_pixel_missing")
+        marker = "GUEST_CDP_REAL_CSS_JS_PNG_PASS"
+    elif expected == 'red':
+        if not middle or middle[0] < middle[1] + 35 or middle[0] < middle[2] + 35:
+            raise ValueError("real_css_only_red_pixel_missing")
+        marker = "GUEST_CDP_REAL_CSS_ONLY_PNG_PASS"
+    else:
+        raise ValueError("invalid_expected_pixel_mode")
+    print(marker, wanted_width, wanted_height,
           "center_rgb", middle, "png_bytes", len(data))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
-        raise SystemExit("usage: verify-cdp-png.py file width height")
-    png_pixel(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]))
+    if len(sys.argv) not in (4, 5):
+        raise SystemExit("usage: verify-cdp-png.py file width height [red]")
+    expected = sys.argv[4] if len(sys.argv) == 5 else 'green'
+    png_pixel(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), expected)
