@@ -129,6 +129,7 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 * Release gating requires the exact published sidecar SHA-256 and a code-only ZIP under 30 MB. Hostinger was still on beta.140 at preparation; initial download and real-page screenshot acceptance remain pending.
 
 = 1.4.0-beta.142 =
+* Published: 2026-12-14 16:23:00 UTC. Official full-page Chromium159 QEMU CDP beta.142 with bounded real PNG capture; Hostinger remains beta.140 and page fidelity is unverified.
 * Supports full_page=true PNG at existing viewport widths with genuine stock Chromium159/QEMU using CDP layout measurements and captureBeyondViewport, retaining isolated guest and HMAC-protected PHP relay.
 * Enforces 30,000px height, 100 million pixels and 25MiB image limits. Chromium CI tested real 390x1835 PNGs both with JavaScript and CSS-only.
 * Authenticated Hostinger full-page QA still pending. A beta.140 390x360 site capture returned an all-white PNG; valid image bytes alone are not pixel fidelity proof.
