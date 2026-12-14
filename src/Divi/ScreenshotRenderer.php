@@ -85,7 +85,8 @@ final class ScreenshotRenderer {
 		bool $full_page = true,
 		?int $height = null,
 		string $format = 'png',
-		?int $quality = null
+		?int $quality = null,
+		bool $javascript = true
 	): array {
 		$warnings = array();
 		$format   = strtolower( trim( $format ) );
@@ -188,6 +189,7 @@ final class ScreenshotRenderer {
 			'full_page'        => $full_page,
 			'format'           => $format,
 			'quality'          => 'jpeg' === $format ? $quality : null,
+			'javascript'       => $javascript,
 			'timeout_seconds'  => self::TIMEOUT_SECONDS,
 			'max_bytes'        => self::MAX_BYTES,
 			'max_image_height' => self::MAX_IMAGE_HEIGHT,
@@ -252,21 +254,22 @@ final class ScreenshotRenderer {
 		);
 
 		$metadata = array(
-			'success'       => true,
-			'post_id'       => $post_id,
-			'page_url'      => $page_url,
-			'width'         => $width,
-			'height'        => $viewport_height,
-			'full_page'     => $full_page,
-			'format'        => $format,
-			'quality'       => $quality,
-			'image_file'    => $image_file,
-			'image_width'   => $image_info['width'],
-			'image_height'  => $image_info['height'],
-			'render_method' => $render_method,
-			'warnings'      => $warnings,
-			'error_code'    => null,
-			'error_message' => null,
+			'success'            => true,
+			'post_id'            => $post_id,
+			'page_url'           => $page_url,
+			'width'              => $width,
+			'height'             => $viewport_height,
+			'full_page'          => $full_page,
+			'format'             => $format,
+			'quality'            => $quality,
+			'javascript_enabled' => $javascript,
+			'image_file'         => $image_file,
+			'image_width'        => $image_info['width'],
+			'image_height'       => $image_info['height'],
+			'render_method'      => $render_method,
+			'warnings'           => $warnings,
+			'error_code'         => null,
+			'error_message'      => null,
 		);
 
 		return self::mcp_image_payload( $image_data, $image_info['mime_type'], $metadata );

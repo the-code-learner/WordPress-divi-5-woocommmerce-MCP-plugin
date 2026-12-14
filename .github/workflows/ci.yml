@@ -268,6 +268,12 @@ jobs:
             php tests/Integration/qemu-capture-relay-smoke.php \
               "$PWD/build/mcp-bridge-for-divi-woocommerce" "$scratch/cdp.png"
           python3 tests/Integration/verify-cdp-png.py "$scratch/cdp.png" 390 360
+          # Second isolated VM: exact same signed PHP relay, but DevTools
+          # disables script execution before navigation. CSS must remain red.
+          timeout --signal=TERM --kill-after=8s 170s \
+            php tests/Integration/qemu-capture-relay-smoke.php \
+              "$PWD/build/mcp-bridge-for-divi-woocommerce" "$scratch/nojs.png" nojs
+          python3 tests/Integration/verify-cdp-png.py "$scratch/nojs.png" 390 360 red
 
       - name: Upload real Chromium pixels from fixed synthetic test fixture
         if: success()

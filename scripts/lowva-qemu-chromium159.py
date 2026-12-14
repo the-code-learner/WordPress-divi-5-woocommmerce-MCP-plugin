@@ -325,7 +325,16 @@ case " $(/bin/busybox cat /proc/cmdline) " in
         # Page.captureScreenshot without waiting for loadEventFired.
         /bin/chrome-launch capture-cdp "$width" "$height" > /tmp/mcp-cdp-browser-log 2>&1 &
         browser_pid=$!
-        /bin/busybox timeout -s KILL 105 /bin/mcp-cdp-capture "$width" "$height" > /tmp/mcp-capture-logs 2>&1
+        case " $(/bin/busybox cat /proc/cmdline) " in
+          *" mcp_nojs=1 "*)
+            # Explicit, trusted opt-in: CDP disables JS on the guest target
+            # before navigating to the exact same authorized HTML document.
+            /bin/busybox timeout -s KILL 105 /bin/mcp-cdp-capture "$width" "$height" --nojs > /tmp/mcp-capture-logs 2>&1
+            ;;
+          *)
+            /bin/busybox timeout -s KILL 105 /bin/mcp-cdp-capture "$width" "$height" > /tmp/mcp-capture-logs 2>&1
+            ;;
+        esac
         capture_rc=$?
         /bin/busybox kill "$browser_pid" >/dev/null 2>&1 || true
         ;;
