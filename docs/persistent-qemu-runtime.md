@@ -91,3 +91,22 @@ filename.
   permission bypasses.
 
 Tracking: #224, #222, #185.
+
+## Experimental verified archive inspection (phase 2 prerequisite)
+
+`QemuRuntimeArchive::inspect_official()` is a new **read-only internal gate**.
+It checks the fixed official beta.142 full ZIP digest embedded in
+`QemuRuntimeStore`, refuses ZIP traversal, duplicate entries and symlinks,
+limits member count and uncompressed bytes, and requires all 11 critical
+Chromium/QEMU files before returning an inventory. It neither downloads nor
+unpacks the ZIP, launches a process, exposes an MCP ability or declares a
+runtime ready. Synthetic archive tests exercise corruption and unsafe entry
+cases with a private test-only digest override; production callers cannot
+supply their own "trusted" hash. This guard must run before any future
+streaming extractor or site-specific manifest HMAC is issued.
+
+This **does not unblock an update from beta.140 yet**. The next step is a
+privileged durable chunk downloader, secure streamed extractor, private
+storage/web-access preflight, exclusive lock and atomic promotion with a
+post-install live Chromium verification. Keep the existing bundled fallback
+until those gates are demonstrated on Hostinger.
