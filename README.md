@@ -8,7 +8,7 @@ A WordPress plugin that exposes controlled WordPress and Divi 5 capabilities to 
 
 The primary Divi surface is the **clean-break Runtime + Document API**: runtime-driven discovery, normalized document reads, dry-run validation, atomic semantic/native mutation, server-side render inspection, and an optional real-pixel screenshot ability.
 
-> **Latest published plugin release (2026-12-14):** `1.4.0-beta.141` (prerelease; stable remains `1.3.0`)  
+> **Latest published plugin release (2026-12-14):** `1.4.0-beta.142` (prerelease; stable remains `1.3.0`)  
 > **Clean-break API generation:** `clean-break-1`  
 > **Clean-break API version:** `1.2.0-alpha.1`  
 > **Primary API:** `clean-break-runtime-document+generic-runtime-bridge`
@@ -43,9 +43,11 @@ A source checkout is not the distributable package. Production builds are create
 
 ## Current release, deployment, and renderer support (verified 2026-12-14)
 
-**Published beta:** [v1.4.0-beta.141](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.141), published 2026-12-14 14:46:55 UTC. Hostinger remains on beta.140 after the self-updater returned a connector error, tracked in [#222](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/issues/222). The last 390×360 screenshot of Divi QA #259 was a **valid but visually all-white PNG**, not proof of page fidelity.
+**Published beta:** [v1.4.0-beta.142](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.142), published 2026-12-14 16:23:00 UTC. Hostinger remains on beta.140; the full-size beta.142 update encountered a hosting/upgrader failure, tracked in [#222](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/issues/222). CI proves authentic full-page Chromium159 pixels for a fixed synthetic fixture, but Hostinger's heavy real-page screenshots still require visual acceptance.
 
-**Candidate beta.142:** merged [PR #221](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/pull/221) introduces `full_page=true` real Chromium/QEMU PNG capture at existing widths (e.g. 390 and 1440px), bounded to 30,000px page height, 100MP and 25MiB. Exact isolated Chromium159 CI produced real 390×1835 PNGs with and without JavaScript. Live Hostinger page fidelity still requires official release, deployment, actual screenshot and visual inspection. See [screenshot issue #185](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/issues/185).
+**Candidate beta.143 — code-only WordPress update + automatic Chromium/QEMU module:** The code-only plugin ZIP target is **<30 MB** (~20 MB with bundled Go CSS fallback). An immutable **175.17 MB** Chromium/QEMU module remains outside the WordPress document root across plugin upgrades and is checked automatically for exact SHA/ABI/HMAC compatibility. If missing, an unattended bounded HTTP Range downloader verifies and installs it. The module is derived reproducibly from the official beta.142 asset and verified by the real PHP ZipArchive inspector (61 files); its GitHub release attachment must exist and match the pinned digest before the slim beta.143 is published. [Technical lifecycle](docs/QEMU_RUNTIME_AUTO_INSTALL.md), [#224](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/issues/224).
+
+**Important for existing beta.140 installations:** Do not install an unpublished candidate ZIP. The first lightweight update may temporarily disable browser screenshots until the sidecar module is fully installed; WordPress and MCP code remain separate. Verify successful Hostinger migration and a genuine nonwhite page PNG before claiming screenshot fidelity.
 
 **Hostinger beta.109 QA (11 December 2026):** Updated through the plugin's own `update-self` MCP Ability; the installed version and six history Abilities were confirmed. Created a private draft QA page #259: initial full snapshot `snap:260`, later complete copies `snap:261` and `snap:263`, rejected a stale restore with no mutation, then restored the original as **new full commit `snap:266`**, retaining the older versions and native WordPress revisions. Historic PNGs from PHP/GD and pinned Go both succeeded, carried the selected snapshot SHA, and differed from current-page PNGs. Chromium `--version` still SIGTRAPs under Hostinger's 2–4 GiB RLIMIT_AS bucket; **no browser screenshot had passed at beta.109**.
 

@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 81-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 82-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -15,6 +15,16 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Browser-based preview and DOM/CSS inspection.
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
+
+## [1.4.0-beta.143] - 2026-12-14
+
+### Changed (candidate; Hostinger migration and real-page PNG acceptance pending)
+
+- Separate the WordPress plugin code and Go fallback renderer from Chromium/QEMU. The official **beta.143 plugin ZIP is required to remain below 30 MB**; browser binaries and the Chromium guest image must not be bundled.
+- Use the **175,172,105-byte** sidecar `mcp-qemu-chromium159-runtime-v1.zip` from the official beta.142 release, derived reproducibly from its SHA-256-pinned 195 MB archive. Sidecar SHA-256: `f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69`. Fixed guest ABI: `chromium159-cdp-fullpage-v1`.
+- Check automatically for a verified private runtime on WordPress, retaining it between plugin updates. On absence or incompatibility, WP Cron resumes strict HTTP 206 4 MiB download chunks and 16 MiB ZIP-member extraction, verifies source hash, file CRCs, file SHA-256 and site-specific HMAC, then atomically activates the persistent runtime. Expose sanitized `get-status.runtime_module` progress; quarantine tampered installations.
+- Both main and tag release publishers **refuse beta.143** until GitHub confirms the exact pinned sidecar hash and size. CI proved real CDN HTTP 206 and real PHP verification of all **61 sidecar files**.
+- This is a release candidate, **not an accepted Hostinger deployment**. Hostinger was still on beta.140 at preparation. The first upgrade removes the old bundled Chromium; real screenshots may be temporarily unavailable while the module downloads. Verify the private destination, cron progress and non-white real-page screenshot on Hostinger before marking the migration successful.
 
 ## [1.4.0-beta.142] - 2026-12-14
 
