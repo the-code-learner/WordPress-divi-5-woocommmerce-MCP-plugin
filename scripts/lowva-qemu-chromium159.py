@@ -346,7 +346,19 @@ case " $(/bin/busybox cat /proc/cmdline) " in
     echo "GUEST_CAPTURE_EXIT=$capture_rc"
     if [ "$capture_rc" -ne 0 ]; then
       # Never emit CDP messages or page contents, only fixed enum markers.
-      if /bin/busybox grep -Fq MCP_CDP_ERROR_READ_TIMEOUT /tmp/mcp-capture-logs; then
+      # Stage names are a compile-time fixed enum: no native CDP JSON,
+      # signed URLs or page content may be echoed to the host console.
+      for cdp_stage in PAGE VIEWPORT SCRIPT NAVIGATE DRAIN STOP LAYOUT CAPTURE; do
+        if /bin/busybox grep -Fq "MCP_CDP_STAGE_${cdp_stage}_FAILED" /tmp/mcp-capture-logs; then
+          echo "GUEST_CDP_STAGE_${cdp_stage}"
+          break
+        fi
+      done
+      if /bin/busybox grep -Fq MCP_CDP_ERROR_ACK_TIMEOUT /tmp/mcp-capture-logs; then
+        echo GUEST_CDP_ACK_TIMEOUT
+      elif /bin/busybox grep -Fq MCP_CDP_ERROR_COMMAND /tmp/mcp-capture-logs; then
+        echo GUEST_CDP_COMMAND_ERROR
+      elif /bin/busybox grep -Fq MCP_CDP_ERROR_READ_TIMEOUT /tmp/mcp-capture-logs; then
         echo GUEST_CDP_READ_TIMEOUT
       elif /bin/busybox grep -Fq MCP_CDP_ERROR_PEER_CLOSED /tmp/mcp-capture-logs; then
         echo GUEST_CDP_PEER_CLOSED
