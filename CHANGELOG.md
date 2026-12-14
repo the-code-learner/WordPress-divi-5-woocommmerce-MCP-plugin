@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 80-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 81-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,18 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.142] - 2026-12-14
+
+### Added (candidate; genuine Hostinger full-page acceptance pending)
+
+- Return a real Chromium159/QEMU PNG for `full_page=true` at the existing viewport widths using guest-only CDP layout height and `Page.captureScreenshot(captureBeyondViewport=true)` with bounded numeric clip; viewport CSS width and independent signed PHP origin relay unchanged.
+- Enforce 30,000px max page height, 100 million pixels and 25 MiB PNG on both isolated guest and host. No guest NIC, no external browser, no new WordPress privileges.
+- Verified real Chromium QEMU PHP serial-relay fixture PNGs at 390×1,835 pixels: JavaScript-enabled 9,211 bytes, CSS-only 9,020 bytes. Retain all viewport, 30-resource, native WordPress/Divi/WooCommerce CI checks. The research stability probe may retry once only on a proven infrastructure QEMU thread-creation error, never accepting incomplete executions.
+- Hostinger remained on beta.140 when checked; QA #259 returned an all-white valid 390×360 PNG, which is not an acceptable proof of WordPress visual fidelity. Deployment and full-page site pixels require separate verification.
+
 ## [1.4.0-beta.141] - 2026-12-14
 
-### Changed (candidate; genuine heavy-page Hostinger screenshot pixels pending)
+### Changed (published; genuine heavy-page Hostinger screenshot pixels pending)
 
 - Actual installed beta.140 on Hostinger served root HTML and first-party assets to published Shop #211 and private Divi draft #231, acknowledged Page.getLayoutMetrics, but then timed out specifically at Page.captureScreenshot (capture/ack_timeout). This is a heavy-page compositor-stage failure, not a universal WordPress draft authentication, QEMU boot or serial relay outage.
 - After layout ACK, activate ONLY the existing, owned guest-local CDP tab with acknowledged Page.bringToFront, drain one bounded second for a compositor frame, and request standard stock Chromium fromSurface=true viewport capture. No new browser target, host listener, guest NIC, arbitrary URL, Chrome binary change or sandbox bypass.

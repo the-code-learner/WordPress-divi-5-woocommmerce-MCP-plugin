@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.141
+Stable tag: 1.4.0-beta.142
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -20,7 +20,7 @@ MCP Bridge for Divi 5 and WooCommerce is a WordPress plugin that exposes careful
 * Updates: Settings > MCP Bridge selects stable-only or latest-including-beta GitHub Releases. The built-in updater and permission-gated update-self Ability accept only this plugin's official versioned ZIP and require the exact expected version. Since 1.4.0-beta.90, candidate selection uses semantic version comparison rather than alphabetic GitHub release ordering.
 * Telemetry: optional, pseudonymous weekly heartbeat and bounded lifecycle/diagnostic events, with acknowledgment, retry limits, settings and opt-out. The event collector is separate from the local browser; it is not a screenshot or rendering service.
 
-The direct/native Chromium executable remains retired after reproducible SIGTRAP on Hostinger. Chromium 159 runs inside the local QEMU microvm. Beta.122 introduced a permission-checked WordPress same-origin relay for real PNG viewport screenshots (`full_page=false`, `format=png`). CI proved full PHP-to-QEMU-to-PNG pixels; the actual beta.122 Hostinger tests on one Divi draft and one published WooCommerce page both returned `qemu_capture_guest_failed`, while the fixed offline QEMU Chromium/PNG/JavaScript probe still passed. Beta.123 was installed on Hostinger: both real page captures still fail with zero relay requests, and two repeated synthetic probes timed out. The beta.124 candidate adds private browser error classification, guest route validation, and an isolated failure-only HTTP connectivity probe, without relaxing the relay network boundary. External domains, full-page and JPEG capture remain unsupported. Go/PHP previews are independently labelled approximations.
+The direct/native Chromium executable remains retired after reproducible SIGTRAP on Hostinger. Chromium 159 runs inside the local QEMU microvm. Beta.122 introduced a permission-checked WordPress same-origin relay for real PNG viewport screenshots (`full_page=false`, `format=png`). CI proved full PHP-to-QEMU-to-PNG pixels; the actual beta.122 Hostinger tests on one Divi draft and one published WooCommerce page both returned `qemu_capture_guest_failed`, while the fixed offline QEMU Chromium/PNG/JavaScript probe still passed. Beta.123 was installed on Hostinger: both real page captures still fail with zero relay requests, and two repeated synthetic probes timed out. The beta.124 candidate adds private browser error classification, guest route validation, and an isolated failure-only HTTP connectivity probe, without relaxing the relay network boundary. External domains and JPEG capture remain unsupported. Beta.142 adds bounded full-page PNG via the real Chromium/QEMU CDP engine. Go/PHP previews remain independently labelled approximations.
 
 Screenshots are derived only from a WordPress post_id. The plugin checks same-site targets, uses time-limited HMAC authorization for non-published previews and validates image bytes and dimensions whenever a compatible real screenshot backend is installed. MCP callers cannot provide arbitrary page URLs.
 
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 80 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 81 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -118,11 +118,17 @@ No. Current beta versions retain conservative draft-first runtime authoring and 
 
 == Screenshots ==
 
-Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240–4096-pixel-wide WordPress/Divi viewport when the on-host QEMU package and authenticated relay are operational. Use `full_page=false` and `format=png`; unlimited full-page or JPEG output is intentionally unavailable. The exact PHP relay-to-Chromium-to-PNG path passed synthetic CI with external first-party CSS and JavaScript, including pixel verification. Real Hostinger draft-page acceptance has not passed in beta.122; the next candidate adds only privacy-safe diagnostics to isolate the failed host capture stage. Go/PHP previews remain separately labelled approximations.
+Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240–4096-pixel-wide WordPress/Divi viewport when the on-host QEMU package and authenticated relay are operational. Use `full_page=true` with `format=png` to request a bounded full-document Chromium PNG at the original width starting in beta.142; JPEG and unlimited-height output remain unavailable. The exact PHP relay-to-Chromium-to-PNG path passed synthetic CI with external first-party CSS and JavaScript, including pixel verification. Real Hostinger draft-page acceptance has not passed in beta.122; the next candidate adds only privacy-safe diagnostics to isolate the failed host capture stage. Go/PHP previews remain separately labelled approximations.
 
 == Changelog ==
 
+= 1.4.0-beta.142 =
+* Supports full_page=true PNG at existing viewport widths with genuine stock Chromium159/QEMU using CDP layout measurements and captureBeyondViewport, retaining isolated guest and HMAC-protected PHP relay.
+* Enforces 30,000px height, 100 million pixels and 25MiB image limits. Chromium CI tested real 390x1835 PNGs both with JavaScript and CSS-only.
+* Authenticated Hostinger full-page QA still pending. A beta.140 390x360 site capture returned an all-white PNG; valid image bytes alone are not pixel fidelity proof.
+
 = 1.4.0-beta.141 =
+* Published: 2026-12-14 14:46:55 UTC. Official Chromium compositor wake experiment. Hostinger was still on beta.140 at last check; heavy-page acceptance remains pending.
 * After genuine WordPress layout has responded, wake the owned Chrome DevTools page with acknowledged Page.bringToFront, drain one bounded second and capture a real Chromium PNG from its compositor surface. Keep existing unmodified Chromium 159, network-isolated QEMU guest and private HMAC-authorized same-origin PHP relay.
 * Add a fixed privacy-safe activate failure stage without raw CDP frames, HTML, signed draft URLs, tokens or local paths. Preserve existing per-post WordPress permissions, PNG dimension and size checks, 105s guest and 135s host limits.
 * In verified Hostinger beta.140, heavy Shop #211 and draft #231 still stalled at screenshot capture but existing QA draft #259 returned actual 390x360 site PNGs in both full-JavaScript and opt-in CSS-only mode. Beta.141 is a targeted compositor experiment; heavy-page acceptance remains pending.

@@ -8,7 +8,7 @@ A WordPress plugin that exposes controlled WordPress and Divi 5 capabilities to 
 
 The primary Divi surface is the **clean-break Runtime + Document API**: runtime-driven discovery, normalized document reads, dry-run validation, atomic semantic/native mutation, server-side render inspection, and an optional real-pixel screenshot ability.
 
-> **Latest published plugin release (2026-12-14):** `1.4.0-beta.140` (prerelease; stable remains `1.3.0`)  
+> **Latest published plugin release (2026-12-14):** `1.4.0-beta.141` (prerelease; stable remains `1.3.0`)  
 > **Clean-break API generation:** `clean-break-1`  
 > **Clean-break API version:** `1.2.0-alpha.1`  
 > **Primary API:** `clean-break-runtime-document+generic-runtime-bridge`
@@ -43,7 +43,9 @@ A source checkout is not the distributable package. Production builds are create
 
 ## Current release, deployment, and renderer support (verified 2026-12-14)
 
-**Published beta:** [v1.4.0-beta.140](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.140), official publication 2026-12-14 14:04:17 UTC and confirmed installed on Hostinger. Stable remains v1.3.0. **Authentic on-host real-page Chromium PNG succeeds** on existing Divi QA draft #259 at 390x360 with JavaScript enabled and also in CSS-only mode; its actual site heading, menu and search field were visually inspected. Large published WooCommerce Shop #211 and private Divi draft #231 still deliver authorized HTML and resources and ACK the layout CDP phase, but fail at screenshot capture/ack_timeout. **Candidate beta.141**, from merged PR #219, activates the existing guest CDP page (Page.bringToFront), drains a bounded compositor interval and requests a standard genuine fromSurface=true screenshot. Beta.141 is not published or installed yet and is not accepted without official GitHub release and live heavy-page PNG inspection. Mandatory QEMU Chromium pixel CI and WordPress/Divi/WooCommerce integration remain unchanged. Detached-worker process persistence is proven, but full asynchronous PHP/QEMU screenshot jobs remain unimplemented. See [CDP diagnostics](docs/screenshot-cdp.md), [async worker design](docs/async-screenshot-jobs.md), and [acceptance issue #185](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/issues/185).
+**Published beta:** [v1.4.0-beta.141](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.141), published 2026-12-14 14:46:55 UTC. Hostinger remains on beta.140 after the self-updater returned a connector error, tracked in [#222](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/issues/222). The last 390×360 screenshot of Divi QA #259 was a **valid but visually all-white PNG**, not proof of page fidelity.
+
+**Candidate beta.142:** merged [PR #221](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/pull/221) introduces `full_page=true` real Chromium/QEMU PNG capture at existing widths (e.g. 390 and 1440px), bounded to 30,000px page height, 100MP and 25MiB. Exact isolated Chromium159 CI produced real 390×1835 PNGs with and without JavaScript. Live Hostinger page fidelity still requires official release, deployment, actual screenshot and visual inspection. See [screenshot issue #185](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/issues/185).
 
 **Hostinger beta.109 QA (11 December 2026):** Updated through the plugin's own `update-self` MCP Ability; the installed version and six history Abilities were confirmed. Created a private draft QA page #259: initial full snapshot `snap:260`, later complete copies `snap:261` and `snap:263`, rejected a stale restore with no mutation, then restored the original as **new full commit `snap:266`**, retaining the older versions and native WordPress revisions. Historic PNGs from PHP/GD and pinned Go both succeeded, carried the selected snapshot SHA, and differed from current-page PNGs. Chromium `--version` still SIGTRAPs under Hostinger's 2–4 GiB RLIMIT_AS bucket; **no browser screenshot had passed at beta.109**.
 
@@ -67,7 +69,7 @@ A source checkout is not the distributable package. Production builds are create
 
 ### Complete chronological release history
 
-The [timestamp-ordered published release ledger](docs/release-history.md) records all **79 published plugin GitHub releases through beta.139**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
+The [timestamp-ordered published release ledger](docs/release-history.md) records all **81 published plugin GitHub releases through beta.141**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
 
 ## MCP endpoint and OAuth
 
