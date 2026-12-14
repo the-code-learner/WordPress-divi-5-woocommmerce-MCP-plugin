@@ -348,7 +348,7 @@ case " $(/bin/busybox cat /proc/cmdline) " in
       # Never emit CDP messages or page contents, only fixed enum markers.
       # Stage names are a compile-time fixed enum: no native CDP JSON,
       # signed URLs or page content may be echoed to the host console.
-      for cdp_stage in PAGE VIEWPORT SCRIPT NAVIGATE DRAIN STOP LAYOUT CAPTURE; do
+      for cdp_stage in PAGE VIEWPORT SCRIPT NAVIGATE DRAIN STOP LAYOUT ACTIVATE CAPTURE; do
         if /bin/busybox grep -Fq "MCP_CDP_STAGE_${cdp_stage}_FAILED" /tmp/mcp-capture-logs; then
           echo "GUEST_CDP_STAGE_${cdp_stage}"
           break

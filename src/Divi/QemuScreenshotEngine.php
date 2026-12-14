@@ -306,6 +306,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 'DRAIN' => 'drain',
                 'STOP' => 'stop',
                 'LAYOUT' => 'layout',
+                'ACTIVATE' => 'activate',
                 'CAPTURE' => 'capture',
             ) as $marker => $label) {
                 if (strpos($prefix, 'GUEST_CDP_STAGE_' . $marker) !== false) {

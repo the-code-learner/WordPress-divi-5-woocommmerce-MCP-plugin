@@ -474,13 +474,19 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs)
                          6, 12, "LAYOUT");
     if (result) return result;
     /*
-     * fromSurface=false forces the view capture path. The earlier real site
-     * hung on fromSurface=true while the same command worked on tiny CI DOM.
-     * Both paths are Chromium screenshots, never synthetic host rasterizing.
+     * Live WordPress layout commands ACK but compositor capture can stall
+     * on an idle/background target. Activate ONLY this owned guest tab and
+     * allow one bounded second for a new frame before real surface capture.
+     * CDP stays guest-only: no new target, URL or external listener.
      */
+    result = command_ack(fd, "{\"id\":7,\"method\":\"Page.bringToFront\"}",
+                         7, 12, "ACTIVATE");
+    if (result) return result;
+    result = drain_for(fd, 1);
+    if (result) return result;
     if (command(fd, "{\"id\":5,\"method\":\"Page.captureScreenshot\","
                     "\"params\":{\"format\":\"png\","
-                    "\"fromSurface\":false,\"captureBeyondViewport\":false}}"))
+                    "\"fromSurface\":true,\"captureBeyondViewport\":false}}"))
         return 91;
     char *message = NULL;
     if (await_id(fd, 5, 24, &message)) {
