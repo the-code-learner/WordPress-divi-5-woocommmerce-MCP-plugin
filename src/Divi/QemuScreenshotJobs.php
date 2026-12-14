@@ -39,6 +39,10 @@ final class QemuScreenshotJobs {
         return preg_match('/^[a-f0-9]{32}$/D', $id) === 1;
     }
 
+    private static function site_key(): string {
+        return hash('sha256', home_url('/') . ':' . get_current_blog_id());
+    }
+
     /** A fixed sibling of the canonical WP root, never an upload or URL. */
     private static function directory(bool $create): ?string {
         if (!defined('ABSPATH')) { return null; }
@@ -51,7 +55,7 @@ final class QemuScreenshotJobs {
             ? realpath($_SERVER['DOCUMENT_ROOT']) : false;
         if (is_string($web) && ($base === $web
             || strpos($base . '/', rtrim($web, '/') . '/') === 0)) { return null; }
-        $site = hash('sha256', home_url('/') . ':' . get_current_blog_id());
+        $site = self::site_key();
         $dir = $base . '/capture-jobs-' . $site;
         foreach (array($base, $dir) as $path) {
             if (is_link($path)) { return null; }
@@ -112,7 +116,8 @@ final class QemuScreenshotJobs {
         return isset($s['id'], $s['owner'], $s['post_id'], $s['created'], $s['phase'])
             && is_string($s['id']) && self::valid_id($s['id'])
             && is_int($s['owner']) && $s['owner'] > 0 && is_int($s['post_id']) && $s['post_id'] > 0
-            && is_int($s['created']) && is_string($s['phase']) ? $s : null;
+            && is_int($s['created']) && is_string($s['phase'])
+            && ($s['site'] ?? '') === self::site_key() ? $s : null;
     }
 
     private static function save_state(string $dir, array $state): bool {
@@ -183,7 +188,7 @@ final class QemuScreenshotJobs {
                 return self::error('capture_private_storage_unavailable');
             }
             $id = bin2hex(random_bytes(16));
-            $state = array('id' => $id, 'owner' => get_current_user_id(),
+            $state = array('id' => $id, 'site' => self::site_key(), 'owner' => get_current_user_id(),
                 'post_id' => $request['post_id'], 'created' => time(), 'phase' => 'pending',
                 'request' => $request);
             if (!self::save_state($dir, $state)) { return self::error('capture_state_write_failed'); }
@@ -252,7 +257,8 @@ final class QemuScreenshotJobs {
                 // Return only validated image bytes and bounded public metadata,
                 // never a preview URL or arbitrary renderer exception text.
                 $png = $result['image_base64'] ?? null;
-                if (is_string($png) && strlen($png) <= 35000000 && substr($png, 0, 11) === 'iVBORw0KGgo'
+                if (($result['render_method'] ?? '') === 'qemu-chromium159-restricted-wordpress'
+                    && is_string($png) && strlen($png) <= 35000000 && substr($png, 0, 11) === 'iVBORw0KGgo'
                     && isset($result['image_width'], $result['image_height'], $result['image_byte_size'])
                     && is_int($result['image_width']) && is_int($result['image_height'])
                     && is_int($result['image_byte_size'])) {
