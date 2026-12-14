@@ -97,31 +97,31 @@ final class RuntimeBridgeAbilities {
 					'required'             => array( 'post_id', 'width' ),
 					'additionalProperties' => false,
 					'properties'           => array(
-						'post_id'   => array(
+						'post_id'    => array(
 							'type'    => 'integer',
 							'minimum' => 1,
 						),
-						'width'     => array(
+						'width'      => array(
 							'type'    => 'integer',
 							'minimum' => 240,
 							'maximum' => 4096,
 						),
-						'full_page' => array(
+						'full_page'  => array(
 							'type'    => 'boolean',
 							'default' => true,
 						),
-						'height'    => array(
+						'height'     => array(
 							'type'    => array( 'integer', 'null' ),
 							'minimum' => 100,
 							'maximum' => 8192,
 							'default' => null,
 						),
-						'format'    => array(
+						'format'     => array(
 							'type'    => 'string',
 							'enum'    => array( 'png', 'jpeg' ),
 							'default' => 'png',
 						),
-						'quality'   => array(
+						'quality'    => array(
 							'type'    => array( 'integer', 'null' ),
 							'minimum' => 1,
 							'maximum' => 100,
