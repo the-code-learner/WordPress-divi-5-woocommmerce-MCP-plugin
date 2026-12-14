@@ -133,6 +133,62 @@ jobs:
           echo "REAL_PINNED_QEMU_PHP_INSPECT_PASS files=" . count($files) . " bytes=" . $result["archive_bytes"] . "\n";
           ' "$RUNNER_TEMP/pinned-runtime-1.zip"
 
+  beta143-slim-distribution:
+    name: Beta.143 real slim plugin ZIP (Go fallback, no Chromium/QEMU)
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/beta143-slim-candidate'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@v4
+      - name: Install supported PHP and locked production dependencies
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+          tools: composer:v2
+      - name: Composer production installation and candidate metadata
+        run: |
+          set -Eeuo pipefail
+          composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress
+          TAG_VERSION=1.4.0-beta.143 composer run validate-version
+      - name: Setup pinned Go fallback renderer toolchain
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.4'
+      - name: Build exact release-mode slim ZIP and reject any bundled browser
+        env:
+          BUNDLE_GO_RENDERER: '1'
+          BUNDLE_QEMU_BROWSER: '0'
+        run: |
+          set -Eeuo pipefail
+          ./scripts/build-zip.sh
+          python3 - <<'PY'
+          import os, zipfile
+          path="build/mcp-bridge-for-divi-woocommerce.zip"
+          root="mcp-bridge-for-divi-woocommerce/"
+          with zipfile.ZipFile(path) as archive:
+              names=set(archive.namelist())
+              required={
+                  root+"src/Version.php",
+                  root+"src/Divi/QemuRuntimeAutoInstaller.php",
+                  root+"src/Divi/QemuRuntimeSidecarArchive.php",
+                  root+"browser/go-webengine-linux-amd64/render",
+                  root+"vendor/autoload_packages.php",
+              }
+              missing=required-names
+              assert not missing, f"missing release code/Go/vendor: {sorted(missing)}"
+              assert not any(n.startswith(root+"browser/qemu-chromium159/") for n in names)
+              assert not any("/browser/chrome-headless-shell-" in n for n in names)
+              plugin_header=archive.read(root+"divi-5-woocommerce-mcp.php")
+              assert b"Version: 1.4.0-beta.143" in plugin_header
+          size=os.path.getsize(path)
+          assert 0 < size < 30_000_000, f"beta.143 is not a slim ZIP: {size}"
+          print(f"REAL_BETA143_SLIM_ZIP_PASS bytes={size} files={len(names)}")
+          PY
+
   quality:
     name: PHP, tests, build, Plugin Check
     runs-on: ubuntu-22.04
