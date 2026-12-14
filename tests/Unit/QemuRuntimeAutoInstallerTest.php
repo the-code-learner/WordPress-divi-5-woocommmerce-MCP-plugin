@@ -51,6 +51,16 @@ final class QemuRuntimeAutoInstallerTest extends TestCase {
         self::assertSame(64, strlen(QemuRuntimeStore::pinned_archive_sha256()));
     }
 
+    public function test_extraction_batch_has_file_byte_and_time_limits(): void {
+        $method = new \ReflectionMethod(QemuRuntimeAutoInstaller::class, 'batch_can_continue');
+        $method->setAccessible(true);
+        self::assertTrue($method->invoke(null, 0, 16777216, 105.0, 100.0));
+        self::assertTrue($method->invoke(null, 7, 1, 105.0, 104.9));
+        self::assertFalse($method->invoke(null, 8, 1, 105.0, 104.9));
+        self::assertFalse($method->invoke(null, 1, 0, 105.0, 104.9));
+        self::assertFalse($method->invoke(null, 1, 1, 105.0, 105.0));
+    }
+
     public function test_directory_chain_refuses_symlinks_and_escape_from_stage(): void {
         $root = sys_get_temp_dir() . '/divi-module-install-' . bin2hex(random_bytes(6));
         mkdir($root, 0700);
