@@ -91,6 +91,9 @@ jobs:
       - name: Offline no-ptrace GNU loader audit SIGTRAP constructor smoke
         run: bash tests/RendererBench/chromium-audit-probe-smoke.sh
 
+      - name: Offline proof of experimental separated plugin and Chromium ZIPs
+        run: python3 tests/Integration/split-qemu-assets-smoke.py
+
       - name: WordPress coding standards
         run: composer run lint
 
@@ -257,6 +260,38 @@ jobs:
           assert n < 250_000_000, f"QEMU-only ZIP budget exceeded: {n}"
           print(f"QEMU_ONLY_ZIP_PASS bytes={n}")
           PY
+
+      - name: Split the actual Chromium/QEMU package and verify boundaries (experimental only)
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 scripts/split-qemu-browser-assets.py build
+          python3 - <<'PYSPLIT'
+          import hashlib, json, pathlib, zipfile
+          root = pathlib.Path('build')
+          slug = 'mcp-bridge-for-divi-woocommerce'
+          metadata = json.loads((root / (slug + '-split-metadata-EXPERIMENTAL.json')).read_text())
+          slim = root / (slug + '-slim-EXPERIMENTAL.zip')
+          runtime = root / (slug + '-runtime-EXPERIMENTAL.zip')
+          full = root / (slug + '.zip')
+          assert metadata['published'] is False
+          assert metadata['installable_without_verified_runtime'] is False
+          assert metadata['source_full_zip_sha256'] == hashlib.sha256(full.read_bytes()).hexdigest()
+          assert metadata['runtime_zip_sha256'] == hashlib.sha256(runtime.read_bytes()).hexdigest()
+          assert metadata['slim_zip_sha256'] == hashlib.sha256(slim.read_bytes()).hexdigest()
+          with zipfile.ZipFile(slim) as z:
+              members = set(z.namelist())
+              assert slug + '/src/Version.php' in members
+              assert not any('/browser/qemu-chromium159/' in name for name in members)
+          with zipfile.ZipFile(runtime) as z:
+              members = set(z.namelist())
+              assert 'qemu-chromium159/guest-root.qcow2' in members
+              assert len(members) == len(metadata['runtime_files'])
+              assert not any(name.startswith(slug + '/') for name in members)
+          print('REAL_QEMU_SPLIT_BOUNDARIES_PASS', metadata['guest_abi'],
+                'runtime_zip_bytes', runtime.stat().st_size,
+                'slim_zip_bytes', slim.stat().st_size)
+          PYSPLIT
 
       - name: Prove guest CDP screenshot captures real CSS and JavaScript pixels over PHP serial relay
         run: |
