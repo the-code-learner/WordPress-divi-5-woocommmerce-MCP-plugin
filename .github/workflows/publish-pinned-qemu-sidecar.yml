@@ -1,0 +1,124 @@
+name: Publish pinned Chromium/QEMU sidecar once
+
+# This job has release-write permission; NEVER execute PR contents or code.
+# Only the independently reviewed and fully verified *current main* commit
+# may derive and publish the immutable beta.142 Chromium159 runtime sidecar.
+on:
+  workflow_run:
+    workflows: [CI, WordPress and Divi 5 integration (ephemeral)]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: pinned-qemu-sidecar-v1
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.repository == 'the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout only the verified current main commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Require BOTH independent main checks and absent sidecar
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          main="$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.commit.sha')"
+          if [[ "$VERIFIED_SHA" != "$main" ]]; then
+            echo "Main changed: do not publish from a stale run"
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          ci="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?per_page=100" |
+            jq -r --arg sha "$VERIFIED_SHA" '[.workflow_runs[] | select(.head_sha==$sha and .event=="push" and .head_branch=="main") | .conclusion][0] // ""')"
+          integration="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/wordpress-divi5-integration.yml/runs?per_page=100" |
+            jq -r --arg sha "$VERIFIED_SHA" '[.workflow_runs[] | select(.head_sha==$sha and .event=="push" and .head_branch=="main") | .conclusion][0] // ""')"
+          if [[ "$ci" != success || "$integration" != success ]]; then
+            echo "::notice::Both current main checks required (ci=$ci; integration=$integration)"
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          name=mcp-qemu-chromium159-runtime-v1.zip
+          existing="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.4.0-beta.142" |
+            jq -c --arg name "$name" '.assets[] | select(.name==$name)')"
+          if [[ -n "$existing" ]]; then
+            echo "$existing" | jq -e --arg digest "sha256:f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69" \
+              '(.digest==$digest and .size==175172105)' >/dev/null || {
+                echo "::error::Existing sidecar conflicts with pinned release digest/size"
+                exit 1
+              }
+            echo "Pinned sidecar already exists and matches the digest; no upload."
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
+
+      - name: Download exact immutable source from official beta.142
+        if: steps.gate.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          gh release download v1.4.0-beta.142 --repo "$GITHUB_REPOSITORY" \
+            --pattern 'mcp-bridge-for-divi-woocommerce.zip' --dir "$RUNNER_TEMP"
+          echo "327ab05639e2cd59f3c69ba15fc4c745a460116a9e7fa762199f47a13118c120  $RUNNER_TEMP/mcp-bridge-for-divi-woocommerce.zip" |
+            sha256sum --check --
+          test "$(stat -c '%s' "$RUNNER_TEMP/mcp-bridge-for-divi-woocommerce.zip")" = 195546649
+
+      - name: Derive exact reproducible sidecar, independently attest digest
+        if: steps.gate.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 scripts/derive-pinned-qemu-runtime.py \
+            "$RUNNER_TEMP/mcp-bridge-for-divi-woocommerce.zip" \
+            "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" \
+            "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.json"
+          echo "f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69  $RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" |
+            sha256sum --check --
+          test "$(stat -c '%s' "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip")" = 175172105
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os
+          root=Path(os.environ["RUNNER_TEMP"])
+          m=json.loads((root / "mcp-qemu-chromium159-runtime-v1.json").read_text())
+          assert m["guest_abi"] == "chromium159-cdp-fullpage-v1"
+          assert m["runtime_zip_sha256"] == "f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69"
+          assert m["runtime_zip_bytes"] == 175172105
+          print("PINNED_RUNTIME_SIDE_CAR_ATTESTATION_PASS", m["runtime_zip_sha256"])
+          PY
+
+      - name: Publish once; do not overwrite any existing release asset
+        if: steps.gate.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          gh release upload v1.4.0-beta.142 \
+            "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" \
+            --repo "$GITHUB_REPOSITORY"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.4.0-beta.142" |
+            jq -e '.assets[] | select(.name=="mcp-qemu-chromium159-runtime-v1.zip") |
+              select(.size==175172105 and .digest=="sha256:f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69")' >/dev/null
+          echo "OFFICIAL_PINNED_QEMU_SIDE_CAR_PUBLISHED_AND_VERIFIED"
