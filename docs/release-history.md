@@ -1,11 +1,12 @@
 # Published plugin releases — chronological history
 
-This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **14 December 2026** (81 published versions). It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
+This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **14 December 2026** (82 published versions). It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
 
 A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asset is a **Divi test fixture**, not a release of MCP Bridge, and is intentionally excluded from the plugin count.
 
 | Published (UTC) | Plugin release | Type | Main change |
 | --- | --- | --- |
+| 2026-12-14 16:23:00 | [`v1.4.0-beta.142`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.142) | Beta | Genuine full-page CDP screenshot candidate with bounded viewport and optional JavaScript; official ~195 MB plugin ZIP published, but Hostinger still beta.140 and heavy-page visual acceptance pending. |
 | 2026-12-14 14:46:55 | [`v1.4.0-beta.141`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.141) | Beta | Compositor activation and surface capture from the owned isolated guest-only Chromium CDP page. Published official ZIP; Hostinger remained beta.140 when verified. The updater failed to report beta.141 installation. |
 | 2026-12-14 14:04:17 | [`v1.4.0-beta.140`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.140) | Beta | Acknowledged guest CDP phases and bounded event drain, three real isolated Chromium PNG CI tests including 30 assets. Hostinger installed beta.140; Shop #211 and private draft #231 still failed at capture ACK, despite complete resources and layout ACK. Positive milestone: existing Divi QA draft #259 produced genuine 390x360 WordPress page PNGs with JavaScript enabled AND in CSS-only mode. Beta.141 candidate activates the owned compositor target for heavy pages. |
 | 2026-12-14 12:55:45 | [`v1.4.0-beta.139`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.139) | Beta | Released the opt-in `javascript=false` Chromium CDP compatibility mode, with real CSS-red and default JS-green QEMU CI PNG proof. Installed and confirmed on Hostinger; genuine Shop #211 CSS-only still returned rc92/read_timeout, HTTP200 root and 30 authorized asset responses, but **no PNG**. Candidate beta.140 changes CDP command acknowledgments and continuous WebSocket event draining, tests larger DOM, and tries view-based capture. |
@@ -88,7 +89,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 | 2026-08-30 01:40:27 | [`v0.1.4`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.4) | Stable | Add OAuth MCP endpoint with PKCE S256 and token rotation. |
 | 2026-08-29 23:40:46 | [`v0.1.3`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.3) | Stable | Initial published plugin release; MCP-scoped updater and early platform bootstrap. |
 
-**Total: 81 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
+**Total: 82 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
 
 ## Chronology versus version numbers
 
