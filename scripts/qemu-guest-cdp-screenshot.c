@@ -330,7 +330,7 @@ static int decode_png(const char *encoded, size_t n, unsigned int width,
     return ok ? 0 : -1;
 }
 
-static int screenshot(int fd, unsigned int width, unsigned int height) {
+static int screenshot(int fd, unsigned int width, unsigned int height, int nojs) {
     char cmd[256];
     if (command(fd, "{\"id\":1,\"method\":\"Page.enable\"}")) return 91;
     int n = snprintf(cmd, sizeof(cmd),
@@ -338,6 +338,15 @@ static int screenshot(int fd, unsigned int width, unsigned int height) {
         "\"params\":{\"width\":%u,\"height\":%u,"
         "\"deviceScaleFactor\":1,\"mobile\":false}}", width, height);
     if (n <= 0 || (size_t)n >= sizeof(cmd) || command(fd, cmd)) return 91;
+    /*
+     * Explicit opt-in CSS-only mode for diagnosing Hostinger's heavy pages.
+     * Disable script execution on the page target BEFORE navigation; the
+     * default remains unchanged and still executes real JavaScript.
+     * Never disable Chrome's security boundary or expose debugging ports.
+     */
+    if (nojs && command(fd,
+        "{\"id\":10,\"method\":\"Emulation.setScriptExecutionDisabled\","
+        "\"params\":{\"value\":true}}")) return 91;
     if (command(fd, "{\"id\":3,\"method\":\"Page.navigate\","
                     "\"params\":{\"url\":\"http://10.0.2.100:8080/\"}}"))
         return 91;
@@ -386,7 +395,7 @@ static int screenshot(int fd, unsigned int width, unsigned int height) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 3) return 80;
+    if (argc != 3 && !(argc == 4 && !strcmp(argv[3], "--nojs"))) return 80;
     char *end = NULL;
     long width = strtol(argv[1], &end, 10);
     if (!end || *end || width < 240 || width > 4096) return 80;
@@ -396,7 +405,8 @@ int main(int argc, char **argv) {
     if (http_browser_page_path(path, sizeof(path))) return 81;
     int fd = websocket_connect(path);
     if (fd < 0) return 82;
-    int result = screenshot(fd, (unsigned int)width, (unsigned int)height);
+    int result = screenshot(fd, (unsigned int)width, (unsigned int)height,
+                            argc == 4);
     close(fd);
     return result;
 }
