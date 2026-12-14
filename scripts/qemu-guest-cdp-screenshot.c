@@ -30,12 +30,17 @@
 #define LOCAL_PORT 9222
 #define SCREENSHOT "/tmp/mcp-image.png"
 
+/* Fixed error classification only; no page content, CDP frames or secrets. */
+static int last_receive_failure = 0;
+
 static int exact_read(int fd, void *out, size_t count) {
     unsigned char *p = out;
     while (count) {
         ssize_t n = recv(fd, p, count, 0);
         if (n <= 0) {
             if (n < 0 && errno == EINTR) continue;
+            last_receive_failure = n == 0 ? 2 :
+                (errno == EAGAIN || errno == EWOULDBLOCK) ? 1 : 3;
             return -1;
         }
         p += (size_t)n;
@@ -66,7 +71,7 @@ static int chrome_connect(void) {
     addr.sin_family = AF_INET;
     addr.sin_port = htons(LOCAL_PORT);
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    struct timeval tv = { .tv_sec = 50, .tv_usec = 0 };
+    struct timeval tv = { .tv_sec = 24, .tv_usec = 0 };
     if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)) ||
         setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv)) ||
         connect(fd, (const struct sockaddr *)&addr, sizeof(addr))) {
@@ -337,17 +342,33 @@ static int screenshot(int fd, unsigned int width, unsigned int height) {
                     "\"params\":{\"url\":\"http://10.0.2.100:8080/\"}}"))
         return 91;
 
-    /* Allow JS/CSS to arrive, but do not wait indefinitely for load. */
-    for (unsigned int i = 0; i < 25; ++i) sleep(1);
-    if (command(fd, "{\"id\":4,\"method\":\"Page.captureScreenshot\","
+    /*
+     * Full WordPress/Divi pages may hold open their load/network phase.
+     * Live beta.137 served all 30/92 authorized resources, but DevTools did
+     * not return captureScreenshot during 50s of waiting. Stop loading after
+     * a finite CSS+JS render window; keep JavaScript enabled, CSS intact,
+     * and preserve the signed PHP relay and browser's guest-only network.
+     */
+    for (unsigned int i = 0; i < 14; ++i) sleep(1);
+    if (command(fd, "{\"id\":4,\"method\":\"Page.stopLoading\"}"))
+        return 91;
+    sleep(2);
+    if (command(fd, "{\"id\":5,\"method\":\"Page.captureScreenshot\","
                     "\"params\":{\"format\":\"png\","
                     "\"fromSurface\":true,\"captureBeyondViewport\":false}}"))
         return 91;
     for (unsigned int frame = 0; frame < 4096; ++frame) {
         char *message = NULL;
         size_t size = 0;
-        if (ws_next_message(fd, &message, &size)) return 92;
-        if (response_id(message, 4)) {
+        if (ws_next_message(fd, &message, &size)) {
+            const char *classification = last_receive_failure == 1
+                ? "MCP_CDP_ERROR_READ_TIMEOUT"
+                : last_receive_failure == 2 ? "MCP_CDP_ERROR_PEER_CLOSED"
+                : "MCP_CDP_ERROR_PROTOCOL";
+            fprintf(stderr, "%s\n", classification);
+            return 92;
+        }
+        if (response_id(message, 5)) {
             const char *tag = strstr(message, "\"data\":\"");
             if (!tag) { free(message); return 93; }
             const char *begin = tag + 8;
