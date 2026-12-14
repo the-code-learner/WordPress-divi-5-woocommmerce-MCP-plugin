@@ -5,8 +5,9 @@ on:
     branches:
       - main
       - 'bootstrap/**'
-      - 'feature/**'
       - 'release/**'
+  # Feature branches run CI on pull_request; do not build a second huge
+  # Chromium/QEMU image on every branch push after the PR is open.
   pull_request:
 
 permissions:
