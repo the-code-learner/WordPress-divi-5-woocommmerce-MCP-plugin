@@ -104,6 +104,7 @@ jobs:
         if: steps.gate.outputs.publish == 'true'
         env:
           TAG_VERSION: ${{ steps.gate.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
           BUNDLE_GO_RENDERER: '1'
           BUNDLE_QEMU_BROWSER: '1'
         shell: bash
