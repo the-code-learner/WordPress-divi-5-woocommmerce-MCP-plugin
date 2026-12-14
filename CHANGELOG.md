@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 78-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 79-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,18 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.140] - 2026-12-14
+
+### Changed (candidate; actual Hostinger screenshot pixels pending)
+
+- Change the guest-only Chrome DevTools Protocol client from fire-and-forget commands plus a fixed sleep into **explicit matching command-response acknowledgments**. Wait for navigation to commit before the rendering interval, drain unsolicited WebSocket notifications during loading, confirm stopLoading and Page.getLayoutMetrics, and request a genuine Chromium `Page.captureScreenshot` with `fromSurface=false` instead of the previous stalled surface-compositor path.
+- Emit only bounded, privacy-safe `cdp_stage` and `cdp_error` enums on failures, distinguishing page, viewport, script, navigate, drain, stop, layout and capture phases. No native CDP frames, HTML, signed draft preview URLs, browser output, file paths or credentials leave the isolated guest.
+- Require actual Chromium159 PNG pixels through the original PHP virtio-serial origin relay in **three** independent QEMU CI boots: default JavaScript-green, opt-in CSS-only red, and a new first-party **30-resource / 3,000-DOM-element** large HTML/CSS/JavaScript load (390×360 screenshot, center RGB 0,160,80, PNG 5,241 bytes). Maintain authorization, no guest NIC, resource and 25MiB image limits, guest 105s and host 135s execution watchdogs.
+- **Not yet accepted on Hostinger:** official beta.139 with JavaScript explicitly disabled still returned `capture_rc=92;cdp_error=read_timeout` on Shop #211 after all 30 authorized resources arrived. This candidate is an experiment against that specific blocker, not a confirmed live PNG or complete asynchronous PHP screenshot job.
+
 ## [1.4.0-beta.139] - 2026-12-14
 
-### Added (candidate; authentic Hostinger CSS-only pixels remain unverified)
+### Added (published; actual Hostinger CSS-only page still failed CDP read timeout)
 
 - Introduce **explicit, permission-gated `javascript=false`** for the existing `divi-screenshot` Ability, defaulting to `true` for full JavaScript behavior. The same isolated Chromium159 guest uses `Emulation.setScriptExecutionDisabled` on its guest-local CDP target **before** authorized page navigation. No guest NIC, external debugger, arbitrary URL, draft publishing, host cookies or changed HMAC authorization.
 - Return only genuine browser-rendered PNG data from this mode, explicitly labelled `javascript_enabled=false` and `render_method=...-css-only`, with a warning that dynamic widgets/layouts can be absent. This is a reduced-fidelity diagnostic path, **not** a pixel-perfect full-JavaScript solution or a server-side drawing.
