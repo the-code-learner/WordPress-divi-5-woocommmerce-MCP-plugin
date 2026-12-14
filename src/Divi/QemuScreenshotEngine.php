@@ -10,6 +10,9 @@ declare(strict_types=1);
 
 namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 
+// CLI/QEMU acceptance probes may require this class without Composer.
+require_once __DIR__ . '/QemuRuntimeStore.php';
+
 final class QemuScreenshotEngine implements ScreenshotEngineInterface {
     private const MAX_ENCODED = 36700160;
     private const MAX_PNG = 26214400;
@@ -87,7 +90,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             return self::error('qemu_capture_unsupported');
         }
 
-        $root = DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/';
+        $root = QemuRuntimeStore::package_root();
         $paths = array(
             'launcher' => $root . 'qemu/run-qemu',
             'binary' => $root . 'qemu/bin/qemu-system-x86_64',

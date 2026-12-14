@@ -11,6 +11,9 @@ declare(strict_types=1);
 
 namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 
+// CLI/QEMU acceptance probes may require this class without Composer.
+require_once __DIR__ . '/QemuRuntimeStore.php';
+
 final class QemuBrowserProbe {
     /**
      * Read-only package status. Never launch QEMU or claim that a real Divi
@@ -19,7 +22,7 @@ final class QemuBrowserProbe {
      * @return array<string, mixed>
      */
     public static function package_status(): array {
-        $base = defined( 'DIVI5_WC_MCP_DIR' ) ? DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/' : '';
+        $base = QemuRuntimeStore::package_root();
         $required = array(
             'qemu/run-qemu', 'qemu/bin/qemu-system-x86_64',
             'qemu/lib/ld-linux-x86-64.so.2', 'qemu/manifest.json',
@@ -39,11 +42,12 @@ final class QemuBrowserProbe {
             'backend' => 'qemu-microvm-chromium159',
             'local_only' => true,
             'qemu_package_present' => $ready,
+            'runtime_source' => QemuRuntimeStore::source(),
             'native_chromium_bundled' => false,
             'fixture_probe_supported' => $ready,
             'real_page_screenshots_supported' => $ready,
-            'real_page_capture_modes' => $ready ? array('png_viewport') : array(),
-            'reason' => $ready ? 'same_origin_static_asset_relay_viewport_only' : 'qemu_package_unavailable',
+            'real_page_capture_modes' => $ready ? array('png_viewport', 'png_full_page') : array(),
+            'reason' => $ready ? 'same_origin_restricted_relay_bounded_png' : 'qemu_package_unavailable',
         );
     }
 
@@ -55,7 +59,7 @@ final class QemuBrowserProbe {
      * @return array<string, mixed>
      */
     public static function preflight(): array {
-        $base = defined('DIVI5_WC_MCP_DIR') ? DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/' : '';
+        $base = QemuRuntimeStore::package_root();
         $launcher = $base . 'qemu/run-qemu';
         $disk = $base . 'guest-root.qcow2';
         $kernel = $base . 'guest-vmlinuz';
@@ -611,7 +615,7 @@ final class QemuBrowserProbe {
      * Return fixed markers; never relay native console or guest contents.
      */
     public static function boot_isolation(): array {
-        $base = defined('DIVI5_WC_MCP_DIR') ? DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/' : '';
+        $base = QemuRuntimeStore::package_root();
         $paths = array(
             'launcher' => $base . 'qemu/run-qemu',
             'binary' => $base . 'qemu/bin/qemu-system-x86_64',
@@ -760,7 +764,7 @@ final class QemuBrowserProbe {
     }
 
     public static function run(): array {
-        $base = defined('DIVI5_WC_MCP_DIR') ? DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/' : '';
+        $base = QemuRuntimeStore::package_root();
         $paths = array(
             'launcher' => $base . 'qemu/run-qemu',
             'binary' => $base . 'qemu/bin/qemu-system-x86_64',
