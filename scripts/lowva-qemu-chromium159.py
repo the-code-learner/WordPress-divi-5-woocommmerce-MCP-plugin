@@ -325,16 +325,18 @@ case " $(/bin/busybox cat /proc/cmdline) " in
         # Page.captureScreenshot without waiting for loadEventFired.
         /bin/chrome-launch capture-cdp "$width" "$height" > /tmp/mcp-cdp-browser-log 2>&1 &
         browser_pid=$!
+        # Only fixed kernel-flag values become local CDP client switches.
+        # Width remains the viewport width even for a whole-page capture.
+        set -- "$width" "$height"
+        case " $(/bin/busybox cat /proc/cmdline) " in
+          *" mcp_fullpage=1 "*) set -- "$@" --fullpage ;;
+        esac
         case " $(/bin/busybox cat /proc/cmdline) " in
           *" mcp_nojs=1 "*)
-            # Explicit, trusted opt-in: CDP disables JS on the guest target
-            # before navigating to the exact same authorized HTML document.
-            /bin/busybox timeout -s KILL 105 /bin/mcp-cdp-capture "$width" "$height" --nojs > /tmp/mcp-capture-logs 2>&1
-            ;;
-          *)
-            /bin/busybox timeout -s KILL 105 /bin/mcp-cdp-capture "$width" "$height" > /tmp/mcp-capture-logs 2>&1
-            ;;
+            # Explicit, trusted opt-in: CDP disables JS before navigation.
+            set -- "$@" --nojs ;;
         esac
+        /bin/busybox timeout -s KILL 105 /bin/mcp-cdp-capture "$@" > /tmp/mcp-capture-logs 2>&1
         capture_rc=$?
         /bin/busybox kill "$browser_pid" >/dev/null 2>&1 || true
         ;;
@@ -356,6 +358,8 @@ case " $(/bin/busybox cat /proc/cmdline) " in
       done
       if /bin/busybox grep -Fq MCP_CDP_ERROR_ACK_TIMEOUT /tmp/mcp-capture-logs; then
         echo GUEST_CDP_ACK_TIMEOUT
+      elif /bin/busybox grep -Fq MCP_CDP_ERROR_DIMENSIONS /tmp/mcp-capture-logs; then
+        echo GUEST_CDP_DIMENSIONS_INVALID
       elif /bin/busybox grep -Fq MCP_CDP_ERROR_COMMAND /tmp/mcp-capture-logs; then
         echo GUEST_CDP_COMMAND_ERROR
       elif /bin/busybox grep -Fq MCP_CDP_ERROR_READ_TIMEOUT /tmp/mcp-capture-logs; then

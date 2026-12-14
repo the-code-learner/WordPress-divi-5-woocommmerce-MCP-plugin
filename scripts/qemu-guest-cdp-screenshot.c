@@ -28,6 +28,8 @@
 #define MAX_HTTP 65536U
 #define MAX_CDP 36704256U
 #define MAX_PNG 26214400U
+#define MAX_PAGE_HEIGHT 30000U
+#define MAX_PAGE_PIXELS 100000000ULL
 #define LOCAL_PORT 9222
 #define SCREENSHOT "/tmp/mcp-image.png"
 
@@ -284,6 +286,35 @@ static int value64(char c) {
     return -1;
 }
 
+
+/* Parse only the numeric CSS document height reported by the owned CDP tab.
+ * No evaluate/javascript or arbitrary document-origin output is needed. */
+static int measured_page_height(const char *layout, unsigned int width,
+                                unsigned int viewport, unsigned int *out) {
+    const char *key = strstr(layout, "\"cssContentSize\"");
+    if (!key) return -1;
+    const char *start = strchr(key, '{');
+    const char *finish = start ? strchr(start, '}') : NULL;
+    if (!finish || finish - start > 2048) return -1;
+    const char *field = strstr(start, "\"height\"");
+    if (!field || field >= finish) return -1;
+    field = strchr(field, ':');
+    if (!field || field >= finish) return -1;
+    ++field;
+    errno = 0;
+    char *tail = NULL;
+    double raw = strtod(field, &tail);
+    if (errno || !tail || tail == field || tail > finish ||
+        !(raw >= 0.0) || raw > (double)MAX_PAGE_HEIGHT) return -1;
+    unsigned int h = (unsigned int)raw;
+    if ((double)h < raw) ++h;
+    if (h < viewport) h = viewport;
+    if (h > MAX_PAGE_HEIGHT ||
+        (uint64_t)h * (uint64_t)width > MAX_PAGE_PIXELS) return -1;
+    *out = h;
+    return 0;
+}
+
 static int decode_png(const char *encoded, size_t n, unsigned int width,
                       unsigned int height) {
     if (!n || n % 4 || n > MAX_CDP) return -1;
@@ -437,7 +468,7 @@ static int drain_for(int fd, unsigned int seconds) {
     return 92;
 }
 
-static int screenshot(int fd, unsigned int width, unsigned int height, int nojs) {
+static int screenshot(int fd, unsigned int width, unsigned int height, int nojs, int fullpage) {
     int result = command_ack(fd, "{\"id\":1,\"method\":\"Page.enable\"}",
                              1, 12, "PAGE");
     if (result) return result;
@@ -470,9 +501,22 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs)
     if (result) return result;
     /* Page.getLayoutMetrics distinguishes a responsive renderer/layout
      * from an unresponsive compositor without exposing geometry or content. */
-    result = command_ack(fd, "{\"id\":6,\"method\":\"Page.getLayoutMetrics\"}",
-                         6, 12, "LAYOUT");
-    if (result) return result;
+    unsigned int image_height = height;
+    if (command(fd, "{\"id\":6,\"method\":\"Page.getLayoutMetrics\"}"))
+        return 91;
+    char *metrics = NULL;
+    if (await_id(fd, 6, 12, &metrics)) {
+        fprintf(stderr, "MCP_CDP_STAGE_LAYOUT_FAILED\n");
+        return 92;
+    }
+    if (fullpage && measured_page_height(metrics, width, height, &image_height)) {
+        free(metrics);
+        fprintf(stderr, "MCP_CDP_ERROR_DIMENSIONS\n");
+        fprintf(stderr, "MCP_CDP_STAGE_LAYOUT_FAILED\n");
+        return 96;
+    }
+    free(metrics);
+    fprintf(stderr, "MCP_CDP_STAGE_LAYOUT_OK\n");
     /*
      * Live WordPress layout commands ACK but compositor capture can stall
      * on an idle/background target. Activate ONLY this owned guest tab and
@@ -484,10 +528,25 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs)
     if (result) return result;
     result = drain_for(fd, 1);
     if (result) return result;
-    if (command(fd, "{\"id\":5,\"method\":\"Page.captureScreenshot\","
-                    "\"params\":{\"format\":\"png\","
-                    "\"fromSurface\":true,\"captureBeyondViewport\":false}}"))
-        return 91;
+    char capture_command[320];
+    if (fullpage) {
+        /* CDP captures the actual CSS document, without resizing the viewport
+         * and changing responsive/sticky layout rules. The explicit clip
+         * keeps PNG dimensions aligned with the bounded page geometry. */
+        n = snprintf(capture_command, sizeof(capture_command),
+            "{\"id\":5,\"method\":\"Page.captureScreenshot\","
+            "\"params\":{\"format\":\"png\",\"fromSurface\":true,"
+            "\"captureBeyondViewport\":true,\"clip\":"
+            "{\"x\":0,\"y\":0,\"width\":%u,\"height\":%u,\"scale\":1}}}",
+            width, image_height);
+    } else {
+        n = snprintf(capture_command, sizeof(capture_command),
+            "{\"id\":5,\"method\":\"Page.captureScreenshot\","
+            "\"params\":{\"format\":\"png\",\"fromSurface\":true,"
+            "\"captureBeyondViewport\":false}}");
+    }
+    if (n <= 0 || (size_t)n >= sizeof(capture_command) ||
+        command(fd, capture_command)) return 91;
     char *message = NULL;
     if (await_id(fd, 5, 24, &message)) {
         fprintf(stderr, "MCP_CDP_STAGE_CAPTURE_FAILED\n");
@@ -505,13 +564,19 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs)
         free(message);
         return 94;
     }
-    result = decode_png(begin, (size_t)(end - begin), width, height);
+    result = decode_png(begin, (size_t)(end - begin), width, image_height);
     free(message);
     return result == 0 ? 0 : 95;
 }
 
 int main(int argc, char **argv) {
-    if (argc != 3 && !(argc == 4 && !strcmp(argv[3], "--nojs"))) return 80;
+    if (argc < 3 || argc > 5) return 80;
+    int nojs = 0, fullpage = 0;
+    for (int i = 3; i < argc; ++i) {
+        if (!strcmp(argv[i], "--nojs") && !nojs) nojs = 1;
+        else if (!strcmp(argv[i], "--fullpage") && !fullpage) fullpage = 1;
+        else return 80;
+    }
     char *end = NULL;
     long width = strtol(argv[1], &end, 10);
     if (!end || *end || width < 240 || width > 4096) return 80;
@@ -522,7 +587,7 @@ int main(int argc, char **argv) {
     int fd = websocket_connect(path);
     if (fd < 0) return 82;
     int result = screenshot(fd, (unsigned int)width, (unsigned int)height,
-                            argc == 4);
+                            nojs, fullpage);
     close(fd);
     return result;
 }

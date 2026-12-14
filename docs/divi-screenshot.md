@@ -24,6 +24,8 @@ Examples:
 divi-screenshot(post_id=85, width=1440, height=800, full_page=false, format=png)
 divi-screenshot(post_id=85, width=390, height=800, full_page=false, format=png)
 divi-screenshot(post_id=85, width=1440, height=900, full_page=false)
+divi-screenshot(post_id=85, width=1440, full_page=true, format=png)
+divi-screenshot(post_id=85, width=390, full_page=true, format=png)
 ```
 
 The width is not limited to Divi breakpoints. Intermediate values such as 1366, 1536, 1728, or 1920 are valid.
@@ -32,7 +34,7 @@ The width is not limited to Divi breakpoints. Intermediate values such as 1366, 
 
 The plugin does **not** turn `do_blocks()`, `DOMDocument`, GD, Imagick, a PDF layout, or reconstructed markup into a pseudo-screenshot. Those approaches do not execute the frontend CSS layout engine and therefore cannot verify the layout problems this ability is intended to detect.
 
-Since beta.3, official GitHub release ZIPs bundle Chrome for Testing headless-shell and execute it ON THIS WordPress hosting server through PHP. No SaaS/browser provider, API token, user screen-sharing or remote browser is used. The first local implementation supports fixed viewport PNG only; full-page and JPEG require a later CDP adapter. System restrictions on local process execution or the sandbox cannot be overridden by PHP.
+Since beta.3, official GitHub release ZIPs bundle Chrome for Testing headless-shell and execute it ON THIS WordPress hosting server through PHP. No SaaS/browser provider, API token, user screen-sharing or remote browser is used. The packaged Chromium159/QEMU CDP renderer supports bounded viewport PNG and full-page PNG at the same user-supplied widths. JPEG remains unsupported by that renderer; unsupported backends fail explicitly. System restrictions on local process execution or the sandbox cannot be overridden by PHP.
 
 A successful screenshot requires a locally runnable Chromium engine implementing `ScreenshotEngineInterface`. When PHP cannot launch the browser, or its sandbox or dependencies are missing, the ability fails explicitly with:
 
@@ -86,7 +88,7 @@ mimeType = image/png | image/jpeg
 results = raw image bytes
 ```
 
-The official WordPress MCP Adapter converts that result to an MCP image content block. The plugin does not Base64-encode the image itself and does not create a WordPress Media attachment, so the operation remains read-only.
+The official WordPress MCP Adapter converts that result to an MCP image content block. The plugin returns a JSON-safe Base64 image payload through the adapter and does not create a WordPress Media attachment, so the operation remains read-only. Clients that need a durable downloadable PNG must explicitly persist the returned bytes; the suggested image filename alone is not a stored file or URL.
 
 Metadata is attached to the image result and includes:
 
@@ -131,6 +133,7 @@ Current guardrails:
 
 - viewport width: 240–4096 px;
 - viewport height: 100–8192 px when `full_page=false`;
+- full-page capture: Chromium measures the rendered CSS document height; the 900px initial viewport height does not crop the image;
 - full image height: maximum 30,000 px;
 - total image pixels: maximum 100,000,000;
 - returned image bytes: maximum 25 MiB;

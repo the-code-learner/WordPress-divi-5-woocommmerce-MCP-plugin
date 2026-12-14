@@ -40,7 +40,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         // Fixed codes/messages only; no native output, signed URL or file paths.
         $messages = array(
             'qemu_capture_unavailable' => 'The packaged QEMU capture backend is unavailable.',
-            'qemu_capture_unsupported' => 'Only bounded PNG viewport captures are currently supported.',
+            'qemu_capture_unsupported' => 'Only bounded PNG viewport or full-page captures are currently supported.',
             'qemu_capture_origin_invalid' => 'The WordPress screenshot URL is not the configured site origin.',
             'qemu_capture_relay_failed' => 'The host could not start the private Unix asset relay.',
             'qemu_capture_process_failed' => 'The host could not start the packaged QEMU process.',
@@ -73,14 +73,17 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             return self::error('qemu_capture_unavailable');
         }
         $width = $request['width'] ?? null;
-        $height = $request['height'] ?? null;
+        $full_page = $request['full_page'] ?? false;
+        // A full-page image retains an ordinary 900px-high browser viewport;
+        // CDP then measures document height without changing responsive CSS.
+        $height = $full_page === true ? 900 : ($request['height'] ?? null);
         $javascript = $request['javascript'] ?? true;
-        if (!is_bool($javascript)) {
+        if (!is_bool($javascript) || !is_bool($full_page)) {
             return self::error('qemu_capture_unsupported');
         }
         if (!is_int($width) || $width < 240 || $width > 4096 ||
             !is_int($height) || $height < 100 || $height > 8192 ||
-            !empty($request['full_page']) || ($request['format'] ?? '') !== 'png') {
+            ($request['format'] ?? '') !== 'png') {
             return self::error('qemu_capture_unsupported');
         }
 
@@ -134,7 +137,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             '-drive', 'if=none,id=rootdisk,format=qcow2,cache=writeback,file=' . $paths['disk'],
             '-device', 'virtio-blk-device,drive=rootdisk',
             '-kernel', $paths['kernel'], '-initrd', $paths['initrd'],
-            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=4 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_nojs=' . ($javascript ? '0' : '1') . ' mcp_width=' . $width . ' mcp_height=' . $height,
+            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=4 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_nojs=' . ($javascript ? '0' : '1') . ' mcp_width=' . $width . ' mcp_height=' . $height . ' mcp_fullpage=' . ($full_page ? '1' : '0'),
         );
         $env = array('PATH' => '/usr/bin:/bin', 'HOME' => '/tmp',
             'LANG' => 'C', 'TMPDIR' => sys_get_temp_dir());
@@ -296,6 +299,8 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $cdp_error = 'ack_timeout';
             } elseif (strpos($prefix, 'GUEST_CDP_COMMAND_ERROR') !== false) {
                 $cdp_error = 'command_error';
+            } elseif (strpos($prefix, 'GUEST_CDP_DIMENSIONS_INVALID') !== false) {
+                $cdp_error = 'dimensions_invalid';
             }
             $cdp_stage = 'unknown';
             foreach (array(
@@ -323,10 +328,14 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         $base64 = preg_replace('/\s+/', '', $base64);
         $image = is_string($base64) && strlen($base64) <= self::MAX_ENCODED
             ? base64_decode($base64, true) : false;
+        $png_height = is_string($image) && strlen($image) >= 24
+            ? (int) unpack('N', substr($image, 20, 4))[1] : 0;
         if (!is_string($image) || strlen($image) < 33 || strlen($image) > self::MAX_PNG ||
             substr($image, 0, 8) !== "\x89PNG\r\n\x1a\n" ||
             unpack('N', substr($image, 16, 4))[1] !== $width ||
-            unpack('N', substr($image, 20, 4))[1] !== $height) {
+            ($full_page
+                ? ($png_height < $height || $png_height > 30000 || $width * $png_height > 100000000)
+                : $png_height !== $height)) {
             return self::error('qemu_capture_png_invalid');
         }
         // A syntactically valid PNG may simply depict the relay's 502

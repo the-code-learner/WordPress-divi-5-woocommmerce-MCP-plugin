@@ -5,9 +5,10 @@
  */
 declare(strict_types=1);
 $mode = $argv[3] ?? 'normal';
-$nojs = $mode === 'nojs' || $mode === 'stress-nojs';
+$nojs = $mode === 'nojs' || $mode === 'stress-nojs' || $mode === 'fullpage-nojs';
+$fullpage = $mode === 'fullpage' || $mode === 'fullpage-nojs';
 $stress = $mode === 'stress' || $mode === 'stress-nojs';
-if (!in_array($mode, array('normal', 'nojs', 'stress', 'stress-nojs'), true)) {
+if (!in_array($mode, array('normal', 'nojs', 'stress', 'stress-nojs', 'fullpage', 'fullpage-nojs'), true)) {
     fwrite(STDERR, "invalid fixed smoke mode\n");
     exit(6);
 }
@@ -21,7 +22,7 @@ $document = $origin . '/draft/?_divi_mcp_ss_sig=SENSITIVE';
 $hits = array();
 $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
     $document, $origin . '/',
-    static function (string $url) use ($document, &$hits, $stress): array {
+    static function (string $url) use ($document, &$hits, $stress, $fullpage): array {
         $hits[] = $url;
         if ($url === $document) {
             $extra = '';
@@ -36,7 +37,10 @@ $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
             }
             $markup = $stress
                 ? str_repeat('<section class="et_pb_section"><div class="et_pb_row"><div class="et_pb_text">sample product item</div></div></section>', 3000)
-                : str_repeat('<!-- Divi editor-rendered markup and styles fixture -->', 6500);
+                : ($fullpage
+                    ? '<main style="height:1800px">Tall first-party page body</main>' .
+                        str_repeat('<!-- Divi editor-rendered markup and styles fixture -->', 6500)
+                    : str_repeat('<!-- Divi editor-rendered markup and styles fixture -->', 6500));
             return array('status'=>200, 'mime'=>'text/html', 'body'=>
                 '<!doctype html><meta charset="utf-8">' .
                 '<link rel="stylesheet" href="https://example.test/wp-content/screen.css?ver=1">' .
@@ -80,7 +84,7 @@ if ($helper_result !== 'pass' || !$isolated->helper_spawned()) {
 echo "PHP_QEMU_HOST_HELPER_LOOPBACK_PASS\n";
 $engine = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotEngine();
 $result = $engine->render_with_relay(
-    array('url'=>$document, 'width'=>390, 'height'=>360, 'full_page'=>false,
+    array('url'=>$document, 'width'=>390, 'height'=>$fullpage ? null : 360, 'full_page'=>$fullpage,
           'format'=>'png', 'javascript'=>!$nojs),
     $relay
 );
@@ -116,13 +120,17 @@ if (($stats['root_document_bytes'] ?? 0) <= 300000 ||
     fwrite(STDERR, "PHP_QEMU_LARGE_GZIP_RELAY_ASSERTION_FAILED\n");
     exit(5);
 }
+$image_height = is_string($result['image_data'] ?? null) && strlen($result['image_data']) >= 24
+    ? (int) unpack('N', substr($result['image_data'], 20, 4))[1] : 0;
 if (($result['javascript_enabled'] ?? null) !== !$nojs ||
-    !is_string($result['image_data']) || strlen($result['image_data']) > 26214400) {
+    !is_string($result['image_data']) || strlen($result['image_data']) > 26214400 ||
+    ($fullpage ? ($image_height < 1800 || $image_height > 30000) : $image_height !== 360)) {
     fwrite(STDERR, "PHP_QEMU_SCREENSHOT_INVALID_PNG\n");
     exit(3);
 }
 file_put_contents($argv[2], $result['image_data']);
-echo ($stress ? 'PHP_QEMU_LARGE_DOM_RELAY_PNG_PASS requests=' :
+echo ($fullpage ? 'PHP_QEMU_FULL_PAGE_REAL_PNG_PASS requests=' :
+    ($stress ? 'PHP_QEMU_LARGE_DOM_RELAY_PNG_PASS requests=' :
     ($nojs ? 'PHP_QEMU_CSS_ONLY_REAL_PNG_PASS requests=' :
-    'PHP_QEMU_GUESTFWD_REAL_PNG_PASS requests=')) . count($hits) .
-    ' bytes=' . strlen($result['image_data']) . "\n";
+    'PHP_QEMU_GUESTFWD_REAL_PNG_PASS requests='))) . count($hits) .
+    ' image_height=' . $image_height . ' bytes=' . strlen($result['image_data']) . "\n";
