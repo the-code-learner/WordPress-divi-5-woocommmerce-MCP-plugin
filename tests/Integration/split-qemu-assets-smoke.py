@@ -2,7 +2,9 @@
 """Offline, no-network smoke test for experimental split QEMU assets."""
 import importlib.util
 from pathlib import Path
+import stat
 import tempfile
+import warnings
 import zipfile
 
 root = Path(__file__).resolve().parents[2]
@@ -71,5 +73,44 @@ with tempfile.TemporaryDirectory(prefix="divi-qemu-split-") as dirname:
         raise AssertionError("symlink runtime must fail")
     except ValueError:
         pass
+
+# Derivatives must be bound to the exact complete archive, not merely to
+# whichever mutable stage tree happens to accompany that archive.
+for failure in ("stage_tampered", "archive_extra", "archive_traversal",
+                "archive_duplicate", "archive_symlink", "archive_missing"):
+    with tempfile.TemporaryDirectory(prefix="divi-qemu-split-") as dirname:
+        build = Path(dirname)
+        stage = fixture(build)
+        full = build / (module.SLUG + ".zip")
+        guest = stage / module.RUNTIME / "guest-root.qcow2"
+        if failure == "stage_tampered":
+            guest.write_bytes(b"modified runtime, same source ZIP")
+        elif failure == "archive_missing":
+            with zipfile.ZipFile(full, "w") as archive:
+                for path in module.files(stage):
+                    if path != guest:
+                        archive.write(path, path.relative_to(build).as_posix())
+        else:
+            with zipfile.ZipFile(full, "a") as archive:
+                if failure == "archive_extra":
+                    archive.writestr(module.SLUG + "/extra-runtime", b"untrusted")
+                elif failure == "archive_traversal":
+                    archive.writestr(module.SLUG + "/../escape", b"untrusted")
+                elif failure == "archive_duplicate":
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("ignore", UserWarning)
+                        archive.writestr(module.SLUG + "/src/Version.php", b"override")
+                elif failure == "archive_symlink":
+                    entry = zipfile.ZipInfo(module.SLUG + "/linked-binary")
+                    entry.create_system = 3
+                    entry.external_attr = (stat.S_IFLNK | 0o777) << 16
+                    archive.writestr(entry, b"/etc/passwd")
+        try:
+            module.split(build)
+            raise AssertionError(f"untrusted source must fail: {failure}")
+        except ValueError:
+            pass
+        assert not (build / (module.SLUG + "-slim-EXPERIMENTAL.zip")).exists()
+        assert not (build / (module.SLUG + "-runtime-EXPERIMENTAL.zip")).exists()
 
 print("OFFLINE_QEMU_SPLIT_ASSET_SMOKE_PASS")
