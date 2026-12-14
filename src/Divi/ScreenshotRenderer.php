@@ -254,22 +254,22 @@ final class ScreenshotRenderer {
 		);
 
 		$metadata = array(
-			'success'       => true,
-			'post_id'       => $post_id,
-			'page_url'      => $page_url,
-			'width'         => $width,
-			'height'        => $viewport_height,
-			'full_page'     => $full_page,
-			'format'        => $format,
-			'quality'       => $quality,
+			'success'            => true,
+			'post_id'            => $post_id,
+			'page_url'           => $page_url,
+			'width'              => $width,
+			'height'             => $viewport_height,
+			'full_page'          => $full_page,
+			'format'             => $format,
+			'quality'            => $quality,
 			'javascript_enabled' => $javascript,
-			'image_file'    => $image_file,
-			'image_width'   => $image_info['width'],
-			'image_height'  => $image_info['height'],
-			'render_method' => $render_method,
-			'warnings'      => $warnings,
-			'error_code'    => null,
-			'error_message' => null,
+			'image_file'         => $image_file,
+			'image_width'        => $image_info['width'],
+			'image_height'       => $image_info['height'],
+			'render_method'      => $render_method,
+			'warnings'           => $warnings,
+			'error_code'         => null,
+			'error_message'      => null,
 		);
 
 		return self::mcp_image_payload( $image_data, $image_info['mime_type'], $metadata );
