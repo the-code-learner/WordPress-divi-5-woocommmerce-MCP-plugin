@@ -857,6 +857,24 @@ def main():
         for cap, candidates in tests:
             for sample_no, (ram_mib, tb_mib, stack_kib) in enumerate(candidates, 1):
                 result = qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib)
+                # The runner can exhaust its thread quota only during final
+                # QEMU teardown, AFTER a genuine full Chromium/JS pixel pass.
+                # Retry this single exact infrastructure failure once, never
+                # normalize SIGABRT/exit 134 to green. Keep all three required
+                # 2-GiB stability samples and record the failed attempt.
+                if (os.environ.get("CHROMIUM_QEMU_RELAY_STABILITY") == "1"
+                        and cap == 2048
+                        and result["qemu_exit_code"] == 134
+                        and result["qemu_shutdown_error_class"] ==
+                            "qemu: qemu_thread_create: Resource temporarily unavailable"
+                        and result["guest_tests_finished"]
+                        and result["valid_390x360_png"]
+                        and result["relay_css_and_js_loaded"]):
+                    report.setdefault("bounded_qemu_thread_retry", []).append({
+                        "cap_mib": cap, "sample_no": sample_no,
+                        "first_exit": 134, "reason": "qemu_thread_resource",
+                    })
+                    result = qemu_test(initrd, kernel, cap, ram_mib, tb_mib, stack_kib)
                 result["sample_no"] = sample_no
                 result["full_acceptance_pass"] = bool(
                     result["valid_390x360_png"] and
