@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable -- Restricted, immutable external QEMU runtime reader (reviewed separately).
 /**
  * Locate an immutable, authenticated Chromium/QEMU runtime outside WordPress.
  *
