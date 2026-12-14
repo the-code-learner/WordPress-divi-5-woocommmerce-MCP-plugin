@@ -34,15 +34,21 @@ The standard `get-status` ability exposes `runtime_module` with
 `files_installed`, `current_file_bytes`, `runtime_abi` and sanitized `error_code`.
 There is no manual file-upload or separate Chromium-update action.
 
-## Current immutable source and future optimization
+## Immutable runtime-only source (beta.143 migration)
 
-At the time this code was authored, **the only published, signed-off
-downloadable runtime source is the full official beta.142 release ZIP**
-(195,546,649 bytes); we extract solely its Chromium/QEMU members. We have
-separately built experimental ~175 MB runtime and ~20 MB plugin ZIPs in CI
-(PR #226), but those are not yet immutable published release assets. When the
-official runtime-only asset is published, pin *its own* digest and guest ABI
-in a coordinated installer update, then switch the download to ~175 MB.
+The plugin downloads the SHA-256 pinned **175,172,105-byte** module
+`mcp-qemu-chromium159-runtime-v1.zip` from the official v1.4.0-beta.142
+GitHub release. The reproducible canonical asset was built *twice* in CI
+from the immutable, verified full beta.142 ZIP and has digest:
+
+`f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69`
+
+The sidecar has relative runtime paths and the fixed
+`chromium159-cdp-fullpage-v1` guest ABI. The inspector rejects any
+archive whose exact digest, size, member names, regular-file permissions
+or required binaries disagree. A protected main workflow attaches it
+once and never overwrites an existing release file. The code-only
+plugin ZIP will be a separate ~20 MB asset on beta.143.
 
 ## Hard release gates
 

@@ -4,7 +4,7 @@
  * Extract one bounded chunk from one pinned, previously inspected ZIP member.
  *
  * Pure file I/O: never picks URLs, paths or executable arguments. The caller
- * validates the ZIP's whole-file SHA-256, path, member identity, target parent
+ * validates the ZIP's whole-file SHA-256, relative path, member identity, target parent
  * directory and locking. The ZIP member CRC is part of that pinned archive.
  *
  * @package Divi5WooCommerceMCP
@@ -29,7 +29,7 @@ final class QemuRuntimeZipChunk {
             || $expected_bytes < 1 || $expected_bytes > 750000000
             || $chunk_bytes < 1 || $chunk_bytes > 33554432
             || !preg_match('/^[a-f0-9]{8}$/D', $expected_crc32)
-            || !preg_match('#^mcp-bridge-for-divi-woocommerce/browser/qemu-chromium159/[a-zA-Z0-9._/-]{1,200}$#D', $member_name)
+            || !preg_match('#^[a-zA-Z0-9._/-]{1,200}$#D', $member_name)
             || strpos('/' . $member_name . '/', '/../') !== false
             || strpos('/' . $member_name . '/', '/./') !== false
             || is_link($partial_path)

@@ -15,9 +15,10 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 final class QemuRuntimeStore {
     private const FORMAT = 1;
     private const ABI = 'chromium159-cdp-fullpage-v1';
-    // SHA-256 of the OFFICIAL GitHub beta.142 ZIP, not the plugin ZIP filename.
-    // The future installer must verify the archive before sealing a manifest.
-    private const ARCHIVE_SHA256 = '327ab05639e2cd59f3c69ba15fc4c745a460116a9e7fa762199f47a13118c120';
+    // SHA-256 of the REPRODUCIBLE, published Chromium/QEMU sidecar derived
+    // from the exact official beta.142 ZIP, not any WordPress plugin ZIP.
+    // Guest ABI and pinned digest both gate all persistent runtime installs.
+    private const ARCHIVE_SHA256 = 'f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69';
     private const PRIVATE_DIR = '.divi5-mcp-runtime';
     private const REQUIRED = array(
         'qemu/run-qemu',

@@ -15,18 +15,17 @@ declare(strict_types=1);
 namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 
 require_once __DIR__ . '/QemuRuntimeStore.php';
-require_once __DIR__ . '/QemuRuntimeArchive.php';
+require_once __DIR__ . '/QemuRuntimeSidecarArchive.php';
 require_once __DIR__ . '/QemuRuntimeZipChunk.php';
 
 final class QemuRuntimeAutoInstaller {
     private const HOOK = 'divi5_wc_mcp_runtime_install_tick';
     private const OPTION = 'divi5_wc_mcp_runtime_install_state';
-    private const SOURCE = 'https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/download/v1.4.0-beta.142/mcp-bridge-for-divi-woocommerce.zip';
-    // Size and SHA-256 are both pinned to the published official beta.142.
-    private const ARCHIVE_BYTES = 195546649;
+    private const SOURCE = 'https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/download/v1.4.0-beta.142/mcp-qemu-chromium159-runtime-v1.zip';
+    // Size and SHA-256 are pinned to the official 175MB sidecar asset.
+    private const ARCHIVE_BYTES = 175172105;
     private const CHUNK_BYTES = 4194304;
     private const RETRY_SECONDS = 1800;
-    private const PREFIX = 'mcp-bridge-for-divi-woocommerce/browser/qemu-chromium159/';
 
     public static function hooks(): void {
         add_action(self::HOOK, array(self::class, 'tick'));
@@ -167,9 +166,9 @@ final class QemuRuntimeAutoInstaller {
             return;
         }
 
-        $zip_path = $base . '/official-beta142.zip';
-        $part_path = $base . '/official-beta142.zip.part';
-        $chunk_path = $base . '/official-beta142.chunk';
+        $zip_path = $base . '/chromium159-runtime-v1.zip';
+        $part_path = $base . '/chromium159-runtime-v1.zip.part';
+        $chunk_path = $base . '/chromium159-runtime-v1.chunk';
         foreach (array($zip_path, $part_path, $chunk_path) as $path) {
             if (is_link($path)) {
                 self::failure('unsafe_storage_path');
@@ -183,7 +182,7 @@ final class QemuRuntimeAutoInstaller {
 
         // Re-hash the official archive on each extraction tick. A source
         // change between cron invocations can never be signed as trusted.
-        $inventory = QemuRuntimeArchive::inspect_official($zip_path);
+        $inventory = QemuRuntimeSidecarArchive::inspect_pinned($zip_path);
         if (empty($inventory['success'])) {
             $reason = (string) ($inventory['error_code'] ?? 'invalid_archive');
             // A corrupted transfer must be downloaded afresh; preserving the

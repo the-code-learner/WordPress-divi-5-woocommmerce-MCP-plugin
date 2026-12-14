@@ -104,4 +104,24 @@ final class QemuRuntimeZipChunkTest extends TestCase {
         $wrong = QemuRuntimeZipChunk::extract($zip, $member, $link, 19, $crc);
         self::assertSame('invalid_extraction_parameters', $wrong['error_code']);
     }
+    public function test_runtime_only_zip_entries_are_valid_stream_inputs(): void {
+        $payload = str_repeat('sidecar-content-', 42);
+        $path = sys_get_temp_dir() . '/divi-runtime-sidecar-part-' . bin2hex(random_bytes(6)) . '.zip';
+        $partial = $path . '.partial';
+        $this->paths[] = $path;
+        $this->paths[] = $partial;
+        $zip = new \ZipArchive();
+        self::assertTrue($zip->open($path, \ZipArchive::CREATE | \ZipArchive::OVERWRITE));
+        self::assertTrue($zip->addFromString('guest-root.qcow2', $payload));
+        self::assertTrue($zip->close());
+        do {
+            $r = QemuRuntimeZipChunk::extract(
+                $path, 'guest-root.qcow2', $partial,
+                strlen($payload), hash('crc32b', $payload), 67
+            );
+            self::assertTrue($r['success'], (string) $r['error_code']);
+        } while (!$r['complete']);
+        self::assertSame($payload, file_get_contents($partial));
+    }
+
 }

@@ -49,7 +49,7 @@ jobs:
 
   derive-pinned-runtime-bootstrap:
     name: Derive immutable beta.142 Chromium/QEMU runtime (diagnostic, no publication)
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/pinned-qemu-runtime-bootstrap-asset'
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/publish-pinned-chromium-sidecar'
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     permissions:
@@ -79,6 +79,13 @@ jobs:
           assert body_size == 4096, "release CDN returned wrong byte count"
           print("REAL_OFFICIAL_QEMU_HTTP_RANGE_206_PASS bytes=4096")
           PY
+      - name: Setup PHP with ZipArchive for authentic sidecar inspection
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+          extensions: zip
+
       - name: Download exact official beta.142 release ZIP
         env:
           GH_TOKEN: ${{ github.token }}
@@ -109,6 +116,22 @@ jobs:
           assert metadata["guest_abi"] == "chromium159-cdp-fullpage-v1"
           print("REAL_OFFICIAL_QEMU_PIN_REPRODUCIBLE", metadata["runtime_zip_sha256"], metadata["runtime_zip_bytes"])
           PY
+      - name: Validate full real 175 MB sidecar with production PHP inspector
+        run: |
+          set -Eeuo pipefail
+          php -r '
+          require "src/Divi/QemuRuntimeSidecarArchive.php";
+          $result = \CodeLearner\Divi5WooCommerceMCP\Divi\QemuRuntimeSidecarArchive::inspect_pinned($argv[1]);
+          if (empty($result["success"]) || $result["guest_abi"] !== "chromium159-cdp-fullpage-v1") {
+              fwrite(STDERR, "REAL_PINNED_QEMU_PHP_INSPECT_FAILED " . ($result["error_code"] ?? "unknown") . "\n");
+              exit(1);
+          }
+          $files = $result["runtime_files"];
+          if (!isset($files["guest-root.qcow2"], $files["qemu/bin/qemu-system-x86_64"])) {
+              exit(2);
+          }
+          echo "REAL_PINNED_QEMU_PHP_INSPECT_PASS files=" . count($files) . " bytes=" . $result["archive_bytes"] . "\n";
+          ' "$RUNNER_TEMP/pinned-runtime-1.zip"
 
   quality:
     name: PHP, tests, build, Plugin Check

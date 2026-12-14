@@ -56,16 +56,32 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             qemu-system-x86 qemu-utils linux-image-virtual busybox-static cpio e2fsprogs
 
-      - name: Build distributable ZIP with on-host Chromium and Go
+      - name: Build version-gated plugin ZIP with Go CSS engine and optional bundled QEMU
         env:
           BUNDLE_GO_RENDERER: '1'
           BUNDLE_QEMU_BROWSER: '1'
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -Eeuo pipefail
+          if [[ "$GITHUB_REF_NAME" == "v1.4.0-beta.143" ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.4.0-beta.142" |
+              jq -e '.assets[] | select(.name=="mcp-qemu-chromium159-runtime-v1.zip") |
+                select(.size==175172105 and .digest=="sha256:f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69")' >/dev/null
+            export BUNDLE_QEMU_BROWSER=0
+          fi
           ./scripts/build-zip.sh
-          test -x build/mcp-bridge-for-divi-woocommerce/browser/go-webengine-linux-amd64/render
-          test -s build/mcp-bridge-for-divi-woocommerce/browser/go-webengine-linux-amd64/sha256.txt
-          test -s build/mcp-bridge-for-divi-woocommerce/browser/qemu-chromium159/guest-root.qcow2
-          test ! -e build/mcp-bridge-for-divi-woocommerce/browser/chrome-headless-shell-linux64
+          stage=build/mcp-bridge-for-divi-woocommerce
+          test -x "$stage/browser/go-webengine-linux-amd64/render"
+          test -s "$stage/browser/go-webengine-linux-amd64/sha256.txt"
+          if [[ "$GITHUB_REF_NAME" == "v1.4.0-beta.143" ]]; then
+            test ! -e "$stage/browser/qemu-chromium159"
+            test -f "$stage/src/Divi/QemuRuntimeAutoInstaller.php"
+            test -f "$stage/src/Divi/QemuRuntimeSidecarArchive.php"
+            test "$(stat -c '%s' "build/mcp-bridge-for-divi-woocommerce.zip")" -lt 30000000
+          else
+            test -s "$stage/browser/qemu-chromium159/guest-root.qcow2"
+          fi
+          test ! -e "$stage/browser/chrome-headless-shell-linux64"
 
       - name: Generate curated release notes
         run: php scripts/release-notes.php > build/release-notes.md
