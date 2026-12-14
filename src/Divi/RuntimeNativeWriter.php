@@ -26,8 +26,8 @@ final class RuntimeNativeWriter {
 			return $state['error'];
 		}
 
-		$descriptors = self::descriptor_map();
-		$breakpoints = RuntimeRegistryDiscovery::breakpoint_names();
+		$descriptors = RuntimeModuleRegistry::mutation_descriptors( $state['blocks'], $operations );
+		$breakpoints = self::required_breakpoints( $operations );
 		$plan        = self::plan( $state['blocks'], $document_token, $operations, $descriptors, $breakpoints );
 		$status      = (string) $state['post']->post_status;
 
@@ -76,8 +76,8 @@ final class RuntimeNativeWriter {
 			$state['blocks'],
 			$document_token,
 			$operations,
-			self::descriptor_map(),
-			RuntimeRegistryDiscovery::breakpoint_names()
+			RuntimeModuleRegistry::mutation_descriptors( $state['blocks'], $operations ),
+			self::required_breakpoints( $operations )
 		);
 
 		if ( empty( $plan['valid'] ) ) {
@@ -810,22 +810,17 @@ final class RuntimeNativeWriter {
 	}
 
 	/**
-	 * @return array<string, array<string, mixed>>
+	 * @return array<int, string>
 	 */
-	private static function descriptor_map(): array {
-		$catalog = RuntimeModuleRegistry::catalog();
-		$modules = isset( $catalog['modules'] ) && is_array( $catalog['modules'] ) ? $catalog['modules'] : array();
-		$map     = array();
-		foreach ( $modules as $module ) {
-			if ( ! is_array( $module ) || ! isset( $module['name'] ) || ! is_string( $module['name'] ) ) {
-				continue;
-			}
-			$descriptor = RuntimeModuleRegistry::describe( $module['name'] );
-			if ( ! empty( $descriptor['success'] ) ) {
-				$map[ $module['name'] ] = $descriptor;
+	private static function required_breakpoints( array $operations ): array {
+		// Exact set/unset and preset paths do not consume breakpoint data.
+		// Preserve the full existing registry check for operations that do.
+		foreach ( $operations as $operation ) {
+			if ( is_array( $operation ) && in_array( $operation['op'] ?? '', array( 'attribute', 'responsive', 'state' ), true ) ) {
+				return RuntimeRegistryDiscovery::breakpoint_names();
 			}
 		}
-		return $map;
+		return array();
 	}
 
 	/**
