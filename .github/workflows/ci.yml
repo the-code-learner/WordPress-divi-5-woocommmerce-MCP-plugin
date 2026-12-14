@@ -91,6 +91,9 @@ jobs:
       - name: Offline no-ptrace GNU loader audit SIGTRAP constructor smoke
         run: bash tests/RendererBench/chromium-audit-probe-smoke.sh
 
+      - name: Offline proof of experimental separated plugin and Chromium ZIPs
+        run: python3 tests/Integration/split-qemu-assets-smoke.py
+
       - name: WordPress coding standards
         run: composer run lint
 
