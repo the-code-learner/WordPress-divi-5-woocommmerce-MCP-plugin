@@ -56,6 +56,28 @@ jobs:
     steps:
       - name: Checkout trusted script
         uses: actions/checkout@v4
+      - name: Check that the release CDN honors bounded HTTP ranges
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          curl --fail --silent --show-error --location --max-time 60 \
+            --range 0-4095 \
+            --dump-header "$RUNNER_TEMP/range-headers" \
+            --output "$RUNNER_TEMP/range-body" \
+            "https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/download/v1.4.0-beta.142/mcp-bridge-for-divi-woocommerce.zip"
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          hdr = (Path(os.environ["RUNNER_TEMP"]) / "range-headers").read_text()
+          sections = [block for block in re.split(r"\r?\n\r?\n", hdr) if block.startswith("HTTP/")]
+          final = sections[-1] if sections else ""
+          assert re.search(r"^HTTP/[0-9.]+ 206\b", final), "release CDN ignored Range"
+          assert re.search(r"^content-range:\s*bytes 0-4095/195546649\s*$",
+                           final, re.I | re.M), "release CDN changed total or range"
+          body_size = (Path(os.environ["RUNNER_TEMP"]) / "range-body").stat().st_size
+          assert body_size == 4096, "release CDN returned wrong byte count"
+          print("REAL_OFFICIAL_QEMU_HTTP_RANGE_206_PASS bytes=4096")
+          PY
       - name: Download exact official beta.142 release ZIP
         env:
           GH_TOKEN: ${{ github.token }}
