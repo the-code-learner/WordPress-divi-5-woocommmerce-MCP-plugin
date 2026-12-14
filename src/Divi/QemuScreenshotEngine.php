@@ -279,6 +279,17 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 min(129, max(0, (int) ($statistics['requests_after60s'] ?? 0))),
                 $capture_elapsed_ms
             );
+            // Guest emits ONLY fixed CDP error markers; never send raw CDP
+            // frames, navigation targets or stdout to a user-facing Ability.
+            $cdp_error = 'none';
+            if (strpos($prefix, 'GUEST_CDP_READ_TIMEOUT') !== false) {
+                $cdp_error = 'read_timeout';
+            } elseif (strpos($prefix, 'GUEST_CDP_PEER_CLOSED') !== false) {
+                $cdp_error = 'peer_closed';
+            } elseif (strpos($prefix, 'GUEST_CDP_PROTOCOL_ERROR') !== false) {
+                $cdp_error = 'protocol';
+            }
+            $diagnostic .= ';cdp_error=' . $cdp_error;
             return array_merge(
                 self::error($timed_out ? 'qemu_capture_timeout' : 'qemu_capture_guest_failed'),
                 array('warnings' => array($diagnostic))

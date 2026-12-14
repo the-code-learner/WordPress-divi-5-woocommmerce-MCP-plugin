@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 76-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 77-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,18 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.138] - 2026-12-14
+
+### Fixed (candidate; real Hostinger PNG acceptance pending)
+
+- On genuine Hostinger beta.137, both a published WooCommerce Shop (#211, 30 accepted asset frames, root 316,972 bytes) and private Divi draft (#231, 92 accepted frames, root 311,473 bytes) completed the PHP virtio-serial relay but the guest CDP client timed out waiting for `Page.captureScreenshot` (`rc92`, no PNG). This validates the precise remaining blocker is the CDP/compositor stage, **not** authorized root loading, QEMU boot, HMAC draft permissions, nor the MCP transport.
+- In the same sealed Chromium159 guest, issue `Page.stopLoading` after 14s of genuine CSS/JavaScript rendering and `Page.captureScreenshot` 2s later rather than relying on continuing navigation at the previous 25s capture point. Preserve the original browser, JavaScript execution, no guest NIC, fixed guest-only CDP port, allowed origin, bounded relay and binary-safe PNG checks.
+- Shorten stuck CDP WebSocket frame reads from 50s to 24s and classify fixed `read_timeout`, `peer_closed`, or `protocol` states; the guest emits only fixed vocabulary and the public MCP diagnostic appends a bounded `cdp_error` enum. No native logs, page HTML, signed URLs or credentials are exposed.
+- Retain real 390×360 QEMU/Chromium159/CDP HTML+external CSS/JS **green-pixel** regression as a mandatory package gate. CI success does not equal authentic Hostinger screenshot acceptance.
+
 ## [1.4.0-beta.137] - 2026-12-14
 
-### Added (candidate; genuine Hostinger page capture not yet accepted)
+### Added (published; genuine Hostinger page capture failed with CDP rc92)
 
 - Package a static C Chrome DevTools Protocol screenshot client inside the **same network-isolated QEMU guest** as official Chromium159. Launch unprivileged Chromium with a guest-only 127.0.0.1:9222 endpoint, set device metrics and navigate to the exact fixed guest-local relay before invoking `Page.captureScreenshot` directly. This avoids dependence on `--screenshot` page-load/virtual-time completion while preserving the original CLI path without the opt-in trusted kernel flag.
 - Preserve the original HMAC-protected, same-origin first-party PHP virtio-serial relay, no guest NIC, no external CDP host port, 25MiB binary-safe PNG limit and bounded 105s guest/135s host watchdogs. No site content or credentials enter CDP command line, and only exact PNG signature/dimensions pass to MCP.

@@ -1,6 +1,6 @@
 # Guest-local CDP screenshot experiment
 
-**Status (14 December 2026):** experimental branch. Do not equate synthetic CI output with actual Hostinger page acceptance.
+**Status (14 December 2026):** beta.137 installed on Hostinger and tested against both genuine pages; **CDP capture failed rc92 without PNG**. Beta.138 candidate attempts explicit bounded stop-loading and a classified shorter WebSocket read. Synthetic PNG proof is not real-page acceptance.
 
 The existing Chrome Headless Shell `--screenshot` capture waits on a page's loading / virtual-time budget. Hostinger real Divi draft #231 and WooCommerce Shop #211 received real authorized page HTML/CSS/JS through the private virtio-serial relay but Chromium hit its guest watchdog (`rc137`) with no PNG.
 
@@ -11,3 +11,9 @@ When the trusted kernel command line includes `mcp_cdp=1`, the guest uses this b
 CI must compile the client with `-static -Wall -Wextra -Werror`, boot stock Chromium159 inside QEMU, serve a >300KiB WordPress-like page with external CSS and JavaScript via the existing PHP guest-serial relay, and assert **actual green pixels** in the generated PNG using a standard-library PNG decoder. Do not publish or install a candidate until all checks pass. After that, test authentic 390×360 Divi draft #231 and Shop #211 on Hostinger. A green synthetic fixture is necessary but not sufficient for real-page visual fidelity.
 
 This is *not* an asynchronous PHP job implementation. The independent detached process probe passed on Hostinger beta.136; a full PHP CLI bootstrap and owner-bound screenshot job start/status/result path remain outstanding.
+
+## Hostinger beta.137 failure and candidate stop-loading
+
+Live **Shop #211**: 30 authorized requests, root 316,972 bytes HTTP200, 30 serial frames sent, host QEMU 94,042ms, `capture_rc=92`, **no PNG**. Live **private Divi draft #231**: 92 authorized requests, root 311,473 bytes HTTP200, 92 serial frames sent, host QEMU 94,192ms, `capture_rc=92`, **no PNG**. Both completed network relay without blocked/upstream requests. The CDP client's receive function failed while waiting for the screenshot result, after the 50-second receive deadline. Browser workload or DevTools target responsiveness remains unproven; do not claim a particular browser root cause without more evidence.
+
+The beta.138 candidate invokes guest-only `Page.stopLoading` after **14 seconds** of rendering and requests `Page.captureScreenshot` after **2 further seconds**, retaining JavaScript enabled. The fixed CDP WebSocket read timeout becomes **24 seconds** rather than 50. Only fixed timeout/peer-closed/protocol markers cross the guest serial console; raw page/CDP contents never do. The identical 390x360 QEMU PHP serial HTML/CSS/JS green pixel test remains a mandatory CI gate. **No authentic WordPress PNG has yet passed.**
