@@ -127,6 +127,10 @@ final class RuntimeBridgeAbilities {
 							'maximum' => 100,
 							'default' => null,
 						),
+						'javascript' => array(
+							'type'    => 'boolean',
+							'default' => true,
+						),
 					),
 				),
 				'output_schema'       => self::generic_output_schema(),
@@ -271,7 +275,8 @@ final class RuntimeBridgeAbilities {
 			! isset( $input['full_page'] ) || true === $input['full_page'],
 			isset( $input['height'] ) && is_int( $input['height'] ) ? $input['height'] : null,
 			isset( $input['format'] ) && is_string( $input['format'] ) ? $input['format'] : 'png',
-			isset( $input['quality'] ) && is_int( $input['quality'] ) ? $input['quality'] : null
+			isset( $input['quality'] ) && is_int( $input['quality'] ) ? $input['quality'] : null,
+			! isset( $input['javascript'] ) || true === $input['javascript']
 		);
 	}
 
