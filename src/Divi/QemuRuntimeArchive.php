@@ -16,6 +16,9 @@ require_once __DIR__ . '/QemuRuntimeStore.php';
 
 final class QemuRuntimeArchive {
     private const PREFIX = 'mcp-bridge-for-divi-woocommerce/browser/qemu-chromium159/';
+    // Retain the old full-release validator for regression / historical use.
+    // The active installer uses the independently pinned sidecar inspector.
+    private const FULL_ZIP_SHA256 = '327ab05639e2cd59f3c69ba15fc4c745a460116a9e7fa762199f47a13118c120';
     private const MAX_ARCHIVE_BYTES = 250000000;
     private const MAX_MEMBERS = 20000;
     private const MAX_RUNTIME_FILES = 2000;
@@ -29,7 +32,7 @@ final class QemuRuntimeArchive {
      * @return array<string,mixed> Sanitized status or internal file inventory.
      */
     public static function inspect_official(string $path): array {
-        return self::inspect_with_digest($path, QemuRuntimeStore::pinned_archive_sha256());
+        return self::inspect_with_digest($path, self::FULL_ZIP_SHA256);
     }
 
     /**
