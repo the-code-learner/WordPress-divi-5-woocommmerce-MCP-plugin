@@ -63,7 +63,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
-          if [[ "$GITHUB_REF_NAME" == "v1.4.0-beta.143" ]]; then
+          if [[ -f src/Divi/QemuRuntimeAutoInstaller.php && -f src/Divi/QemuRuntimeSidecarArchive.php ]]; then
             gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.4.0-beta.142" |
               jq -e '.assets[] | select(.name=="mcp-qemu-chromium159-runtime-v1.zip") |
                 select(.size==175172105 and .digest=="sha256:f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69")' >/dev/null
@@ -73,7 +73,7 @@ jobs:
           stage=build/mcp-bridge-for-divi-woocommerce
           test -x "$stage/browser/go-webengine-linux-amd64/render"
           test -s "$stage/browser/go-webengine-linux-amd64/sha256.txt"
-          if [[ "$GITHUB_REF_NAME" == "v1.4.0-beta.143" ]]; then
+          if [[ -f src/Divi/QemuRuntimeAutoInstaller.php && -f src/Divi/QemuRuntimeSidecarArchive.php ]]; then
             test ! -e "$stage/browser/qemu-chromium159"
             test -f "$stage/src/Divi/QemuRuntimeAutoInstaller.php"
             test -f "$stage/src/Divi/QemuRuntimeSidecarArchive.php"

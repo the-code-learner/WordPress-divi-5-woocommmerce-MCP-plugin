@@ -87,6 +87,71 @@ final class RuntimeModuleRegistry {
 	}
 
 	/**
+	 * Build full authoring descriptors only for modules in the document or
+	 * explicitly inserted subtrees. Discover the registry once per batch.
+	 * The exact same runtime provenance and schema checks still apply.
+	 *
+	 * @param array $blocks Parsed WordPress blocks.
+	 * @param array $operations Mutation operations.
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function mutation_descriptors( array $blocks, array $operations ): array {
+		return self::mutation_descriptors_from_types( $blocks, $operations, self::available_types() );
+	}
+
+	/**
+	 * Pure scoped descriptor builder for deterministic regression tests.
+	 *
+	 * @param array $blocks Parsed WordPress blocks.
+	 * @param array $operations Mutation operations.
+	 * @param array $registered Current block types, including Divi metadata.
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function mutation_descriptors_from_types( array $blocks, array $operations, array $registered ): array {
+		$names = array();
+		self::collect_mutation_modules( $blocks, 'blockName', 'innerBlocks', $names );
+		foreach ( $operations as $operation ) {
+			if ( is_array( $operation ) && ( $operation['op'] ?? '' ) === 'insert'
+				&& isset( $operation['node'] ) && is_array( $operation['node'] ) ) {
+				self::collect_mutation_modules( array( $operation['node'] ), 'module_type', 'children', $names );
+			}
+		}
+		$map = array();
+		foreach ( array_keys( $names ) as $name ) {
+			$descriptor = self::describe_from_types( $name, $registered );
+			if ( ! empty( $descriptor['success'] ) ) {
+				$map[ $name ] = $descriptor;
+			}
+		}
+		return $map;
+	}
+
+	/**
+	 * Traverse structural child arrays, not arbitrary property values.
+	 * Include third-party names and nested insertions; unknown types fail
+	 * the existing planner checks, never become authorable.
+	 *
+	 * @param array  $nodes Block or insert nodes.
+	 * @param string $name_key Module identity field.
+	 * @param string $children_key Structural child field.
+	 * @param array  $names Collected module names.
+	 */
+	private static function collect_mutation_modules( array $nodes, string $name_key, string $children_key, array &$names ): void {
+		foreach ( $nodes as $node ) {
+			if ( ! is_array( $node ) ) {
+				continue;
+			}
+			$name = $node[ $name_key ] ?? null;
+			if ( is_string( $name ) && false !== strpos( $name, '/' ) ) {
+				$names[ $name ] = true;
+			}
+			if ( isset( $node[ $children_key ] ) && is_array( $node[ $children_key ] ) ) {
+				self::collect_mutation_modules( $node[ $children_key ], $name_key, $children_key, $names );
+			}
+		}
+	}
+
+	/**
 	 * Pure descriptor builder used by isolated fixtures.
 	 *
 	 * @param array<string, object> $registered Registered block types.

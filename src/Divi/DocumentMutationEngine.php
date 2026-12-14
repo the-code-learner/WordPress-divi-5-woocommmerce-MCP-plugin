@@ -31,7 +31,7 @@ final class DocumentMutationEngine {
 			$state['blocks'],
 			$document_token,
 			$operations,
-			self::runtime_descriptor_map()
+			RuntimeModuleRegistry::mutation_descriptors( $state['blocks'], $operations )
 		);
 
 		$status = (string) $state['post']->post_status;
@@ -90,7 +90,7 @@ final class DocumentMutationEngine {
 			$state['blocks'],
 			$document_token,
 			$operations,
-			self::runtime_descriptor_map()
+			RuntimeModuleRegistry::mutation_descriptors( $state['blocks'], $operations )
 		);
 
 		if ( empty( $plan['valid'] ) ) {
@@ -1418,33 +1418,6 @@ final class DocumentMutationEngine {
 		}
 
 		return $blocks;
-	}
-
-	/**
-	 * @return array<string, array<string, mixed>>
-	 */
-	private static function runtime_descriptor_map(): array {
-		$catalog = RuntimeModuleRegistry::catalog();
-
-		$modules = isset( $catalog['modules'] ) && is_array( $catalog['modules'] )
-			? $catalog['modules']
-			: array();
-
-		$map = array();
-
-		foreach ( $modules as $module ) {
-			if ( ! isset( $module['name'] ) || ! is_string( $module['name'] ) ) {
-				continue;
-			}
-
-			$descriptor = RuntimeModuleRegistry::describe( $module['name'] );
-
-			if ( ! empty( $descriptor['success'] ) ) {
-				$map[ $module['name'] ] = $descriptor;
-			}
-		}
-
-		return $map;
 	}
 
 	/**
