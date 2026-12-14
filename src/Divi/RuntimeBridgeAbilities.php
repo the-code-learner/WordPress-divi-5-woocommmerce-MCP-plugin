@@ -152,12 +152,34 @@ final class RuntimeBridgeAbilities {
 					'required'             => array( 'post_id', 'width' ),
 					'additionalProperties' => false,
 					'properties'           => array(
-						'post_id'    => array( 'type' => 'integer', 'minimum' => 1 ),
-						'width'      => array( 'type' => 'integer', 'minimum' => 240, 'maximum' => 4096 ),
-						'height'     => array( 'type' => array( 'integer', 'null' ), 'minimum' => 100, 'maximum' => 8192, 'default' => null ),
-						'full_page'  => array( 'type' => 'boolean', 'default' => true ),
-						'format'     => array( 'type' => 'string', 'enum' => array( 'png' ), 'default' => 'png' ),
-						'javascript' => array( 'type' => 'boolean', 'default' => true ),
+						'post_id'     => array(
+							'type'    => 'integer',
+							'minimum' => 1,
+						),
+						'width'       => array(
+							'type'    => 'integer',
+							'minimum' => 240,
+							'maximum' => 4096,
+						),
+						'height'      => array(
+							'type'    => array( 'integer', 'null' ),
+							'minimum' => 100,
+							'maximum' => 8192,
+							'default' => null,
+						),
+						'full_page'   => array(
+							'type'    => 'boolean',
+							'default' => true,
+						),
+						'format'      => array(
+							'type'    => 'string',
+							'enum'    => array( 'png' ),
+							'default' => 'png',
+						),
+						'javascript'  => array(
+							'type'    => 'boolean',
+							'default' => true,
+						),
 					),
 				),
 				'output_schema'       => self::generic_output_schema(),
@@ -182,7 +204,10 @@ final class RuntimeBridgeAbilities {
 						'required'             => array( 'job_id' ),
 						'additionalProperties' => false,
 						'properties'           => array(
-							'job_id' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{32}$' ),
+							'job_id' => array(
+								'type'    => 'string',
+								'pattern' => '^[a-f0-9]{32}$',
+							),
 						),
 					),
 					'output_schema'       => self::generic_output_schema(),
