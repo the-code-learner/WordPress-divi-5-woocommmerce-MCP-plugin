@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.140
+Stable tag: 1.4.0-beta.141
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 79 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 80 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,7 +122,13 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.141 =
+* After official beta.140 reached Page.getLayoutMetrics but timed out in Page.captureScreenshot on real Hostinger Shop #211 (with and without JavaScript) and private Divi draft #231, require Page.bringToFront ACK for the existing guest-only page and one bounded second for a compositor frame.
+* Restore Chromium standard fromSurface=true viewport capture. Preserve real PNG validation, signed first-party PHP virtio-serial origin relay, no guest NIC and fixed safe CDP activation/capture stage enums. No Chromium recompilation, remote browser, draft publication or security relaxation.
+* PR #219 QEMU CI passed real JS-green, no-JS CSS-red, 3000-DOM/30-resource green PNG proof, packaging, 2GiB low-VA and WordPress integration. Real Hostinger beta.141 PNG is unverified; this is a beta only.
+
 = 1.4.0-beta.140 =
+* Published 2026-12-14 14:04:17 UTC; official ZIP 195509480 bytes installed via authenticated update-self and independently verified on Hostinger. Real Shop #211 (JavaScript enabled and disabled) and Divi draft #231 served authorized assets and layout but each timed out at CDP capture stage with no PNG.
 * Make guest-local Chrome DevTools Protocol navigation and screenshot commands acknowledgment-driven; wait for exact viewport, navigate, stopLoading and Page.getLayoutMetrics responses, and drain private page events continuously before screenshot. The guest browser origin and real WordPress HTTP proxy remain fixed and isolated.
 * Try Chromium real view capture (fromSurface=false) rather than the previous stalled compositor surface path. Failure metadata exposes only safe stage/error enums, never WordPress content, CDP frames, signed draft URLs or browser logs.
 * Require CI with three genuine QEMU/Chromium159 390x360 PNG pixel proofs through the signed PHP serial relay: default JS-green, explicit no-JS CSS-red, and 30 first-party resources with 3,000 actual DOM elements producing JS-green. Actual Hostinger page capture remains unproven.

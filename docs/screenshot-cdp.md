@@ -1,6 +1,6 @@
 # Guest-local CDP screenshot experiment
 
-**Status (14 December 2026):** official beta.140 published from verified main and installed on Hostinger. Three real 390×360 page captures (Shop #211 with and without JavaScript; private Divi draft #231) all failed at `cdp_stage=capture;cdp_error=ack_timeout` with no PNG, after successful CDP layout acknowledgement and authorized resource delivery. A narrow, unreleased compositor activation experiment is in review; do not claim live browser pixels yet.
+**Status (14 December 2026):** official beta.140 published from verified main and installed on Hostinger. Three real 390×360 page captures (Shop #211 with and without JavaScript; private Divi draft #231) all failed at `cdp_stage=capture;cdp_error=ack_timeout` with no PNG, after successful CDP layout acknowledgement and authorized resource delivery. The compositor activation experiment passed feature PR #219 CI and was merged into main as beta.141 candidate; it is not installed/tested on Hostinger yet. Do not claim real pixels.
 
 The existing Chrome Headless Shell `--screenshot` capture waits on a page's loading / virtual-time budget. Hostinger real Divi draft #231 and WooCommerce Shop #211 received real authorized page HTML/CSS/JS through the private virtio-serial relay but Chromium hit its guest watchdog (`rc137`) with no PNG.
 
@@ -34,7 +34,7 @@ Beta.140 candidate consumes and validates each matching command response, discar
 
 The packaged QEMU runtime passed **three real Chromium PNG CI tests**: default JavaScript-green, explicit no-JavaScript CSS-red, and an additional **30 first-party resources / 3,000 actual DOM elements** page whose center RGB was (0,160,80) and whose PNG was 5,241 bytes at 390×360. This demonstrates more realistic proxy/renderer behavior but does **not** substitute for Hostinger's genuine Shop #211 or Divi draft #231 capture acceptance.
 
-## Compositor activation and standard surface experiment (unreleased)
+## Compositor activation and standard surface experiment (candidate beta.141)
 
 Official beta.140 was published 2026-12-14 14:04:17 UTC, installed with authenticated `update-self` and independently verified by `get-status`. Real Shop #211 JS-enabled: HTTP200, 30 accepted root/asset frames, 78,651ms host, `capture_rc=92;cdp_error=ack_timeout;cdp_stage=capture`, no PNG. Shop CSS-only: 13 accepted frames, 77,828ms host, same capture ACK timeout, no PNG. Private draft #231 JS-enabled: HTTP200, 92 accepted frames, 80,692ms host, same capture ACK timeout, no PNG. Each guest reached Page.getLayoutMetrics ACK; the relay completed with zero blocked resources and no upstream errors. This indicates a capture/compositor response stall rather than a proven navigation/JS/permission failure. Chromium's internal compositor root cause has not been demonstrated.
 

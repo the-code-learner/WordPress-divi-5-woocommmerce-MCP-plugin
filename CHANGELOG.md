@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 79-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 80-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,19 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.141] - 2026-12-14
+
+### Fixed (candidate; genuine Hostinger page pixel acceptance pending)
+
+- Official beta.140 published 2026-12-14 14:04:17 UTC and installed through authenticated MCP. Authentic Shop #211 (both JavaScript modes) and private Divi draft #231 delivered HTTP200 and 13/30/92 authorized asset responses; every run reached layout ACK and then failed `Page.captureScreenshot` with `cdp_stage=capture;cdp_error=ack_timeout`, no PNG.
+- Explicitly ACK `Page.bringToFront` on the existing owned guest-only CDP tab, drain one bounded second for a compositor frame, and request Chromium standard `fromSurface=true` PNG viewport. Preserve strict 105-second guest and 135-second host limits, private signed PHP serial first-party relay, no guest NIC or host CDP, and bounded PNG validation. Report a privacy-safe fixed `activate` stage on failure.
+- Functional PR #219 passed mandatory stock Chromium159 QEMU JS-green, CSS-only red and 3000-DOM/30-resource green PNG tests with WordPress/Divi/WooCommerce integration, packaging and low-VA checks. **Real Hostinger beta.141 pixels remain unverified.**
+
 ## [1.4.0-beta.140] - 2026-12-14
 
-### Changed (candidate; actual Hostinger screenshot pixels pending)
+### Changed (published; actual Hostinger screenshot pixels still blocked)
+
+- **Official publication and live QA:** beta.140 published 2026-12-14 14:04:17 UTC and installed/verified on Hostinger; Shop #211 JS-enabled/no-JS and private Divi #231 failed `cdp_stage=capture;cdp_error=ack_timeout` after successful layout ACK and authorized PHP relay, no PNG.
 
 - Change the guest-only Chrome DevTools Protocol client from fire-and-forget commands plus a fixed sleep into **explicit matching command-response acknowledgments**. Wait for navigation to commit before the rendering interval, drain unsolicited WebSocket notifications during loading, confirm stopLoading and Page.getLayoutMetrics, and request a genuine Chromium `Page.captureScreenshot` with `fromSurface=false` instead of the previous stalled surface-compositor path.
 - Emit only bounded, privacy-safe `cdp_stage` and `cdp_error` enums on failures, distinguishing page, viewport, script, navigate, drain, stop, layout and capture phases. No native CDP frames, HTML, signed draft preview URLs, browser output, file paths or credentials leave the isolated guest.
