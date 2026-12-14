@@ -78,6 +78,8 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			self::assertTrue( $schema['properties']['full_page']['default'] );
 			self::assertSame( array( 'png', 'jpeg' ), $schema['properties']['format']['enum'] );
 			self::assertSame( 'png', $schema['properties']['format']['default'] );
+			self::assertSame( 'boolean', $schema['properties']['javascript']['type'] );
+			self::assertTrue( $schema['properties']['javascript']['default'] );
 			self::assertTrue( $ability['meta']['annotations']['readonly'] );
 			self::assertFalse( $ability['meta']['annotations']['destructive'] );
 		}
