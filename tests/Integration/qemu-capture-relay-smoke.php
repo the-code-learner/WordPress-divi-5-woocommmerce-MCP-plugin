@@ -4,6 +4,11 @@
  * Release gate uses a private fixture only; no live WordPress credentials.
  */
 declare(strict_types=1);
+$nojs = ($argv[3] ?? '') === 'nojs';
+if (isset($argv[3]) && !$nojs) {
+    fwrite(STDERR, "invalid fixed smoke mode\n");
+    exit(6);
+}
 define('DIVI5_WC_MCP_DIR', rtrim($argv[1], '/') . '/');
 require __DIR__ . '/../../src/Divi/ScreenshotEngineInterface.php';
 require __DIR__ . '/../../src/Divi/QemuBrowserProbe.php';
@@ -58,7 +63,8 @@ if ($helper_result !== 'pass' || !$isolated->helper_spawned()) {
 echo "PHP_QEMU_HOST_HELPER_LOOPBACK_PASS\n";
 $engine = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotEngine();
 $result = $engine->render_with_relay(
-    array('url'=>$document, 'width'=>390, 'height'=>360, 'full_page'=>false, 'format'=>'png'),
+    array('url'=>$document, 'width'=>390, 'height'=>360, 'full_page'=>false,
+          'format'=>'png', 'javascript'=>!$nojs),
     $relay
 );
 if (!$result['success']) {
@@ -75,7 +81,7 @@ if (!$result['success']) {
 }
 if (!in_array($document, $hits, true) ||
     !in_array($origin . '/wp-content/screen.css?ver=1', $hits, true) ||
-    !in_array($origin . '/wp-content/screen.js?ver=1', $hits, true)) {
+    (!$nojs && !in_array($origin . '/wp-content/screen.js?ver=1', $hits, true))) {
     fwrite(STDERR, "PHP_QEMU_SCREENSHOT_ASSETS_MISSING\n");
     exit(2);
 }
@@ -87,15 +93,16 @@ if (($stats['root_document_bytes'] ?? 0) <= 300000 ||
     ($stats['root_content_encoding'] ?? '') !== 'gzip' ||
     ($stats['root_wire_bytes'] ?? 0) < 1 ||
     ($stats['root_wire_bytes'] ?? PHP_INT_MAX) >= ($stats['root_document_bytes'] ?? 0) ||
-    ($stats['serial_frames_queued'] ?? 0) < 3 ||
-    ($stats['serial_frames_sent'] ?? 0) < 3) {
+    ($stats['serial_frames_queued'] ?? 0) < ($nojs ? 2 : 3) ||
+    ($stats['serial_frames_sent'] ?? 0) < ($nojs ? 2 : 3)) {
     fwrite(STDERR, "PHP_QEMU_LARGE_GZIP_RELAY_ASSERTION_FAILED\n");
     exit(5);
 }
-if (!is_string($result['image_data']) || strlen($result['image_data']) > 26214400) {
+if (($result['javascript_enabled'] ?? null) !== !$nojs ||
+    !is_string($result['image_data']) || strlen($result['image_data']) > 26214400) {
     fwrite(STDERR, "PHP_QEMU_SCREENSHOT_INVALID_PNG\n");
     exit(3);
 }
 file_put_contents($argv[2], $result['image_data']);
-echo 'PHP_QEMU_GUESTFWD_REAL_PNG_PASS requests=' . count($hits) .
+echo ($nojs ? 'PHP_QEMU_CSS_ONLY_REAL_PNG_PASS requests=' : 'PHP_QEMU_GUESTFWD_REAL_PNG_PASS requests=') . count($hits) .
     ' bytes=' . strlen($result['image_data']) . "\n";
