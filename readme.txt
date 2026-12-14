@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.143
+Stable tag: 1.4.0-beta.144
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -20,7 +20,7 @@ MCP Bridge for Divi 5 and WooCommerce is a WordPress plugin that exposes careful
 * Updates: Settings > MCP Bridge selects stable-only or latest-including-beta GitHub Releases. The built-in updater and permission-gated update-self Ability accept only this plugin's official versioned ZIP and require the exact expected version. Since 1.4.0-beta.90, candidate selection uses semantic version comparison rather than alphabetic GitHub release ordering.
 * Telemetry: optional, pseudonymous weekly heartbeat and bounded lifecycle/diagnostic events, with acknowledgment, retry limits, settings and opt-out. The event collector is separate from the local browser; it is not a screenshot or rendering service.
 
-The direct/native Chromium executable remains retired after reproducible SIGTRAP on Hostinger. Chromium 159 runs inside the local QEMU microvm. Beta.122 introduced a permission-checked WordPress same-origin relay for real PNG viewport screenshots (`full_page=false`, `format=png`). CI proved full PHP-to-QEMU-to-PNG pixels; the actual beta.122 Hostinger tests on one Divi draft and one published WooCommerce page both returned `qemu_capture_guest_failed`, while the fixed offline QEMU Chromium/PNG/JavaScript probe still passed. Beta.123 was installed on Hostinger: both real page captures still fail with zero relay requests, and two repeated synthetic probes timed out. The beta.124 candidate adds private browser error classification, guest route validation, and an isolated failure-only HTTP connectivity probe, without relaxing the relay network boundary. External domains and JPEG capture remain unsupported. Beta.142 adds bounded full-page PNG via the real Chromium/QEMU CDP engine. Beta.143 separates that verified QEMU/Chromium runtime from the WordPress ZIP, uses a digest-pinned 175 MB GitHub release module installed automatically in private storage, and reserves ordinary code-only updates for packages below 30 MB. This capability remains a candidate pending real Hostinger migration and screenshot acceptance. Go/PHP previews remain independently labelled approximations.
+The direct/native Chromium executable remains retired after reproducible SIGTRAP on Hostinger. Chromium 159 runs inside the local QEMU microvm. Beta.122 introduced a permission-checked WordPress same-origin relay for real PNG viewport screenshots (`full_page=false`, `format=png`). CI proved full PHP-to-QEMU-to-PNG pixels; the actual beta.122 Hostinger tests on one Divi draft and one published WooCommerce page both returned `qemu_capture_guest_failed`, while the fixed offline QEMU Chromium/PNG/JavaScript probe still passed. Beta.123 was installed on Hostinger: both real page captures still fail with zero relay requests, and two repeated synthetic probes timed out. The beta.124 candidate adds private browser error classification, guest route validation, and an isolated failure-only HTTP connectivity probe, without relaxing the relay network boundary. External domains and JPEG capture remain unsupported. Beta.142 adds bounded full-page PNG via the real Chromium/QEMU CDP engine. Beta.143 separates that verified QEMU/Chromium runtime from the WordPress ZIP, uses a digest-pinned 175 MB GitHub release module installed automatically in private storage, and reserves ordinary code-only updates for packages below 30 MB. Hostinger beta.143 completed the private module installation and passed the offline Chromium/JavaScript proof; actual live-page CDP captures still time out. Beta.144 adds private asynchronous PNG jobs with bounded result retrieval, installer improvements and scoped Divi validation. Live beta.144 QA remains mandatory after publication. Go/PHP previews remain independently labelled approximations.
 
 Screenshots are derived only from a WordPress post_id. The plugin checks same-site targets, uses time-limited HMAC authorization for non-published previews and validates image bytes and dimensions whenever a compatible real screenshot backend is installed. MCP callers cannot provide arbitrary page URLs.
 
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 82 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 83 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,11 +122,17 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.144 =
+* Queue real Chromium PNG screenshots with divi-screenshot-start, divi-screenshot-status and divi-screenshot-result; initial admin-only private single-job scope, 15-minute expiry, rechecked owner/post permissions, HMAC state and SHA-256 verified result retrieval, optionally in bounded Base64 chunks.
+* Bound runtime extraction batches, report authenticated file count and progress, and retain code-only releases below 30 MB. Scope Divi mutation validation to document/inserted module schemas rather than all runtime modules.
+* Candidate: requires actual Hostinger upgrade and QA after official publication. The existing CDP capture timeout is not yet resolved; no new Chromium runtime or ABI is required.
+
 = 1.4.0-beta.143 =
+* Published: 2026-12-14 19:06:45 UTC. Official 20,419,380-byte slim plugin deployed on Hostinger; all 61 private runtime files verified and offline Chromium/JS proof passed. Actual real WordPress screenshots still failed at CDP capture or MCP timeout.
 * Lightweight WordPress plugin candidate (target under 30 MB) with the Go fallback retained; Chromium 159 and QEMU are no longer duplicated inside every new plugin update.
 * Download the separate pinned 175,172,105-byte Chromium/QEMU sidecar automatically from the official GitHub beta.142 release only when the verified private runtime is absent or outdated; reject wrong SHA-256, ABI, symlinks, and corrupted member CRC.
 * Transfer 4 MiB HTTPS 206 chunks and extract 16 MiB resumable chunks; HMAC-authenticate the persistent private runtime and report sanitized installation progress through get-status.runtime_module.
-* Release gating requires the exact published sidecar SHA-256 and a code-only ZIP under 30 MB. Hostinger was still on beta.140 at preparation; initial download and real-page screenshot acceptance remain pending.
+* Release gating requires the exact published sidecar SHA-256 and a code-only ZIP under 30 MB. Initial download and installation succeeded on Hostinger, although extraction was slow; real-page screenshot acceptance remains pending.
 
 = 1.4.0-beta.142 =
 * Published: 2026-12-14 16:23:00 UTC. Official full-page Chromium159 QEMU CDP beta.142 with bounded real PNG capture; Hostinger remains beta.140 and page fidelity is unverified.

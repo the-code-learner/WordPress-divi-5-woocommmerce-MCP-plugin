@@ -138,6 +138,94 @@ final class RuntimeBridgeAbilities {
 			)
 		);
 
+		// First production async capture path: admin only, fixed PNG options.
+		wp_register_ability(
+			'divi5-woocommerce-mcp/divi-screenshot-start',
+			array(
+				'label'               => __( 'Start asynchronous Divi PNG capture', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Queues one real Chromium screenshot outside the MCP request. Admin only; returns a job ID, not an image. Poll divi-screenshot-status and retrieve divi-screenshot-result after completion.', 'mcp-bridge-for-divi-woocommerce' ),
+				'category'            => self::CATEGORY,
+				'execute_callback'    => array( self::class, 'screenshot_start' ),
+				'permission_callback' => array( self::class, 'can_start_screenshot_job' ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'required'             => array( 'post_id', 'width' ),
+					'additionalProperties' => false,
+					'properties'           => array(
+						'post_id'    => array(
+							'type'    => 'integer',
+							'minimum' => 1,
+						),
+						'width'      => array(
+							'type'    => 'integer',
+							'minimum' => 240,
+							'maximum' => 4096,
+						),
+						'height'     => array(
+							'type'    => array( 'integer', 'null' ),
+							'minimum' => 100,
+							'maximum' => 8192,
+							'default' => null,
+						),
+						'full_page'  => array(
+							'type'    => 'boolean',
+							'default' => true,
+						),
+						'format'     => array(
+							'type'    => 'string',
+							'enum'    => array( 'png' ),
+							'default' => 'png',
+						),
+						'javascript' => array(
+							'type'    => 'boolean',
+							'default' => true,
+						),
+					),
+				),
+				'output_schema'       => self::generic_output_schema(),
+				'meta'                => self::mcp_meta( false, false, false ),
+			)
+		);
+
+		foreach ( array(
+			'status' => __( 'Inspect asynchronous PNG capture', 'mcp-bridge-for-divi-woocommerce' ),
+			'result' => __( 'Retrieve asynchronous PNG capture', 'mcp-bridge-for-divi-woocommerce' ),
+		) as $action => $label ) {
+			wp_register_ability(
+				'divi5-woocommerce-mcp/divi-screenshot-' . $action,
+				array(
+					'label'               => $label,
+					'description'         => __( 'Admin-only. Owner and current post permission are checked again. Status is lightweight; result returns validated base64 PNG only after completion (optional aligned offset and limit for large images). Jobs expire after 15 minutes; the next job replaces the previous result.', 'mcp-bridge-for-divi-woocommerce' ),
+					'category'            => self::CATEGORY,
+					'execute_callback'    => array( self::class, 'screenshot_' . $action ),
+					'permission_callback' => array( self::class, 'can_run_async_preflight' ),
+					'input_schema'        => array(
+						'type'                 => 'object',
+						'required'             => array( 'job_id' ),
+						'additionalProperties' => false,
+						'properties'           => array(
+							'job_id' => array(
+								'type'    => 'string',
+								'pattern' => '^[a-f0-9]{32}$',
+							),
+						) + ( 'result' === $action ? array(
+							'offset' => array(
+								'type'    => 'integer',
+								'minimum' => 0,
+							),
+							'limit'  => array(
+								'type'    => 'integer',
+								'minimum' => 4,
+								'maximum' => 262144,
+							),
+						) : array() ),
+					),
+					'output_schema'       => self::generic_output_schema(),
+					'meta'                => self::mcp_meta( true, false, true ),
+				)
+			);
+		}
+
 		wp_register_ability(
 			'divi5-woocommerce-mcp/divi-qemu-async-preflight-start',
 			array(
@@ -299,6 +387,29 @@ final class RuntimeBridgeAbilities {
 	/**
 	 * Check the delegated MCP permission ceiling and live WordPress privilege.
 	 */
+	public static function can_start_screenshot_job( array $input ): bool {
+		return self::can_run_async_preflight() && self::can_read_document( $input );
+	}
+
+	public static function screenshot_start( array $input ): array {
+		return self::can_start_screenshot_job( $input )
+			? QemuScreenshotJobs::start( $input ) : DelegatedPermissions::forbidden();
+	}
+
+	public static function screenshot_status( array $input ): array {
+		return self::can_run_async_preflight()
+			? QemuScreenshotJobs::status( (string) ( $input['job_id'] ?? '' ) ) : DelegatedPermissions::forbidden();
+	}
+
+	public static function screenshot_result( array $input ): array {
+		return self::can_run_async_preflight()
+			? QemuScreenshotJobs::result(
+				(string) ( $input['job_id'] ?? '' ),
+				isset( $input['offset'] ) && is_int( $input['offset'] ) ? $input['offset'] : null,
+				isset( $input['limit'] ) && is_int( $input['limit'] ) ? $input['limit'] : null
+			) : DelegatedPermissions::forbidden();
+	}
+
 	public static function can_run_async_preflight(): bool {
 		return DelegatedPermissions::can( 'manage_options' ) && current_user_can( 'manage_options' );
 	}

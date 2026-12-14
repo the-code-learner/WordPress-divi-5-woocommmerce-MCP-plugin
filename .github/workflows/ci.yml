@@ -251,6 +251,8 @@ jobs:
           php -l src/Divi/QemuAsyncWorkerPreflight.php
           php -l tests/Integration/async-worker-lifecycle-smoke.php
           bash tests/Integration/async-worker-lifecycle-smoke.sh
+          php -l src/Divi/QemuScreenshotJobs.php
+          php tests/Integration/async-screenshot-jobs-smoke.php
 
       - name: Setup Node.js for isolated Cloudflare Worker checks
         uses: actions/setup-node@v4

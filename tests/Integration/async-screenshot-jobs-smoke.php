@@ -1,0 +1,141 @@
+<?php
+/**
+ * Exercise the production asynchronous job state machine with deterministic
+ * WP and screenshot seams. No real network, browser, or site mutation.
+ */
+declare(strict_types=1);
+
+namespace CodeLearner\Divi5WooCommerceMCP\Security {
+    final class DelegatedPermissions {
+        public static function can(string $capability, int $object_id = 0): bool {
+            return $GLOBALS['test_allowed'] && $GLOBALS['test_user'] > 0
+                && ($capability === 'manage_options' || ($capability === 'edit_post' && $object_id === 259));
+        }
+    }
+}
+namespace CodeLearner\Divi5WooCommerceMCP\Divi {
+    final class QemuRuntimeStore {
+        public static function source(): string { return 'persistent_verified'; }
+        public static function private_bundle_root(string $root): string {
+            return dirname(rtrim($root, '/')) . '/.divi5-mcp-runtime/bundles/' . str_repeat('a',64);
+        }
+    }
+    final class ScreenshotRenderer {
+        public static function render(int $post, int $width, bool $full, ?int $height, string $format, ?int $quality, bool $js): array {
+            ++$GLOBALS['test_render_calls'];
+            $GLOBALS['test_render_owner'] = $GLOBALS['test_user'];
+            if ($GLOBALS['test_fail_render']) {
+                return array('success'=>false,'error_code'=>'qemu_capture_guest_failed',
+                    'warnings'=>array('qemu_capture_diagnostic:v10;cdp_error=ack_timeout;cdp_stage=capture',
+                        'secret URL must not be stored'));
+            }
+            return array('success'=>true,'render_method'=>'qemu-chromium159-restricted-wordpress' . ($js ? '' : '-css-only'),
+                'image_base64'=>'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZsAAAAASUVORK5CYII=',
+                'image_width'=>1,'image_height'=>1,'image_byte_size'=>68,'page_url'=>'private signed preview URL');
+        }
+    }
+}
+namespace {
+    use CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotJobs as Jobs;
+    $root = sys_get_temp_dir() . '/divi-capture-smoke-' . bin2hex(random_bytes(6));
+    mkdir($root . '/public_html', 0700, true);
+    define('ABSPATH', $root . '/public_html/');
+    $_SERVER['DOCUMENT_ROOT'] = ABSPATH;
+    $GLOBALS['test_user'] = 17;
+    $GLOBALS['test_allowed'] = true;
+    $GLOBALS['test_render_calls'] = 0;
+    $GLOBALS['test_fail_render'] = false;
+    $GLOBALS['test_events'] = array();
+    function home_url(string $path): string { return 'https://test.invalid' . $path; }
+    function get_current_blog_id(): int { return 1; }
+    function get_current_user_id(): int { return $GLOBALS['test_user']; }
+    function wp_set_current_user(int $id): void { $GLOBALS['test_user'] = $id; }
+    function wp_salt(string $scheme): string { return str_repeat('secret',8); }
+    function wp_schedule_single_event(int $at, string $hook, array $args): bool {
+        $GLOBALS['test_events'][] = array($at,$hook,$args);
+        return true;
+    }
+    function spawn_cron(): bool { return true; }
+    function check(bool $ok, string $message): void {
+        if (!$ok) { throw new \RuntimeException($message); }
+    }
+    require_once dirname(__DIR__,2) . '/src/Divi/QemuScreenshotJobs.php';
+    try {
+        $args = array('post_id'=>259,'width'=>390,'height'=>360,'full_page'=>false);
+        check(Jobs::start(array_merge($args,array('width'=>1)))['error_code']==='capture_invalid_request','width validation');
+        check(Jobs::start(array_merge($args,array('post_id'=>260)))['error_code']==='forbidden','post permission');
+        $job = Jobs::start($args);
+        check($job['state']==='pending' && $GLOBALS['test_render_calls']===0,'start must not render');
+        $id = $job['job_id'];
+        check(count($GLOBALS['test_events'])===2,'run and cleanup scheduled');
+        check(Jobs::start($args)['error_code']==='capture_job_busy','duplicate pending job');
+        check(Jobs::result($id)['state']==='pending','pending result');
+        $GLOBALS['test_user']=18;
+        check(Jobs::status($id)['error_code']==='invalid_or_unauthorized_job','wrong owner status');
+        check(Jobs::result($id)['error_code']==='invalid_or_unauthorized_job','wrong owner result');
+        $GLOBALS['test_user']=0;
+        Jobs::run(str_repeat('b',32));
+        check($GLOBALS['test_render_calls']===0,'wrong worker ID');
+        Jobs::run($id);
+        check($GLOBALS['test_render_calls']===1 && $GLOBALS['test_render_owner']===17 && $GLOBALS['test_user']===0,'worker identity and restore');
+        Jobs::run($id);
+        check($GLOBALS['test_render_calls']===1,'duplicate worker ignored');
+        $GLOBALS['test_user']=17;
+        $status=Jobs::status($id);
+        check($status['state']==='completed' && !isset($status['image_base64']),'lightweight completed status');
+        $result=Jobs::result($id);
+        check($result['success'] && $result['image_base64']!=='' && !isset($result['page_url']),'PNG result only');
+        $part=Jobs::result($id,0,16);
+        check(!isset($part['image_base64']) && strlen($part['image_base64_chunk'])===16,'bounded chunk');
+        $joined=$part['image_base64_chunk'];
+        while ($part['next_offset']!==null) {
+            $part=Jobs::result($id,$part['next_offset'],16);
+            $joined.=$part['image_base64_chunk'];
+        }
+        check($joined===$result['image_base64'] && hash('sha256',$joined)===$part['encoded_sha256'],'reassembled exact PNG');
+        check(Jobs::result($id,1,16)['error_code']==='capture_invalid_chunk','misaligned offset');
+        check(Jobs::result($id,0,262148)['error_code']==='capture_invalid_chunk','oversized chunk');
+        $GLOBALS['test_allowed']=false;
+        check(Jobs::result($id)['error_code']==='invalid_or_unauthorized_job','revoked permission result');
+        $GLOBALS['test_allowed']=true;
+        $dir=dirname(ABSPATH) . '/.divi5-mcp-runtime/capture-jobs-' . hash('sha256',home_url('/') . ':1');
+        // dirname() handles a trailing slash as expected on Linux.
+        $dir=$root . '/.divi5-mcp-runtime/capture-jobs-' . hash('sha256',home_url('/') . ':1');
+        file_put_contents($dir . '/result.json','tampered');
+        check(Jobs::result($id)['error_code']==='capture_result_invalid','result digest verified');
+        $next=Jobs::start($args);
+        check($next['state']==='pending' && $next['job_id']!==$id,'new job replaces old');
+        check(Jobs::status($id)['error_code']==='invalid_or_unauthorized_job','old job inaccessible');
+        $GLOBALS['test_allowed']=false;
+        Jobs::run($next['job_id']);
+        $GLOBALS['test_allowed']=true;
+        check(Jobs::status($next['job_id'])['error_code']==='forbidden','permission checked in worker');
+        check($GLOBALS['test_render_calls']===1,'revoked job never renders');
+        $GLOBALS['test_fail_render']=true;
+        $failed=Jobs::start($args);
+        Jobs::run($failed['job_id']);
+        $status=Jobs::status($failed['job_id']);
+        check($status['state']==='failed' && $status['error_code']==='qemu_capture_guest_failed','structured browser failure');
+        check(count($status['warnings'])===1 && strpos($status['warnings'][0],'ack_timeout')!==false,'sanitize diagnostics');
+        $signed=json_decode(file_get_contents($dir . '/state.json'),true);
+        $signed['state']['created']=time()-901;
+        $signed['hmac']=hash_hmac('sha256',json_encode($signed['state'],JSON_UNESCAPED_SLASHES),wp_salt('auth'));
+        file_put_contents($dir . '/state.json',json_encode($signed,JSON_UNESCAPED_SLASHES));
+        check(Jobs::status($failed['job_id'])['state']==='expired','expiry enforced');
+        Jobs::cleanup($failed['job_id']);
+        check(!file_exists($dir.'/state.json') && !file_exists($dir.'/result.json'),'expired job cleanup');
+        $GLOBALS['test_fail_render']=false;
+        $css=Jobs::start(array_merge($args,array('javascript'=>false)));
+        Jobs::run($css['job_id']);
+        $css_result=Jobs::result($css['job_id']);
+        check($css_result['success'] && $css_result['javascript_enabled']===false
+            && $css_result['render_method']==='qemu-chromium159-restricted-wordpress-css-only','CSS-only real PNG accepted');
+        $_SERVER['DOCUMENT_ROOT']=$root;
+        check(Jobs::start($args)['error_code']==='capture_private_storage_unavailable','webroot refusal');
+        echo "ASYNC_SCREENSHOT_JOB_LIFECYCLE_PASS\n";
+    } finally {
+        $it=new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root,\FilesystemIterator::SKIP_DOTS),\RecursiveIteratorIterator::CHILD_FIRST);
+        foreach($it as $entry){if($entry->isDir()&&!$entry->isLink()){rmdir($entry->getPathname());}else{unlink($entry->getPathname());}}
+        rmdir($root);
+    }
+}
