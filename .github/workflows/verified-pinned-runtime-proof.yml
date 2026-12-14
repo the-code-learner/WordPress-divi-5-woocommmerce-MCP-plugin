@@ -1,0 +1,48 @@
+name: Verified pinned runtime installation and real-pixel reuse proof
+
+on:
+  push:
+    branches: [feature/verified-pinned-runtime-ci]
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+          extensions: zip
+      - name: Fetch exact published runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          gh release download v1.4.0-beta.142 --repo "$GITHUB_REPOSITORY" --pattern mcp-qemu-chromium159-runtime-v1.zip --dir "$RUNNER_TEMP"
+      - name: Exercise actual production installer without replacing any live runtime
+        run: |
+          set -Eeuo pipefail
+          php tests/Integration/pinned-runtime-install-smoke.php "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" "$RUNNER_TEMP/runtime-test"
+      - name: Real viewport and full-page pixels from the authenticated persistent runtime
+        run: |
+          set -Eeuo pipefail
+          export MCP_CI_WP_ROOT="$RUNNER_TEMP/runtime-test/wordpress/"
+          mkdir "$RUNNER_TEMP/empty-plugin"
+          for mode in normal nojs stress fullpage fullpage-nojs; do
+            php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/empty-plugin" "$RUNNER_TEMP/$mode.png" "$mode"
+            case "$mode" in
+              fullpage*) height=1835 ;;
+              *) height=360 ;;
+            esac
+            case "$mode" in
+              *nojs) color=red ;;
+              *) color=green ;;
+            esac
+            python3 tests/Integration/verify-cdp-png.py "$RUNNER_TEMP/$mode.png" 390 "$height" "$color"
+          done
+          echo PERSISTENT_PINNED_RUNTIME_REAL_PIXEL_PROOF_PASS

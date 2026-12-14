@@ -13,10 +13,24 @@ if (!in_array($mode, array('normal', 'nojs', 'stress', 'stress-nojs', 'fullpage'
     exit(6);
 }
 define('DIVI5_WC_MCP_DIR', rtrim($argv[1], '/') . '/');
+// CLI-only proof may exercise the exact authenticated runtime, not a
+// reconstructed bundled guest. No real WordPress installation is used.
+$ci_wp_root = getenv('MCP_CI_WP_ROOT');
+if (is_string($ci_wp_root) && $ci_wp_root !== '') {
+    define('ABSPATH', rtrim($ci_wp_root, '/') . '/');
+    function wp_salt(string $scheme): string { return str_repeat('ci-runtime-only-secret', 4); }
+}
+
 require __DIR__ . '/../../src/Divi/ScreenshotEngineInterface.php';
 require __DIR__ . '/../../src/Divi/QemuBrowserProbe.php';
 require __DIR__ . '/../../src/Divi/QemuSameOriginRelay.php';
 require __DIR__ . '/../../src/Divi/QemuScreenshotEngine.php';
+if (is_string($ci_wp_root) && $ci_wp_root !== '') {
+    if (\CodeLearner\Divi5WooCommerceMCP\Divi\QemuRuntimeStore::source() !== 'persistent_verified'
+        || \CodeLearner\Divi5WooCommerceMCP\Divi\QemuRuntimeStore::verified_file_count() !== 61) {
+        throw new RuntimeException('fixture must use verified persistent runtime');
+    }
+}
 $origin = 'https://example.test';
 $document = $origin . '/draft/?_divi_mcp_ss_sig=SENSITIVE';
 $hits = array();
@@ -76,7 +90,7 @@ $method = (new \ReflectionClass(\CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreen
     ->getMethod('probe_helper_loopback');
 $method->setAccessible(true);
 $helper_result = $method->invoke(null,
-    DIVI5_WC_MCP_DIR . 'browser/qemu-chromium159/host-loopback-relay', $isolated);
+    \CodeLearner\Divi5WooCommerceMCP\Divi\QemuRuntimeStore::package_root() . 'host-loopback-relay', $isolated);
 if ($helper_result !== 'pass' || !$isolated->helper_spawned()) {
     fwrite(STDERR, 'PHP_QEMU_HOST_HELPER_PROBE_FAILED class=' . $helper_result . "\n");
     exit(4);
