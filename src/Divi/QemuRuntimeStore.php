@@ -35,6 +35,7 @@ final class QemuRuntimeStore {
     );
     private static $selected = null;
     private static $selected_source = 'bundled';
+    private static $selected_count = 0;
 
     /**
      * Resolve only an independently verified external bundle or the legacy
@@ -58,10 +59,12 @@ final class QemuRuntimeStore {
             return self::$selected;
         }
         $secret = wp_salt('auth');
+        $count = 0;
         if (is_string($secret) && strlen($secret) >= 32
-            && self::verify_bundle($candidate, $secret)) {
+            && self::verify_bundle($candidate, $secret, $count)) {
             self::$selected = $candidate . '/';
             self::$selected_source = 'persistent_verified';
+            self::$selected_count = $count;
         }
         return self::$selected;
     }
@@ -70,6 +73,12 @@ final class QemuRuntimeStore {
     public static function source(): string {
         self::package_root();
         return self::$selected_source;
+    }
+
+    /** Count every authenticated member, not only the mandatory subset. */
+    public static function verified_file_count(): int {
+        self::package_root();
+        return self::$selected_count;
     }
 
     /**
@@ -110,7 +119,8 @@ final class QemuRuntimeStore {
      * installer. A self-described manifest without its site-specific HMAC is
      * NEVER trusted. All file bytes are rehashed before use.
      */
-    public static function verify_bundle(string $root, string $secret): bool {
+    public static function verify_bundle(string $root, string $secret, ?int &$verified_file_count = null): bool {
+        $verified_file_count = 0;
         if (strlen($secret) < 32 || !is_dir($root) || is_link($root)) {
             return false;
         }
@@ -202,6 +212,7 @@ final class QemuRuntimeStore {
                 return false;
             }
         }
+        $verified_file_count = count($files);
         return true;
     }
 

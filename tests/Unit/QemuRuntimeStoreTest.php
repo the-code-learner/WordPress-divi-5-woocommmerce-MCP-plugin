@@ -95,6 +95,20 @@ final class QemuRuntimeStoreTest extends TestCase {
         self::assertFalse(QemuRuntimeStore::verify_bundle($root, 'short'));
     }
 
+    public function test_verified_count_includes_extra_authenticated_members_and_resets_on_failure(): void {
+        list($root, $payload) = $this->fixture();
+        $extra = 'qemu/lib/extra-test-library.so';
+        $data = 'extra authenticated member';
+        file_put_contents($root . '/' . $extra, $data);
+        $payload['files'][$extra] = array('bytes' => strlen($data), 'sha256' => hash('sha256', $data));
+        $this->seal($root, $payload);
+        $count = 0;
+        self::assertTrue(QemuRuntimeStore::verify_bundle($root, str_repeat('secret', 8), $count));
+        self::assertSame(count(QemuRuntimeStore::required_files()) + 1, $count);
+        self::assertFalse(QemuRuntimeStore::verify_bundle($root, str_repeat('wrong!', 8), $count));
+        self::assertSame(0, $count);
+    }
+
     public function test_tampering_with_binary_is_detected_even_when_size_stays_identical(): void {
         list($root) = $this->fixture();
         $path = $root . '/guest-root.qcow2';

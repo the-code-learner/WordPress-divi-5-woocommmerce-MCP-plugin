@@ -26,6 +26,9 @@ final class QemuRuntimeAutoInstaller {
     private const ARCHIVE_BYTES = 175172105;
     private const CHUNK_BYTES = 4194304;
     private const RETRY_SECONDS = 1800;
+    private const EXTRACT_BATCH_FILES = 8;
+    private const EXTRACT_BATCH_BYTES = 16777216;
+    private const EXTRACT_BATCH_SECONDS = 5;
 
     public static function hooks(): void {
         add_action(self::HOOK, array(self::class, 'tick'));
@@ -38,15 +41,17 @@ final class QemuRuntimeAutoInstaller {
         if (!is_array($state)) {
             $state = array();
         }
+        $verified = QemuRuntimeStore::source() === 'persistent_verified';
         return array(
             'phase' => isset($state['phase']) && is_string($state['phase']) ? $state['phase'] : 'uninitialized',
             'error_code' => isset($state['error_code']) && is_string($state['error_code']) ? $state['error_code'] : null,
             'downloaded_bytes' => isset($state['downloaded_bytes']) ? (int) $state['downloaded_bytes'] : 0,
             'download_total_bytes' => self::ARCHIVE_BYTES,
-            'files_installed' => isset($state['files_installed']) ? (int) $state['files_installed'] : 0,
+            'files_installed' => $verified ? QemuRuntimeStore::verified_file_count() : (int) ($state['files_installed'] ?? 0),
+            'last_progress_at' => (int) ($state['last_progress_at'] ?? 0),
             'current_file_bytes' => isset($state['current_file_bytes']) ? (int) $state['current_file_bytes'] : 0,
             'runtime_abi' => QemuRuntimeStore::guest_abi(),
-            'installed_verified' => QemuRuntimeStore::source() === 'persistent_verified',
+            'installed_verified' => $verified,
             'automatic' => true,
         );
     }
@@ -146,10 +151,11 @@ final class QemuRuntimeAutoInstaller {
             return;
         }
         if (is_dir($root)) {
-            if (QemuRuntimeStore::verify_bundle($root, $secret)) {
+            $count = 0;
+            if (QemuRuntimeStore::verify_bundle($root, $secret, $count)) {
                 self::save(array('phase' => 'ready', 'verified_at' => time(),
                     'downloaded_bytes' => self::ARCHIVE_BYTES,
-                    'files_installed' => count(QemuRuntimeStore::required_files())));
+                    'files_installed' => $count));
             } else {
                 // Quarantine once: never execute or overwrite an invalid bundle.
                 // Keep its evidence for inspection without blocking a clean
@@ -188,7 +194,7 @@ final class QemuRuntimeAutoInstaller {
             // A corrupted transfer must be downloaded afresh; preserving the
             // bad ZIP forever would make automatic recovery impossible.
             if (in_array($reason, array(
-                'archive_digest_mismatch', 'archive_size_invalid', 'archive_format_invalid',
+                'archive_digest_mismatch', 'archive_size_invalid', 'archive_size_mismatch', 'archive_format_invalid',
             ), true)) {
                 @unlink($zip_path);
             }
@@ -316,9 +322,18 @@ final class QemuRuntimeAutoInstaller {
                 return;
             }
         }
+        // Authenticate the archive and existing stage once per bounded batch.
+        // Never skip the final SHA/HMAC verification or execute staged files.
+        $remaining = self::EXTRACT_BATCH_BYTES;
+        $completed = 0;
+        $deadline = microtime(true) + self::EXTRACT_BATCH_SECONDS;
         foreach ($expected as $relative => $member) {
             if (isset($files[$relative])) {
                 continue;
+            }
+            if (!self::batch_can_continue($completed, $remaining, $deadline, microtime(true))) {
+                self::enqueue(5);
+                return;
             }
             $target = $stage . '/' . $relative;
             $parent = dirname($target);
@@ -328,12 +343,11 @@ final class QemuRuntimeAutoInstaller {
                 self::failure('runtime_directory_failed');
                 return;
             }
-            // One compressed ZIP member is decoded a bounded amount per
-            // invocation. Resume from the existing partial size; never ask
-            // PHP-FPM to extract the entire Chromium disk in one request.
+            // A batch writes at most 16 MiB and completes at most eight
+            // members. Large compressed members remain resumable.
             $result = QemuRuntimeZipChunk::extract(
                 $zip_path, (string) $member['archive_member'], $target . '.partial',
-                (int) $member['bytes'], (string) $member['crc32']
+                (int) $member['bytes'], (string) $member['crc32'], $remaining
             );
             if (empty($result['success'])) {
                 $reason = (string) ($result['error_code'] ?? 'extraction_failed');
@@ -374,8 +388,9 @@ final class QemuRuntimeAutoInstaller {
             $files[$relative] = array('bytes' => (int) $member['bytes'], 'sha256' => $digest);
             self::save(array('phase' => 'extracting', 'downloaded_bytes' => self::ARCHIVE_BYTES,
                 'files_installed' => count($files), 'files' => $files));
-            self::enqueue(5);
-            return;
+            // Charge the entire member (conservative for a resumed partial).
+            $remaining -= min($remaining, (int) $member['bytes']);
+            ++$completed;
         }
         // Refuse to seal if unlisted files appeared in the staging tree.
         $unsigned = array(
@@ -406,6 +421,10 @@ final class QemuRuntimeAutoInstaller {
         @unlink($zip_path);
     }
 
+    private static function batch_can_continue(int $completed, int $remaining, float $deadline, float $now): bool {
+        return $completed < self::EXTRACT_BATCH_FILES && $remaining > 0 && $now < $deadline;
+    }
+
     private static function safe_child_directory(string $root, string $directory): bool {
         while ($directory !== $root) {
             if (!is_dir($directory) || is_link($directory)) { return false; }
@@ -432,6 +451,7 @@ final class QemuRuntimeAutoInstaller {
     }
 
     private static function save(array $state): void {
+        $state['last_progress_at'] = time();
         update_option(self::OPTION, $state, false);
     }
 
