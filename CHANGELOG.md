@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 78-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 79-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,14 +16,23 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.140] - 2026-12-14
+
+### Fixed (candidate; authentic Hostinger page pixels must still pass acceptance)
+
+- After genuine Hostinger beta.139 pages returned root HTTP 200 and all 30 first-party Shop assets but DevTools did not produce pixels in either default JavaScript or opted-in CSS-only mode, use exact **per-command CDP acknowledgements** for Page.enable, device metrics, optional script disable, Page.navigate, Page.stopLoading, and Page.getLayoutMetrics. Navigation must respond before its bounded rendering interval starts.
+- Continuously drain untrusted CDP page events during the 14-second render window, keeping strict frame/time budgets. Require LayoutMetrics to answer before screenshot and select Chromium's genuine **fromSurface=false** viewport capture path rather than the earlier stalled surface path; no fake host-side render, browser binary modification or remote port.
+- Report failure using a fixed privacy-safe CDP stage enum (page, viewport, script, navigate, drain, stop, layout, capture) plus ack_timeout/command_error classifications; do not leak page HTML, signed draft URLs, CDP frames or secrets. Preserve HMAC authorizations, private virtio-serial origin relay, no guest NIC and PNG size/dimension checks.
+- Mandatory main CI and QEMU distribution acceptance verified real 390×360 chromium pixels: JS-enabled green RGB(0,160,80), JS-disabled CSS-red RGB(211,0,0), and a **3,000-element / 30-resource** stress page with an authentic JS-green PNG. This synthetic proof does not establish a successful Hostinger production capture. Official beta.140 deployment and live Shop #211/Divi draft #231 acceptance remain pending.
+
 ## [1.4.0-beta.139] - 2026-12-14
 
-### Added (candidate; authentic Hostinger CSS-only pixels remain unverified)
+### Added (published; genuine Hostinger screenshots still failed in both JavaScript modes)
 
 - Introduce **explicit, permission-gated `javascript=false`** for the existing `divi-screenshot` Ability, defaulting to `true` for full JavaScript behavior. The same isolated Chromium159 guest uses `Emulation.setScriptExecutionDisabled` on its guest-local CDP target **before** authorized page navigation. No guest NIC, external debugger, arbitrary URL, draft publishing, host cookies or changed HMAC authorization.
 - Return only genuine browser-rendered PNG data from this mode, explicitly labelled `javascript_enabled=false` and `render_method=...-css-only`, with a warning that dynamic widgets/layouts can be absent. This is a reduced-fidelity diagnostic path, **not** a pixel-perfect full-JavaScript solution or a server-side drawing.
 - Strengthen distribution CI: a second real QEMU/Chromium/CDP/virtio-serial PNG boot must preserve first-party CSS-red center pixels when JS is explicitly disabled, while the existing primary JavaScript-enabled green-pixel test remains mandatory.
-- Hostinger beta.138 is proven to serve Shop #211 HTTP200 with 30 first-party resources, but `Page.stopLoading` and a 24s read deadline still returned `rc92;cdp_error=read_timeout` and **no PNG**. Beta.139 is a targeted alternative to isolate complex page JavaScript from browser compositor progress; actual live pixels remain pending.
+- Hostinger beta.138 served Shop #211 HTTP200 with 30 first-party resources, but `Page.stopLoading` still returned `rc92;cdp_error=read_timeout` and no PNG. Official beta.139 was published 2026-12-14 12:55:45 UTC and installed on Hostinger; genuine Shop #211 still did not produce a PNG with either default JavaScript or opt-in `javascript=false`. This release isolates the script hypothesis but does not solve live CDP capture.
 
 ## [1.4.0-beta.138] - 2026-12-14
 
