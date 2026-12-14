@@ -363,107 +363,74 @@ jobs:
       - name: Validate QEMU package script shell syntax
         run: bash -n scripts/bundle-qemu-browser.sh
 
-      - name: Compile static, guest-local CDP screenshot client and Python image builder
+      - name: Test CDP parser and fetch exact published runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
-          python3 -m py_compile scripts/lowva-qemu-chromium159.py tests/Integration/verify-cdp-png.py
-          cc -static -O2 -Wall -Wextra -Werror \
-            scripts/qemu-guest-cdp-screenshot.c -o "$RUNNER_TEMP/mcp-cdp-capture"
-          test -x "$RUNNER_TEMP/mcp-cdp-capture"
+          cc -O2 -Wall -Wextra -Werror scripts/test-cdp-response-parser.c -o "$RUNNER_TEMP/parser-test"
+          "$RUNNER_TEMP/parser-test"
+          python3 -m py_compile scripts/build-pinned-capture-overlay.py tests/Integration/verify-cdp-png.py
+          gh release download v1.4.0-beta.142 --repo "$GITHUB_REPOSITORY" --pattern mcp-qemu-chromium159-runtime-v1.zip --dir "$RUNNER_TEMP"
 
-      - name: Install QEMU guest packaging dependencies (no native Chromium)
-        run: |
-          sudo apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            qemu-system-x86 qemu-utils linux-image-virtual busybox-static cpio e2fsprogs
-
-      - name: Build and verify QEMU-only browser distribution
+      - name: Build and verify actual lightweight release with capture overlay
         env:
-          BUNDLE_QEMU_BROWSER: '1'
+          BUNDLE_QEMU_CAPTURE_OVERLAY: '1'
+          BUNDLE_QEMU_BROWSER: '0'
           BUNDLE_GO_RENDERER: '1'
         run: |
           set -Eeuo pipefail
+          export MCP_PINNED_RUNTIME_ARCHIVE="$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip"
           ./scripts/build-zip.sh
           stage="build/mcp-bridge-for-divi-woocommerce"
           test -x "$stage/browser/go-webengine-linux-amd64/render"
           test -s "$stage/browser/go-webengine-linux-amd64/sha256.txt"
           go_binary="$PWD/$stage/browser/go-webengine-linux-amd64/render"
           test "$(sha256sum "$go_binary" | awk '{print $1}')" = "$(cat "$(dirname "$go_binary")/sha256.txt")"
-          test -x "$stage/browser/qemu-chromium159/qemu/run-qemu"
-          test -x "$stage/browser/qemu-chromium159/host-capabilities"
-          test -s "$stage/browser/qemu-chromium159/guest-root.qcow2"
-          test -s "$stage/browser/qemu-chromium159/guest-vmlinuz"
-          test -s "$stage/browser/qemu-chromium159/guest-small.cpio.gz"
-          test ! -e "$stage/browser/chrome-headless-shell-linux64"
-          test ! -e "$stage/browser/chrome-headless-shell-linux-arm64"
           python3 - <<'PY'
-          import zipfile
+          import hashlib, json, os, zipfile
           p='build/mcp-bridge-for-divi-woocommerce.zip'
+          root='mcp-bridge-for-divi-woocommerce/browser/'
           with zipfile.ZipFile(p) as z:
               members=z.namelist()
-              assert any('/browser/qemu-chromium159/guest-root.qcow2' in n for n in members)
-              assert not any('/browser/chrome-headless-shell-' in n for n in members)
-          import os
-          n=os.path.getsize(p)
-          assert n < 250_000_000, f"QEMU-only ZIP budget exceeded: {n}"
-          print(f"QEMU_ONLY_ZIP_PASS bytes={n}")
+              assert not any(n.startswith(root+'qemu-chromium159/') or n.startswith(root+'chrome-headless-shell-') for n in members)
+              m=json.loads(z.read(root+'qemu-capture-overlay/manifest.json'))
+              overlay=z.read(root+'qemu-capture-overlay/guest-capture.cpio.gz')
+              assert len(overlay)==m['overlay_bytes'] and hashlib.sha256(overlay).hexdigest()==m['overlay_sha256']
+          assert os.path.getsize(p)<30_000_000
+          print("SLIM_CAPTURE_OVERLAY_ZIP_PASS",os.path.getsize(p),len(overlay))
           PY
 
-      - name: Split the actual Chromium/QEMU package and verify boundaries (experimental only)
-        shell: bash
+      - name: Install exact pinned runtime through the production bounded installer
         run: |
           set -Eeuo pipefail
-          python3 scripts/split-qemu-browser-assets.py build
-          python3 - <<'PYSPLIT'
-          import hashlib, json, pathlib, zipfile
-          root = pathlib.Path('build')
-          slug = 'mcp-bridge-for-divi-woocommerce'
-          metadata = json.loads((root / (slug + '-split-metadata-EXPERIMENTAL.json')).read_text())
-          slim = root / (slug + '-slim-EXPERIMENTAL.zip')
-          runtime = root / (slug + '-runtime-EXPERIMENTAL.zip')
-          full = root / (slug + '.zip')
-          assert metadata['published'] is False
-          assert metadata['installable_without_verified_runtime'] is False
-          assert metadata['source_full_zip_sha256'] == hashlib.sha256(full.read_bytes()).hexdigest()
-          assert metadata['runtime_zip_sha256'] == hashlib.sha256(runtime.read_bytes()).hexdigest()
-          assert metadata['slim_zip_sha256'] == hashlib.sha256(slim.read_bytes()).hexdigest()
-          with zipfile.ZipFile(slim) as z:
-              members = set(z.namelist())
-              assert slug + '/src/Version.php' in members
-              assert not any('/browser/qemu-chromium159/' in name for name in members)
-          with zipfile.ZipFile(runtime) as z:
-              members = set(z.namelist())
-              assert 'qemu-chromium159/guest-root.qcow2' in members
-              assert len(members) == len(metadata['runtime_files'])
-              assert not any(name.startswith(slug + '/') for name in members)
-          print('REAL_QEMU_SPLIT_BOUNDARIES_PASS', metadata['guest_abi'],
-                'runtime_zip_bytes', runtime.stat().st_size,
-                'slim_zip_bytes', slim.stat().st_size)
-          PYSPLIT
+          php tests/Integration/pinned-runtime-install-smoke.php "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" "$RUNNER_TEMP/runtime-test"
 
-      - name: Prove guest CDP screenshot captures real CSS and JavaScript pixels over PHP serial relay
+      - name: Prove real Chromium pixels from installed immutable runtime with the release overlay
         run: |
           set -Eeuo pipefail
-          # Fixed public fixture only: never upload real user pages or draft captures.
           scratch="$RUNNER_TEMP/fixture-cdp-pixels"
           mkdir -p "$scratch"
-          timeout --signal=TERM --kill-after=8s 170s \
-            php tests/Integration/qemu-capture-relay-smoke.php \
-              "$PWD/build/mcp-bridge-for-divi-woocommerce" "$scratch/cdp.png"
-          python3 tests/Integration/verify-cdp-png.py "$scratch/cdp.png" 390 360
-          # Second isolated VM: exact same signed PHP relay, but DevTools
-          # disables script execution before navigation. CSS must remain red.
-          timeout --signal=TERM --kill-after=8s 170s \
-            php tests/Integration/qemu-capture-relay-smoke.php \
-              "$PWD/build/mcp-bridge-for-divi-woocommerce" "$scratch/nojs.png" nojs
-          python3 tests/Integration/verify-cdp-png.py "$scratch/nojs.png" 390 360 red
-          # Realistic fixed WordPress-like page: 3000 DOM elements and
-          # 30 separate first-party resources, not just 3 tiny assets.
-          # Fail unless CDP returns a genuine 390x360 JS-green PNG.
-          timeout --signal=TERM --kill-after=8s 170s \
-            php tests/Integration/qemu-capture-relay-smoke.php \
-              "$PWD/build/mcp-bridge-for-divi-woocommerce" "$scratch/stress.png" stress
-          python3 tests/Integration/verify-cdp-png.py "$scratch/stress.png" 390 360
+          export MCP_CI_WP_ROOT="$RUNNER_TEMP/runtime-test/wordpress/"
+          runtime="$RUNNER_TEMP/runtime-test/.divi5-mcp-runtime/bundles/f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69"
+          sha256sum "$runtime/guest-root.qcow2" "$runtime/guest-small.cpio.gz" >"$scratch/original.sha256"
+          for mode in normal nojs stress fullpage fullpage-nojs; do
+            case "$mode" in
+              fullpage*) height=1835 ;;
+              *) height=360 ;;
+            esac
+            case "$mode" in
+              *nojs) color=red ;;
+              *) color=green ;;
+            esac
+            name="$mode"
+            if [[ "$mode" == normal ]]; then name=cdp; fi
+            timeout --signal=TERM --kill-after=8s 170s php tests/Integration/qemu-capture-relay-smoke.php \
+              "$PWD/build/mcp-bridge-for-divi-woocommerce" "$scratch/$name.png" "$mode"
+            python3 tests/Integration/verify-cdp-png.py "$scratch/$name.png" 390 "$height" "$color"
+          done
+          sha256sum -c "$scratch/original.sha256"
+          echo VERIFIED_PERSISTENT_CAPTURE_OVERLAY_REAL_PIXELS_PASS
 
       - name: Upload real Chromium pixels from fixed synthetic test fixture
         if: success()
