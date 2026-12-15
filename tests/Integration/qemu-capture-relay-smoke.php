@@ -140,6 +140,22 @@ if ($result['success'] && (($boot_observed['boot_kernel_console']??0)!==1 ||
     ($boot_observed['boot_switch_failed']??1)!==0)) {
     throw new RuntimeException('actual successful boot checkpoint missing');
 }
+if ($result['success']) {
+    foreach (array('boot_init_entered','boot_proc_begin','boot_proc_ok','boot_sys_begin',
+        'boot_sys_ok','boot_dev_begin','boot_dev_ok') as $key) {
+        if (($boot_observed[$key]??0)!==1) throw new RuntimeException('actual early mount checkpoint missing: '.$key);
+    }
+    foreach (array('boot_proc_failed','boot_sys_failed','boot_dev_failed') as $key) {
+        if (($boot_observed[$key]??1)!==0) throw new RuntimeException('unexpected early mount failure: '.$key);
+    }
+}
+if ($result['success'] && count(array_keys($hits,$document,true))!==1) {
+    throw new RuntimeException('duplicate root document fetch');
+}
+if ($result['success'] && getenv('MCP_CI_EXPECT_RECOVERY')==='1' &&
+    !in_array('qemu_capture_diagnostic:v10;boot_retry=1;first_vm_reaped=1',$result['warnings']??array(),true)) {
+    throw new RuntimeException('forced recovery not proven');
+}
 if (!$result['success']) {
     fwrite(STDERR, 'PHP_QEMU_SCREENSHOT_FAILED code=' . $result['error_code'] . "\n");
     // The engine itself creates only a static, bounded enum/count diagnostic.
@@ -173,7 +189,7 @@ if (($stats['root_document_bytes'] ?? 0) <= 300000 ||
     exit(5);
 }
 if (is_string($ci_wp_root) && $ci_wp_root !== ''
-    && !in_array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-explicit-frame-health-shm64-v6;capture_path=' . ($capture_path === 'auto' ? ($fullpage ? 'surface' : 'screencast') : $capture_path),
+    && !in_array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-bounded-boot-recovery-shm64-v7;capture_path=' . ($capture_path === 'auto' ? ($fullpage ? 'surface' : 'screencast') : $capture_path),
         $result['warnings'] ?? array(), true)) {
     throw new RuntimeException('actual capture overlay application not confirmed');
 }

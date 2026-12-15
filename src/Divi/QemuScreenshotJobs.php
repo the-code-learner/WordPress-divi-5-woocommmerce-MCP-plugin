@@ -448,7 +448,7 @@ final class QemuScreenshotJobs {
             if (is_string($warning) && strlen($warning) <= 4096
                 && preg_match('/^qemu_capture_diagnostic:v[0-9]+;[a-zA-Z0-9_=;.-]+$/D', $warning)) {
                 $safe[] = $warning;
-                if (count($safe) >= 3) { break; }
+                if (count($safe) >= 4) { break; }
             }
         }
         return $safe;
