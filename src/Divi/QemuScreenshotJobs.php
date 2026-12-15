@@ -403,6 +403,9 @@ final class QemuScreenshotJobs {
         // in wp-config.php. Keep only fixed WordPress keys in the local child.
         // Never put values in command text, job state or diagnostics.
         $env = array('PATH'=>'/usr/bin:/bin','LANG'=>'C');
+        // Fixed transport context derived by WordPress, not from caller input.
+        // wp_salt and signed site identity remain independently verified.
+        if (function_exists('is_ssl') && is_ssl()) { $env['MCP_CAPTURE_REQUEST_HTTPS']='1'; }
         foreach (array('WORDPRESS_DB_HOST','WORDPRESS_DB_NAME','WORDPRESS_DB_USER',
             'WORDPRESS_DB_PASSWORD','WORDPRESS_DB_CHARSET','WORDPRESS_DB_COLLATE',
             'WORDPRESS_TABLE_PREFIX') as $key) {

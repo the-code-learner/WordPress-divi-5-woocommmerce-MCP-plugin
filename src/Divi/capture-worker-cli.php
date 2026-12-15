@@ -28,6 +28,7 @@ function mcp_capture_cli_marker(string $dir,string $marker): void {
 }
 mcp_capture_cli_marker($mcp_capture_evidence,'php_entered');
 $_SERVER['DOCUMENT_ROOT'] = $mcp_capture_wp_root;
+if (getenv('MCP_CAPTURE_REQUEST_HTTPS') === '1') { $_SERVER['HTTPS']='on'; }
 require $mcp_capture_wp_root . '/wp-load.php';
 if ( ! defined( 'ABSPATH' ) ) { exit(66); }
 if (realpath((string)ABSPATH) !== $mcp_capture_wp_root ||
