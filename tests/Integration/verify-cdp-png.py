@@ -79,6 +79,10 @@ def png_pixel(path, wanted_width, wanted_height, expected='green'):
         if not middle or middle[0] < middle[1] + 35 or middle[0] < middle[2] + 35:
             raise ValueError("real_css_only_red_pixel_missing")
         marker = "GUEST_CDP_REAL_CSS_ONLY_PNG_PASS"
+    elif expected == 'blue':
+        if not middle or middle[2] < middle[0] + 35 or middle[2] < middle[1] + 35:
+            raise ValueError("real_anchor_blue_pixel_missing")
+        marker = "GUEST_CDP_REAL_ANCHOR_PNG_PASS"
     else:
         raise ValueError("invalid_expected_pixel_mode")
     print(marker, wanted_width, wanted_height,

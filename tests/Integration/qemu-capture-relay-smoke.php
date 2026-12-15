@@ -11,12 +11,14 @@ $fullpage = $mode === 'fullpage' || $mode === 'fullpage-nojs';
 $compositor = $mode === 'compositor';
 $stress = $mode === 'stress' || $mode === 'stress-nojs' || $compositor;
 $preset = $argv[5] ?? 'custom';
+$anchor = $argv[6] ?? '';
 require_once __DIR__ . '/../../src/Divi/ScreenshotPresets.php';
-$geometry = \CodeLearner\Divi5WooCommerceMCP\Divi\ScreenshotPresets::resolve(array('preset'=>$preset,'width'=>390,'height'=>$fullpage ? null : 360,'full_page'=>$fullpage,'capture_path'=>$capture_path));
+$geometry = \CodeLearner\Divi5WooCommerceMCP\Divi\ScreenshotPresets::resolve(array('preset'=>$preset,'width'=>390,'height'=>$fullpage ? null : 360,'full_page'=>$fullpage,'capture_path'=>$capture_path,'anchor'=>$anchor));
 if ($geometry === null || $geometry['full_page'] !== $fullpage) { throw new RuntimeException('invalid fixture preset'); }
 $width=$geometry['width'];
 $height=$geometry['height'];
 $capture_path=$geometry['capture_path'];
+$anchor=$geometry['anchor'];
 $capped=$preset !== 'custom' && $fullpage;
 if (!in_array($mode, array('normal', 'nojs', 'stress', 'stress-nojs', 'fullpage', 'fullpage-nojs', 'compositor'), true)) {
     fwrite(STDERR, "invalid fixed smoke mode\n");
@@ -46,7 +48,7 @@ $document = $origin . '/draft/?_divi_mcp_ss_sig=SENSITIVE';
 $hits = array();
 $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
     $document, $origin . '/',
-    static function (string $url) use ($document, &$hits, $stress, $fullpage, $compositor, $capped): array {
+    static function (string $url) use ($document, &$hits, $stress, $fullpage, $compositor, $capped, $anchor): array {
         $hits[] = $url;
         if ($url === $document) {
             $extra = '';
@@ -65,6 +67,9 @@ $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
                     ? '<main style="height:' . ($capped ? '100000' : '1800') . 'px">Tall first-party page body</main>' .
                         str_repeat('<!-- Divi editor-rendered markup and styles fixture -->', 6500)
                     : str_repeat('<!-- Divi editor-rendered markup and styles fixture -->', 6500));
+            if ($anchor !== '') {
+                $markup='<div style="height:8000px">Before anchor</div><section id="section-2" style="background:#1450d3;height:8500px">Target</section>' . str_repeat('<!-- Divi editor-rendered markup and styles fixture -->',6500);
+            }
             if ($compositor) {
                 // Real painted layers, nested DOM, independent CSS resources.
                 // Keep the center background visible for the existing red/green
@@ -136,7 +141,7 @@ $boot_observed=array();
     }
 );
 $result = $engine->render_with_relay(
-    array('url'=>$document, 'width'=>$width, 'height'=>$height, 'full_page'=>$fullpage, 'preset'=>$preset,
+    array('url'=>$document, 'width'=>$width, 'height'=>$height, 'full_page'=>$fullpage, 'preset'=>$preset, 'anchor'=>$anchor,
           'format'=>'png', 'javascript'=>!$nojs, 'capture_path'=>$capture_path),
     $relay
 );
@@ -163,6 +168,16 @@ if ($result['success'] && count(array_keys($hits,$document,true))!==1) {
 if ($result['success'] && getenv('MCP_CI_EXPECT_RECOVERY')==='1' &&
     !in_array('qemu_capture_diagnostic:v10;boot_retry=1;first_vm_reaped=1',$result['warnings']??array(),true)) {
     throw new RuntimeException('forced recovery not proven');
+}
+if ($anchor === 'missing-fixture') {
+    if (($result['success']??false) || ($result['error_code']??'') !== 'qemu_capture_anchor_not_found') {
+        throw new RuntimeException('missing anchor did not fail explicitly');
+    }
+    echo "PNG_ANCHOR_MISSING_PASS\n";
+    exit(0);
+}
+if ($anchor !== '' && ($result['anchor_applied']??false)!==true) {
+    throw new RuntimeException('actual anchor positioning not confirmed');
 }
 if (!$result['success']) {
     fwrite(STDERR, 'PHP_QEMU_SCREENSHOT_FAILED code=' . $result['error_code'] . "\n");

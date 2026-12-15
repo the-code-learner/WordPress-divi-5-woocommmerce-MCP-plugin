@@ -836,16 +836,20 @@ static int requested_anchor(char out[129]) {
     if (!ok) return -1;
     out[0]=0;
     for(char *p=strtok(line," \r\n\t");p;p=strtok(NULL," \r\n\t")) {
-        if(strncmp(p,"mcp_anchor=",11)) continue;
-        const char *v=p+11;
+        if(strncmp(p,"mcp_anchor_hex=",15)) continue;
+        const char *v=p+15;
         size_t n=strlen(v);
-        if(out[0] || !n || n>128) return -1;
-        for(size_t i=0;i<n;++i) {
-            unsigned char c=(unsigned char)v[i];
+        if(out[0] || !n || n>256 || n%2) return -1;
+        const char *hex="0123456789abcdef";
+        for(size_t i=0;i<n;i+=2) {
+            const char *a=strchr(hex,v[i]), *b=strchr(hex,v[i+1]);
+            if(!a || !b) return -1;
+            unsigned char c=(unsigned char)((a-hex)*16+(b-hex));
             if(!((c>='A'&&c<='Z')||(c>='a'&&c<='z')||(c>='0'&&c<='9')||
                  c=='_'||c=='-'||c=='.'||c==':')) return -1;
+            out[i/2]=(char)c;
         }
-        memcpy(out,v,n+1);
+        out[n/2]=0;
     }
     return 0;
 }

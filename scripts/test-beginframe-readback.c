@@ -121,13 +121,19 @@ static void page_evidence_case(void) {
 static void page_height_limits(void) {
     unsigned int h=0;
     int truncated=0;
-    assert(!measured_page_height("{\"cssContentSize\":{\"height\":1834.2}}",390,844,6000,&h,&truncated) && h==1835 && !truncated);
-    assert(!measured_page_height("{\"cssContentSize\":{\"height\":100000}}",1366,768,6000,&h,&truncated) && h==6000 && truncated);
-    assert(!measured_page_height("{\"cssContentSize\":{\"height\":6000}}",390,844,6000,&h,&truncated) && h==6000 && !truncated);
-    assert(!measured_page_height("{\"cssContentSize\":{\"height\":500}}",390,844,6000,&h,&truncated) && h==844 && !truncated);
-    assert(!measured_page_height("{\"cssContentSize\":{\"height\":12000}}",390,900,0,&h,&truncated) && h==12000 && !truncated);
-    assert(measured_page_height("{\"cssContentSize\":{\"height\":100000}}",390,900,0,&h,&truncated));
-    assert(measured_page_height("{\"cssContentSize\":{\"height\":-1}}",390,844,6000,&h,&truncated));
+    assert(!measured_page_height("{\"cssContentSize\":{\"height\":1834.2}}",390,844,6000,0,&h,&truncated) && h==1835 && !truncated);
+    assert(!measured_page_height("{\"cssContentSize\":{\"height\":100000}}",1366,768,6000,0,&h,&truncated) && h==6000 && truncated);
+    assert(!measured_page_height("{\"cssContentSize\":{\"height\":6000}}",390,844,6000,0,&h,&truncated) && h==6000 && !truncated);
+    assert(!measured_page_height("{\"cssContentSize\":{\"height\":500}}",390,844,6000,0,&h,&truncated) && h==844 && !truncated);
+    assert(!measured_page_height("{\"cssContentSize\":{\"height\":12000}}",390,900,0,0,&h,&truncated) && h==12000 && !truncated);
+    assert(measured_page_height("{\"cssContentSize\":{\"height\":100000}}",390,900,0,0,&h,&truncated));
+    assert(measured_page_height("{\"cssContentSize\":{\"height\":-1}}",390,844,6000,0,&h,&truncated));
+    assert(!measured_page_height("{\"cssContentSize\":{\"height\":18000}}",390,844,6000,8000,&h,&truncated) && h==6000 && truncated);
+    assert(!measured_page_height("{\"cssContentSize\":{\"height\":9500}}",390,844,6000,8000,&h,&truncated) && h==1500 && !truncated);
+    unsigned int offset=0;
+    assert(!anchor_page_offset("{\"result\":{\"cssVisualViewport\":{\"pageY\":8123.5}}}",&offset) && offset==8123);
+    assert(anchor_page_offset("{\"result\":{\"cssVisualViewport\":{\"pageY\":-1}}}",&offset));
+    assert(node_number("{\"nodeId\":12}")==12 && node_number("{\"nodeId\":0}")==0 && node_number("{\"nodeId\":-1}")==-1);
     puts("PAGE_HEIGHT_PRESETS_PASS");
 }
 int main(void) {

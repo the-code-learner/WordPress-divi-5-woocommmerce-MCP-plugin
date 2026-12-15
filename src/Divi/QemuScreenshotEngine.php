@@ -193,7 +193,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             '-drive', 'if=none,id=rootdisk,format=qcow2,cache=writeback,file=' . $paths['disk'],
             '-device', 'virtio-blk-device,drive=rootdisk',
             '-kernel', $paths['kernel'], '-initrd', $paths['initrd'],
-            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=7 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_nojs=' . ($javascript ? '0' : '1') . ' mcp_width=' . $width . ' mcp_height=' . $height . ' mcp_fullpage=' . ($full_page ? '1' : '0') . ' mcp_capture_path=' . $expected_path . ($capped ? ' mcp_fullpage_cap=6000' : '') . ($anchor !== '' ? ' mcp_anchor=' . $anchor : ''),
+            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=7 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_nojs=' . ($javascript ? '0' : '1') . ' mcp_width=' . $width . ' mcp_height=' . $height . ' mcp_fullpage=' . ($full_page ? '1' : '0') . ' mcp_capture_path=' . $expected_path . ($capped ? ' mcp_fullpage_cap=6000' : '') . ($anchor !== '' ? ' mcp_anchor_hex=' . bin2hex($anchor) : ''),
         );
         if ($overlay_required) {
             $watchdog = QemuCaptureOverlay::watchdog();
@@ -395,7 +395,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $page_evidence .= ';page_' . $field . '=' . $page_matches[$index+1];
             }
         }
-        $anchor_applied = strpos($prefix, 'GUEST_ANCHOR_APPLIED') !== false;
+        $anchor_applied = preg_match('/(?:^|\n)GUEST_ANCHOR_APPLIED(?:\r?\n|$)/',$prefix) === 1;
         if ($timed_out || !$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false
             || ($anchor !== '' && !$anchor_applied)
             || ($overlay_required && (!$overlay_applied || !$proxy_applied || !$shm_verified || !$path_verified))
@@ -518,9 +518,9 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                  . ';beginframe_data_invalid=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_INVALID') !== false) . $health . $page_evidence;
             $failure = $timed_out ? 'qemu_capture_timeout' : (($overlay_required && (!$overlay_applied || !$proxy_applied || !$shm_verified || !$path_verified))
                     ? 'qemu_capture_overlay_invalid' : 'qemu_capture_guest_failed');
-            if (!$timed_out && $anchor !== '' && strpos($prefix,'GUEST_ANCHOR_NOT_FOUND') !== false) {
+            if (!$timed_out && $anchor !== '' && preg_match('/(?:^|\n)GUEST_ANCHOR_NOT_FOUND(?:\r?\n|$)/',$prefix) === 1) {
                 $failure = 'qemu_capture_anchor_not_found';
-            } elseif (!$timed_out && $anchor !== '' && !$anchor_applied && strpos($prefix,'GUEST_ANCHOR_FAILED') !== false) {
+            } elseif (!$timed_out && $anchor !== '' && !$anchor_applied && preg_match('/(?:^|\n)GUEST_ANCHOR_FAILED(?:\r?\n|$)/',$prefix) === 1) {
                 $failure = 'qemu_capture_anchor_unavailable';
             }
             return array_merge(
