@@ -10,6 +10,14 @@ $nojs = $mode === 'nojs' || $mode === 'stress-nojs' || $mode === 'fullpage-nojs'
 $fullpage = $mode === 'fullpage' || $mode === 'fullpage-nojs';
 $compositor = $mode === 'compositor';
 $stress = $mode === 'stress' || $mode === 'stress-nojs' || $compositor;
+$preset = $argv[5] ?? 'custom';
+require_once __DIR__ . '/../../src/Divi/ScreenshotPresets.php';
+$geometry = \CodeLearner\Divi5WooCommerceMCP\Divi\ScreenshotPresets::resolve(array('preset'=>$preset,'width'=>390,'height'=>$fullpage ? null : 360,'full_page'=>$fullpage,'capture_path'=>$capture_path));
+if ($geometry === null || $geometry['full_page'] !== $fullpage) { throw new RuntimeException('invalid fixture preset'); }
+$width=$geometry['width'];
+$height=$geometry['height'];
+$capture_path=$geometry['capture_path'];
+$capped=$preset !== 'custom' && $fullpage;
 if (!in_array($mode, array('normal', 'nojs', 'stress', 'stress-nojs', 'fullpage', 'fullpage-nojs', 'compositor'), true)) {
     fwrite(STDERR, "invalid fixed smoke mode\n");
     exit(6);
@@ -38,7 +46,7 @@ $document = $origin . '/draft/?_divi_mcp_ss_sig=SENSITIVE';
 $hits = array();
 $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
     $document, $origin . '/',
-    static function (string $url) use ($document, &$hits, $stress, $fullpage, $compositor): array {
+    static function (string $url) use ($document, &$hits, $stress, $fullpage, $compositor, $capped): array {
         $hits[] = $url;
         if ($url === $document) {
             $extra = '';
@@ -54,7 +62,7 @@ $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
             $markup = $stress
                 ? str_repeat('<section class="et_pb_section"><div class="et_pb_row"><div class="et_pb_text">sample product item</div></div></section>', 3000)
                 : ($fullpage
-                    ? '<main style="height:1800px">Tall first-party page body</main>' .
+                    ? '<main style="height:' . ($capped ? '100000' : '1800') . 'px">Tall first-party page body</main>' .
                         str_repeat('<!-- Divi editor-rendered markup and styles fixture -->', 6500)
                     : str_repeat('<!-- Divi editor-rendered markup and styles fixture -->', 6500));
             if ($compositor) {
@@ -128,7 +136,7 @@ $boot_observed=array();
     }
 );
 $result = $engine->render_with_relay(
-    array('url'=>$document, 'width'=>390, 'height'=>$fullpage ? null : 360, 'full_page'=>$fullpage,
+    array('url'=>$document, 'width'=>$width, 'height'=>$height, 'full_page'=>$fullpage, 'preset'=>$preset,
           'format'=>'png', 'javascript'=>!$nojs, 'capture_path'=>$capture_path),
     $relay
 );
@@ -220,10 +228,12 @@ $image_height = is_string($result['image_data'] ?? null) && strlen($result['imag
     ? (int) unpack('N', substr($result['image_data'], 20, 4))[1] : 0;
 if (($result['javascript_enabled'] ?? null) !== !$nojs ||
     !is_string($result['image_data']) || strlen($result['image_data']) > 26214400 ||
-    ($fullpage ? ($image_height < 1800 || $image_height > 30000) : $image_height !== 360)) {
+    ($capped ? ($image_height !== 6000 || ($result['full_page_truncated'] ?? false) !== true) :
+        ($fullpage ? ($image_height < 1800 || $image_height > 30000) : $image_height !== $height))) {
     fwrite(STDERR, "PHP_QEMU_SCREENSHOT_INVALID_PNG\n");
     exit(3);
 }
+if ($preset !== 'custom') { echo 'PNG_PRESET_PASS preset=' . $preset . ' width=' . $width . ' height=' . $image_height . ' truncated=' . (int)($result['full_page_truncated']??false) . PHP_EOL; }
 file_put_contents($argv[2], $result['image_data']);
 echo ($fullpage ? 'PHP_QEMU_FULL_PAGE_REAL_PNG_PASS requests=' :
     ($stress ? 'PHP_QEMU_LARGE_DOM_RELAY_PNG_PASS requests=' :
