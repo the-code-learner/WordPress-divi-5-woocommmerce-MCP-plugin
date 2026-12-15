@@ -39,7 +39,7 @@ jobs:
           cat /sys/fs/cgroup/cgroup.controllers
           php_bin="$(command -v php)"
           runner_user="$(id -un)"
-          for item in '100 view' '50 view' '50 screencast' '25 view' '25 screencast'; do
+          for item in '100 view' '85 view' '75 view' '75 screencast' '50 view'; do
             read -r quota method <<<"$item"
             output="$RUNNER_TEMP/quota-$quota-$method.png"
             unit="mcp-quota-$quota-$method"

@@ -129,7 +129,7 @@ if (!$result['success']) {
     // The engine itself creates only a static, bounded enum/count diagnostic.
     // Never print native output, signed fixture URL or private response bytes.
     foreach (($result['warnings'] ?? array()) as $warning) {
-        if (is_string($warning) && strlen($warning) < 800 &&
+        if (is_string($warning) && strlen($warning) <= 4096 &&
             preg_match('/^qemu_capture_diagnostic:v10;[a-z0-9_=;\\-]+$/D', $warning)) {
             fwrite(STDERR, "PHP_QEMU_SAFE_DIAGNOSTIC " . $warning . "\n");
         }
