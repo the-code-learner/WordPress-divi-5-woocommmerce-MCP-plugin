@@ -640,7 +640,10 @@ int main(int argc, char **argv) {
     fputs(marker, stderr);
     int console = open("/dev/console", O_WRONLY | O_NONBLOCK | O_CLOEXEC);
     if (console >= 0) {
-        (void)write(console, marker, strlen(marker));
+        ssize_t written = write(console, marker, strlen(marker));
+        if (written < 0 || (size_t)written != strlen(marker)) {
+            fputs("GUEST_CAPTURE_SHM_CONSOLE_WRITE_FAILED\n", stderr);
+        }
         close(console);
     }
 #endif
