@@ -29,6 +29,18 @@ function mcp_capture_cli_marker(string $dir,string $marker): void {
 mcp_capture_cli_marker($mcp_capture_evidence,'php_entered');
 $_SERVER['DOCUMENT_ROOT'] = $mcp_capture_wp_root;
 if (getenv('MCP_CAPTURE_REQUEST_HTTPS') === '1') { $_SERVER['HTTPS']='on'; }
+$mcp_host=getenv('MCP_CAPTURE_HOME_HOST');
+$mcp_port=getenv('MCP_CAPTURE_HOME_PORT');
+$mcp_authority=getenv('MCP_CAPTURE_HOME_AUTHORITY');
+if (is_string($mcp_host) && strlen($mcp_host)<=253 &&
+    preg_match('/^[a-zA-Z0-9][a-zA-Z0-9.-]*$/D',$mcp_host) &&
+    is_string($mcp_port) && preg_match('/^[1-9][0-9]{0,4}$/D',$mcp_port) &&
+    (int)$mcp_port<=65535 &&
+    ($mcp_authority===$mcp_host || $mcp_authority===$mcp_host.':'.$mcp_port)) {
+    $_SERVER['HTTP_HOST']=$mcp_authority;
+    $_SERVER['SERVER_NAME']=$mcp_host;
+    $_SERVER['SERVER_PORT']=$mcp_port;
+}
 require $mcp_capture_wp_root . '/wp-load.php';
 if ( ! defined( 'ABSPATH' ) ) { exit(66); }
 if (realpath((string)ABSPATH) !== $mcp_capture_wp_root ||
@@ -36,6 +48,13 @@ if (realpath((string)ABSPATH) !== $mcp_capture_wp_root ||
     !function_exists('is_multisite') || is_multisite() ||
     !class_exists(\CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotJobs::class)) { exit(66); }
 mcp_capture_cli_marker($mcp_capture_evidence,'wp_loaded');
+// Evidence path is already canonical and constrained to this WP root.
+// Diagnose context mismatch; never override the signed site identity.
+if (!hash_equals(substr(basename($mcp_capture_parent),strlen('capture-jobs-')),
+    hash('sha256',home_url('/').':'.get_current_blog_id()))) {
+    mcp_capture_cli_marker($mcp_capture_evidence,'worker_returned');
+    exit(79);
+}
 $mcp_capture_result = \CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotJobs::run($mcp_capture_job_id, true);
 mcp_capture_cli_marker($mcp_capture_evidence,'worker_returned');
 exit($mcp_capture_result);

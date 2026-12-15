@@ -5,6 +5,9 @@ if (PHP_SAPI!=='cli' || getenv('MCP_CI_LOCAL_WORKER')!=='1' ||
     !is_file('/var/www/html/wp-load.php')) { exit(64); }
 $_SERVER['DOCUMENT_ROOT']='/var/www/html';
 $_SERVER['HTTPS']='on';
+$_SERVER['HTTP_HOST']='127.0.0.1:8080';
+$_SERVER['SERVER_NAME']='127.0.0.1';
+$_SERVER['SERVER_PORT']='8080';
 require '/var/www/html/wp-load.php';
 use CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotJobs as Jobs;
 use CodeLearner\Divi5WooCommerceMCP\Divi\QemuRuntimeStore as Store;
@@ -46,8 +49,22 @@ $proc=proc_open(array('/usr/bin/timeout','--kill-after=3s','20s',PHP_BINARY,
 $rc=is_resource($proc)?proc_close($proc):-1;
 $s=Jobs::status($id);
 echo 'HTTPS_CONTEXT_MISMATCH exit='.$rc.' pending='.(int)(($s['state']??null)==='pending').PHP_EOL;
-if ($rc!==71 || ($s['state']??null)!=='pending' || !is_file($evidence.'/wp_loaded')) { exit(72); }
-// Actual production dispatcher: only fixed is_ssl context and DB allowlist.
+if ($rc!==79 || ($s['state']??null)!=='pending' || !is_file($evidence.'/wp_loaded')) { exit(72); }
+// HTTPS alone does not recreate a host-dependent WordPress configuration.
+$id=job($dir,$site,(int)$owner->ID,$post,true);
+$evidence=$dir.'/local-'.$id;
+if (!mkdir($evidence,0700)) { exit(75); }
+$env=getenv();
+$env['MCP_CAPTURE_REQUEST_HTTPS']='1';
+foreach (array('MCP_CAPTURE_HOME_HOST','MCP_CAPTURE_HOME_PORT','MCP_CAPTURE_HOME_AUTHORITY') as $key) unset($env[$key]);
+$proc=proc_open(array('/usr/bin/timeout','--kill-after=3s','20s',PHP_BINARY,
+    '-d','register_argc_argv=1','-f',$entry,'--',rtrim(ABSPATH,'/'),$id,$evidence),
+    $spec,$pipes,null,$env,array('bypass_shell'=>true));
+$rc=is_resource($proc)?proc_close($proc):-1;
+$s=Jobs::status($id);
+echo 'HTTPS_ONLY_HOST_MISMATCH exit='.$rc.' pending='.(int)(($s['state']??null)==='pending').PHP_EOL;
+if ($rc!==79 || ($s['state']??null)!=='pending' || !is_file($evidence.'/wp_loaded')) { exit(76); }
+// Production dispatcher reconstructs validated origin; HMAC/site checks unchanged.
 $id=job($dir,$site,(int)$owner->ID,$post,false);
 $dispatch=Jobs::dispatch_local($id);
 if (($dispatch['local_dispatch']??null)!=='requested') { exit(73); }
@@ -60,4 +77,4 @@ echo 'HTTPS_CONTEXT_FIXED state='.($s['state']??'unknown').' worker_entered='.(i
     .' expected_rejection='.(int)(($s['error_code']??null)==='forbidden').PHP_EOL;
 if (($s['state']??null)!=='failed' || ($s['error_code']??null)!=='forbidden' ||
     ($s['worker_lock_held']??null)!==false || !is_int($s['started_at']??null)) { exit(74); }
-echo "REAL_WP_HTTPS_ADMISSION_PASS\n";
+echo "REAL_WP_WEB_ORIGIN_ADMISSION_PASS\n";
