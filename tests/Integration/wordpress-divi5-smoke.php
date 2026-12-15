@@ -428,6 +428,26 @@ foreach (array('divi-document-validate'=>$semantic_ops,'divi-document-native-val
         mcp_ci_assert(($rpc_text['data']??null)===$rpc_payload,'MCP text and structuredContent disagree');
         mcp_ci_assert((string)get_post_field('post_content',$dry_post)===$before,'MCP JSON-RPC dry-run persisted');
         echo 'PASS MCP_JSONRPC_DRY_RUN '.$name.' case='.$case.' json_bytes='.strlen($wire).PHP_EOL;
+        // Compact dry-run goes through the same actual JSON-RPC router.
+        // Compare every field except raw blocks; never change planner semantics.
+        $compact_input=$shared_input;
+        $compact_input['include_blocks']=false;
+        $compact_wire=$handle_request->invoke($bridge,wp_json_encode(array(
+            'jsonrpc'=>'2.0','id'=>18,'method'=>'tools/call',
+            'params'=>array('name'=>'mcp-adapter-execute-ability',
+                'arguments'=>array('ability_name'=>'divi5-woocommerce-mcp/'.$name,'parameters'=>$compact_input))
+        )));
+        $compact_response=json_decode($compact_wire,true);
+        mcp_ci_assert(is_array($compact_response) && !isset($compact_response['error']) &&
+            ($compact_response['id']??null)===18 && empty($compact_response['result']['isError']),
+            'Compact dry-run JSON-RPC failed '.$name.' '.$case);
+        $compact_payload=$compact_response['result']['structuredContent']['data']??null;
+        $compact_expected=$rpc_payload;
+        unset($compact_expected['blocks']);
+        mcp_ci_assert(is_array($compact_payload) && $compact_payload===$compact_expected,
+            'Compact response differs beyond blocks '.$name.' '.$case);
+        mcp_ci_assert((string)get_post_field('post_content',$dry_post)===$before,'Compact dry-run persisted');
+        echo 'PASS MCP_COMPACT_DRY_RUN '.$name.' case='.$case.PHP_EOL;
 
     }
     $input['document_token']=str_repeat('0',64);
