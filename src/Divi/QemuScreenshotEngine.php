@@ -65,7 +65,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             return self::error('qemu_capture_origin_invalid');
         }
         try {
-            $relay = new QemuSameOriginRelay($request['url'], home_url('/'));
+            $relay = new QemuSameOriginRelay($request['url'], home_url('/'), null, $request['preview_url_factory'] ?? null);
         } catch (\Throwable $e) {
             return self::error('qemu_capture_origin_invalid');
         }
@@ -543,7 +543,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         $allowed = array(
             'not_requested', 'upstream_non200', 'invalid_response',
             'empty_document', 'body_too_large', 'mime_unsupported',
-            'document_not_html', 'relay_budget_exceeded', 'ok',
+            'document_not_html', 'relay_budget_exceeded', 'preview_authorization_denied', 'ok',
         );
         return is_string($value) && in_array($value, $allowed, true)
             ? $value : 'unknown';

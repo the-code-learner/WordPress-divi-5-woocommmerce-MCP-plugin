@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 
+use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
 use Throwable;
 
 final class ScreenshotRenderer {
@@ -21,9 +22,7 @@ final class ScreenshotRenderer {
 	private const MAX_PIXELS            = 100000000;
 	private const MAX_BYTES             = 26214400;
 	private const TIMEOUT_SECONDS       = 30;
-	// A bounded QEMU boot retry may consume 40s before the second boot.
-	// Use the existing verifier ceiling; never extend accepted future expiry.
-	private const PREVIEW_TOKEN_TTL     = 120;
+	private const PREVIEW_TOKEN_TTL     = 60;
 	private const PREVIEW_TOKEN_MAX_TTL = 120;
 
 	private const QUERY_FLAG   = '_divi_mcp_screenshot';
@@ -162,10 +161,7 @@ final class ScreenshotRenderer {
 				return self::failure( $post_id, $page_url, $width, $viewport_height, $full_page, $format, $quality, $warnings, 'invalid_internal_preview_url', 'WordPress did not generate a valid same-site preview URL for this post.' );
 			}
 
-			$render_url = self::sign_preview_url( $preview_url, $post_id );
-			if ( '' === $render_url ) {
-				return self::failure( $post_id, $page_url, $width, $viewport_height, $full_page, $format, $quality, $warnings, 'preview_authorization_unavailable', 'A secure short-lived preview URL could not be generated for this non-public post.' );
-			}
+			$render_url = $preview_url;
 		}
 
 		$engine = self::resolve_engine(
@@ -187,6 +183,18 @@ final class ScreenshotRenderer {
 			return self::failure( $post_id, $page_url, $width, $viewport_height, $full_page, $format, $quality, $warnings, 'render_engine_unavailable', 'The registered backend raster renderer failed its availability probe: ' . $throwable->getMessage(), self::engine_id( $engine ) );
 		}
 
+		$preview_factory = null;
+		if ( 'publish' !== $post_status ) {
+			if ( $engine instanceof QemuScreenshotEngine ) {
+				$preview_factory = self::preview_url_factory( $render_url, $post_id );
+			} else {
+				$render_url = self::sign_preview_url( $render_url, $post_id );
+				if ( '' === $render_url ) {
+					return self::failure( $post_id, $page_url, $width, $viewport_height, $full_page, $format, $quality, $warnings, 'preview_authorization_unavailable', 'A secure short-lived preview URL could not be generated for this non-public post.' );
+				}
+			}
+		}
+
 		$request = array(
 			'post_id'          => $post_id,
 			'url'              => $render_url,
@@ -202,6 +210,11 @@ final class ScreenshotRenderer {
 			'max_image_height' => self::MAX_IMAGE_HEIGHT,
 			'max_pixels'       => self::MAX_PIXELS,
 		);
+
+		if ( null !== $preview_factory ) {
+			// Internal PHP closure only, never an Ability argument or persisted job field.
+			$request['preview_url_factory'] = $preview_factory;
+		}
 
 		try {
 			$engine_result = $engine->render( $request );
@@ -422,6 +435,17 @@ final class ScreenshotRenderer {
 
 		$id = (string) preg_replace( '/[^a-z0-9._:-]+/', '-', $id );
 		return '' !== trim( $id, '-' ) ? trim( $id, '-' ) : 'unknown-renderer';
+	}
+
+	/** Create no credentials until the host relay requests its pinned document. */
+	private static function preview_url_factory( string $preview_url, int $post_id ): \Closure {
+		$owner = get_current_user_id();
+		return static function () use ( $preview_url, $post_id, $owner ): string {
+			if ( $owner < 1 || get_current_user_id() !== $owner || ! DelegatedPermissions::can( 'edit_post', $post_id ) ) {
+				return '';
+			}
+			return self::sign_preview_url( $preview_url, $post_id );
+		};
 	}
 
 	private static function sign_preview_url( string $preview_url, int $post_id ): string {

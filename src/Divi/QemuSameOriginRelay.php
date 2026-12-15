@@ -30,6 +30,7 @@ final class QemuSameOriginRelay {
     private ?string $unixDirectory = null;
     private bool $helperSpawned = false;
     private $fetcher;
+    private $rootUrlFactory;
     private string $authToken;
     private int $requests = 0;
     private int $bytes = 0;
@@ -55,7 +56,7 @@ final class QemuSameOriginRelay {
     /**
      * @param callable|null $fetcher Optional deterministic test callback; production uses WordPress HTTP API.
      */
-    public function __construct(string $page_url, string $home_url, $fetcher = null) {
+    public function __construct(string $page_url, string $home_url, $fetcher = null, ?\Closure $root_url_factory = null) {
         $site = self::url_parts($home_url);
         $page = self::url_parts($page_url);
         if ($site === null || $page === null ||
@@ -71,6 +72,7 @@ final class QemuSameOriginRelay {
         $this->origin = $site['scheme'] . '://' . $site['host'] .
             ($site['port'] === ($site['scheme'] === 'https' ? 443 : 80) ? '' : ':' . $site['port']);
         $this->fetcher = $fetcher;
+        $this->rootUrlFactory = $root_url_factory;
         $this->authToken = bin2hex(random_bytes(32));
         $this->startedAt = microtime(true);
     }
@@ -165,6 +167,20 @@ final class QemuSameOriginRelay {
         }
         $is_root = $url === $this->page_url;
         $fetch_start = microtime(true);
+        // Only the pinned root GET can mint a credential. Never pass guest
+        // input to the factory or use it for static resources.
+        if ($is_root && $this->rootUrlFactory !== null) {
+            try { $signed = ($this->rootUrlFactory)(); }
+            catch (\Throwable $e) { $signed = ''; }
+            if (!is_string($signed) || self::url_parts($signed) !== self::url_parts($this->page_url)
+                || parse_url($signed, PHP_URL_PATH) !== parse_url($this->page_url, PHP_URL_PATH)) {
+                ++$this->upstreamFailures;
+                $this->rootUpstreamStatus = -1;
+                $this->rootDocumentResult = 'preview_authorization_denied';
+                return self::http(502, 'text/plain', 'Document unavailable');
+            }
+            $url = $signed;
+        }
         $response = $this->fetcher !== null
             ? ($this->fetcher)($url)
             : self::wordpress_fetch($url);
