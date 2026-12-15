@@ -8,7 +8,7 @@ A WordPress plugin that exposes controlled WordPress and Divi 5 capabilities to 
 
 The primary Divi surface is the **clean-break Runtime + Document API**: runtime-driven discovery, normalized document reads, dry-run validation, atomic semantic/native mutation, server-side render inspection, and an optional real-pixel screenshot ability.
 
-> **Latest published plugin release (2026-12-15):** `1.4.0-beta.149` (prerelease; stable remains `1.3.0`)  
+> **Latest published plugin release (2026-12-15):** `1.4.0-beta.150` (prerelease; stable remains `1.3.0`)  
 > **Clean-break API generation:** `clean-break-1`  
 > **Clean-break API version:** `1.2.0-alpha.1`  
 > **Primary API:** `clean-break-runtime-document+generic-runtime-bridge`
@@ -53,7 +53,9 @@ A source checkout is not the distributable package. Production builds are create
 
 **Published beta.149:** [v1.4.0-beta.149](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.149), installed on Hostinger. Local-only job expired before worker entry; real View CSS-only capture timed out with all resources delivered. Disposable real Divi HTTP tests passed published/draft View and draft Screencast.
 
-**Candidate beta.150:** Record bounded guest memory/shared-memory and browser error classes before and after capture; add private fixed local shell/PHP/WordPress/worker milestones and exit classes. No raw logs, new renderer, or Chromium rebuild. Live acceptance remains mandatory.
+**Published beta.150:** [v1.4.0-beta.150](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.150), official ZIP published 2026-12-15 13:34:22 UTC. Bounded guest health and local bootstrap evidence verified in CI; live Hostinger acceptance remains pending.
+
+**Candidate beta.151:** Optional explicit BeginFrame viewport capture using the verified persistent Chromium runtime. Require actual frame ACK and PNG markers; preserve other capture modes and full-page Surface. Synthetic pixel matrix and disposable real Divi published/draft HTTP research passed; mandatory live QA remains pending.
 
 **Mandatory live beta acceptance:** Every published beta must be installed on Hostinger and tested through MCP for the exact installed version, retained runtime, changed abilities and relevant regressions. CI is necessary but does not constitute live acceptance. A genuine nonwhite page PNG is still required for screenshot fidelity. Do not install unpublished candidate ZIPs or replace an already verified runtime unnecessarily.
 
@@ -79,7 +81,7 @@ A source checkout is not the distributable package. Production builds are create
 
 ### Complete chronological release history
 
-The [timestamp-ordered published release ledger](docs/release-history.md) records all **89 published plugin GitHub releases through beta.149**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
+The [timestamp-ordered published release ledger](docs/release-history.md) records all **90 published plugin GitHub releases through beta.150**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
 
 ## MCP endpoint and OAuth
 
