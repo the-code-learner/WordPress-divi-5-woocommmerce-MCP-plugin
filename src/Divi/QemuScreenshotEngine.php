@@ -86,7 +86,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         $height = $full_page === true ? 900 : ($request['height'] ?? null);
         $javascript = $request['javascript'] ?? true;
         $requested_path = $request['capture_path'] ?? 'auto';
-        if (!in_array($requested_path,array('auto','surface','view','screencast'),true)
+        if (!in_array($requested_path,array('auto','surface','view','screencast','beginframe'),true)
             || ($full_page === true && !in_array($requested_path,array('auto','surface'),true))) {
             return self::error('qemu_capture_unsupported');
         }
@@ -111,6 +111,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             'disk' => $root . 'guest-root.qcow2',
         );
         $overlay_required = QemuRuntimeStore::source() === 'persistent_verified';
+        if ($expected_path === 'beginframe' && !$overlay_required) { return self::error('qemu_capture_overlay_invalid'); }
         if ($overlay_required) {
             $overlay = QemuCaptureOverlay::resolve();
             if ($overlay === null) { return self::error('qemu_capture_overlay_invalid'); }
@@ -277,11 +278,16 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             && strpos($prefix, 'GUEST_CAPTURE_SHM_OTHER') === false
             && strpos($prefix, 'GUEST_CAPTURE_SHM_256M') === false;
         $paths_seen = array();
-        foreach (array('surface','view','screencast') as $path_name) {
+        foreach (array('surface','view','screencast','beginframe') as $path_name) {
             if (strpos($prefix,'GUEST_CAPTURE_PATH_' . strtoupper($path_name)) !== false) { $paths_seen[]=$path_name; }
         }
         $capture_path = count($paths_seen) === 1 ? $paths_seen[0] : 'unknown';
-        $path_verified = $capture_path === $expected_path;
+        $beginframe_verified = strpos($prefix,'GUEST_BEGINFRAME_LAUNCHER_APPLIED') !== false
+            && strpos($prefix,'GUEST_BEGINFRAME_FIRST_ACK') !== false
+            && strpos($prefix,'GUEST_BEGINFRAME_SECOND_ACK') !== false
+            && strpos($prefix,'GUEST_BEGINFRAME_PNG_OK') !== false;
+        $path_verified = $capture_path === $expected_path
+            && ($expected_path !== 'beginframe' || $beginframe_verified);
         $health = '';
         foreach (array('pre','post') as $stage) {
             $pattern = '/(?:^|\n)GUEST_HEALTH_' . strtoupper($stage)
@@ -400,7 +406,10 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 . ';guest_shm_64m=' . (int) $shm_verified . ';capture_path=' . $capture_path
                  . ';screencast_ack=' . (int)(strpos($prefix,'GUEST_SCREENCAST_ACK') !== false)
                  . ';screencast_frame=' . (int)(strpos($prefix,'GUEST_SCREENCAST_FRAME') !== false)
-                 . ';screencast_png=' . (int)(strpos($prefix,'GUEST_SCREENCAST_VALID_PNG') !== false) . $health;
+                 . ';screencast_png=' . (int)(strpos($prefix,'GUEST_SCREENCAST_VALID_PNG') !== false)
+                 . ';beginframe_first=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_FIRST_ACK') !== false)
+                 . ';beginframe_second=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_SECOND_ACK') !== false)
+                 . ';beginframe_png=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_PNG_OK') !== false) . $health;
             return array_merge(
                 self::error($timed_out ? 'qemu_capture_timeout' : (($overlay_required && (!$overlay_applied || !$shm_verified || !$path_verified))
                     ? 'qemu_capture_overlay_invalid' : 'qemu_capture_guest_failed')),
@@ -427,8 +436,11 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         if ($document_failure !== null) {
             return $document_failure;
         }
-        $overlay_warning = $overlay_required ? array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-selectable-health-shm64-v5;capture_path=' . $capture_path) : array();
+        $overlay_warning = $overlay_required ? array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-explicit-frame-health-shm64-v6;capture_path=' . $capture_path) : array();
         if ($health !== '') { $overlay_warning[]='qemu_capture_diagnostic:v10;guest_health=observed' . $health; }
+        if ($expected_path === 'beginframe' && $beginframe_verified) {
+            $overlay_warning[]='qemu_capture_diagnostic:v10;beginframe_first=1;beginframe_second=1;beginframe_png=1';
+        }
         return array(
             'success' => true, 'image_data' => $image,
             'render_method' => $this->id() . ($javascript ? '' : '-css-only'),

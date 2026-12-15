@@ -133,7 +133,7 @@ final class RuntimeBridgeAbilities {
 						),
 						'capture_path' => array(
 							'type'        => 'string',
-							'enum'        => array( 'auto', 'surface', 'view', 'screencast' ),
+							'enum'        => array( 'auto', 'surface', 'view', 'screencast', 'beginframe' ),
 							'default'     => 'auto',
 							'description' => 'Viewport capture method; full page supports auto or surface only.',
 						),
@@ -194,7 +194,7 @@ final class RuntimeBridgeAbilities {
 						),
 						'capture_path'  => array(
 							'type'        => 'string',
-							'enum'        => array( 'auto', 'surface', 'view', 'screencast' ),
+							'enum'        => array( 'auto', 'surface', 'view', 'screencast', 'beginframe' ),
 							'default'     => 'auto',
 							'description' => 'Viewport capture method; full page supports auto or surface only.',
 						),

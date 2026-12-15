@@ -110,9 +110,22 @@ echo GUEST_CAPTURE_OVERLAY_APPLIED
                b"  echo GUEST_CAPTURE_OVERLAY_FAILED\n"
                b"  /bin/busybox poweroff -f\n"
                b"  exit 1\nfi\n")
+    launcher = (output.parent / "capture-launcher").read_bytes()
+    if not 0 < len(launcher) <= MAX_HELPER or launcher[:4] != b"\x7fELF":
+        raise ValueError("invalid static capture launcher")
+    inject += b'''if ! /bin/busybox cp /mcp-capture-launcher /newroot/bin/chrome-launch ||
+   ! /bin/busybox chmod 0755 /newroot/bin/chrome-launch ||
+   ! /bin/busybox cmp /mcp-capture-launcher /newroot/bin/chrome-launch >/dev/null 2>&1; then
+  echo GUEST_CAPTURE_OVERLAY_FAILED
+  /bin/busybox poweroff -f
+  exit 1
+fi
+echo GUEST_BEGINFRAME_LAUNCHER_APPLIED
+'''
     patched = init.replace(anchor, inject + anchor)
     archive = entry("mcp-capture-helper", payload, stat.S_IFREG | 0o755, 1)
     archive += entry("init", patched, stat.S_IFREG | 0o755, 2)
+    archive += entry("mcp-capture-launcher", launcher, stat.S_IFREG | 0o755, 4)
     archive += entry("TRAILER!!!", b"", 0, 3)
     combined = original + gzip.compress(archive, compresslevel=9, mtime=0)
     if len(combined) > MAX_INIT:
@@ -125,7 +138,7 @@ echo GUEST_CAPTURE_OVERLAY_APPLIED
         "watchdog_bytes": (output.parent / "watchdog").stat().st_size,
         "runtime_archive_sha256": PIN,
         "guest_abi": "chromium159-cdp-fullpage-v1",
-        "profile": "cdp-selectable-health-shm64-v5",
+        "profile": "cdp-explicit-frame-health-shm64-v6",
         "base_initrd_sha256": hashlib.sha256(original).hexdigest(),
         "overlay_sha256": hashlib.sha256(combined).hexdigest(),
         "overlay_bytes": len(combined),

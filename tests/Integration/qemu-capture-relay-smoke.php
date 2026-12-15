@@ -157,9 +157,14 @@ if (($stats['root_document_bytes'] ?? 0) <= 300000 ||
     exit(5);
 }
 if (is_string($ci_wp_root) && $ci_wp_root !== ''
-    && !in_array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-selectable-health-shm64-v5;capture_path=' . ($capture_path === 'auto' ? ($fullpage ? 'surface' : 'screencast') : $capture_path),
+    && !in_array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-explicit-frame-health-shm64-v6;capture_path=' . ($capture_path === 'auto' ? ($fullpage ? 'surface' : 'screencast') : $capture_path),
         $result['warnings'] ?? array(), true)) {
     throw new RuntimeException('actual capture overlay application not confirmed');
+}
+if ($capture_path === 'beginframe' &&
+    !in_array('qemu_capture_diagnostic:v10;beginframe_first=1;beginframe_second=1;beginframe_png=1',
+        $result['warnings'] ?? array(),true)) {
+    throw new RuntimeException('actual explicit frame ACK and PNG markers not confirmed');
 }
 if (is_string($ci_wp_root) && $ci_wp_root !== '') {
     $health_ok=false;
