@@ -16,7 +16,7 @@ permissions:
 jobs:
   fullpage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,6 +39,24 @@ jobs:
           cc -static -O2 -Wall -Wextra -Werror scripts/qemu-capture-launcher.c -o "$dir/capture-launcher"
           cc -static -O2 -Wall -Wextra -Werror scripts/qemu-capture-watchdog.c -o "$dir/watchdog"
           python3 scripts/build-pinned-capture-overlay.py "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" "$RUNNER_TEMP/cdp" "$dir/guest-capture.cpio.gz"
+      - name: Require actual pixels with competing host CPU workload
+        run: |
+          set -Eeuo pipefail
+          export MCP_CI_WP_ROOT="$RUNNER_TEMP/runtime-test/wordpress/"
+          runtime="$RUNNER_TEMP/runtime-test/.divi5-mcp-runtime/bundles/f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69"
+          sha256sum "$runtime/guest-root.qcow2" "$runtime/guest-small.cpio.gz" >"$RUNNER_TEMP/contention.sha256"
+          cpu="$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')"
+          taskset -c "$cpu" yes >/dev/null &
+          contender=$!
+          trap 'kill "$contender" 2>/dev/null || true; wait "$contender" 2>/dev/null || true' EXIT
+          for item in 'nojs beginframe red 360' 'normal beginframe green 360' 'fullpage-nojs surface red 1835'; do
+            read -r mode path color height <<<"$item"
+            output="$RUNNER_TEMP/contended-$mode.png"
+            taskset -c "$cpu" timeout --signal=TERM --kill-after=8s 170s prlimit --as=2147483648:2147483648 --stack=2097152:2097152 -- php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/capture" "$output" "$mode" "$path"
+            python3 tests/Integration/verify-cdp-png.py "$output" 390 "$height" "$color"
+            echo "ICOUNT_CONTENTION_REAL_PNG_PASS mode=$mode path=$path"
+          done
+          sha256sum -c "$RUNNER_TEMP/contention.sha256"
       - name: Prove natural and deliberately interrupted real captures
         run: |
           set -Eeuo pipefail
