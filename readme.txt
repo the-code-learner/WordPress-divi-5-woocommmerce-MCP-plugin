@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 93 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 94 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -124,6 +124,7 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 = 1.4.0-beta.155 =
 * Add earlier kernel checkpoints and preserve root-document diagnostics; test two isolated compositor command variants.
+* Cover the bounded boot retry with the existing 120-second preview verification ceiling; retain target and permission checks.
 * Keep existing runtime, security boundaries and PNG acceptance; live QA pending.
 
 = 1.4.0-beta.154 =

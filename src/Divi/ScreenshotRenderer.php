@@ -21,7 +21,9 @@ final class ScreenshotRenderer {
 	private const MAX_PIXELS            = 100000000;
 	private const MAX_BYTES             = 26214400;
 	private const TIMEOUT_SECONDS       = 30;
-	private const PREVIEW_TOKEN_TTL     = 60;
+	// A bounded QEMU boot retry may consume 40s before the second boot.
+	// Use the existing verifier ceiling; never extend accepted future expiry.
+	private const PREVIEW_TOKEN_TTL     = 120;
 	private const PREVIEW_TOKEN_MAX_TTL = 120;
 
 	private const QUERY_FLAG   = '_divi_mcp_screenshot';
