@@ -160,6 +160,7 @@ final class QemuScreenshotJobs {
         $failed = in_array($phase, array('failed', 'stalled', 'expired'), true);
         return array('success' => !$failed, 'job_id' => $s['id'], 'post_id' => $s['post_id'],
             'state' => $phase, 'created_at' => $s['created'],
+            'local_dispatch_at' => $s['local_dispatch_at'] ?? null,
             'requeue_count' => min(self::MAX_REQUEUES, max(0, (int)($s['requeue_count'] ?? 0))),
             'started_at' => $s['started'] ?? null, 'finished_at' => $s['finished'] ?? null,
             'heartbeat_at' => $s['heartbeat_at'] ?? null, 'worker_stage' => $s['worker_stage'] ?? null,
@@ -285,6 +286,64 @@ final class QemuScreenshotJobs {
         return $out;
     }
 
+    /** One explicit detached local launch for the same signed pending job.
+     * No caller-supplied executable, command, path, owner or URL. Cron may
+     * race this request, but the original state/lock admits only one render.
+     */
+    public static function dispatch_local(string $id): array {
+        $dir = self::directory(false);
+        $s = $dir === null ? null : self::read_state($dir);
+        if (!self::owned($s, $id)) { return self::error('invalid_or_unauthorized_job'); }
+        if (PHP_OS_FAMILY !== 'Linux' || !function_exists('proc_open') ||
+            !function_exists('is_multisite') || is_multisite()) {
+            return self::error('capture_local_worker_unavailable');
+        }
+        $root = realpath((string)ABSPATH);
+        $entry = __DIR__ . '/capture-worker-cli.php';
+        $php = null;
+        $version = PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
+        $candidates = array(PHP_BINDIR . '/php', '/usr/bin/php' . $version,
+            '/opt/alt/php' . PHP_MAJOR_VERSION . PHP_MINOR_VERSION . '/usr/bin/php',
+            '/usr/bin/php', '/usr/local/bin/php');
+        if (PHP_SAPI === 'cli') { array_unshift($candidates, PHP_BINARY); }
+        foreach ($candidates as $candidate) {
+            if (is_file($candidate) && is_executable($candidate)) { $php = $candidate; break; }
+        }
+        $timeout = is_executable('/usr/bin/timeout') ? '/usr/bin/timeout' :
+            (is_executable('/bin/timeout') ? '/bin/timeout' : null);
+        if (!is_string($root) || !is_file($root . '/wp-load.php') ||
+            !is_file($entry) || is_link($entry) || $php === null || $timeout === null ||
+            !is_executable('/bin/sh')) { return self::error('capture_local_worker_unavailable'); }
+        $lock = self::lock($dir);
+        if (!$lock) { return self::error('capture_job_busy'); }
+        try {
+            $s = self::read_state($dir);
+            if (!self::owned($s, $id)) { return self::error('invalid_or_unauthorized_job'); }
+            if (self::phase($s, time()) !== 'pending' || isset($s['started'])) {
+                return self::public_state($s);
+            }
+            if (isset($s['local_dispatch_at'])) { return self::error('capture_local_worker_already_requested'); }
+            $s['local_dispatch_at'] = time();
+            if (!self::save_state($dir, $s)) { return self::error('capture_state_write_failed'); }
+        } finally { self::unlock($lock); }
+        $command = '( umask 077; exec ' . escapeshellarg($timeout)
+            . ' --signal=TERM --kill-after=5s 210s ' . escapeshellarg($php)
+            . ' -d register_argc_argv=1 -f ' . escapeshellarg($entry) . ' -- '
+            . escapeshellarg($root) . ' ' . escapeshellarg($id)
+            . ' ) </dev/null >/dev/null 2>&1 &';
+        $descriptors = array(0=>array('file','/dev/null','r'),
+            1=>array('file','/dev/null','w'),2=>array('file','/dev/null','w'));
+        $exit = -1;
+        try {
+            $proc = @proc_open(array('/bin/sh','-c',$command), $descriptors, $pipes, $root,
+                array('PATH'=>'/usr/bin:/bin','LANG'=>'C'), array('bypass_shell'=>true));
+            if (is_resource($proc)) { $exit = @proc_close($proc); }
+        } catch (\Throwable $e) { /* Launch outcome only. */ }
+        $out = self::public_state($s);
+        $out['local_dispatch'] = $exit === 0 ? 'requested' : 'launch_failed';
+        return $out;
+    }
+
     private static function safe_code($code): string {
         return is_string($code) && preg_match('/^[a-z0-9_]{1,80}$/D', $code)
             ? $code : 'capture_render_failed';
@@ -303,13 +362,19 @@ final class QemuScreenshotJobs {
     }
 
     /** Only the scheduled ID, never a URL/path/owner supplied by a caller. */
-    public static function run(string $id): void {
-        if (!self::valid_id($id)) { return; }
+    public static function run(string $id, bool $local = false): void {
+        if (!self::valid_id($id) || ($local && PHP_SAPI !== 'cli')) { return; }
         $dir = self::directory(false);
         if ($dir === null) { return; }
         $lock = self::lock($dir);
+        if ($local) {
+            for ($i=0; !$lock && $i<30; ++$i) {
+                usleep(100000);
+                $lock = self::lock($dir);
+            }
+        }
         if (!$lock) {
-            wp_schedule_single_event(time() + 5, self::RUN, array($id));
+            if (!$local) { wp_schedule_single_event(time() + 5, self::RUN, array($id)); }
             return;
         }
         $previous_user = get_current_user_id();
@@ -317,7 +382,8 @@ final class QemuScreenshotJobs {
         $reserve = null;
         try {
             $s = self::read_state($dir);
-            if ($s === null || !hash_equals($s['id'], $id) || self::phase($s, time()) !== 'pending') { return; }
+            if ($s === null || !hash_equals($s['id'], $id) || self::phase($s, time()) !== 'pending'
+                || ($local && !is_int($s['local_dispatch_at'] ?? null))) { return; }
             $s['phase'] = 'running'; $s['started'] = time();
             $s['heartbeat_at'] = $s['started']; $s['worker_stage'] = 'worker_authorization';
             if (!self::save_state($dir, $s)) { return; }

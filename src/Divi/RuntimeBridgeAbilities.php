@@ -227,6 +227,30 @@ final class RuntimeBridgeAbilities {
 		}
 
 		wp_register_ability(
+			'divi5-woocommerce-mcp/divi-screenshot-dispatch-local',
+			array(
+				'label'               => __( 'Dispatch pending screenshot through local PHP CLI', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Admin and job owner only. Request one bounded local PHP worker for the same signed pending screenshot without relying on WP-Cron. No caller-supplied command or path, no second capture. Poll status for the actual worker outcome.', 'mcp-bridge-for-divi-woocommerce' ),
+				'category'            => self::CATEGORY,
+				'execute_callback'    => array( self::class, 'screenshot_dispatch_local' ),
+				'permission_callback' => array( self::class, 'can_run_async_preflight' ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'required'             => array( 'job_id' ),
+					'additionalProperties' => false,
+					'properties'           => array(
+						'job_id' => array(
+							'type'    => 'string',
+							'pattern' => '^[a-f0-9]{32}$',
+						),
+					),
+				),
+				'output_schema'       => self::generic_output_schema(),
+				'meta'                => self::mcp_meta( false, false, false ),
+			)
+		);
+
+		wp_register_ability(
 			'divi5-woocommerce-mcp/divi-screenshot-requeue',
 			array(
 				'label'               => __( 'Recover missing screenshot job event', 'mcp-bridge-for-divi-woocommerce' ),
@@ -418,6 +442,11 @@ final class RuntimeBridgeAbilities {
 	public static function screenshot_start( array $input ): array {
 		return self::can_start_screenshot_job( $input )
 			? QemuScreenshotJobs::start( $input ) : DelegatedPermissions::forbidden();
+	}
+
+	public static function screenshot_dispatch_local( array $input ): array {
+		return self::can_run_async_preflight()
+			? QemuScreenshotJobs::dispatch_local( (string) ( $input['job_id'] ?? '' ) ) : DelegatedPermissions::forbidden();
 	}
 
 	public static function screenshot_requeue( array $input ): array {
