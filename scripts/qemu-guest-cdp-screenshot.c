@@ -315,6 +315,53 @@ static const char *top_level_field(const char *json, const char *key) {
     return NULL;
 }
 
+
+#ifdef MCP_CAPTURE_ADAPTIVE_DRAIN
+/* Only retain opaque loader identifiers from the guest's owned CDP tab.
+ * No document data, URLs or event bodies leave the guest. The bounded ring
+ * also handles lifecycle events received before Page.navigate's ACK. */
+#define LOAD_SLOTS 16U
+static char loaded[LOAD_SLOTS][81];
+static unsigned int load_next;
+static char navigation_loader[81];
+static int loader_id(const char *p, char out[81]) {
+    if (!p || *p++ != '"') return 0;
+    size_t n = 0;
+    while (*p && *p != '"' && n < 80U) {
+        char x = *p++;
+        if (!((x >= 'a' && x <= 'z') || (x >= 'A' && x <= 'Z') ||
+              (x >= '0' && x <= '9') || x == '-' || x == '_' || x == '.'))
+            return 0;
+        out[n++] = x;
+    }
+    if (!n || *p != '"') return 0;
+    out[n] = '\0';
+    return 1;
+}
+static int string_field_is(const char *p, const char *value) {
+    size_t n = strlen(value);
+    return p && *p == '"' && !strncmp(p + 1, value, n) && p[n+1] == '"';
+}
+static void observe_load(const char *json) {
+    if (!string_field_is(top_level_field(json, "method"), "Page.lifecycleEvent"))
+        return;
+    const char *params = top_level_field(json, "params");
+    if (!params || !string_field_is(top_level_field(params, "name"), "load"))
+        return;
+    char id[81];
+    if (loader_id(top_level_field(params, "loaderId"), id)) {
+        strcpy(loaded[load_next % LOAD_SLOTS], id);
+        ++load_next;
+    }
+}
+static int navigation_loaded(void) {
+    if (!navigation_loader[0]) return 0;
+    for (unsigned int i = 0; i < LOAD_SLOTS; ++i)
+        if (!strcmp(loaded[i], navigation_loader)) return 1;
+    return 0;
+}
+#endif
+
 static int response_id(const char *json, int expected) {
     const char *id = top_level_field(json, "id");
     if (!id || *id < '0' || *id > '9') return 0;
@@ -458,6 +505,9 @@ static int await_id(int fd, int expected, unsigned int seconds,
             return -1;
         }
         (void)size;
+#ifdef MCP_CAPTURE_ADAPTIVE_DRAIN
+        observe_load(message);
+#endif
         if (response_id(message, expected)) {
             if (top_level_field(message, "error")) {
                 free(message);
@@ -489,10 +539,17 @@ static int command_ack(int fd, const char *json, int id,
 /* Drain lifecycle events while the page renders instead of sleeping while
  * Chrome backs up its WebSocket event producer on a busy real page. */
 static int drain_for(int fd, unsigned int seconds) {
-    uint64_t deadline = monotonic_millis() + (uint64_t)seconds * 1000U;
+    uint64_t start = monotonic_millis();
+    uint64_t deadline = start + (uint64_t)seconds * 1000U;
     for (unsigned int frames = 0; frames < 4096U; ++frames) {
         uint64_t now = monotonic_millis();
         if (now >= deadline) return 0;
+#ifdef MCP_CAPTURE_ADAPTIVE_DRAIN
+        /* Preserve the original 14s minimum; only the navigation-specific
+         * load event permits early completion of the 28s research window. */
+        if (seconds == 28U && now - start >= 14000U && navigation_loaded())
+            return 0;
+#endif
         int remaining = (int)(deadline - now);
         if (remaining > 1000) remaining = 1000;
         struct pollfd pfd = { .fd = fd, .events = POLLIN, .revents = 0 };
@@ -511,6 +568,9 @@ static int drain_for(int fd, unsigned int seconds) {
             return 92;
         }
         (void)size;
+#ifdef MCP_CAPTURE_ADAPTIVE_DRAIN
+        observe_load(message);
+#endif
         free(message);
     }
     fprintf(stderr, "MCP_CDP_STAGE_DRAIN_FAILED\n");
@@ -537,11 +597,35 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
     }
     /* Ensure the real HTML document has committed before starting the
      * rendering interval. Fixed endpoint; no arbitrary URL or token input. */
+#ifdef MCP_CAPTURE_ADAPTIVE_DRAIN
+    result = command_ack(fd, "{\"id\":11,\"method\":\"Page.setLifecycleEventsEnabled\",\"params\":{\"enabled\":true}}",
+                         11, 12, "PAGE");
+    if (result) return result;
+    memset(loaded, 0, sizeof(loaded));
+    load_next = 0;
+    navigation_loader[0] = '\0';
+    if (command(fd, "{\"id\":3,\"method\":\"Page.navigate\","
+        "\"params\":{\"url\":\"http://10.0.2.100:8080/\"}}")) return 91;
+    char *nav = NULL;
+    if (await_id(fd, 3, 35, &nav)) {
+        fprintf(stderr, "MCP_CDP_STAGE_NAVIGATE_FAILED\n");
+        return 92;
+    }
+    const char *nav_result = top_level_field(nav, "result");
+    if (nav_result) {
+        char id[81];
+        if (loader_id(top_level_field(nav_result, "loaderId"), id))
+            strcpy(navigation_loader, id);
+    }
+    free(nav);
+    result = drain_for(fd, 28);
+#else
     result = command_ack(fd, "{\"id\":3,\"method\":\"Page.navigate\","
         "\"params\":{\"url\":\"http://10.0.2.100:8080/\"}}",
         3, 35, "NAVIGATE");
     if (result) return result;
     result = drain_for(fd, MCP_CAPTURE_DRAIN_SECONDS);
+#endif
     if (result) return result;
     result = command_ack(fd, "{\"id\":4,\"method\":\"Page.stopLoading\"}",
                          4, 12, "STOP");
