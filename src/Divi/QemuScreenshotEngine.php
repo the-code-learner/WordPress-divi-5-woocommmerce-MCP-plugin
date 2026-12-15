@@ -87,6 +87,11 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         $warnings=$second['warnings']??array();
         // Preserve the existing overlay/health/BeginFrame acceptance markers.
         $warnings[]='qemu_capture_diagnostic:v10;boot_retry=1;first_vm_reaped=1';
+        // Preserve first-attempt phase evidence on failures without exceeding
+        // the existing bounded warning inventory on successful images.
+        if (empty($second['success']) && isset($first['warnings'][0])) {
+            $warnings[]=$first['warnings'][0];
+        }
         $second['warnings']=$warnings;
         return $second;
     }
@@ -175,7 +180,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             '-drive', 'if=none,id=rootdisk,format=qcow2,cache=writeback,file=' . $paths['disk'],
             '-device', 'virtio-blk-device,drive=rootdisk',
             '-kernel', $paths['kernel'], '-initrd', $paths['initrd'],
-            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=6 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_nojs=' . ($javascript ? '0' : '1') . ' mcp_width=' . $width . ' mcp_height=' . $height . ' mcp_fullpage=' . ($full_page ? '1' : '0') . ' mcp_capture_path=' . $expected_path,
+            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=7 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_nojs=' . ($javascript ? '0' : '1') . ' mcp_width=' . $width . ' mcp_height=' . $height . ' mcp_fullpage=' . ($full_page ? '1' : '0') . ' mcp_capture_path=' . $expected_path,
         );
         if ($overlay_required) {
             $watchdog = QemuCaptureOverlay::watchdog();
@@ -211,7 +216,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         // Sticky bounded boot observations survive rolling serial-buffer truncation.
         $boot = array('boot_kernel_console'=>0,'boot_early_init'=>0,'boot_root_mounted'=>0,
             'boot_virtio_missing'=>0,'boot_mount_failed'=>0,'boot_switch_failed'=>0,
-            'boot_initramfs_unpack'=>0,'boot_initramfs_freed'=>0,'boot_run_init'=>0,'boot_init_entered'=>0,'boot_proc_begin'=>0,'boot_proc_ok'=>0,'boot_proc_failed'=>0,'boot_sys_begin'=>0,'boot_sys_ok'=>0,'boot_sys_failed'=>0,'boot_dev_begin'=>0,'boot_dev_ok'=>0,'boot_dev_failed'=>0);
+            'boot_cmdline'=>0,'boot_memory'=>0,'boot_rcu'=>0,'boot_clocksource'=>0,'boot_devtmpfs'=>0,'boot_pci'=>0,'boot_initramfs_wait'=>0,'boot_initramfs_unpack'=>0,'boot_initramfs_freed'=>0,'boot_run_init'=>0,'boot_init_entered'=>0,'boot_proc_begin'=>0,'boot_proc_ok'=>0,'boot_proc_failed'=>0,'boot_sys_begin'=>0,'boot_sys_ok'=>0,'boot_sys_failed'=>0,'boot_dev_begin'=>0,'boot_dev_ok'=>0,'boot_dev_failed'=>0);
         $boot_tail = '';
         $observe_boot = static function (string $chunk) use (&$boot,&$boot_tail): void {
             $candidate = $boot_tail . $chunk;
@@ -221,6 +226,13 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 'boot_virtio_missing'=>'GUEST_VIRTIO_BLOCK_NOT_FOUND',
                 'boot_mount_failed'=>'GUEST_EXT4_MOUNT_FAILED',
                 'boot_switch_failed'=>'GUEST_SWITCH_ROOT_FAILED',
+                'boot_cmdline'=>'Kernel command line:',
+                'boot_memory'=>'Memory:',
+                'boot_rcu'=>'Hierarchical RCU',
+                'boot_clocksource'=>'clocksource:',
+                'boot_devtmpfs'=>'devtmpfs: initialized',
+                'boot_pci'=>'PCI: Probing PCI hardware',
+                'boot_initramfs_wait'=>'Waiting for root device',
                 'boot_initramfs_unpack'=>'Trying to unpack rootfs image as initramfs',
                 'boot_initramfs_freed'=>'Freeing initrd memory:',
                 'boot_run_init'=>'Run /init as init process',
