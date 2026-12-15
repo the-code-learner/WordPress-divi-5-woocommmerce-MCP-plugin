@@ -74,6 +74,8 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 			self::assertSame( array( 'post_id' ), $schema['required'] );
 			self::assertSame( array( 'custom', 'mobile_screen', 'laptop_screen', 'mobile_full_page', 'laptop_full_page' ), $schema['properties']['preset']['enum'] );
 			self::assertSame( $schema['properties']['preset'], $this->abilities['divi5-woocommerce-mcp/divi-screenshot-start']['input_schema']['properties']['preset'] );
+			self::assertSame( $schema['properties']['anchor'], $this->abilities['divi5-woocommerce-mcp/divi-screenshot-start']['input_schema']['properties']['anchor'] );
+			self::assertSame( 129, $schema['properties']['anchor']['maxLength'] );
 			self::assertFalse( $schema['additionalProperties'] );
 			self::assertSame( 240, $schema['properties']['width']['minimum'] );
 			self::assertSame( 4096, $schema['properties']['width']['maximum'] );

@@ -18,7 +18,7 @@ permissions:
 jobs:
   fullpage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -75,6 +75,21 @@ jobs:
             python3 tests/Integration/verify-cdp-png.py "$output" "$width" "$height" red
           done
           sha256sum -c "$RUNNER_TEMP/presets.sha256"
+      - name: Prove native anchors reach deep painted sections and reject missing IDs
+        run: |
+          set -Eeuo pipefail
+          export MCP_CI_WP_ROOT="$RUNNER_TEMP/runtime-test/wordpress/"
+          runtime="$RUNNER_TEMP/runtime-test/.divi5-mcp-runtime/bundles/f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69"
+          sha256sum "$runtime/guest-root.qcow2" "$runtime/guest-small.cpio.gz" >"$RUNNER_TEMP/anchors.sha256"
+          for item in 'mobile_screen nojs beginframe 390 844' 'mobile_full_page fullpage-nojs surface 390 6000'; do
+            read -r preset mode path width height <<<"$item"
+            output="$RUNNER_TEMP/anchor-$preset.png"
+            timeout --signal=TERM --kill-after=8s 170s prlimit --as=2147483648:2147483648 --stack=2097152:2097152 -- php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/capture" "$output" "$mode" "$path" "$preset" '#section-2'
+            python3 tests/Integration/verify-cdp-png.py "$output" "$width" "$height" blue
+          done
+          timeout --signal=TERM --kill-after=8s 170s prlimit --as=2147483648:2147483648 --stack=2097152:2097152 -- php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/capture" "$RUNNER_TEMP/absent-anchor.png" nojs beginframe mobile_screen missing-fixture
+          test ! -e "$RUNNER_TEMP/absent-anchor.png"
+          sha256sum -c "$RUNNER_TEMP/anchors.sha256"
       - name: Prove natural and deliberately interrupted real captures
         run: |
           set -Eeuo pipefail
