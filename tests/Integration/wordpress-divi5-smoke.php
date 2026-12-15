@@ -309,6 +309,43 @@ foreach (array('divi-document-validate'=>$semantic_ops,'divi-document-native-val
     mcp_ci_assert(is_string($json) && json_last_error()===JSON_ERROR_NONE,'Ability JSON serialization failed '.$name);
     $decoded=json_decode($json,true);
     mcp_ci_assert(is_array($decoded) && $decoded['document_token']===$dry_token,'Ability JSON token roundtrip failed '.$name);
+    // Exercise the same shared adapter ability exposed by the OAuth MCP server.
+    // This isolates the wrapper from the direct target Ability; it is not an
+    // HTTP/OAuth JSON-RPC test and must never run against a live site.
+    $shared = wp_get_ability('mcp-adapter/execute-ability');
+    mcp_ci_assert(null !== $shared, 'Shared MCP execute ability missing');
+    $bad_ops = $name === 'divi-document-validate'
+        ? array(array('op'=>'set','handle'=>'missing-node','property'=>'content.innerContent','value'=>$dry_text))
+        : array(array('op'=>'unset','handle'=>'missing-node','native_path'=>'invalid.path'));
+    $cases = array(
+        'current' => $input,
+        'stale' => array_replace($input,array('document_token'=>str_repeat('0',64))),
+        'unknown_handle' => array_replace($input,array('operations'=>$bad_ops)),
+    );
+    foreach ($cases as $case=>$shared_input) {
+        $expected = $ability->execute($shared_input);
+        mcp_ci_assert(is_array($expected) && !is_wp_error($expected), 'Direct comparison failed '.$name.' '.$case);
+        $wrapped = $shared->execute(array(
+            'ability_name'=>'divi5-woocommerce-mcp/'.$name,
+            'parameters'=>$shared_input,
+        ));
+        mcp_ci_assert(is_array($wrapped) && !is_wp_error($wrapped),
+            'Shared adapter execution failed '.$name.' '.$case.': '.(is_wp_error($wrapped)?$wrapped->get_error_code():'unexpected_type'));
+        mcp_ci_assert(true === ($wrapped['success'] ?? null) && is_array($wrapped['data'] ?? null),
+            'Shared adapter did not return target payload '.$name.' '.$case);
+        $actual = $wrapped['data'];
+        foreach (array('success','valid','persisted','error_code','document_token') as $field) {
+            mcp_ci_assert(($actual[$field] ?? null) === ($expected[$field] ?? null),
+                'Shared adapter differs on '.$field.' '.$name.' '.$case);
+        }
+        mcp_ci_assert(array_column($actual['errors'] ?? array(),'code') === array_column($expected['errors'] ?? array(),'code'),
+            'Shared adapter planner errors differ '.$name.' '.$case);
+        $shared_json = wp_json_encode($wrapped);
+        mcp_ci_assert(is_string($shared_json) && json_last_error() === JSON_ERROR_NONE,
+            'Shared adapter JSON serialization failed '.$name.' '.$case);
+        mcp_ci_assert((string)get_post_field('post_content',$dry_post)===$before,'Shared adapter dry-run unexpectedly persisted');
+        echo 'PASS SHARED_MCP_DRY_RUN '.$name.' case='.$case.' json_bytes='.strlen($shared_json).PHP_EOL;
+    }
     $input['document_token']=str_repeat('0',64);
     $stale=$ability->execute($input);
     mcp_ci_assert(is_array($stale) && ($stale['error_code'] ?? '')==='stale_document_token','Stale guard failed '.$name);
