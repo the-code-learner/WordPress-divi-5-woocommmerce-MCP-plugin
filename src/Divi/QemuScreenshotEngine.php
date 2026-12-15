@@ -87,7 +87,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         $javascript = $request['javascript'] ?? true;
         $requested_path = $request['capture_path'] ?? 'auto';
         if (!in_array($requested_path,array('auto','surface','view','screencast','beginframe'),true)
-            || ($full_page === true && !in_array($requested_path,array('auto','surface'),true))) {
+            || ($full_page === true && !in_array($requested_path,array('auto','surface','beginframe'),true))) {
             return self::error('qemu_capture_unsupported');
         }
         $expected_path = $requested_path === 'auto' ? ($full_page === true ? 'surface' : 'screencast') : $requested_path;

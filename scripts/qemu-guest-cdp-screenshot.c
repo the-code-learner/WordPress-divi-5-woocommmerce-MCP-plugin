@@ -535,7 +535,7 @@ static const char *selected_path(int fullpage) {
         else if (!strcmp(v,"beginframe")) mode="beginframe";
         else return NULL;
     }
-    return fullpage && strcmp(mode,"surface") ? NULL : mode;
+    return fullpage && strcmp(mode,"surface") && strcmp(mode,"beginframe") ? NULL : mode;
 }
 static void capture_marker(const char *marker) {
     int console=open("/dev/console",O_WRONLY|O_NONBLOCK|O_CLOEXEC);
@@ -783,7 +783,15 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
         (!strcmp(mode,"screencast") ? "GUEST_CAPTURE_PATH_SCREENCAST\n" :
         "GUEST_CAPTURE_PATH_SURFACE\n")));
     guest_health(0);
-    if (!strcmp(mode,"beginframe")) return capture_beginframe(fd,width,height);
+    if (!strcmp(mode,"beginframe")) {
+        if (!fullpage) return capture_beginframe(fd,width,height);
+        /* Prime the controlled compositor at the original viewport.
+         * The full document must retain its original responsive geometry. */
+        if (command_ack(fd,"{\"id\":31,\"method\":\"HeadlessExperimental.beginFrame\",\"params\":{}}",31,12,"CAPTURE")) return 92;
+        capture_marker("GUEST_BEGINFRAME_FIRST_ACK\n");
+        if (command_ack(fd,"{\"id\":32,\"method\":\"HeadlessExperimental.beginFrame\",\"params\":{}}",32,12,"CAPTURE")) return 92;
+        capture_marker("GUEST_BEGINFRAME_SECOND_ACK\n");
+    }
     if (!strcmp(mode,"screencast")) return capture_screencast(fd,width,height);
 #endif
     char capture_command[320];
@@ -810,6 +818,14 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
     }
     if (n <= 0 || (size_t)n >= sizeof(capture_command) ||
         command(fd, capture_command)) return 91;
+#ifdef MCP_CAPTURE_SCREENCAST
+    if (fullpage && !strcmp(mode,"beginframe")) {
+        /* Page.captureScreenshot can itself await a compositor frame.
+         * Issue the explicit frame on the same connection, then retain
+         * the full-page screenshot response by its own command ID. */
+        if (command(fd,"{\"id\":34,\"method\":\"HeadlessExperimental.beginFrame\",\"params\":{}}")) return 91;
+    }
+#endif
     char *message = NULL;
     if (await_id(fd, 5, MCP_CAPTURE_ACK_SECONDS, &message)) {
         fprintf(stderr, "MCP_CDP_STAGE_CAPTURE_FAILED\n");
@@ -829,6 +845,9 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
     }
     result = decode_png(begin, (size_t)(end - begin), width, image_height);
     free(message);
+#ifdef MCP_CAPTURE_SCREENCAST
+    if (!result && fullpage && !strcmp(mode,"beginframe")) capture_marker("GUEST_BEGINFRAME_PNG_OK\n");
+#endif
     return result == 0 ? 0 : 95;
 }
 
