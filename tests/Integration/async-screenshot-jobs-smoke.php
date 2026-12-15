@@ -271,7 +271,7 @@ namespace {
             $e['exit_class']==='clean','bootstrap abort classified without logs');
         $stub = '<?php define("MCP_LOCAL_WORKER_FIXTURE_ROOT",' . var_export($root,true) .
             '); require ' . var_export(__FILE__,true) . ';';
-        foreach (array('MCP_LOCAL_WRONG_SITE'=>'worker_directory_unavailable',
+        foreach (array('MCP_LOCAL_WRONG_SITE'=>'worker_web_site_mismatch',
             'MCP_LOCAL_WRONG_SALT'=>'worker_signature_rejected') as $flag=>$expected) {
             // Expire only the disposable signed fixture, never a live job.
             $age_job();

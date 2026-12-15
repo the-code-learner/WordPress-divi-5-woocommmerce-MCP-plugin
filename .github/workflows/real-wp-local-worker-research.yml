@@ -1,7 +1,7 @@
-name: Real WordPress HTTPS local admission research
+name: Real WordPress web origin local admission research
 on:
   push:
-    branches: [feature/local-worker-https-admission]
+    branches: [feature/bounded-readback-boot-evidence]
   pull_request:
     paths:
       - 'src/Divi/QemuScreenshotJobs.php'
@@ -54,6 +54,16 @@ jobs:
           set -Eeuo pipefail
           compose=(docker compose -f .github/ci/wordpress-divi5-compose.yml)
           "${compose[@]}" exec -T wordpress install -d -m 0700 -o www-data -g www-data /var/www/.divi5-mcp-runtime
+          cat >"$RUNNER_TEMP/mcp-test-origin.php" <<'PHP'
+          <?php
+          /* Disposable fixture simulating host-dependent home configuration. */
+          add_filter('option_home',static function($url) {
+              return isset($_SERVER['HTTP_HOST']) && $_SERVER['HTTP_HOST']==='127.0.0.1:8080'
+                  ? $url : 'http://cli-fixture.invalid:8080';
+          });
+          PHP
+          "${compose[@]}" exec -T wordpress mkdir -p /var/www/html/wp-content/mu-plugins
+          "${compose[@]}" cp "$RUNNER_TEMP/mcp-test-origin.php" wordpress:/var/www/html/wp-content/mu-plugins/mcp-test-origin.php
           "${compose[@]}" cp tests/Integration/real-wp-https-admission-research.php wordpress:/tmp/mcp-local-worker-research.php
           "${compose[@]}" exec -T -u www-data -e MCP_CI_LOCAL_WORKER=1 wordpress php /tmp/mcp-local-worker-research.php
       - name: Tear down disposable WordPress

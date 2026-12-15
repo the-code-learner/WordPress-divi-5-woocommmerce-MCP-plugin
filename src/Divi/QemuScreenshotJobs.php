@@ -326,7 +326,7 @@ final class QemuScreenshotJobs {
             if (is_string($rc) && preg_match('/^[0-9]{1,3}$/D',$rc)) {
                 $n=(int)$rc;
                 $out['exit_class']=$n===0?'clean':($n===124||$n===137?'timeout':
-                    ($n===126||$n===127?'exec_failed':($n===64||$n===65||$n===66?'bootstrap_rejected':(array(70=>'worker_input_rejected',71=>'worker_directory_unavailable',72=>'worker_lock_unavailable',73=>'worker_state_unreadable',74=>'worker_signature_rejected',75=>'worker_state_identity_rejected',76=>'worker_job_not_pending',77=>'worker_dispatch_missing',78=>'worker_initial_write_failed')[$n]??'other'))));
+                    ($n===126||$n===127?'exec_failed':($n===64||$n===65||$n===66?'bootstrap_rejected':(array(70=>'worker_input_rejected',71=>'worker_directory_unavailable',72=>'worker_lock_unavailable',73=>'worker_state_unreadable',74=>'worker_signature_rejected',75=>'worker_state_identity_rejected',76=>'worker_job_not_pending',77=>'worker_dispatch_missing',78=>'worker_initial_write_failed',79=>'worker_web_site_mismatch')[$n]??'other'))));
             }
         }
         return $out;
@@ -406,6 +406,20 @@ final class QemuScreenshotJobs {
         // Fixed transport context derived by WordPress, not from caller input.
         // wp_salt and signed site identity remain independently verified.
         if (function_exists('is_ssl') && is_ssl()) { $env['MCP_CAPTURE_REQUEST_HTTPS']='1'; }
+        // Recreate only the validated effective home origin, never an arbitrary
+        // request Host header, path, cookie, proxy header or query string.
+        $home = parse_url(home_url('/'));
+        if (is_array($home) && in_array($home['scheme']??'',array('http','https'),true)
+            && !isset($home['user']) && !isset($home['pass']) && isset($home['host'])
+            && is_string($home['host']) && strlen($home['host'])<=253
+            && preg_match('/^[a-zA-Z0-9][a-zA-Z0-9.-]*$/D',$home['host'])) {
+            $port = $home['port']??($home['scheme']==='https'?443:80);
+            if (is_int($port) && $port>=1 && $port<=65535) {
+                $env['MCP_CAPTURE_HOME_HOST']=$home['host'];
+                $env['MCP_CAPTURE_HOME_PORT']=(string)$port;
+                $env['MCP_CAPTURE_HOME_AUTHORITY']=$home['host'].(isset($home['port'])?':'.$port:'');
+            }
+        }
         foreach (array('WORDPRESS_DB_HOST','WORDPRESS_DB_NAME','WORDPRESS_DB_USER',
             'WORDPRESS_DB_PASSWORD','WORDPRESS_DB_CHARSET','WORDPRESS_DB_COLLATE',
             'WORDPRESS_TABLE_PREFIX') as $key) {
