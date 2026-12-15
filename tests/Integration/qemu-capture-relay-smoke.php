@@ -160,9 +160,15 @@ if (is_string($ci_wp_root) && $ci_wp_root !== ''
         $result['warnings'] ?? array(), true)) {
     throw new RuntimeException('actual capture overlay application not confirmed');
 }
-if ($compositor && getenv('MCP_EXPECT_SHM_256M') === '1'
-    && !in_array('qemu_capture_diagnostic:v10;guest_shm_256m=1',$result['warnings'] ?? array(),true)) {
-    throw new RuntimeException('experimental 256MiB mount not confirmed');
+$expected_shm = getenv('MCP_EXPECT_SHM_MIB');
+if ($compositor && in_array($expected_shm, array('64','256'), true)) {
+    $observed = array_values(array_filter($result['warnings'] ?? array(), static function ($warning) {
+        return is_string($warning) && preg_match('/^qemu_capture_diagnostic:v10;guest_shm_(64m|256m|other)=1$/D', $warning);
+    }));
+    echo 'COMPOSITOR_SHM_OBSERVED ' . implode(',', $observed) . "\n";
+    if ($observed !== array('qemu_capture_diagnostic:v10;guest_shm_' . $expected_shm . 'm=1')) {
+        throw new RuntimeException('experimental actual tmpfs capacity not confirmed');
+    }
 }
 $image_height = is_string($result['image_data'] ?? null) && strlen($result['image_data']) >= 24
     ? (int) unpack('N', substr($result['image_data'], 20, 4))[1] : 0;

@@ -21,6 +21,9 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#ifdef MCP_CAPTURE_SHM_PROBE
+#include <sys/vfs.h>
+#endif
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
@@ -625,6 +628,22 @@ int main(int argc, char **argv) {
     if (!end || *end || width < 240 || width > 4096) return 80;
     long height = strtol(argv[2], &end, 10);
     if (!end || *end || height < 100 || height > 8192) return 80;
+#ifdef MCP_CAPTURE_SHM_PROBE
+    /* Research only: measure the actual mounted filesystem. */
+    struct statfs shm;
+    const char *marker = "GUEST_CAPTURE_SHM_OTHER\n";
+    if (statfs("/dev/shm", &shm) == 0 && (unsigned long)shm.f_type == 0x01021994UL) {
+        uint64_t bytes = (uint64_t)shm.f_blocks * (uint64_t)shm.f_bsize;
+        if (bytes == 64ULL * 1024 * 1024) marker = "GUEST_CAPTURE_SHM_64M\n";
+        else if (bytes == 256ULL * 1024 * 1024) marker = "GUEST_CAPTURE_SHM_256M\n";
+    }
+    fputs(marker, stderr);
+    int console = open("/dev/console", O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+    if (console >= 0) {
+        (void)write(console, marker, strlen(marker));
+        close(console);
+    }
+#endif
     char path[300] = {0};
     if (http_browser_page_path(path, sizeof(path))) return 81;
     int fd = websocket_connect(path);

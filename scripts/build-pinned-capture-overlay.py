@@ -98,8 +98,8 @@ echo GUEST_CAPTURE_OVERLAY_APPLIED
         # snapshot, never the authenticated original qcow2. A successful
         # guest mount must emit the explicit experimental marker.
         inject += b'''if ! /bin/busybox grep -Fqx '/bin/busybox mount -t tmpfs -o size=64m tmpfs /dev/shm' /newroot/init ||
-   ! /bin/busybox sed -i 's|^/bin/busybox mount -t tmpfs -o size=64m tmpfs /dev/shm$|/bin/busybox mount -t tmpfs -o size=256m tmpfs /dev/shm \\&\\& echo GUEST_CAPTURE_SHM_256M|' /newroot/init ||
-   ! /bin/busybox grep -Fqx '/bin/busybox mount -t tmpfs -o size=256m tmpfs /dev/shm && echo GUEST_CAPTURE_SHM_256M' /newroot/init; then
+   ! /bin/busybox sed -i 's|^/bin/busybox mount -t tmpfs -o size=64m tmpfs /dev/shm$|/bin/busybox mount -t tmpfs -o size=256m tmpfs /dev/shm \\&\\& echo GUEST_CAPTURE_SHM_MOUNT_REQUEST_OK|' /newroot/init ||
+   ! /bin/busybox grep -Fqx '/bin/busybox mount -t tmpfs -o size=256m tmpfs /dev/shm && echo GUEST_CAPTURE_SHM_MOUNT_REQUEST_OK' /newroot/init; then
   echo GUEST_CAPTURE_OVERLAY_FAILED
   /bin/busybox poweroff -f
   exit 1
