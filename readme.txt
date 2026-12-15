@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.156
+Stable tag: 1.4.0-beta.157
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 95 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 96 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,9 +122,14 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.157 =
+* Explicit BeginFrame temporarily changes viewport height by one pixel and restores requested dimensions before capture; resize events may occur.
+* Report bounded document commit, load and main-frame paint evidence without private URLs or event bodies; retain existing PNG gates and immutable runtime. Live QA pending.
+
 = 1.4.0-beta.156 =
+* Published: 2026-12-15 20:00:32 UTC. Official 22,771,397-byte ZIP installed on Hostinger; CSS-only and JavaScript BeginFrame returned six responses without screenshot data.
 * Request PNG readback on the first BeginFrame, retain a prior valid frame only when no newer damage is reported, and clean up on failure.
-* Keep the same bounded six requests, existing PNG and document gates, and unchanged persistent Chromium runtime. Live QA pending.
+* Keep the same bounded six requests, existing PNG and document gates, and unchanged persistent Chromium runtime. Live compositor issue remains unresolved.
 
 = 1.4.0-beta.155 =
 * Published: 2026-12-15 18:00:39 UTC. Official 22,771,281-byte ZIP installed on Hostinger; deferred preview authorization verified beyond 60s, compositor still failed on draft and published pages.
