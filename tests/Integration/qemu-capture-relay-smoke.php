@@ -119,11 +119,27 @@ if ($helper_result !== 'pass' || !$isolated->helper_spawned()) {
 }
 echo "PHP_QEMU_HOST_HELPER_LOOPBACK_PASS\n";
 $engine = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotEngine();
+$boot_observed=array();
+\CodeLearner\Divi5WooCommerceMCP\Divi\QemuCaptureProgress::observe(
+    static function(string $stage,array $counts) use (&$boot_observed):void {
+        foreach ($counts as $key=>$value) {
+            if (strpos($key,'boot_')===0) $boot_observed[$key]=max($boot_observed[$key]??0,$value);
+        }
+    }
+);
 $result = $engine->render_with_relay(
     array('url'=>$document, 'width'=>390, 'height'=>$fullpage ? null : 360, 'full_page'=>$fullpage,
           'format'=>'png', 'javascript'=>!$nojs, 'capture_path'=>$capture_path),
     $relay
 );
+\CodeLearner\Divi5WooCommerceMCP\Divi\QemuCaptureProgress::observe(null);
+echo 'BOOT_CHECKPOINTS '.json_encode($boot_observed).PHP_EOL;
+if ($result['success'] && (($boot_observed['boot_kernel_console']??0)!==1 ||
+    ($boot_observed['boot_early_init']??0)!==1 || ($boot_observed['boot_root_mounted']??0)!==1 ||
+    ($boot_observed['boot_virtio_missing']??1)!==0 || ($boot_observed['boot_mount_failed']??1)!==0 ||
+    ($boot_observed['boot_switch_failed']??1)!==0)) {
+    throw new RuntimeException('actual successful boot checkpoint missing');
+}
 if (!$result['success']) {
     fwrite(STDERR, 'PHP_QEMU_SCREENSHOT_FAILED code=' . $result['error_code'] . "\n");
     // The engine itself creates only a static, bounded enum/count diagnostic.

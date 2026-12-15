@@ -385,6 +385,8 @@ jobs:
           set -Eeuo pipefail
           cc -O2 -Wall -Wextra -Werror scripts/test-cdp-response-parser.c -o "$RUNNER_TEMP/parser-test"
           "$RUNNER_TEMP/parser-test"
+          cc -O2 -Wall -Wextra -Werror scripts/test-beginframe-readback.c -o "$RUNNER_TEMP/readback-test"
+          "$RUNNER_TEMP/readback-test"
           cc -static -O2 -Wall -Wextra -Werror -DMCP_WATCHDOG_SECONDS=2 scripts/qemu-capture-watchdog.c -o "$RUNNER_TEMP/watchdog-test"
           python3 tests/Integration/qemu-watchdog-smoke.py "$RUNNER_TEMP/watchdog-test"
           python3 -m py_compile scripts/build-pinned-capture-overlay.py tests/Integration/verify-cdp-png.py

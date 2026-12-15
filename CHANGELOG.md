@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 91-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 92-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,18 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
-## [1.4.0-beta.152] - 2026-12-15
+## [1.4.0-beta.153] - 2026-12-15
 
 ### Changed (candidate; mandatory Hostinger QA pending)
+
+- Retry missing BeginFrame image data up to four bounded attempts, retaining PNG validation and explicit error evidence.
+- Persist kernel, early init and root mount checkpoints in the worker heartbeat.
+- Recreate validated effective home hostname and port in CLI; classify mismatch without changing signed site identity or authorization.
+- No Chromium rebuild or capture default change.
+
+## [1.4.0-beta.152] - 2026-12-15
+
+### Changed (published 2026-12-15 15:01:19 UTC; installed on Hostinger, local directory admission failed)
 
 - Preserve fixed WordPress-derived HTTPS context in the local PHP child; retain signed site and owner checks.
 - Classify nine early worker admission errors using fixed exit codes; detached mismatch and real WordPress acceptance tests cover rejection and successful admission.
