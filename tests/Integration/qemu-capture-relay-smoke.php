@@ -201,12 +201,20 @@ if ($capture_path === 'beginframe' &&
 if (is_string($ci_wp_root) && $ci_wp_root !== '') {
     $health_ok=false;
     foreach (($result['warnings']??array()) as $warning) {
-        if (is_string($warning) && preg_match('/^qemu_capture_diagnostic:v10;guest_health=observed;guest_mem_pre=(lt16m|16to64m|64to256m|ge256m);guest_shm_free_pre=(lt16m|16to64m|64to256m|ge256m);guest_browser_pre=(unknown|none|memory|gpu|renderer|storage);guest_mem_post=(lt16m|16to64m|64to256m|ge256m);guest_shm_free_post=(lt16m|16to64m|64to256m|ge256m);guest_browser_post=(unknown|none|memory|gpu|renderer|storage)$/D',$warning)) {
+        if (is_string($warning) && preg_match('/^qemu_capture_diagnostic:v10;guest_health=observed;guest_mem_pre=(lt16m|16to64m|64to256m|ge256m);guest_shm_free_pre=(lt16m|16to64m|64to256m|ge256m);guest_browser_pre=(unknown|none|memory|gpu|renderer|storage);guest_mem_post=(lt16m|16to64m|64to256m|ge256m);guest_shm_free_post=(lt16m|16to64m|64to256m|ge256m);guest_browser_post=(unknown|none|memory|gpu|renderer|storage)(?:;page_nav_ack=[01];page_nav_error=[01];page_commit=[01];page_dom=[01];page_load=[01];page_paint=[01];page_contentful_paint=[01];page_lifecycle_ack=[01])?$/D',$warning)) {
             echo "GUEST_HEALTH_PROOF " . $warning . "\n";
             $health_ok=true;
         }
     }
     if (!$health_ok) { throw new RuntimeException('actual bounded guest health markers not confirmed'); }
+    $page_ok=false;
+    foreach (($result['warnings']??array()) as $warning) {
+        if (is_string($warning) && preg_match('/;page_nav_ack=1;page_nav_error=0;page_commit=1;page_dom=[01];page_load=[01];page_paint=[01];page_contentful_paint=[01];page_lifecycle_ack=1$/D',$warning)) {
+            echo "GUEST_PAGE_EVIDENCE_PROOF " . $warning . "\n";
+            $page_ok=true;
+        }
+    }
+    if (!$page_ok) { throw new RuntimeException('actual document commit/lifecycle evidence missing'); }
 }
 $image_height = is_string($result['image_data'] ?? null) && strlen($result['image_data']) >= 24
     ? (int) unpack('N', substr($result['image_data'], 20, 4))[1] : 0;

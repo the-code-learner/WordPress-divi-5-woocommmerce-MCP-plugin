@@ -375,6 +375,12 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                     . ';guest_browser_' . $stage . '=' . $matches[3];
             }
         }
+        $page_evidence = '';
+        if (preg_match('/(?:^|\n)GUEST_PAGE_EVIDENCE nav_ack=([01]) nav_error=([01]) commit=([01]) dom=([01]) load=([01]) paint=([01]) contentful_paint=([01]) lifecycle_ack=([01])(?:\r?\n|$)/',$prefix,$page_matches)) {
+            foreach (array('nav_ack','nav_error','commit','dom','load','paint','contentful_paint','lifecycle_ack') as $index=>$field) {
+                $page_evidence .= ';page_' . $field . '=' . $page_matches[$index+1];
+            }
+        }
         if ($timed_out || !$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false
             || ($overlay_required && (!$overlay_applied || !$shm_verified || !$path_verified))
             || ($expected_path === 'beginframe' && !$beginframe_verified)) {
@@ -493,7 +499,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                  . ';beginframe_damage_no=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DAMAGE_NO') !== false)
                  . ';beginframe_data_absent=' . min(6,substr_count($prefix,'GUEST_BEGINFRAME_DATA_ABSENT'))
                  . ';beginframe_data_present=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_PRESENT') !== false)
-                 . ';beginframe_data_invalid=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_INVALID') !== false) . $health;
+                 . ';beginframe_data_invalid=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_INVALID') !== false) . $health . $page_evidence;
             return array_merge(
                 self::error($timed_out ? 'qemu_capture_timeout' : (($overlay_required && (!$overlay_applied || !$shm_verified || !$path_verified))
                     ? 'qemu_capture_overlay_invalid' : 'qemu_capture_guest_failed')),
@@ -521,7 +527,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             return $document_failure;
         }
         $overlay_warning = $overlay_required ? array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-bounded-boot-recovery-shm64-v7;capture_path=' . $capture_path) : array();
-        if ($health !== '') { $overlay_warning[]='qemu_capture_diagnostic:v10;guest_health=observed' . $health; }
+        if ($health !== '') { $overlay_warning[]='qemu_capture_diagnostic:v10;guest_health=observed' . $health . $page_evidence; }
         if ($expected_path === 'beginframe' && $beginframe_verified) {
             $overlay_warning[]='qemu_capture_diagnostic:v10;beginframe_first=1;beginframe_second=1;beginframe_png=1';
         }
