@@ -758,9 +758,20 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
     if (result) return result;
     result = drain_for(fd, 14);
     if (result) return result;
-    result = command_ack(fd, "{\"id\":4,\"method\":\"Page.stopLoading\"}",
-                         4, 12, "STOP");
-    if (result) return result;
+    /* Research: isolate stopLoading from explicit-frame capture. Keep the
+     * existing bounded drain, deadline, geometry and real PNG validation.
+     * Other capture paths retain their original navigation behavior. */
+#ifdef MCP_CAPTURE_SCREENCAST
+    const char *research_path=selected_path(fullpage);
+    if (!research_path) return 80;
+    if (strcmp(research_path,"beginframe")) {
+#endif
+        result = command_ack(fd, "{\"id\":4,\"method\":\"Page.stopLoading\"}",
+                             4, 12, "STOP");
+        if (result) return result;
+#ifdef MCP_CAPTURE_SCREENCAST
+    }
+#endif
     result = drain_for(fd, 2);
     if (result) return result;
     /* Page.getLayoutMetrics distinguishes a responsive renderer/layout
