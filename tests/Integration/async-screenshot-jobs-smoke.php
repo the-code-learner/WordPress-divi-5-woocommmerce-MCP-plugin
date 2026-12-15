@@ -21,8 +21,9 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi {
         }
     }
     final class ScreenshotRenderer {
-        public static function render(int $post, int $width, bool $full, ?int $height, string $format, ?int $quality, bool $js): array {
+        public static function render(int $post, int $width, bool $full, ?int $height, string $format, ?int $quality, bool $js, string $capture_path = 'auto'): array {
             ++$GLOBALS['test_render_calls'];
+            $GLOBALS['test_capture_path']=$capture_path;
             $GLOBALS['test_render_owner'] = $GLOBALS['test_user'];
             QemuCaptureProgress::report('qemu_poll',array('requests'=>3,'guest_boot'=>1,'private_url'=>'never expose'));
             if (isset($GLOBALS['test_job_id'])) {
@@ -202,6 +203,11 @@ namespace {
         // Actual detached PHP process, not a parent cron callback.
         file_put_contents(ABSPATH . 'wp-load.php', '<?php define("MCP_LOCAL_WORKER_FIXTURE_ROOT",'
             . var_export($root,true) . '); require ' . var_export(__FILE__,true) . ';');
+        check(Jobs::start(array_merge($args,array('capture_path'=>'invalid')))['error_code']==='capture_invalid_request','invalid capture path');
+        check(Jobs::start(array_merge($args,array('capture_path'=>'view','full_page'=>true)))['error_code']==='capture_invalid_request','fullpage view rejected');
+        $selected=Jobs::start(array_merge($args,array('capture_path'=>'view')));
+        Jobs::run($selected['job_id']);
+        check($GLOBALS['test_capture_path']==='view','selected path survives signed job');
         $local=Jobs::start($args);
         $lid=$local['job_id'];
         Jobs::run($lid,true);

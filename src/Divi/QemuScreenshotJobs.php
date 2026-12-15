@@ -181,13 +181,16 @@ final class QemuScreenshotJobs {
         $full = $args['full_page'] ?? true;
         $height = $args['height'] ?? null;
         $js = $args['javascript'] ?? true;
+        $path = $args['capture_path'] ?? 'auto';
         if (!is_int($post) || $post < 1 || !is_int($width) || $width < 240 || $width > 4096
             || !is_bool($full) || !is_bool($js) || ($args['format'] ?? 'png') !== 'png'
+            || !in_array($path,array('auto','surface','view','screencast'),true)
+            || ($full && !in_array($path,array('auto','surface'),true))
             || ($height !== null && (!is_int($height) || $height < 100 || $height > 8192))) {
             return null;
         }
         return array('post_id' => $post, 'width' => $width, 'full_page' => $full,
-            'height' => $full ? null : ($height ?? 900), 'javascript' => $js);
+            'height' => $full ? null : ($height ?? 900), 'javascript' => $js, 'capture_path' => $path);
     }
 
     public static function start(array $args): array {
@@ -415,7 +418,7 @@ final class QemuScreenshotJobs {
             } else {
                 QemuCaptureProgress::report('renderer_enter');
                 $result = ScreenshotRenderer::render($request['post_id'], $request['width'],
-                    $request['full_page'], $request['height'], 'png', null, $request['javascript']);
+                    $request['full_page'], $request['height'], 'png', null, $request['javascript'], $request['capture_path']);
             }
             QemuCaptureProgress::report('renderer_returned');
             $s['warnings'] = self::safe_warnings($result['warnings'] ?? array());

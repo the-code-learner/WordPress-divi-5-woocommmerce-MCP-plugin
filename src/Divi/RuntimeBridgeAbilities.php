@@ -131,6 +131,12 @@ final class RuntimeBridgeAbilities {
 							'type'    => 'boolean',
 							'default' => true,
 						),
+						'capture_path' => array(
+							'type'    => 'string',
+							'enum'    => array( 'auto', 'surface', 'view', 'screencast' ),
+							'default' => 'auto',
+							'description' => 'Viewport capture method; full page supports auto or surface only.',
+						),
 					),
 				),
 				'output_schema'       => self::generic_output_schema(),
@@ -179,6 +185,12 @@ final class RuntimeBridgeAbilities {
 						'javascript' => array(
 							'type'    => 'boolean',
 							'default' => true,
+						),
+						'capture_path' => array(
+							'type'    => 'string',
+							'enum'    => array( 'auto', 'surface', 'view', 'screencast' ),
+							'default' => 'auto',
+							'description' => 'Viewport capture method; full page supports auto or surface only.',
 						),
 					),
 				),
@@ -412,7 +424,8 @@ final class RuntimeBridgeAbilities {
 			isset( $input['height'] ) && is_int( $input['height'] ) ? $input['height'] : null,
 			isset( $input['format'] ) && is_string( $input['format'] ) ? $input['format'] : 'png',
 			isset( $input['quality'] ) && is_int( $input['quality'] ) ? $input['quality'] : null,
-			! isset( $input['javascript'] ) || true === $input['javascript']
+			! isset( $input['javascript'] ) || true === $input['javascript'],
+			isset( $input['capture_path'] ) && is_string( $input['capture_path'] ) ? $input['capture_path'] : 'auto'
 		);
 	}
 

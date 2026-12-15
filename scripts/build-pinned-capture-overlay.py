@@ -125,7 +125,7 @@ echo GUEST_CAPTURE_OVERLAY_APPLIED
         "watchdog_bytes": (output.parent / "watchdog").stat().st_size,
         "runtime_archive_sha256": PIN,
         "guest_abi": "chromium159-cdp-fullpage-v1",
-        "profile": "cdp-screencast-viewport-shm64-v3",
+        "profile": "cdp-selectable-viewport-shm64-v4",
         "base_initrd_sha256": hashlib.sha256(original).hexdigest(),
         "overlay_sha256": hashlib.sha256(combined).hexdigest(),
         "overlay_bytes": len(combined),

@@ -86,10 +86,14 @@ final class ScreenshotRenderer {
 		?int $height = null,
 		string $format = 'png',
 		?int $quality = null,
-		bool $javascript = true
+		bool $javascript = true,
+		string $capture_path = 'auto'
 	): array {
 		$warnings = array();
 		$format   = strtolower( trim( $format ) );
+		if ( ! in_array( $capture_path, array( 'auto', 'surface', 'view', 'screencast' ), true ) || ( $full_page && ! in_array( $capture_path, array( 'auto', 'surface' ), true ) ) ) {
+			return self::failure( $post_id, '', $width, $height, $full_page, $format, $quality, $warnings, 'invalid_capture_path', 'Full-page capture requires surface; viewport supports surface, view and screencast.' );
+		}
 
 		if ( $width < self::MIN_WIDTH || $width > self::MAX_WIDTH ) {
 			return self::failure( $post_id, '', $width, $height, $full_page, $format, $quality, $warnings, 'invalid_viewport_width', 'Viewport width must be between 240 and 4096 pixels.' );
@@ -190,6 +194,7 @@ final class ScreenshotRenderer {
 			'format'           => $format,
 			'quality'          => 'jpeg' === $format ? $quality : null,
 			'javascript'       => $javascript,
+			'capture_path'     => $capture_path,
 			'timeout_seconds'  => self::TIMEOUT_SECONDS,
 			'max_bytes'        => self::MAX_BYTES,
 			'max_image_height' => self::MAX_IMAGE_HEIGHT,

@@ -5,6 +5,7 @@
  */
 declare(strict_types=1);
 $mode = $argv[3] ?? 'normal';
+$capture_path = $argv[4] ?? 'auto';
 $nojs = $mode === 'nojs' || $mode === 'stress-nojs' || $mode === 'fullpage-nojs';
 $fullpage = $mode === 'fullpage' || $mode === 'fullpage-nojs';
 $compositor = $mode === 'compositor';
@@ -120,7 +121,7 @@ echo "PHP_QEMU_HOST_HELPER_LOOPBACK_PASS\n";
 $engine = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotEngine();
 $result = $engine->render_with_relay(
     array('url'=>$document, 'width'=>390, 'height'=>$fullpage ? null : 360, 'full_page'=>$fullpage,
-          'format'=>'png', 'javascript'=>!$nojs),
+          'format'=>'png', 'javascript'=>!$nojs, 'capture_path'=>$capture_path),
     $relay
 );
 if (!$result['success']) {
@@ -156,7 +157,7 @@ if (($stats['root_document_bytes'] ?? 0) <= 300000 ||
     exit(5);
 }
 if (is_string($ci_wp_root) && $ci_wp_root !== ''
-    && !in_array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-screencast-viewport-shm64-v3;capture_path=' . ($fullpage ? 'surface' : 'screencast'),
+    && !in_array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-selectable-viewport-shm64-v4;capture_path=' . ($capture_path === 'auto' ? ($fullpage ? 'surface' : 'screencast') : $capture_path),
         $result['warnings'] ?? array(), true)) {
     throw new RuntimeException('actual capture overlay application not confirmed');
 }
