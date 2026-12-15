@@ -223,8 +223,16 @@ final class QemuScreenshotJobs {
         } finally { self::unlock($lock); }
         // WordPress spawns a separate HTTP cron request (nonblocking).
         // A busy/disabled loopback may delay execution; status stays pending.
-        if (function_exists('spawn_cron')) { @spawn_cron(); }
-        return self::public_state($state);
+        $dispatch = 'unavailable';
+        try {
+            if (function_exists('spawn_cron')) {
+                $dispatch = @spawn_cron() ? 'requested' : 'not_requested';
+            }
+        } catch (\Throwable $e) { $dispatch = 'error'; }
+        $out = self::public_state($state);
+        // Only the dispatch outcome, not a claim that the worker started.
+        $out['cron_dispatch'] = $dispatch;
+        return $out;
     }
 
     private static function safe_code($code): string {
@@ -348,12 +356,50 @@ final class QemuScreenshotJobs {
             && $state['owner'] === get_current_user_id() && self::authorized($state['post_id']);
     }
 
+    /** Read-only bounded evidence for a job which has never begun.
+     * A stale/missing event or cron lock is not permission to clear it.
+     * Never return the WordPress cron token, URL, or other scheduled hooks.
+     */
+    private static function cron_evidence(string $id): array {
+        $now = time();
+        $out = array('automatic_spawn_disabled' => defined('DISABLE_WP_CRON') && DISABLE_WP_CRON,
+            'alternate_cron' => defined('ALTERNATE_WP_CRON') && ALTERNATE_WP_CRON,
+            'run_event' => 'unknown', 'due_age_seconds' => null,
+            'cron_lock' => 'unknown', 'cron_lock_age_seconds' => null);
+        try {
+            if (function_exists('wp_next_scheduled')) {
+                $next = wp_next_scheduled(self::RUN, array($id));
+                if ($next === false) {
+                    $out['run_event'] = 'missing';
+                } elseif (is_int($next) && $next > 0) {
+                    $out['run_event'] = $next <= $now ? 'due' : 'future';
+                    $out['due_age_seconds'] = max(0, min(self::TTL, $now - $next));
+                }
+            }
+            if (function_exists('get_transient')) {
+                $lock = get_transient('doing_cron');
+                if ($lock === false || $lock === '') {
+                    $out['cron_lock'] = 'absent';
+                } elseif ((is_string($lock) || is_float($lock) || is_int($lock))
+                    && is_numeric($lock) && (float)$lock > 0 && is_finite((float)$lock)) {
+                    $age = max(0.0, $now - (float)$lock);
+                    $out['cron_lock'] = 'present';
+                    $out['cron_lock_age_seconds'] = (int)min(self::TTL, $age);
+                }
+            }
+        } catch (\Throwable $e) { /* Evidence only: status remains available. */ }
+        return $out;
+    }
+
     public static function status(string $id): array {
         $dir = self::directory(false);
         $s = $dir === null ? null : self::read_state($dir);
         if (!self::owned($s, $id)) { return self::error('invalid_or_unauthorized_job'); }
         $out = self::public_state($s);
         $out['worker_lock_held'] = self::lock_held($dir);
+        if ($s['phase'] === 'pending' && !isset($s['started'])) {
+            $out['cron_evidence'] = self::cron_evidence($id);
+        }
         return $out;
     }
 

@@ -59,7 +59,17 @@ namespace {
         $GLOBALS['test_events'][] = array($at,$hook,$args);
         return true;
     }
-    function spawn_cron(): bool { return true; }
+    function spawn_cron(): bool { return $GLOBALS['test_cron_spawn'] ?? true; }
+    function wp_next_scheduled(string $hook, array $args) {
+        if (!empty($GLOBALS['test_cron_missing'])) { return false; }
+        foreach ($GLOBALS['test_events'] as $event) {
+            if ($event[1] === $hook && $event[2] === $args) { return $event[0]; }
+        }
+        return false;
+    }
+    function get_transient(string $name) {
+        return $name === 'doing_cron' ? ($GLOBALS['test_cron_lock'] ?? false) : false;
+    }
     function check(bool $ok, string $message): void {
         if (!$ok) { throw new \RuntimeException($message); }
     }
@@ -73,6 +83,17 @@ namespace {
         $id = $job['job_id'];
         $GLOBALS['test_job_id'] = $id;
         check(count($GLOBALS['test_events'])===2,'run and cleanup scheduled');
+        check($job['cron_dispatch']==='requested','spawn request outcome');
+        $pending = Jobs::status($id);
+        check($pending['cron_evidence']['run_event']==='due'
+            && $pending['cron_evidence']['cron_lock']==='absent','pending schedule evidence');
+        $GLOBALS['test_cron_lock'] = (string)(time()-25) . '.123456';
+        $GLOBALS['test_cron_missing'] = true;
+        $evidence = Jobs::status($id)['cron_evidence'];
+        check($evidence['run_event']==='missing' && $evidence['cron_lock']==='present'
+            && $evidence['cron_lock_age_seconds']>=23 && $evidence['cron_lock_age_seconds']<=27
+            && strpos(json_encode($evidence), $GLOBALS['test_cron_lock'])===false,'bounded cron evidence without token');
+        unset($GLOBALS['test_cron_lock'],$GLOBALS['test_cron_missing']);
         check(Jobs::start($args)['error_code']==='capture_job_busy','duplicate pending job');
         check(Jobs::result($id)['state']==='pending','pending result');
         $GLOBALS['test_user']=18;
@@ -113,8 +134,10 @@ namespace {
         $dir=$root . '/.divi5-mcp-runtime/capture-jobs-' . hash('sha256',home_url('/') . ':1');
         file_put_contents($dir . '/result.json','tampered');
         check(Jobs::result($id)['error_code']==='capture_result_invalid','result digest verified');
+        $GLOBALS['test_cron_spawn']=false;
         $next=Jobs::start($args);
-        check($next['state']==='pending' && $next['job_id']!==$id,'new job replaces old');
+        unset($GLOBALS['test_cron_spawn']);
+        check($next['state']==='pending' && $next['job_id']!==$id && $next['cron_dispatch']==='not_requested','new job replaces old; spawn refusal is not worker failure');
         check(Jobs::status($id)['error_code']==='invalid_or_unauthorized_job','old job inaccessible');
         $GLOBALS['test_allowed']=false;
         Jobs::run($next['job_id']);
