@@ -532,7 +532,8 @@ final class QemuScreenshotJobs {
         $safe = array();
         foreach (is_array($warnings) ? $warnings : array() as $warning) {
             if (is_string($warning) && strlen($warning) <= 4096
-                && preg_match('/^qemu_capture_diagnostic:v[0-9]+;[a-zA-Z0-9_=;.-]+$/D', $warning)) {
+                && (preg_match('/^qemu_capture_diagnostic:v[0-9]+;[a-zA-Z0-9_=;.-]+$/D', $warning)
+                    || preg_match('/^qemu_root_document:v1;result=(?:not_requested|upstream_non200|invalid_response|empty_document|body_too_large|mime_unsupported|document_not_html|relay_budget_exceeded|ok|unknown);upstream_http=(?:-1|[1-5][0-9]{2});requests=(?:[0-9]|[1-9][0-9]|1[01][0-9]|12[0-8])$/D', $warning))) {
                 $safe[] = $warning;
                 if (count($safe) >= 4) { break; }
             }

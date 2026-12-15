@@ -1,11 +1,12 @@
 # Published plugin releases — chronological history
 
-This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **15 December 2026** (93 published versions). It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
+This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **15 December 2026** (94 published versions). It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
 
 A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asset is a **Divi test fixture**, not a release of MCP Bridge, and is intentionally excluded from the plugin count.
 
 | Published (UTC) | Plugin release | Type | Main change |
 | --- | --- | --- |
+| 2026-12-15 16:57:33 | [`v1.4.0-beta.154`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.154) | Beta | Verified local CLI admission and bounded boot recovery on Hostinger; 22.77 MB ZIP; compositor failures remain. |
 | 2026-12-15 15:55:18 | [`v1.4.0-beta.153`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.153) | Beta | Bounded BeginFrame readback and boot checkpoints; 22.77 MB ZIP installed on Hostinger; site identity mismatch and early boot stall observed. |
 | 2026-12-15 15:01:19 | [`v1.4.0-beta.152`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.152) | Beta | HTTPS CLI context and admission diagnostics; 22.76 MB ZIP installed on Hostinger, local directory admission still failed. |
 | 2026-12-15 14:10:53 | [`v1.4.0-beta.151`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.151) | Beta | Optional BeginFrame viewport capture; 11 real-pixel modes verified in CI; 22.76 MB ZIP installed on Hostinger, live capture pending. |

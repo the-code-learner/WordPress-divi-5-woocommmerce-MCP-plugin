@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.154
+Stable tag: 1.4.0-beta.155
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -122,7 +122,12 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.155 =
+* Add earlier kernel checkpoints and preserve root-document diagnostics; test two isolated compositor command variants.
+* Keep existing runtime, security boundaries and PNG acceptance; live QA pending.
+
 = 1.4.0-beta.154 =
+* Published: 2026-12-15 16:57:33 UTC. Official 22,769,389-byte ZIP installed on Hostinger; CLI admission and boot recovery verified, screenshot fidelity remains blocked.
 * Recover a stalled early QEMU boot once, after verified child reap, within the shared capture deadline.
 * Retain initramfs mount checkpoints and authenticate local WordPress context independently of web/CLI URL differences.
 * Six negative admission tests and real-pixel recovery research passed; live acceptance pending.
