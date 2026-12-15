@@ -13,6 +13,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 // CLI/QEMU acceptance probes may require this class without Composer.
 require_once __DIR__ . '/QemuRuntimeStore.php';
 require_once __DIR__ . '/QemuCaptureOverlay.php';
+require_once __DIR__ . '/QemuCaptureProgress.php';
 
 final class QemuScreenshotEngine implements ScreenshotEngineInterface {
     private const MAX_ENCODED = 36700160;
@@ -74,6 +75,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
      * uses the WordPress HTTP API through render() exclusively.
      */
     public function render_with_relay(array $request, QemuSameOriginRelay $relay): array {
+        QemuCaptureProgress::report('runtime_verify');
         if (!$this->is_available()) {
             return self::error('qemu_capture_unavailable');
         }
@@ -124,6 +126,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             }
         }
 
+        QemuCaptureProgress::report('relay_listen');
         try {
             $socket_path = $relay->listen_unix();
         } catch (\Throwable $e) {
@@ -155,6 +158,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         $pipes = array();
         $descriptors = array(0=>array('pipe','r'), 1=>array('pipe','w'), 2=>array('pipe','w'));
         $capture_started_at = microtime(true);
+        QemuCaptureProgress::report('qemu_spawn');
         $proc = @proc_open($args, $descriptors, $pipes, null, $env, array('bypass_shell'=>true));
         if (!is_resource($proc)) {
             $relay->close();
@@ -175,6 +179,23 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         $deadline = microtime(true) + self::DEADLINE_SECONDS;
         try {
             while (true) {
+                if (QemuCaptureProgress::due('qemu_poll')) {
+                    $checkpoint = $relay->statistics();
+                    $checkpoint['host_elapsed_ms'] = (int) ((microtime(true)-$capture_started_at)*1000);
+                    $checkpoint['overlay_applied'] = (int) (strpos($prefix,'GUEST_CAPTURE_OVERLAY_APPLIED') !== false);
+                    $checkpoint['guest_boot'] = (int) (strpos($prefix,'GUEST_CHROME_BOOTED') !== false);
+                    $checkpoint['png_begin'] = (int) $started;
+                    $checkpoint['png_end'] = (int) $finished;
+                    QemuCaptureProgress::report('qemu_poll',$checkpoint);
+                }
+                // Check the deadline before starting another potentially
+                // blocking WordPress upstream request, not only after it.
+                if (microtime(true) >= $deadline) {
+                    $timed_out = true;
+                    QemuCaptureProgress::report('qemu_timeout_kill');
+                    proc_terminate($proc, 9);
+                    break;
+                }
                 $relay->poll_serial();
                 $out = @stream_get_contents($pipes[1]);
                 if (is_string($out) && $out !== '') {
@@ -189,12 +210,14 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 }
                 if (strlen($base64) > self::MAX_ENCODED) {
                     $too_large = true;
+                    QemuCaptureProgress::report('qemu_output_limit_kill');
                     proc_terminate($proc, 9);
                     break;
                 }
                 $status = proc_get_status($proc);
                 if (!$status['running']) {
                     $exit = (int) $status['exitcode'];
+                    QemuCaptureProgress::report('qemu_exited');
                     $tail = @stream_get_contents($pipes[1]);
                     if (is_string($tail) && $tail !== '') {
                         self::collect($tail, $prefix, $base64, $started, $finished);
@@ -207,16 +230,21 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 }
                 if (microtime(true) >= $deadline) {
                     $timed_out = true;
+                    QemuCaptureProgress::report('qemu_timeout_kill');
                     proc_terminate($proc, 9);
                     break;
                 }
                 usleep(12000);
             }
         } finally {
+            QemuCaptureProgress::report('qemu_close_pipes');
             fclose($pipes[1]);
             fclose($pipes[2]);
+            QemuCaptureProgress::report('qemu_proc_close');
             $closed = proc_close($proc);
+            QemuCaptureProgress::report('relay_close');
             $relay->close();
+            QemuCaptureProgress::report('qemu_closed');
             if ($exit === null || $exit < 0) {
                 $exit = $closed;
             }
@@ -243,6 +271,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             $qemu_host_error = self::classify_qemu_host_stderr($qemu_stderr_tail);
             // The guest may have been killed with a helper still active.
             // Avoid new socket tests on timeout: return observed phases only.
+            QemuCaptureProgress::report('failure_probe');
             $php_probe = $timed_out ? 'skipped' : self::probe_php_loopback();
             $helper_probe = $timed_out ? 'skipped' : self::probe_helper_loopback($paths['helper'], $relay);
             $capture_rc = -1;
@@ -340,6 +369,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 array('warnings' => array($diagnostic))
             );
         }
+        QemuCaptureProgress::report('png_decode');
         $base64 = preg_replace('/\s+/', '', $base64);
         $image = is_string($base64) && strlen($base64) <= self::MAX_ENCODED
             ? base64_decode($base64, true) : false;
