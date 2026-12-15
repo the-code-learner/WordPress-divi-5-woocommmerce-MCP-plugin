@@ -45,7 +45,7 @@ A source checkout is not the distributable package. Production builds are create
 
 **Published beta:** [v1.4.0-beta.145](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.145), published 2026-12-15 00:13:25 UTC. Official 21.97 MB ZIP installed on Hostinger via MCP first try; all 61 persistent runtime files and the new capture overlay verified. Actual draft #259 capture stalled and subsequent start returned busy; no real-page PNG or current-token dry-run fix.
 
-**Published beta.146:** Installed on Hostinger; persistent runtime retained. Two real-page jobs returned CDP capture ACK timeout with worker lock released; later minimum viewport job never started in WP-Cron. No live PNG.
+**Published beta.146:** [v1.4.0-beta.146](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.146), Installed on Hostinger; persistent runtime retained. Two real-page jobs returned CDP capture ACK timeout with worker lock released; later minimum viewport job never started in WP-Cron. No live PNG.
 
 **Candidate beta.147:** Correctly mount and verify 64MiB guest tmpfs after devtmpfs pivot, retain pinned runtime, add bounded WP-Cron dispatch/event evidence. Research A/B verified 64/256MiB and 92-request real pixels (40s each). Live acceptance remains mandatory.
 
@@ -73,7 +73,7 @@ A source checkout is not the distributable package. Production builds are create
 
 ### Complete chronological release history
 
-The [timestamp-ordered published release ledger](docs/release-history.md) records all **81 published plugin GitHub releases through beta.141**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
+The [timestamp-ordered published release ledger](docs/release-history.md) records all **86 published plugin GitHub releases through beta.146**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
 
 ## MCP endpoint and OAuth
 
