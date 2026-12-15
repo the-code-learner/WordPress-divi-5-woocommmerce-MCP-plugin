@@ -614,9 +614,10 @@ static int capture_beginframe(int fd,unsigned int width,unsigned int height) {
         int id=31+attempt;
         int n=snprintf(cmd,sizeof(cmd),
             "{\"id\":%d,\"method\":\"HeadlessExperimental.beginFrame\",\"params\":{\"screenshot\":{\"format\":\"png\"}}}",id);
-        if(n<=0||(size_t)n>=sizeof(cmd)||command(fd,cmd)) return 91;
+        if(n<=0||(size_t)n>=sizeof(cmd)||command(fd,cmd)) { if(saved) unlink(SCREENSHOT); return 91; }
         char *message=NULL;
         if(await_id(fd,id,attempt<2?12:8,&message)) {
+            if(saved) unlink(SCREENSHOT);
             fprintf(stderr,"MCP_CDP_STAGE_CAPTURE_FAILED\n"); return 92;
         }
         if(attempt==0) capture_marker("GUEST_BEGINFRAME_FIRST_ACK\n");
@@ -629,6 +630,8 @@ static int capture_beginframe(int fd,unsigned int width,unsigned int height) {
         const char *end=data&&*data=='"'?strchr(data+1,'"'):NULL;
         if(!data || (end && end==data+1)) {
             capture_marker("GUEST_BEGINFRAME_DATA_ABSENT\n");
+            // Never reuse an earlier image if a later frame reports new damage.
+            if(saved && (!damage || strncmp(damage,"false",5))) { unlink(SCREENSHOT); saved=0; }
         } else {
             capture_marker("GUEST_BEGINFRAME_DATA_PRESENT\n");
             if(saved) { unlink(SCREENSHOT); saved=0; }
@@ -646,7 +649,7 @@ static int capture_beginframe(int fd,unsigned int width,unsigned int height) {
             capture_marker("GUEST_BEGINFRAME_PNG_OK\n");
             return 0;
         }
-        if(attempt<5 && drain_for(fd,attempt==0?1:2)) return 92;
+        if(attempt<5 && drain_for(fd,attempt==0?1:2)) { if(saved) unlink(SCREENSHOT); return 92; }
     }
     fprintf(stderr,"MCP_CDP_STAGE_CAPTURE_FAILED\n"); return 95;
 }
