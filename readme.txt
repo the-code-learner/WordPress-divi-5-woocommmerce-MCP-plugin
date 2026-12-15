@@ -123,7 +123,8 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 == Changelog ==
 
 = 1.4.0-beta.147 =
-* Verify the guest 64MiB shared-memory mount, enforce real pixel acceptance and expose bounded pending WP-Cron evidence. Hostinger QA pending.
+* Recreate and mount guest shared memory after the devtmpfs pivot, verify 64MiB actual capacity and reject unverified persistent captures without replacing Chromium.
+* Add a 92-request compositor pixel regression alongside the existing capture modes, and report bounded WP-Cron dispatch, scheduled-event and lock evidence for authorized pending jobs. Hostinger QA pending.
 
 = 1.4.0-beta.146 =
 * Add private HMAC-protected worker heartbeat, fixed execution/cleanup checkpoints, bounded counters and read-only lock status. Record a fixed fatal marker when PHP shutdown runs.
