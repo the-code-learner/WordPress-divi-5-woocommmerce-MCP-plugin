@@ -54,12 +54,12 @@ namespace {
     $GLOBALS['test_render_calls'] = 0;
     $GLOBALS['test_fail_render'] = false;
     $GLOBALS['test_events'] = array();
-    function home_url(string $path): string { return 'https://test.invalid' . $path; }
+    function home_url(string $path): string { return (defined('MCP_LOCAL_WRONG_SITE') ? 'http://test.invalid' : 'https://test.invalid') . $path; }
     function get_current_blog_id(): int { return 1; }
     function is_multisite(): bool { return false; }
     function get_current_user_id(): int { return $GLOBALS['test_user']; }
     function wp_set_current_user(int $id): void { $GLOBALS['test_user'] = $id; }
-    function wp_salt(string $scheme): string { return str_repeat('secret',8); }
+    function wp_salt(string $scheme): string { return str_repeat(defined('MCP_LOCAL_WRONG_SALT') ? 'different' : 'secret',8); }
     function wp_schedule_single_event(int $at, string $hook, array $args): bool {
         $GLOBALS['test_events'][] = array($at,$hook,$args);
         return true;
@@ -269,6 +269,28 @@ namespace {
         check($observed['state']==='pending' && $e['shell_entered'] && $e['php_entered'] &&
             !$e['wp_loaded'] && !$e['worker_returned'] &&
             $e['exit_class']==='clean','bootstrap abort classified without logs');
+        $stub = '<?php define("MCP_LOCAL_WORKER_FIXTURE_ROOT",' . var_export($root,true) .
+            '); require ' . var_export(__FILE__,true) . ';';
+        foreach (array('MCP_LOCAL_WRONG_SITE'=>'worker_directory_unavailable',
+            'MCP_LOCAL_WRONG_SALT'=>'worker_signature_rejected') as $flag=>$expected) {
+            // Expire only the disposable signed fixture, never a live job.
+            $age_job();
+            $signed=json_decode(file_get_contents($dir.'/state.json'),true);
+            $signed['state']['created']=time()-301;
+            $signed['hmac']=hash_hmac('sha256',json_encode($signed['state'],JSON_UNESCAPED_SLASHES),wp_salt('auth'));
+            file_put_contents($dir.'/state.json',json_encode($signed,JSON_UNESCAPED_SLASHES));
+            file_put_contents(ABSPATH.'wp-load.php','<?php define('.var_export($flag,true).',true);'.substr($stub,5));
+            $rejected=Jobs::start(array_merge($args,array('dispatch_mode'=>'local')));
+            $deadline=microtime(true)+5;
+            do {
+                usleep(100000);
+                $observed=Jobs::status($rejected['job_id']);
+                $e=$observed['local_evidence']??array();
+            } while (($e['exit_class']??'unknown')==='unknown' && microtime(true)<$deadline);
+            check($observed['state']==='pending' && $e['wp_loaded'] && $e['worker_returned'] &&
+                $e['exit_class']===$expected,'fixed admission reason: '.$expected);
+        }
+        echo "LOCAL_ADMISSION_REASON_PASS\n";
         echo "LOCAL_BOOTSTRAP_EVIDENCE_PASS\n";
         echo "LOCAL_ONLY_CAPTURE_WORKER_PASS\n";
         echo "DETACHED_PHP_CAPTURE_WORKER_PASS\n";

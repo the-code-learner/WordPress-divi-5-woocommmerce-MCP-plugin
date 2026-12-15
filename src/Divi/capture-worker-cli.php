@@ -28,6 +28,7 @@ function mcp_capture_cli_marker(string $dir,string $marker): void {
 }
 mcp_capture_cli_marker($mcp_capture_evidence,'php_entered');
 $_SERVER['DOCUMENT_ROOT'] = $mcp_capture_wp_root;
+if (getenv('MCP_CAPTURE_REQUEST_HTTPS') === '1') { $_SERVER['HTTPS']='on'; }
 require $mcp_capture_wp_root . '/wp-load.php';
 if ( ! defined( 'ABSPATH' ) ) { exit(66); }
 if (realpath((string)ABSPATH) !== $mcp_capture_wp_root ||
@@ -35,5 +36,6 @@ if (realpath((string)ABSPATH) !== $mcp_capture_wp_root ||
     !function_exists('is_multisite') || is_multisite() ||
     !class_exists(\CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotJobs::class)) { exit(66); }
 mcp_capture_cli_marker($mcp_capture_evidence,'wp_loaded');
-\CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotJobs::run($mcp_capture_job_id, true);
+$mcp_capture_result = \CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotJobs::run($mcp_capture_job_id, true);
 mcp_capture_cli_marker($mcp_capture_evidence,'worker_returned');
+exit($mcp_capture_result);
