@@ -140,6 +140,12 @@ if ($result['success'] && (($boot_observed['boot_kernel_console']??0)!==1 ||
     ($boot_observed['boot_switch_failed']??1)!==0)) {
     throw new RuntimeException('actual successful boot checkpoint missing');
 }
+if ($result['success'] && !in_array('qemu_capture_diagnostic:v10;boot_retry=1;first_vm_reaped=1',$result['warnings']??array(),true)) {
+    throw new RuntimeException('deliberately paused VM recovery not proven');
+}
+if ($result['success'] && count(array_keys($hits,$document,true))!==1) {
+    throw new RuntimeException('duplicate root document fetch');
+}
 if (!$result['success']) {
     fwrite(STDERR, 'PHP_QEMU_SCREENSHOT_FAILED code=' . $result['error_code'] . "\n");
     // The engine itself creates only a static, bounded enum/count diagnostic.

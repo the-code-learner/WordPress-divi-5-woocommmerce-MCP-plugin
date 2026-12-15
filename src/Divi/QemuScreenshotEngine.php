@@ -19,6 +19,9 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
     private const MAX_ENCODED = 36700160;
     private const MAX_PNG = 26214400;
     private const DEADLINE_SECONDS = 135;
+    private const EARLY_BOOT_SECONDS = 40;
+    // Research branch only: deliberately pause the first verified VM.
+    private const RESEARCH_PAUSE_FIRST_VM = true;
     private const BEGIN = 'MCP_CAPTURE_PNG_BEGIN';
     private const END = 'MCP_CAPTURE_PNG_END';
 
@@ -75,6 +78,18 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
      * uses the WordPress HTTP API through render() exclusively.
      */
     public function render_with_relay(array $request, QemuSameOriginRelay $relay): array {
+        $deadline = microtime(true) + self::DEADLINE_SECONDS;
+        $first = $this->render_attempt($request,$relay,$deadline,true);
+        if (($first['error_code']??'') !== 'qemu_capture_early_boot_stalled' ||
+            ($relay->statistics()['requests']??-1)!==0 ||
+            microtime(true) + 35 >= $deadline) { return $first; }
+        QemuCaptureProgress::report('qemu_boot_retry',array('boot_retry'=>1));
+        $second=$this->render_attempt($request,$relay,$deadline,false);
+        $second['warnings']=array_merge(array('qemu_capture_diagnostic:v10;boot_retry=1;first_vm_reaped=1'),$second['warnings']??array());
+        return $second;
+    }
+
+    private function render_attempt(array $request, QemuSameOriginRelay $relay, float $deadline, bool $first_attempt): array {
         QemuCaptureProgress::report('runtime_verify');
         if (!$this->is_available()) {
             return self::error('qemu_capture_unavailable');
@@ -161,6 +176,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             '-append', 'console=ttyS0,115200 rdinit=/init loglevel=6 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_nojs=' . ($javascript ? '0' : '1') . ' mcp_width=' . $width . ' mcp_height=' . $height . ' mcp_fullpage=' . ($full_page ? '1' : '0') . ' mcp_capture_path=' . $expected_path,
         );
         if ($overlay_required) {
+            if ($first_attempt && self::RESEARCH_PAUSE_FIRST_VM) { $args[]='-S'; }
             $watchdog = QemuCaptureOverlay::watchdog();
             if ($watchdog === null || (!is_executable($watchdog) && (!@chmod($watchdog,0755) || !is_executable($watchdog)))) {
                 $relay->close();
@@ -207,7 +223,8 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             }
             $boot_tail=substr($candidate,-128);
         };
-        $deadline = microtime(true) + self::DEADLINE_SECONDS;
+        $early_boot_stalled = false;
+        $early_deadline = min($deadline,$capture_started_at+self::EARLY_BOOT_SECONDS);
         try {
             while (true) {
                 if (QemuCaptureProgress::due('qemu_poll')) {
@@ -247,6 +264,13 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                     proc_terminate($proc, 9);
                     break;
                 }
+                if ($overlay_required && $first_attempt && microtime(true)>=$early_deadline &&
+                    !$boot['boot_early_init'] && ($relay->statistics()['requests']??-1)===0 &&
+                    !$started && !$finished) {
+                    // TERM asks our fixed supervisor to kill and reap only its own child.
+                    $early_boot_stalled=proc_terminate($proc,15);
+                    if ($early_boot_stalled) { break; }
+                }
                 $status = proc_get_status($proc);
                 if (!$status['running']) {
                     $exit = (int) $status['exitcode'];
@@ -282,6 +306,10 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             if ($exit === null || $exit < 0) {
                 $exit = $closed;
             }
+        }
+        // Only the supervisor's explicit reaped-child result admits one retry.
+        if ($early_boot_stalled && $exit===123 && ($relay->statistics()['requests']??-1)===0) {
+            return self::error('qemu_capture_early_boot_stalled');
         }
         // Capture the elapsed time before unrelated post-failure loopback
         // probes can add delay; this is QEMU process duration only.

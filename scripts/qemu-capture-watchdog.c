@@ -18,6 +18,9 @@
 #define MCP_WATCHDOG_SECONDS 145
 #endif
 
+static volatile sig_atomic_t stop_requested = 0;
+static void stop_handler(int sig) { (void)sig; stop_requested=1; }
+
 static int bind_parent(pid_t expected) {
     return expected > 1 && prctl(PR_SET_PDEATHSIG, SIGKILL) == 0
         && getppid() == expected;
@@ -30,6 +33,10 @@ int main(int argc, char **argv) {
     long p = strtol(argv[1], &end, 10);
     if (errno || !end || *end || p <= 1 || p > INT_MAX || !bind_parent((pid_t)p))
         return 125;
+    struct sigaction action = {0};
+    action.sa_handler=stop_handler;
+    sigemptyset(&action.sa_mask);
+    if(sigaction(SIGTERM,&action,NULL)) return 125;
     const pid_t parent = getpid();
     struct timespec start, now;
     if (clock_gettime(CLOCK_MONOTONIC, &start)) return 125;
@@ -49,6 +56,12 @@ int main(int argc, char **argv) {
             return 125;
         }
         if (got < 0 && errno != EINTR) return 125;
+        if (stop_requested) {
+            if (kill(child,SIGKILL) && errno!=ESRCH) return 125;
+            pid_t reaped;
+            do { reaped=waitpid(child,&status,0); } while(reaped<0 && errno==EINTR);
+            return reaped==child ? 123 : 125;
+        }
         if (clock_gettime(CLOCK_MONOTONIC, &now) ||
             now.tv_sec - start.tv_sec >= MCP_WATCHDOG_SECONDS) {
             /* Only our own unreaped child; never a caller-selected PID. */

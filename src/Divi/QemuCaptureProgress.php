@@ -16,7 +16,7 @@ final class QemuCaptureProgress {
     private static $last_at = 0.0;
     private const STAGES = array('worker_authorization','renderer_enter','runtime_verify',
         'relay_listen','qemu_spawn','qemu_poll','qemu_timeout_kill','qemu_output_limit_kill',
-        'qemu_exited','qemu_close_pipes','qemu_proc_close','relay_close','qemu_closed',
+        'qemu_boot_retry','qemu_exited','qemu_close_pipes','qemu_proc_close','relay_close','qemu_closed',
         'failure_probe','png_decode','renderer_returned','result_store','worker_finished');
 
     public static function observe(?callable $observer): void {
@@ -39,7 +39,7 @@ final class QemuCaptureProgress {
             'root_upstream_status'=>599,'host_elapsed_ms'=>300000,'overlay_applied'=>1,
             'guest_boot'=>1,'guest_shm_64m'=>1,'png_begin'=>1,'png_end'=>1,
             'boot_kernel_console'=>1,'boot_early_init'=>1,'boot_root_mounted'=>1,
-            'boot_virtio_missing'=>1,'boot_mount_failed'=>1,'boot_switch_failed'=>1) as $key=>$max) {
+            'boot_virtio_missing'=>1,'boot_mount_failed'=>1,'boot_switch_failed'=>1,'boot_retry'=>1) as $key=>$max) {
             if (isset($counts[$key]) && is_int($counts[$key])) {
                 $safe[$key] = min($max,max(0,$counts[$key]));
             }
