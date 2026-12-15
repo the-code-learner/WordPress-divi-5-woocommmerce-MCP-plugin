@@ -432,6 +432,7 @@ static void receive_failure(void) {
  * Root commit is matched to the one fixed guest origin. */
 static void capture_marker(const char *marker);
 static unsigned int page_evidence=0;
+static char root_frame_id[129];
 enum { DOC_NAV_ACK=1U, DOC_NAV_ERROR=2U, DOC_COMMIT=4U, DOC_DOM=8U,
        DOC_LOAD=16U, DOC_PAINT=32U, DOC_CONTENTFUL_PAINT=64U,
        DOC_LIFECYCLE_ACK=128U };
@@ -445,14 +446,29 @@ static void observe_page_event(const char *message) {
     const char *params=top_level_field(message,"params");
     if(json_string_is(method,"Page.frameNavigated") && params) {
         const char *frame=top_level_field(params,"frame");
-        if(frame && !top_level_field(frame,"parentId") &&
-           json_string_is(top_level_field(frame,"url"),"http://10.0.2.100:8080/"))
-            page_evidence|=DOC_COMMIT;
+        if(frame && !top_level_field(frame,"parentId")) {
+            /* Retain only the current fixed-origin main-frame identity,
+             * never emit it. Clear observations on a new main navigation. */
+            page_evidence &= ~(DOC_COMMIT|DOC_DOM|DOC_LOAD|DOC_PAINT|DOC_CONTENTFUL_PAINT);
+            root_frame_id[0]=0;
+            if(json_string_is(top_level_field(frame,"url"),"http://10.0.2.100:8080/")) {
+                const char *id=top_level_field(frame,"id");
+                if(id && *id=='"') {
+                    size_t n=strcspn(id+1,"\"\\");
+                    if(n>0 && n<sizeof(root_frame_id) && id[n+1]=='"') {
+                        memcpy(root_frame_id,id+1,n);
+                        root_frame_id[n]=0;
+                    }
+                }
+                page_evidence|=DOC_COMMIT;
+            }
+        }
     }
     if(!(page_evidence&DOC_COMMIT)) return;
     if(json_string_is(method,"Page.domContentEventFired")) page_evidence|=DOC_DOM;
     else if(json_string_is(method,"Page.loadEventFired")) page_evidence|=DOC_LOAD;
-    else if(json_string_is(method,"Page.lifecycleEvent") && params) {
+    else if(json_string_is(method,"Page.lifecycleEvent") && params && root_frame_id[0] &&
+            json_string_is(top_level_field(params,"frameId"),root_frame_id)) {
         const char *name=top_level_field(params,"name");
         if(json_string_is(name,"firstPaint")) page_evidence|=DOC_PAINT;
         else if(json_string_is(name,"firstContentfulPaint")) page_evidence|=DOC_CONTENTFUL_PAINT;
@@ -888,7 +904,25 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
         (!strcmp(mode,"screencast") ? "GUEST_CAPTURE_PATH_SCREENCAST\n" :
         "GUEST_CAPTURE_PATH_SURFACE\n")));
     guest_health(0);
-    if (!strcmp(mode,"beginframe")) return capture_beginframe(fd,width,height);
+    if (!strcmp(mode,"beginframe")) {
+        /* Explicit viewport-only experiment: provoke surface invalidation,
+         * then restore the exact requested geometry before PNG readback.
+         * May dispatch resize events; never apply to full-page or auto. */
+        char viewport_cmd[320];
+        unsigned int changed_height=height==8192U?height-1U:height+1U;
+        for(int pass=0;pass<2;++pass) {
+            unsigned int h=pass==0?changed_height:height;
+            int id=27+pass;
+            int length=snprintf(viewport_cmd,sizeof(viewport_cmd),
+                "{\"id\":%d,\"method\":\"Emulation.setDeviceMetricsOverride\","
+                "\"params\":{\"width\":%u,\"height\":%u,\"deviceScaleFactor\":1,\"mobile\":false}}",
+                id,width,h);
+            if(length<=0||(size_t)length>=sizeof(viewport_cmd)||command_ack(fd,viewport_cmd,id,12,"VIEWPORT")) return 92;
+            if(drain_for(fd,1)) return 92;
+        }
+        if(command_ack(fd,"{\"id\":29,\"method\":\"Page.getLayoutMetrics\"}",29,12,"LAYOUT")) return 92;
+        return capture_beginframe(fd,width,height);
+    }
     if (!strcmp(mode,"screencast")) return capture_screencast(fd,width,height);
 #endif
     char capture_command[320];
