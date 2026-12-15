@@ -63,7 +63,9 @@ A source checkout is not the distributable package. Production builds are create
 
 **Published beta.154:** [v1.4.0-beta.154](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.154), published 2026-12-15 16:57:33 UTC. Installed on Hostinger with retained runtime. CLI admission and bounded recovery verified live; actual page PNG fidelity not yet reproduced.
 
-**Candidate beta.155:** Earlier kernel markers, strict root-document evidence, BeginFrame without stopLoading, historical View CDP parameters and deferred private preview signing with the original 60s lifetime. Existing security, runtime and full-page contract unchanged; mandatory CI and live QA pending.
+**Published beta.155:** [v1.4.0-beta.155](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.155), published 2026-12-15 18:00:39 UTC; installed on Hostinger with retained runtime. First draft request after 61.163s returned valid HTTP 200 following recovery; View still timed out and BeginFrame returned no PNG for draft or published Shop.
+
+**Candidate beta.156:** Request readback on the first BeginFrame rather than unsampled priming; keep an earlier valid PNG only if a later frame explicitly reports no new damage, remove temporary images on failure, and retain all existing capture gates. Mandatory CI and live QA pending.
 
 **Mandatory live beta acceptance:** Every published beta must be installed on Hostinger and tested through MCP for the exact installed version, retained runtime, changed abilities and relevant regressions. CI is necessary but does not constitute live acceptance. A genuine nonwhite page PNG is still required for screenshot fidelity. Do not install unpublished candidate ZIPs or replace an already verified runtime unnecessarily.
 
@@ -89,7 +91,7 @@ A source checkout is not the distributable package. Production builds are create
 
 ### Complete chronological release history
 
-The [timestamp-ordered published release ledger](docs/release-history.md) records all **94 published plugin GitHub releases through beta.154**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
+The [timestamp-ordered published release ledger](docs/release-history.md) records all **95 published plugin GitHub releases through beta.155**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
 
 ## MCP endpoint and OAuth
 

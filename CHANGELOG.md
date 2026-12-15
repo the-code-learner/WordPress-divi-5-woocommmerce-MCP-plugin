@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 94-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 95-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,17 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
-## [1.4.0-beta.155] - 2026-12-15
+## [1.4.0-beta.156] - 2026-12-15
 
 ### Changed (candidate; mandatory Hostinger QA pending)
+
+- Request actual Chromium PNG on the first BeginFrame and every bounded subsequent attempt rather than consuming initial unsampled frames.
+- Retain earlier valid pixels only when the next acknowledged frame explicitly reports no damage; invalidate on new damage and delete temporary output on errors.
+- Exercise eight protocol cases, keep existing root-document/PNG gates, runtime and full-page behavior unchanged.
+
+## [1.4.0-beta.155] - 2026-12-15
+
+### Changed (published 2026-12-15 18:00:39 UTC; installed on Hostinger; deferred preview authorization verified, graphic capture still blocked)
 
 - Capture additional fixed kernel checkpoints at loglevel 7 and retain both failed boot attempts.
 - Preserve strict root-document rejection diagnostics and final relay counters at PNG decode.
