@@ -1,0 +1,105 @@
+name: QEMU virtual clock calibration under contention
+on:
+  push:
+    branches: [research/qemu-clock-contention]
+permissions:
+  contents: read
+jobs:
+  fullpage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+          extensions: zip
+      - name: Build exact runtime overlay with optional explicit launcher
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          gh release download v1.4.0-beta.142 --repo "$GITHUB_REPOSITORY" --pattern mcp-qemu-chromium159-runtime-v1.zip --dir "$RUNNER_TEMP"
+          php tests/Integration/pinned-runtime-install-smoke.php "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" "$RUNNER_TEMP/runtime-test"
+          dir="$RUNNER_TEMP/capture/browser/qemu-capture-overlay"
+          mkdir -p "$dir"
+          cc -static -O2 -Wall -Wextra -Werror -DMCP_CAPTURE_SHM_PROBE -DMCP_CAPTURE_SCREENCAST -DMCP_CAPTURE_ACK_SECONDS=45 '-DMCP_CAPTURE_OPTIMIZE_FOR_SPEED="true"' scripts/qemu-guest-cdp-screenshot.c -o "$RUNNER_TEMP/cdp"
+          cc -static -O2 -Wall -Wextra -Werror scripts/qemu-capture-launcher.c -o "$dir/capture-launcher"
+          cc -static -O2 -Wall -Wextra -Werror scripts/qemu-capture-watchdog.c -o "$dir/watchdog"
+          python3 scripts/build-pinned-capture-overlay.py "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" "$RUNNER_TEMP/cdp" "$dir/guest-capture.cpio.gz"
+      - name: Compare fixed virtual-clock configurations under identical CPU contention
+        run: |
+          set -Eeuo pipefail
+          export MCP_CI_WP_ROOT="$RUNNER_TEMP/runtime-test/wordpress/"
+          runtime="$RUNNER_TEMP/runtime-test/.divi5-mcp-runtime/bundles/f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69"
+          sha256sum "$runtime/guest-root.qcow2" "$runtime/guest-small.cpio.gz" >"$RUNNER_TEMP/original.sha256"
+          # This patch exists only in disposable CI using example.test synthetic data.
+          # Never publish this PHP or enable raw console output in production.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("src/Divi/QemuScreenshotEngine.php")
+          s=p.read_text()
+          anchor="        // Only the supervisor's explicit reaped-child result admits one retry."
+          assert s.count(anchor)==1
+          trace=r'''
+                  if (!$finished && $relay->statistics()['requests']===0) {
+                      fwrite(STDERR,"BOOT_TRACE_BEGIN exit=".$exit." early_retry=".(int)$early_boot_stalled."\n");
+                      $lines=preg_split('/\r?\n/',substr($prefix,-32768));
+                      $lines=array_slice($lines,-100);
+                      foreach ($lines as $line) {
+                          $line=preg_replace('/[^\x20-\x7e]/','?',substr($line,0,500));
+                          if (preg_match('/^\s*\[\s*[0-9.]+\]|^GUEST_[A-Z_]+|^\/bin\/busybox:/',$line)) {
+                              fwrite(STDERR,"BOOT_TRACE ".$line."\n");
+                          }
+                      }
+                      fwrite(STDERR,"BOOT_TRACE_END\n");
+                  }
+          '''
+          s=s.replace(anchor,trace+"\n"+anchor)
+          p.write_text(s)
+          PY
+          cp src/Divi/QemuScreenshotEngine.php "$RUNNER_TEMP/engine-trace.php"
+          # Restrict the test to one allowed CPU and introduce a competing
+          # same-priority process; never run this load on the live host.
+          cpu="$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')"
+          taskset -c "$cpu" yes >/dev/null &
+          contender=$!
+          trap 'kill "$contender" 2>/dev/null || true; wait "$contender" 2>/dev/null || true' EXIT
+          echo "BOOT_TRACE_CPU_CONTENTION enabled=1"
+          # Test each configuration separately; do not combine candidate fixes.
+          for variant in ordinary jiffies icount; do
+            cp "$RUNNER_TEMP/engine-trace.php" src/Divi/QemuScreenshotEngine.php
+            python3 - "$variant" <<'PY'
+          from pathlib import Path
+          import sys
+          p=Path("src/Divi/QemuScreenshotEngine.php")
+          s=p.read_text()
+          variant=sys.argv[1]
+          if variant=="jiffies":
+              anchor="rdinit=/init loglevel=7 panic=5"
+              assert s.count(anchor)==1
+              s=s.replace(anchor,"rdinit=/init loglevel=7 tsc=unstable clocksource=jiffies panic=5")
+          elif variant=="icount":
+              anchor="'-accel', 'tcg,thread=single,tb-size=128',"
+              assert s.count(anchor)==1
+              s=s.replace(anchor,anchor+" '-icount', 'shift=auto,align=off,sleep=on',")
+          p.write_text(s)
+          PY
+            for sample in 1 2 3; do
+              output="$RUNNER_TEMP/$variant-$sample.png"
+              set +e
+              taskset -c "$cpu" timeout --signal=TERM --kill-after=8s 170s prlimit --as=2147483648:2147483648 --stack=2097152:2097152 -- php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/capture" "$output" nojs beginframe
+              rc=$?
+              if [[ "$rc" == 0 ]]; then
+                python3 tests/Integration/verify-cdp-png.py "$output" 390 360 red
+                rc=$?
+              fi
+              set -e
+              echo "BOOT_TRACE_SAMPLE variant=$variant sample=$sample exit=$rc"
+            done
+          done
+          sha256sum -c "$RUNNER_TEMP/original.sha256"
+          # Research reports every result including failures; not a release gate.
