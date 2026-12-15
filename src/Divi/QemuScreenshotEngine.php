@@ -491,7 +491,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                  . ';beginframe_png=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_PNG_OK') !== false) 
                  . ';beginframe_damage_yes=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DAMAGE_YES') !== false)
                  . ';beginframe_damage_no=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DAMAGE_NO') !== false)
-                 . ';beginframe_data_absent=' . min(4,substr_count($prefix,'GUEST_BEGINFRAME_DATA_ABSENT'))
+                 . ';beginframe_data_absent=' . min(6,substr_count($prefix,'GUEST_BEGINFRAME_DATA_ABSENT'))
                  . ';beginframe_data_present=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_PRESENT') !== false)
                  . ';beginframe_data_invalid=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_INVALID') !== false) . $health;
             return array_merge(

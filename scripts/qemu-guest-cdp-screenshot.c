@@ -603,25 +603,25 @@ static void guest_health(int after) {
     if (n>0 && (size_t)n<sizeof(marker)) capture_marker(marker);
 }
 
-/* Explicit frame control on the fixed owned guest page. No page script,
- * new URL or user-selected command. Two bounded priming frames followed
- * by an actual Chromium PNG from a third explicit frame. */
+/* Request readback on the first frame after navigation/layout, not only
+ * after two unsampled frames that may consume the compositor damage.
+ * Retain two acknowledged frames and the real PNG dimension gate.
+ * Never synthesize or modify page pixels. */
 static int capture_beginframe(int fd,unsigned int width,unsigned int height) {
-    if (command_ack(fd,"{\"id\":31,\"method\":\"HeadlessExperimental.beginFrame\",\"params\":{}}",31,12,"CAPTURE")) return 92;
-    capture_marker("GUEST_BEGINFRAME_FIRST_ACK\n");
-    if (drain_for(fd,1)) return 92;
-    if (command_ack(fd,"{\"id\":32,\"method\":\"HeadlessExperimental.beginFrame\",\"params\":{}}",32,12,"CAPTURE")) return 92;
-    capture_marker("GUEST_BEGINFRAME_SECOND_ACK\n");
-    for (int attempt=0;attempt<4;++attempt) {
+    int saved=0;
+    for (int attempt=0;attempt<6;++attempt) {
         char cmd[256];
-        int id=33+attempt;
+        int id=31+attempt;
         int n=snprintf(cmd,sizeof(cmd),
             "{\"id\":%d,\"method\":\"HeadlessExperimental.beginFrame\",\"params\":{\"screenshot\":{\"format\":\"png\"}}}",id);
-        if(n<=0||(size_t)n>=sizeof(cmd)||command(fd,cmd)) return 91;
+        if(n<=0||(size_t)n>=sizeof(cmd)||command(fd,cmd)) { if(saved) unlink(SCREENSHOT); return 91; }
         char *message=NULL;
-        if(await_id(fd,id,8,&message)) {
+        if(await_id(fd,id,attempt<2?12:8,&message)) {
+            if(saved) unlink(SCREENSHOT);
             fprintf(stderr,"MCP_CDP_STAGE_CAPTURE_FAILED\n"); return 92;
         }
+        if(attempt==0) capture_marker("GUEST_BEGINFRAME_FIRST_ACK\n");
+        if(attempt==1) capture_marker("GUEST_BEGINFRAME_SECOND_ACK\n");
         const char *result=top_level_field(message,"result");
         const char *damage=result?top_level_field(result,"hasDamage"):NULL;
         if(damage && !strncmp(damage,"true",4)) capture_marker("GUEST_BEGINFRAME_DAMAGE_YES\n");
@@ -630,20 +630,26 @@ static int capture_beginframe(int fd,unsigned int width,unsigned int height) {
         const char *end=data&&*data=='"'?strchr(data+1,'"'):NULL;
         if(!data || (end && end==data+1)) {
             capture_marker("GUEST_BEGINFRAME_DATA_ABSENT\n");
-            free(message);
-            if(attempt<3 && drain_for(fd,2)) return 92;
-            continue;
+            // Never reuse an earlier image if a later frame reports new damage.
+            if(saved && (!damage || strncmp(damage,"false",5))) { unlink(SCREENSHOT); saved=0; }
+        } else {
+            capture_marker("GUEST_BEGINFRAME_DATA_PRESENT\n");
+            if(saved) { unlink(SCREENSHOT); saved=0; }
+            int ok=end&&(size_t)(end-data-1)<=MAX_CDP &&
+                decode_png(data+1,(size_t)(end-data-1),width,height)==0;
+            if(!ok) {
+                free(message);
+                capture_marker("GUEST_BEGINFRAME_DATA_INVALID\n");
+                fprintf(stderr,"MCP_CDP_STAGE_CAPTURE_FAILED\n"); return 95;
+            }
+            saved=1;
         }
-        capture_marker("GUEST_BEGINFRAME_DATA_PRESENT\n");
-        int ok=end&&(size_t)(end-data-1)<=MAX_CDP &&
-            decode_png(data+1,(size_t)(end-data-1),width,height)==0;
         free(message);
-        if(!ok) {
-            capture_marker("GUEST_BEGINFRAME_DATA_INVALID\n");
-            fprintf(stderr,"MCP_CDP_STAGE_CAPTURE_FAILED\n"); return 95;
+        if(attempt>=1 && saved) {
+            capture_marker("GUEST_BEGINFRAME_PNG_OK\n");
+            return 0;
         }
-        capture_marker("GUEST_BEGINFRAME_PNG_OK\n");
-        return 0;
+        if(attempt<5 && drain_for(fd,attempt==0?1:2)) { if(saved) unlink(SCREENSHOT); return 92; }
     }
     fprintf(stderr,"MCP_CDP_STAGE_CAPTURE_FAILED\n"); return 95;
 }

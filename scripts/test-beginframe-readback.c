@@ -25,7 +25,7 @@ static void expect_request(int fd,int id) {
     body[n]=0;
     assert(response_id(body,id));
     assert(strstr(body,"HeadlessExperimental.beginFrame"));
-    assert((strstr(body,"\"screenshot\"")!=NULL)==(id>=33));
+    assert(strstr(body,"\"screenshot\"")!=NULL);
 }
 
 static void reply(int fd,int id,const char *result) {
@@ -42,23 +42,32 @@ static void reply(int fd,int id,const char *result) {
 
 static void serve(int fd,int mode) {
     const char *empty="\"result\":{\"hasDamage\":false}";
-    expect_request(fd,31);reply(fd,31,empty);
-    expect_request(fd,32);reply(fd,32,empty);
-    expect_request(fd,33);
-    if(mode==0) {
-        reply(fd,33,empty);
-        expect_request(fd,34);
-        reply(fd,34,"\"result\":{\"hasDamage\":true,\"screenshotData\":\"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL5sAAAAASUVORK5CYII=\"}");
-    } else if(mode==1) {
-        reply(fd,33,empty);
-        for(int id=34;id<=36;++id) {
-            expect_request(fd,id);
-            reply(fd,id,id==35?"\"result\":{\"hasDamage\":false,\"screenshotData\":\"\"}":empty);
-        }
-    } else if(mode==2) {
-        reply(fd,33,"\"result\":{\"hasDamage\":true,\"screenshotData\":\"AA==\"}");
+    const char *damage="\"result\":{\"hasDamage\":true}";
+    const char *valid="\"result\":{\"hasDamage\":true,\"screenshotData\":\"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL5sAAAAASUVORK5CYII=\"}";
+    const char *invalid="\"result\":{\"hasDamage\":true,\"screenshotData\":\"AA==\"}";
+    const char *error="\"error\":{\"code\":-32000,\"message\":\"fixture\"}";
+    expect_request(fd,31);
+    reply(fd,31,(mode==4||mode==5||mode==6||mode==7)?valid:empty);
+    expect_request(fd,32);
+    if(mode==4) reply(fd,32,empty); // first image remains valid without new damage
+    else if(mode==5) reply(fd,32,error); // remove first image on failure
+    else if(mode==6) reply(fd,32,valid); // newest valid image replaces first
+    else if(mode==7) {
+        reply(fd,32,damage); // newer damage invalidates first image
+        for(int id=33;id<=36;++id) { expect_request(fd,id); reply(fd,id,empty); }
     } else {
-        reply(fd,33,"\"error\":{\"code\":-32000,\"message\":\"fixture\"}");
+        reply(fd,32,empty);
+        expect_request(fd,33);
+        if(mode==0) {
+            reply(fd,33,empty); expect_request(fd,34); reply(fd,34,valid);
+        } else if(mode==1) {
+            reply(fd,33,empty);
+            for(int id=34;id<=36;++id) {
+                expect_request(fd,id);
+                reply(fd,id,id==35?"\"result\":{\"hasDamage\":false,\"screenshotData\":\"\"}":empty);
+            }
+        } else if(mode==2) reply(fd,33,invalid);
+        else reply(fd,33,error);
     }
     unsigned char extra;
     assert(recv(fd,&extra,1,0)==0);
@@ -89,8 +98,9 @@ static void run_case(int mode,int expected) {
 int main(void) {
     char temp[]="/tmp/mcp-readback-test-XXXXXX";
     assert(mkdtemp(temp) && chdir(temp)==0);
-    alarm(40);
+    alarm(65);
     run_case(0,0);run_case(1,95);run_case(2,95);run_case(3,92);
+    run_case(4,0);run_case(5,92);run_case(6,0);run_case(7,95);
     alarm(0);
     assert(chdir("/") == 0 && rmdir(temp)==0);
     puts("BEGINFRAME_MISSING_DATA_REGRESSION_PASS");
