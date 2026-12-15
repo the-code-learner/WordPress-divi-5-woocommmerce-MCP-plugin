@@ -32,7 +32,13 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi {
             if ($GLOBALS['test_fail_render']) {
                 return array('success'=>false,'error_code'=>'qemu_capture_guest_failed',
                     'warnings'=>array('qemu_capture_diagnostic:v10;cdp_error=ack_timeout;cdp_stage=capture',
-                        'secret URL must not be stored'));
+                        'secret URL must not be stored',
+                        'qemu_root_document:v1;result=upstream_non200;upstream_http=403;requests=1',
+                        'qemu_root_document:v1;result=unknown;upstream_http=-1;requests=0',
+                        'qemu_root_document:v1;result=private;upstream_http=403;requests=1',
+                        'qemu_root_document:v1;result=ok;upstream_http=999;requests=1',
+                        'qemu_root_document:v1;result=ok;upstream_http=200;requests=129',
+                        'qemu_root_document:v1;result=ok;upstream_http=200;requests=1;secret=leak'));
             }
             return array('success'=>true,'render_method'=>'qemu-chromium159-restricted-wordpress' . ($js ? '' : '-css-only'),
                 'image_base64'=>'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZsAAAAASUVORK5CYII=',
@@ -186,7 +192,9 @@ namespace {
         Jobs::run($failed['job_id']);
         $status=Jobs::status($failed['job_id']);
         check($status['state']==='failed' && $status['error_code']==='qemu_capture_guest_failed','structured browser failure');
-        check(count($status['warnings'])===1 && strpos($status['warnings'][0],'ack_timeout')!==false,'sanitize diagnostics');
+        check($status['warnings']===array('qemu_capture_diagnostic:v10;cdp_error=ack_timeout;cdp_stage=capture',
+            'qemu_root_document:v1;result=upstream_non200;upstream_http=403;requests=1',
+            'qemu_root_document:v1;result=unknown;upstream_http=-1;requests=0'),'preserve only exact bounded root diagnostics');
         $signed=json_decode(file_get_contents($dir . '/state.json'),true);
         $signed['state']['created']=time()-901;
         $signed['hmac']=hash_hmac('sha256',json_encode($signed['state'],JSON_UNESCAPED_SLASHES),wp_salt('auth'));

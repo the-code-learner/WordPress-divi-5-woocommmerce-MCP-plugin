@@ -30,6 +30,7 @@ final class QemuSameOriginRelay {
     private ?string $unixDirectory = null;
     private bool $helperSpawned = false;
     private $fetcher;
+    private ?\Closure $rootUrlFactory;
     private string $authToken;
     private int $requests = 0;
     private int $bytes = 0;
@@ -55,7 +56,7 @@ final class QemuSameOriginRelay {
     /**
      * @param callable|null $fetcher Optional deterministic test callback; production uses WordPress HTTP API.
      */
-    public function __construct(string $page_url, string $home_url, $fetcher = null) {
+    public function __construct(string $page_url, string $home_url, $fetcher = null, ?\Closure $root_url_factory = null) {
         $site = self::url_parts($home_url);
         $page = self::url_parts($page_url);
         if ($site === null || $page === null ||
@@ -71,6 +72,7 @@ final class QemuSameOriginRelay {
         $this->origin = $site['scheme'] . '://' . $site['host'] .
             ($site['port'] === ($site['scheme'] === 'https' ? 443 : 80) ? '' : ':' . $site['port']);
         $this->fetcher = $fetcher;
+        $this->rootUrlFactory = $root_url_factory;
         $this->authToken = bin2hex(random_bytes(32));
         $this->startedAt = microtime(true);
     }
@@ -163,8 +165,21 @@ final class QemuSameOriginRelay {
             ++$this->blocked;
             return self::http(403, 'text/plain', 'Forbidden');
         }
-        $is_root = $url === $this->page_url;
+        $is_root = $m[2] === '/';
         $fetch_start = microtime(true);
+        // Only the pinned root GET can mint a credential. Never pass guest
+        // input to the factory or use it for static resources.
+        if ($is_root && $this->rootUrlFactory !== null) {
+            try { $signed = ($this->rootUrlFactory)(); }
+            catch (\Throwable $e) { $signed = ''; }
+            if (!is_string($signed) || !self::same_preview_target($this->page_url,$signed)) {
+                ++$this->upstreamFailures;
+                $this->rootUpstreamStatus = -1;
+                $this->rootDocumentResult = 'preview_authorization_denied';
+                return self::http(502, 'text/plain', 'Document unavailable');
+            }
+            $url = $signed;
+        }
         $response = $this->fetcher !== null
             ? ($this->fetcher)($url)
             : self::wordpress_fetch($url);
@@ -242,6 +257,26 @@ final class QemuSameOriginRelay {
             $this->rootDocumentResult = 'ok';
         }
         return self::http(200, $mime, $wire, $encoding);
+    }
+
+    /** The trusted signer can add only the six preview authorization fields. */
+    private static function same_preview_target(string $pinned,string $signed): bool {
+        if (self::url_parts($signed) !== self::url_parts($pinned)
+            || parse_url($signed, PHP_URL_PATH) !== parse_url($pinned, PHP_URL_PATH)) {
+            return false;
+        }
+        parse_str((string) parse_url($pinned, PHP_URL_QUERY), $expected);
+        parse_str((string) parse_url($signed, PHP_URL_QUERY), $actual);
+        foreach (array('_divi_mcp_screenshot','_divi_mcp_ss_post','_divi_mcp_ss_user',
+            '_divi_mcp_ss_exp','_divi_mcp_ss_target','_divi_mcp_ss_sig') as $key) {
+            if (isset($expected[$key]) || !isset($actual[$key]) || !is_string($actual[$key])) {
+                return false;
+            }
+            unset($actual[$key]);
+        }
+        ksort($expected);
+        ksort($actual);
+        return $expected === $actual;
     }
 
     private static function wordpress_fetch(string $url): array {
