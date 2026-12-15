@@ -250,6 +250,7 @@ final class QemuScreenshotJobs {
             'image_available' => $phase === 'completed',
             'preset' => $s['request']['preset'] ?? 'custom',
             'full_page_truncated' => $s['full_page_truncated'] ?? null,
+            'anchor_applied' => $s['anchor_applied'] ?? null,
             'image_width' => $s['image_width'] ?? null, 'image_height' => $s['image_height'] ?? null,
             'image_byte_size' => $s['image_byte_size'] ?? null,
             'error_code' => $phase === 'stalled' ? 'capture_worker_stalled' :
@@ -274,7 +275,7 @@ final class QemuScreenshotJobs {
             return null;
         }
         return array('post_id' => $post, 'width' => $width, 'full_page' => $full,
-            'height' => $full && $args['preset'] === 'custom' ? null : ($height ?? 900), 'javascript' => $js, 'capture_path' => $path, 'preset' => $args['preset']);
+            'height' => $full && $args['preset'] === 'custom' ? null : ($height ?? 900), 'javascript' => $js, 'capture_path' => $path, 'preset' => $args['preset'], 'anchor' => $args['anchor']);
     }
 
     public static function start(array $args): array {
@@ -602,7 +603,7 @@ final class QemuScreenshotJobs {
             } else {
                 QemuCaptureProgress::report('renderer_enter');
                 $result = ScreenshotRenderer::render($request['post_id'], $request['width'],
-                    $request['full_page'], $request['height'], 'png', null, $request['javascript'], $request['capture_path'], $request['preset']);
+                    $request['full_page'], $request['height'], 'png', null, $request['javascript'], $request['capture_path'], $request['preset'], $request['anchor']);
             }
             QemuCaptureProgress::report('renderer_returned');
             $s['warnings'] = self::safe_warnings($result['warnings'] ?? array());
@@ -628,6 +629,7 @@ final class QemuScreenshotJobs {
                         'render_method' => $method, 'javascript_enabled' => $request['javascript'],
                         'preset' => $request['preset'],
                         'full_page_truncated' => ($result['full_page_truncated'] ?? false) === true,
+                        'anchor_applied' => ($result['anchor_applied'] ?? false) === true,
                         'error_code' => null, 'error_message' => null);
                     $json = json_encode($payload, JSON_UNESCAPED_SLASHES);
                     if (is_string($json) && strlen($json) <= self::MAX_RESULT
@@ -638,6 +640,7 @@ final class QemuScreenshotJobs {
                         $s['image_height'] = $result['image_height'];
                         $s['image_byte_size'] = $result['image_byte_size'];
                         $s['full_page_truncated'] = $payload['full_page_truncated'];
+                        $s['anchor_applied'] = $payload['anchor_applied'];
                     } else { $s['error_code'] = 'capture_result_write_failed'; }
                 } else { $s['error_code'] = 'capture_result_invalid'; }
             }

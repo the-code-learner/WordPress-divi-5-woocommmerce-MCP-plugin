@@ -47,6 +47,8 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         $messages = array(
             'qemu_capture_overlay_invalid' => 'The release-owned capture overlay is missing, incompatible or did not activate.',
             'qemu_capture_unavailable' => 'The packaged QEMU capture backend is unavailable.',
+            'qemu_capture_anchor_not_found' => 'The requested HTML anchor was not found in the rendered document.',
+            'qemu_capture_anchor_unavailable' => 'The browser could not position the requested HTML anchor.',
             'qemu_capture_unsupported' => 'Only bounded PNG viewport or full-page captures are currently supported.',
             'qemu_capture_origin_invalid' => 'The WordPress screenshot URL is not the configured site origin.',
             'qemu_capture_relay_failed' => 'The host could not start the private Unix asset relay.',
@@ -106,6 +108,10 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         // A full-page image retains an ordinary 900px-high browser viewport;
         // CDP then measures document height without changing responsive CSS.
         $preset = $request['preset'] ?? 'custom';
+        $anchor = $request['anchor'] ?? '';
+        if (!is_string($anchor) || ($anchor !== '' && !preg_match('/^[A-Za-z0-9_.:-]{1,128}$/D',$anchor))) {
+            return self::error('qemu_capture_unsupported');
+        }
         $capped = $full_page === true && in_array($preset,array('mobile_full_page','laptop_full_page'),true);
         $height = $full_page === true && !$capped ? 900 : ($request['height'] ?? null);
         $max_height = $capped ? 6000 : 30000;
@@ -136,7 +142,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             'disk' => $root . 'guest-root.qcow2',
         );
         $overlay_required = QemuRuntimeStore::source() === 'persistent_verified';
-        if ($expected_path === 'beginframe' && !$overlay_required) { return self::error('qemu_capture_overlay_invalid'); }
+        if (($expected_path === 'beginframe' || $anchor !== '' || $capped) && !$overlay_required) { return self::error('qemu_capture_overlay_invalid'); }
         if ($overlay_required) {
             $overlay = QemuCaptureOverlay::resolve();
             if ($overlay === null) { return self::error('qemu_capture_overlay_invalid'); }
@@ -187,7 +193,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             '-drive', 'if=none,id=rootdisk,format=qcow2,cache=writeback,file=' . $paths['disk'],
             '-device', 'virtio-blk-device,drive=rootdisk',
             '-kernel', $paths['kernel'], '-initrd', $paths['initrd'],
-            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=7 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_nojs=' . ($javascript ? '0' : '1') . ' mcp_width=' . $width . ' mcp_height=' . $height . ' mcp_fullpage=' . ($full_page ? '1' : '0') . ' mcp_capture_path=' . $expected_path . ($capped ? ' mcp_fullpage_cap=6000' : ''),
+            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=7 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_nojs=' . ($javascript ? '0' : '1') . ' mcp_width=' . $width . ' mcp_height=' . $height . ' mcp_fullpage=' . ($full_page ? '1' : '0') . ' mcp_capture_path=' . $expected_path . ($capped ? ' mcp_fullpage_cap=6000' : '') . ($anchor !== '' ? ' mcp_anchor=' . $anchor : ''),
         );
         if ($overlay_required) {
             $watchdog = QemuCaptureOverlay::watchdog();
@@ -389,7 +395,9 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $page_evidence .= ';page_' . $field . '=' . $page_matches[$index+1];
             }
         }
+        $anchor_applied = strpos($prefix, 'GUEST_ANCHOR_APPLIED') !== false;
         if ($timed_out || !$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false
+            || ($anchor !== '' && !$anchor_applied)
             || ($overlay_required && (!$overlay_applied || !$proxy_applied || !$shm_verified || !$path_verified))
             || ($expected_path === 'beginframe' && !$beginframe_verified)) {
             // Fixed, privacy-safe acceptance markers; no native output,
@@ -508,9 +516,15 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                  . ';beginframe_data_absent=' . min(6,substr_count($prefix,'GUEST_BEGINFRAME_DATA_ABSENT'))
                  . ';beginframe_data_present=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_PRESENT') !== false)
                  . ';beginframe_data_invalid=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_INVALID') !== false) . $health . $page_evidence;
+            $failure = $timed_out ? 'qemu_capture_timeout' : (($overlay_required && (!$overlay_applied || !$proxy_applied || !$shm_verified || !$path_verified))
+                    ? 'qemu_capture_overlay_invalid' : 'qemu_capture_guest_failed');
+            if (!$timed_out && $anchor !== '' && strpos($prefix,'GUEST_ANCHOR_NOT_FOUND') !== false) {
+                $failure = 'qemu_capture_anchor_not_found';
+            } elseif (!$timed_out && $anchor !== '' && !$anchor_applied && strpos($prefix,'GUEST_ANCHOR_FAILED') !== false) {
+                $failure = 'qemu_capture_anchor_unavailable';
+            }
             return array_merge(
-                self::error($timed_out ? 'qemu_capture_timeout' : (($overlay_required && (!$overlay_applied || !$proxy_applied || !$shm_verified || !$path_verified))
-                    ? 'qemu_capture_overlay_invalid' : 'qemu_capture_guest_failed')),
+                self::error($failure),
                 array('warnings' => array($diagnostic))
             );
         }
@@ -547,6 +561,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         return array(
             'success' => true, 'image_data' => $image,
             'full_page_truncated' => $capped && $truncated,
+            'anchor_applied' => $anchor !== '' && $anchor_applied,
             'render_method' => $this->id() . ($javascript ? '' : '-css-only'),
             'javascript_enabled' => $javascript,
             'warnings' => array_merge($overlay_warning, $javascript
