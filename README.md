@@ -8,7 +8,7 @@ A WordPress plugin that exposes controlled WordPress and Divi 5 capabilities to 
 
 The primary Divi surface is the **clean-break Runtime + Document API**: runtime-driven discovery, normalized document reads, dry-run validation, atomic semantic/native mutation, server-side render inspection, and an optional real-pixel screenshot ability.
 
-> **Latest published plugin release (2026-12-14):** `1.4.0-beta.144` (prerelease; stable remains `1.3.0`)  
+> **Latest published plugin release (2026-12-15):** `1.4.0-beta.145` (prerelease; stable remains `1.3.0`)  
 > **Clean-break API generation:** `clean-break-1`  
 > **Clean-break API version:** `1.2.0-alpha.1`  
 > **Primary API:** `clean-break-runtime-document+generic-runtime-bridge`
@@ -43,9 +43,9 @@ A source checkout is not the distributable package. Production builds are create
 
 ## Current release, deployment, and renderer support (verified 2026-12-14)
 
-**Published beta:** [v1.4.0-beta.144](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.144), published 2026-12-14 23:40:56 UTC. Official 20.43 MB ZIP installed on Hostinger via MCP at first attempt, preserving all 61 authenticated runtime files. The async job lifecycle, concurrency controls and terminal diagnostics work; actual real WordPress viewport/full-page captures still fail at CDP capture ACK. Current-token semantic and native dry-runs still fail internally, stale-token checks pass.
+**Published beta:** [v1.4.0-beta.145](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.145), published 2026-12-15 00:13:25 UTC. Official 21.97 MB ZIP installed on Hostinger via MCP first try; all 61 persistent runtime files and the new capture overlay verified. Actual draft #259 capture stalled and subsequent start returned busy; no real-page PNG or current-token dry-run fix.
 
-**Candidate beta.145:** A small release-owned capture initramfs overlay, verified against the exact persistent runtime, applies a replacement CDP helper only to the QEMU temporary disk. Strict top-level reply matching, PNG speed optimization and 45-second capture ACK are the next live experiment. CI uses the exact pinned installed runtime and all five real fixture modes; ordinary plugin updates still remain below 30 MB. No browser replacement or ABI change. [Technical lifecycle](docs/QEMU_RUNTIME_AUTO_INSTALL.md), [#185](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/issues/185), [#232](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/issues/232).
+**Candidate beta.146:** Signed worker heartbeat and fixed phase checkpoints; independent static parent-bound QEMU watchdog with 145-second deadline, verified in the release overlay manifest. Retain the existing lock while the owned child is alive and never force-unlock the old unsupervised job. No new Chromium runtime or ABI. [#185](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/issues/185), [#232](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/issues/232).
 
 **Mandatory live beta acceptance:** Every published beta must be installed on Hostinger and tested through MCP for the exact installed version, retained runtime, changed abilities and relevant regressions. CI is necessary but does not constitute live acceptance. A genuine nonwhite page PNG is still required for screenshot fidelity. Do not install unpublished candidate ZIPs or replace an already verified runtime unnecessarily.
 
