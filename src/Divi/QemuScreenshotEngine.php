@@ -282,12 +282,12 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             if (strpos($prefix,'GUEST_CAPTURE_PATH_' . strtoupper($path_name)) !== false) { $paths_seen[]=$path_name; }
         }
         $capture_path = count($paths_seen) === 1 ? $paths_seen[0] : 'unknown';
-        $beginframe_verified = strpos($prefix,'GUEST_BEGINFRAME_LAUNCHER_APPLIED') !== false
+        $path_verified = $capture_path === $expected_path
+            && ($expected_path !== 'beginframe' || strpos($prefix,'GUEST_BEGINFRAME_LAUNCHER_APPLIED') !== false);
+        $beginframe_verified = $path_verified
             && strpos($prefix,'GUEST_BEGINFRAME_FIRST_ACK') !== false
             && strpos($prefix,'GUEST_BEGINFRAME_SECOND_ACK') !== false
             && strpos($prefix,'GUEST_BEGINFRAME_PNG_OK') !== false;
-        $path_verified = $capture_path === $expected_path
-            && ($expected_path !== 'beginframe' || $beginframe_verified);
         $health = '';
         foreach (array('pre','post') as $stage) {
             $pattern = '/(?:^|\n)GUEST_HEALTH_' . strtoupper($stage)
@@ -299,7 +299,8 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             }
         }
         if ($timed_out || !$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false
-            || ($overlay_required && (!$overlay_applied || !$shm_verified || !$path_verified))) {
+            || ($overlay_required && (!$overlay_applied || !$shm_verified || !$path_verified))
+            || ($expected_path === 'beginframe' && !$beginframe_verified)) {
             // Fixed, privacy-safe acceptance markers; no native output,
             // HTML, signed preview links, secrets or raw error strings.
             // Snapshot actual guestfwd traffic BEFORE the independent
@@ -409,7 +410,12 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                  . ';screencast_png=' . (int)(strpos($prefix,'GUEST_SCREENCAST_VALID_PNG') !== false)
                  . ';beginframe_first=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_FIRST_ACK') !== false)
                  . ';beginframe_second=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_SECOND_ACK') !== false)
-                 . ';beginframe_png=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_PNG_OK') !== false) . $health;
+                 . ';beginframe_png=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_PNG_OK') !== false) 
+                 . ';beginframe_damage_yes=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DAMAGE_YES') !== false)
+                 . ';beginframe_damage_no=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DAMAGE_NO') !== false)
+                 . ';beginframe_data_absent=' . min(4,substr_count($prefix,'GUEST_BEGINFRAME_DATA_ABSENT'))
+                 . ';beginframe_data_present=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_PRESENT') !== false)
+                 . ';beginframe_data_invalid=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_INVALID') !== false) . $health;
             return array_merge(
                 self::error($timed_out ? 'qemu_capture_timeout' : (($overlay_required && (!$overlay_applied || !$shm_verified || !$path_verified))
                     ? 'qemu_capture_overlay_invalid' : 'qemu_capture_guest_failed')),
