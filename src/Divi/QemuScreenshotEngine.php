@@ -153,6 +153,14 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             '-kernel', $paths['kernel'], '-initrd', $paths['initrd'],
             '-append', 'console=ttyS0,115200 rdinit=/init loglevel=4 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_nojs=' . ($javascript ? '0' : '1') . ' mcp_width=' . $width . ' mcp_height=' . $height . ' mcp_fullpage=' . ($full_page ? '1' : '0'),
         );
+        if ($overlay_required) {
+            $watchdog = QemuCaptureOverlay::watchdog();
+            if ($watchdog === null || (!is_executable($watchdog) && (!@chmod($watchdog,0755) || !is_executable($watchdog)))) {
+                $relay->close();
+                return self::error('qemu_capture_overlay_invalid');
+            }
+            $args = array_merge(array($watchdog,(string)getmypid()),$args);
+        }
         $env = array('PATH' => '/usr/bin:/bin', 'HOME' => '/tmp',
             'LANG' => 'C', 'TMPDIR' => sys_get_temp_dir());
         $pipes = array();
