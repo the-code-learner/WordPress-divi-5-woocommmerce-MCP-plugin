@@ -418,7 +418,7 @@ jobs:
           export MCP_CI_WP_ROOT="$RUNNER_TEMP/runtime-test/wordpress/"
           runtime="$RUNNER_TEMP/runtime-test/.divi5-mcp-runtime/bundles/f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69"
           sha256sum "$runtime/guest-root.qcow2" "$runtime/guest-small.cpio.gz" >"$scratch/original.sha256"
-          for mode in normal nojs stress fullpage fullpage-nojs; do
+          for mode in normal nojs stress fullpage fullpage-nojs compositor; do
             case "$mode" in
               fullpage*) height=1835 ;;
               *) height=360 ;;

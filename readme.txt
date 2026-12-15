@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.146
+Stable tag: 1.4.0-beta.147
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -121,6 +121,9 @@ No. Current beta versions retain conservative draft-first runtime authoring and 
 Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240–4096-pixel-wide WordPress/Divi viewport when the on-host QEMU package and authenticated relay are operational. Use `full_page=true` with `format=png` to request a bounded full-document Chromium PNG at the original width starting in beta.142; JPEG and unlimited-height output remain unavailable. The exact PHP relay-to-Chromium-to-PNG path passed synthetic CI with external first-party CSS and JavaScript, including pixel verification. Real Hostinger draft-page acceptance has not passed in beta.122; the next candidate adds only privacy-safe diagnostics to isolate the failed host capture stage. Go/PHP previews remain separately labelled approximations.
 
 == Changelog ==
+
+= 1.4.0-beta.147 =
+* Verify the guest 64MiB shared-memory mount, enforce real pixel acceptance and expose bounded pending WP-Cron evidence. Hostinger QA pending.
 
 = 1.4.0-beta.146 =
 * Add private HMAC-protected worker heartbeat, fixed execution/cleanup checkpoints, bounded counters and read-only lock status. Record a fixed fatal marker when PHP shutdown runs.

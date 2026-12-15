@@ -93,6 +93,23 @@ def build_overlay(original, helper, output):
 fi
 echo GUEST_CAPTURE_OVERLAY_APPLIED
 '''
+    # devtmpfs moves over /dev, hiding the disk's /dev/shm.
+    # Recreate it in the active device filesystem before mounting tmpfs.
+    # Production requires the verified 64MiB mount.
+    size = b"64"
+    old = b"/bin/busybox mount -t tmpfs -o size=64m tmpfs /dev/shm"
+    new = (b"if ! /bin/busybox mkdir -p /dev/shm || "
+           b"! /bin/busybox mount -t tmpfs -o size=" + size +
+           b"m,mode=1777 tmpfs /dev/shm; then echo GUEST_CAPTURE_SHM_MOUNT_FAILED; "
+           b"/bin/busybox poweroff -f; exit 1; fi")
+    # Replace the pinned command in the ephemeral guest snapshot.
+    inject += (b"if ! /bin/busybox grep -Fqx '" + old + b"' /newroot/init ||\n"
+               b"   ! /bin/busybox sed -i 's@^" + old + b"$@" +
+               new + b"@' /newroot/init ||\n"
+               b"   ! /bin/busybox grep -Fqx '" + new + b"' /newroot/init; then\n"
+               b"  echo GUEST_CAPTURE_OVERLAY_FAILED\n"
+               b"  /bin/busybox poweroff -f\n"
+               b"  exit 1\nfi\n")
     patched = init.replace(anchor, inject + anchor)
     archive = entry("mcp-capture-helper", payload, stat.S_IFREG | 0o755, 1)
     archive += entry("init", patched, stat.S_IFREG | 0o755, 2)
@@ -108,7 +125,7 @@ echo GUEST_CAPTURE_OVERLAY_APPLIED
         "watchdog_bytes": (output.parent / "watchdog").stat().st_size,
         "runtime_archive_sha256": PIN,
         "guest_abi": "chromium159-cdp-fullpage-v1",
-        "profile": "cdp-fast-png-ack45-v1",
+        "profile": "cdp-fast-png-ack45-shm64-v2",
         "base_initrd_sha256": hashlib.sha256(original).hexdigest(),
         "overlay_sha256": hashlib.sha256(combined).hexdigest(),
         "overlay_bytes": len(combined),

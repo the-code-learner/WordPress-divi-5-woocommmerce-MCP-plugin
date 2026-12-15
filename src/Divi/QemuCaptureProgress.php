@@ -37,7 +37,7 @@ final class QemuCaptureProgress {
         $safe = array();
         foreach (array('requests'=>128,'serial_frames_sent'=>128,'serial_pending_bytes'=>2105348,
             'root_upstream_status'=>599,'host_elapsed_ms'=>300000,'overlay_applied'=>1,
-            'guest_boot'=>1,'png_begin'=>1,'png_end'=>1) as $key=>$max) {
+            'guest_boot'=>1,'guest_shm_64m'=>1,'png_begin'=>1,'png_end'=>1) as $key=>$max) {
             if (isset($counts[$key]) && is_int($counts[$key])) {
                 $safe[$key] = min($max,max(0,$counts[$key]));
             }
