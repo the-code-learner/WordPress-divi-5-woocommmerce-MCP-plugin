@@ -610,20 +610,40 @@ static int capture_beginframe(int fd,unsigned int width,unsigned int height) {
     if (drain_for(fd,1)) return 92;
     if (command_ack(fd,"{\"id\":32,\"method\":\"HeadlessExperimental.beginFrame\",\"params\":{}}",32,12,"CAPTURE")) return 92;
     capture_marker("GUEST_BEGINFRAME_SECOND_ACK\n");
-    if (command(fd,"{\"id\":33,\"method\":\"HeadlessExperimental.beginFrame\",\"params\":{\"screenshot\":{\"format\":\"png\"}}}")) return 91;
-    char *message=NULL;
-    if (await_id(fd,33,MCP_CAPTURE_ACK_SECONDS,&message)) {
-        fprintf(stderr,"MCP_CDP_STAGE_CAPTURE_FAILED\n"); return 92;
+    for (int attempt=0;attempt<4;++attempt) {
+        char cmd[256];
+        int id=33+attempt;
+        int n=snprintf(cmd,sizeof(cmd),
+            "{\"id\":%d,\"method\":\"HeadlessExperimental.beginFrame\",\"params\":{\"screenshot\":{\"format\":\"png\"}}}",id);
+        if(n<=0||(size_t)n>=sizeof(cmd)||command(fd,cmd)) return 91;
+        char *message=NULL;
+        if(await_id(fd,id,8,&message)) {
+            fprintf(stderr,"MCP_CDP_STAGE_CAPTURE_FAILED\n"); return 92;
+        }
+        const char *result=top_level_field(message,"result");
+        const char *damage=result?top_level_field(result,"hasDamage"):NULL;
+        if(damage && !strncmp(damage,"true",4)) capture_marker("GUEST_BEGINFRAME_DAMAGE_YES\n");
+        else if(damage && !strncmp(damage,"false",5)) capture_marker("GUEST_BEGINFRAME_DAMAGE_NO\n");
+        const char *data=result?top_level_field(result,"screenshotData"):NULL;
+        const char *end=data&&*data=='"'?strchr(data+1,'"'):NULL;
+        if(!data || (end && end==data+1)) {
+            capture_marker("GUEST_BEGINFRAME_DATA_ABSENT\n");
+            free(message);
+            if(attempt<3 && drain_for(fd,2)) return 92;
+            continue;
+        }
+        capture_marker("GUEST_BEGINFRAME_DATA_PRESENT\n");
+        int ok=end&&(size_t)(end-data-1)<=MAX_CDP &&
+            decode_png(data+1,(size_t)(end-data-1),width,height)==0;
+        free(message);
+        if(!ok) {
+            capture_marker("GUEST_BEGINFRAME_DATA_INVALID\n");
+            fprintf(stderr,"MCP_CDP_STAGE_CAPTURE_FAILED\n"); return 95;
+        }
+        capture_marker("GUEST_BEGINFRAME_PNG_OK\n");
+        return 0;
     }
-    const char *result=top_level_field(message,"result");
-    const char *data=result?top_level_field(result,"screenshotData"):NULL;
-    const char *end=data&&*data=='"'?strchr(data+1,'"'):NULL;
-    int ok=end&&(size_t)(end-data-1)<=MAX_CDP &&
-        decode_png(data+1,(size_t)(end-data-1),width,height)==0;
-    free(message);
-    if (!ok) { fprintf(stderr,"MCP_CDP_STAGE_CAPTURE_FAILED\n"); return 95; }
-    capture_marker("GUEST_BEGINFRAME_PNG_OK\n");
-    return 0;
+    fprintf(stderr,"MCP_CDP_STAGE_CAPTURE_FAILED\n"); return 95;
 }
 /* Alternate real-pixel compositor path. Only an owned, already navigated
  * viewport; no scrolling, resize, remote service, or synthetic bitmap.
