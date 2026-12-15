@@ -3,6 +3,7 @@
 declare(strict_types=1);
 if (PHP_SAPI!=='cli' || getenv('MCP_CI_LOCAL_WORKER')!=='1' ||
     !is_file('/var/www/html/wp-load.php')) { exit(64); }
+define('MCP_CI_WEB_CONTEXT',true);
 $_SERVER['DOCUMENT_ROOT']='/var/www/html';
 $_SERVER['HTTPS']='on';
 $_SERVER['HTTP_HOST']='127.0.0.1:8080';
@@ -77,4 +78,4 @@ echo 'HTTPS_CONTEXT_FIXED state='.($s['state']??'unknown').' worker_entered='.(i
     .' expected_rejection='.(int)(($s['error_code']??null)==='forbidden').PHP_EOL;
 if (($s['state']??null)!=='failed' || ($s['error_code']??null)!=='forbidden' ||
     ($s['worker_lock_held']??null)!==false || !is_int($s['started_at']??null)) { exit(74); }
-echo "REAL_WP_WEB_ORIGIN_ADMISSION_PASS\n";
+echo "REAL_WP_SIGNED_LOCAL_CONTEXT_PASS\n";
