@@ -65,6 +65,22 @@ $rc=is_resource($proc)?proc_close($proc):-1;
 $control=Jobs::status($id);
 report_case('REAL_WP_CLI_INHERITED_ENV',$control);
 if ($rc!==0 || !rejected($control)) { exit(71); }
+// Confirm a fixed DB-only environment is enough, independent of the
+// asynchronous shell. This control distinguishes env from detachment.
+$id=make_job($dir,$site,(int)$owner->ID,$post,true);
+$env=array('PATH'=>'/usr/bin:/bin','LANG'=>'C');
+foreach (array('WORDPRESS_DB_HOST','WORDPRESS_DB_NAME','WORDPRESS_DB_USER',
+    'WORDPRESS_DB_PASSWORD','WORDPRESS_DB_CHARSET','WORDPRESS_DB_COLLATE',
+    'WORDPRESS_TABLE_PREFIX') as $key) {
+    $value=getenv($key);
+    if (is_string($value) && strlen($value)<=8192) $env[$key]=$value;
+}
+$proc=proc_open(array('/usr/bin/timeout','--kill-after=3s','20s',PHP_BINARY,
+    '-d','register_argc_argv=1','-f',$entry,'--',rtrim(ABSPATH,'/'),$id),$spec,$pipes,null,$env,array('bypass_shell'=>true));
+$rc=is_resource($proc)?proc_close($proc):-1;
+$control=Jobs::status($id);
+report_case('REAL_WP_CLI_DB_ONLY_ENV',$control);
+if ($rc!==0 || !rejected($control)) { exit(73); }
 // Real public dispatcher uses its production restricted child environment.
 $id=make_job($dir,$site,(int)$owner->ID,$post,false);
 $dispatch=Jobs::dispatch_local($id);
