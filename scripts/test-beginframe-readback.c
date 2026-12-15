@@ -1,4 +1,5 @@
 /* Protocol regression: local socketpair fixture, not a browser screenshot. */
+#define MCP_CAPTURE_SHM_PROBE
 #define MCP_CAPTURE_SCREENCAST
 #define SCREENSHOT "fixture.png"
 #define main capture_program_main
