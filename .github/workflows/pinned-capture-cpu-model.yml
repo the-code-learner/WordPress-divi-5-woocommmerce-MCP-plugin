@@ -1,0 +1,60 @@
+name: Compare pinned Chromium TCG CPU models
+on:
+  push:
+    branches: [research/beta149-cpu-model]
+permissions:
+  contents: read
+jobs:
+  pixel-proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+          extensions: zip
+      - name: Install exact persistent runtime and current helper
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          gh release download v1.4.0-beta.142 --repo "$GITHUB_REPOSITORY" --pattern mcp-qemu-chromium159-runtime-v1.zip --dir "$RUNNER_TEMP"
+          php tests/Integration/pinned-runtime-install-smoke.php "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" "$RUNNER_TEMP/runtime-test"
+          dir="$RUNNER_TEMP/capture/browser/qemu-capture-overlay"
+          mkdir -p "$dir"
+          cc -static -O2 -Wall -Wextra -Werror -DMCP_CAPTURE_SHM_PROBE -DMCP_CAPTURE_SCREENCAST -DMCP_CAPTURE_ACK_SECONDS=45 '-DMCP_CAPTURE_OPTIMIZE_FOR_SPEED="true"' scripts/qemu-guest-cdp-screenshot.c -o "$RUNNER_TEMP/cdp"
+          cc -static -O2 -Wall -Wextra -Werror scripts/qemu-capture-watchdog.c -o "$dir/watchdog"
+          python3 scripts/build-pinned-capture-overlay.py "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" "$RUNNER_TEMP/cdp" "$dir/guest-capture.cpio.gz"
+      - name: Compare exact 92-request viewport pixels and elapsed time
+        run: |
+          set -Eeuo pipefail
+          export MCP_CI_WP_ROOT="$RUNNER_TEMP/runtime-test/wordpress/"
+          runtime="$RUNNER_TEMP/runtime-test/.divi5-mcp-runtime/bundles/f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69"
+          sha256sum "$runtime/guest-root.qcow2" "$runtime/guest-small.cpio.gz" >"$RUNNER_TEMP/original.sha256"
+          for label in max qemu64 qemu64-v2; do
+            model="$label"
+            if [[ "$label" == qemu64-v2 ]]; then model='qemu64,+sse4.1,+sse4.2,+ssse3,+popcnt'; fi
+            export MCP_RESEARCH_CPU_MODEL="$model"
+            for mode in compositor nojs; do
+              color=green
+              if [[ "$mode" == nojs ]]; then color=red; fi
+              output="$RUNNER_TEMP/$label-$mode.png"
+              started=$SECONDS
+              set +e
+              timeout --signal=TERM --kill-after=8s 170s prlimit --as=2147483648:2147483648 --stack=2097152:2097152 -- php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/capture" "$output" "$mode" view
+              rc=$?
+              if [[ "$rc" == 0 ]]; then
+                python3 tests/Integration/verify-cdp-png.py "$output" 390 360 "$color"
+                rc=$?
+              fi
+              set -e
+              echo "CPU_MODEL_CAPTURE_RESULT model=$label mode=$mode exit=$rc elapsed_s=$((SECONDS-started))"
+              if [[ "$label" == max && "$rc" != 0 ]]; then exit "$rc"; fi
+            done
+          done
+          sha256sum -c "$RUNNER_TEMP/original.sha256"
+          echo CPU_MODEL_MATRIX_FINISHED

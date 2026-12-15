@@ -142,7 +142,9 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         // args are numeric. The signed URL never leaves host PHP memory.
         $args = array(
             $paths['launcher'], '-machine', 'microvm',
-            '-accel', 'tcg,thread=single,tb-size=128', '-cpu', 'max',
+            '-accel', 'tcg,thread=single,tb-size=128', '-cpu',
+            in_array(getenv('MCP_RESEARCH_CPU_MODEL'), array('max','qemu64','qemu64,+sse4.1,+sse4.2,+ssse3,+popcnt'), true)
+                ? getenv('MCP_RESEARCH_CPU_MODEL') : 'max',
             '-smp', '1', '-m', '896M', '-nodefaults',
             // No host AF_INET socket and no QEMU SLIRP dependency.
             // Chromium reaches a guest-only 10.0.2.100/32 listener; its
