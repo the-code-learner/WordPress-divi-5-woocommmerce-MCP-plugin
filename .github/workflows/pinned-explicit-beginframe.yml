@@ -1,0 +1,55 @@
+name: Explicit Chromium compositor BeginFrame research
+on:
+  push:
+    branches: [research/beta150-explicit-beginframe]
+permissions:
+  contents: read
+jobs:
+  frame:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+          extensions: zip
+      - name: Build research helper and fixed launcher using immutable Chromium
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          gh release download v1.4.0-beta.142 --repo "$GITHUB_REPOSITORY" --pattern mcp-qemu-chromium159-runtime-v1.zip --dir "$RUNNER_TEMP"
+          php tests/Integration/pinned-runtime-install-smoke.php "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" "$RUNNER_TEMP/runtime-test"
+          dir="$RUNNER_TEMP/capture/browser/qemu-capture-overlay"
+          mkdir -p "$dir"
+          cc -static -O2 -Wall -Wextra -Werror -DMCP_CAPTURE_SHM_PROBE -DMCP_CAPTURE_SCREENCAST -DMCP_CAPTURE_ACK_SECONDS=45 '-DMCP_CAPTURE_OPTIMIZE_FOR_SPEED="true"' scripts/qemu-guest-cdp-screenshot.c -o "$RUNNER_TEMP/cdp"
+          cc -static -O2 -Wall -Wextra -Werror tests/Integration/research-beginframe-launcher.c -o "$dir/research-launcher"
+          cc -static -O2 -Wall -Wextra -Werror scripts/qemu-capture-watchdog.c -o "$dir/watchdog"
+          python3 scripts/build-pinned-capture-overlay.py "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" "$RUNNER_TEMP/cdp" "$dir/guest-capture.cpio.gz"
+      - name: Verify actual explicitly requested Chromium frames
+        run: |
+          set -Eeuo pipefail
+          export MCP_CI_WP_ROOT="$RUNNER_TEMP/runtime-test/wordpress/"
+          runtime="$RUNNER_TEMP/runtime-test/.divi5-mcp-runtime/bundles/f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69"
+          sha256sum "$runtime/guest-root.qcow2" "$runtime/guest-small.cpio.gz" >"$RUNNER_TEMP/original.sha256"
+          failed=0
+          for mode in nojs normal compositor; do
+            color=green
+            if [[ "$mode" == nojs ]]; then color=red; fi
+            set +e
+            timeout --signal=TERM --kill-after=8s 170s prlimit --as=2147483648:2147483648 --stack=2097152:2097152 -- php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/capture" "$RUNNER_TEMP/$mode.png" "$mode" beginframe
+            rc=$?
+            if [[ "$rc" == 0 ]]; then
+              python3 tests/Integration/verify-cdp-png.py "$RUNNER_TEMP/$mode.png" 390 360 "$color"
+              rc=$?
+            fi
+            set -e
+            echo "EXPLICIT_BEGINFRAME_RESULT mode=$mode exit=$rc"
+            if [[ "$rc" != 0 ]]; then failed=1; fi
+          done
+          sha256sum -c "$RUNNER_TEMP/original.sha256"
+          exit "$failed"

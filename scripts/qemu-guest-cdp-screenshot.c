@@ -532,6 +532,7 @@ static const char *selected_path(int fullpage) {
         if (!strcmp(v,"surface")) mode="surface";
         else if (!strcmp(v,"view")) mode="view";
         else if (!strcmp(v,"screencast")) mode="screencast";
+        else if (!strcmp(v,"beginframe")) mode="beginframe";
         else return NULL;
     }
     return fullpage && strcmp(mode,"surface") ? NULL : mode;
@@ -600,6 +601,30 @@ static void guest_health(int after) {
     if (n>0 && (size_t)n<sizeof(marker)) capture_marker(marker);
 }
 
+/* Explicit frame control on the fixed owned guest page. No page script,
+ * new URL or user-selected command. Two bounded priming frames followed
+ * by an actual Chromium PNG from a third explicit frame. */
+static int capture_beginframe(int fd,unsigned int width,unsigned int height) {
+    if (command_ack(fd,"{\"id\":31,\"method\":\"HeadlessExperimental.beginFrame\",\"params\":{}}",31,12,"CAPTURE")) return 92;
+    capture_marker("GUEST_BEGINFRAME_FIRST_ACK\n");
+    if (drain_for(fd,1)) return 92;
+    if (command_ack(fd,"{\"id\":32,\"method\":\"HeadlessExperimental.beginFrame\",\"params\":{}}",32,12,"CAPTURE")) return 92;
+    capture_marker("GUEST_BEGINFRAME_SECOND_ACK\n");
+    if (command(fd,"{\"id\":33,\"method\":\"HeadlessExperimental.beginFrame\",\"params\":{\"screenshot\":{\"format\":\"png\"}}}")) return 91;
+    char *message=NULL;
+    if (await_id(fd,33,MCP_CAPTURE_ACK_SECONDS,&message)) {
+        fprintf(stderr,"MCP_CDP_STAGE_CAPTURE_FAILED\n"); return 92;
+    }
+    const char *result=top_level_field(message,"result");
+    const char *data=result?top_level_field(result,"screenshotData"):NULL;
+    const char *end=data&&*data=='"'?strchr(data+1,'"'):NULL;
+    int ok=end&&(size_t)(end-data-1)<=MAX_CDP &&
+        decode_png(data+1,(size_t)(end-data-1),width,height)==0;
+    free(message);
+    if (!ok) { fprintf(stderr,"MCP_CDP_STAGE_CAPTURE_FAILED\n"); return 95; }
+    capture_marker("GUEST_BEGINFRAME_PNG_OK\n");
+    return 0;
+}
 /* Alternate real-pixel compositor path. Only an owned, already navigated
  * viewport; no scrolling, resize, remote service, or synthetic bitmap.
  * All frames remain private, and dimension validation is unchanged. */
@@ -753,10 +778,12 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
     if (result) return result;
 #ifdef MCP_CAPTURE_SCREENCAST
     }
-    capture_marker(!strcmp(mode,"view") ? "GUEST_CAPTURE_PATH_VIEW\n" :
+    capture_marker(!strcmp(mode,"beginframe") ? "GUEST_CAPTURE_PATH_BEGINFRAME\n" :
+        (!strcmp(mode,"view") ? "GUEST_CAPTURE_PATH_VIEW\n" :
         (!strcmp(mode,"screencast") ? "GUEST_CAPTURE_PATH_SCREENCAST\n" :
-        "GUEST_CAPTURE_PATH_SURFACE\n"));
+        "GUEST_CAPTURE_PATH_SURFACE\n")));
     guest_health(0);
+    if (!strcmp(mode,"beginframe")) return capture_beginframe(fd,width,height);
     if (!strcmp(mode,"screencast")) return capture_screencast(fd,width,height);
 #endif
     char capture_command[320];
