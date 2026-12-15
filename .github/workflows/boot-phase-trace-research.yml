@@ -1,4 +1,4 @@
-name: Isolated QEMU boot phase trace research
+name: QEMU boot phase trace under CPU contention
 on:
   push:
     branches: [research/beta156-boot-phase-trace]
@@ -7,7 +7,7 @@ permissions:
 jobs:
   fullpage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,6 +62,13 @@ jobs:
           p.write_text(s)
           PY
           cp src/Divi/QemuScreenshotEngine.php "$RUNNER_TEMP/engine-trace.php"
+          # Restrict the test to one allowed CPU and introduce a competing
+          # same-priority process; never run this load on the live host.
+          cpu="$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')"
+          taskset -c "$cpu" yes >/dev/null &
+          contender=$!
+          trap 'kill "$contender" 2>/dev/null || true; wait "$contender" 2>/dev/null || true' EXIT
+          echo "BOOT_TRACE_CPU_CONTENTION enabled=1"
           for variant in ordinary initcall; do
             cp "$RUNNER_TEMP/engine-trace.php" src/Divi/QemuScreenshotEngine.php
             if [[ "$variant" == initcall ]]; then
@@ -77,7 +84,7 @@ jobs:
             for sample in 1 2 3 4; do
               output="$RUNNER_TEMP/$variant-$sample.png"
               set +e
-              timeout --signal=TERM --kill-after=8s 170s prlimit --as=2147483648:2147483648 --stack=2097152:2097152 -- php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/capture" "$output" nojs beginframe
+              taskset -c "$cpu" timeout --signal=TERM --kill-after=8s 170s prlimit --as=2147483648:2147483648 --stack=2097152:2097152 -- php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/capture" "$output" nojs beginframe
               rc=$?
               if [[ "$rc" == 0 ]]; then
                 python3 tests/Integration/verify-cdp-png.py "$output" 390 360 red
