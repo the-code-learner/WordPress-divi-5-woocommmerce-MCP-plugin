@@ -158,7 +158,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             '-drive', 'if=none,id=rootdisk,format=qcow2,cache=writeback,file=' . $paths['disk'],
             '-device', 'virtio-blk-device,drive=rootdisk',
             '-kernel', $paths['kernel'], '-initrd', $paths['initrd'],
-            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=4 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_nojs=' . ($javascript ? '0' : '1') . ' mcp_width=' . $width . ' mcp_height=' . $height . ' mcp_fullpage=' . ($full_page ? '1' : '0') . ' mcp_capture_path=' . $expected_path,
+            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=6 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_nojs=' . ($javascript ? '0' : '1') . ' mcp_width=' . $width . ' mcp_height=' . $height . ' mcp_fullpage=' . ($full_page ? '1' : '0') . ' mcp_capture_path=' . $expected_path,
         );
         if ($overlay_required) {
             $watchdog = QemuCaptureOverlay::watchdog();
@@ -191,6 +191,22 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         $timed_out = false;
         $exit = null;
         $qemu_stderr_tail = '';
+        // Sticky bounded boot observations survive rolling serial-buffer truncation.
+        $boot = array('boot_kernel_console'=>0,'boot_early_init'=>0,'boot_root_mounted'=>0,
+            'boot_virtio_missing'=>0,'boot_mount_failed'=>0,'boot_switch_failed'=>0);
+        $boot_tail = '';
+        $observe_boot = static function (string $chunk) use (&$boot,&$boot_tail): void {
+            $candidate = $boot_tail . $chunk;
+            foreach (array('boot_kernel_console'=>'Linux version ',
+                'boot_early_init'=>'GUEST_EARLY_INIT_STARTED',
+                'boot_root_mounted'=>'GUEST_EXT4_ROOT_MOUNTED',
+                'boot_virtio_missing'=>'GUEST_VIRTIO_BLOCK_NOT_FOUND',
+                'boot_mount_failed'=>'GUEST_EXT4_MOUNT_FAILED',
+                'boot_switch_failed'=>'GUEST_SWITCH_ROOT_FAILED') as $key=>$marker) {
+                if (strpos($candidate,$marker)!==false) { $boot[$key]=1; }
+            }
+            $boot_tail=substr($candidate,-128);
+        };
         $deadline = microtime(true) + self::DEADLINE_SECONDS;
         try {
             while (true) {
@@ -202,7 +218,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                     $checkpoint['guest_shm_64m'] = (int) (strpos($prefix,'GUEST_CAPTURE_SHM_64M') !== false);
                     $checkpoint['png_begin'] = (int) $started;
                     $checkpoint['png_end'] = (int) $finished;
-                    QemuCaptureProgress::report('qemu_poll',$checkpoint);
+                    QemuCaptureProgress::report('qemu_poll',array_merge($checkpoint,$boot));
                 }
                 // Check the deadline before starting another potentially
                 // blocking WordPress upstream request, not only after it.
@@ -215,6 +231,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $relay->poll_serial();
                 $out = @stream_get_contents($pipes[1]);
                 if (is_string($out) && $out !== '') {
+                    if (!$started) { $observe_boot($out); }
                     self::collect($out, $prefix, $base64, $started, $finished);
                 }
                 // Native stderr stays private. Retain at most a bounded tail
@@ -236,6 +253,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                     QemuCaptureProgress::report('qemu_exited');
                     $tail = @stream_get_contents($pipes[1]);
                     if (is_string($tail) && $tail !== '') {
+                        if (!$started) { $observe_boot($tail); }
                         self::collect($tail, $prefix, $base64, $started, $finished);
                     }
                     $err_tail = @stream_get_contents($pipes[2]);
@@ -334,7 +352,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 (int) (strpos($prefix, 'GUEST_CAPTURE_SERIAL_READY') !== false),
                 (int) (strpos($prefix, 'GUEST_CAPTURE_SERIAL_FAILED') !== false),
                 (int) $timed_out,
-                (int) (strpos($prefix, 'Linux version ') !== false),
+                $boot['boot_kernel_console'],
                 (int) (strpos($prefix, 'GUEST_CHROME_BOOTED') !== false),
                 (int) (strpos($prefix, 'GUEST_CAPTURE_DONE') !== false),
                 $safe_exit,
@@ -369,6 +387,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 min(129, max(0, (int) ($statistics['requests_after60s'] ?? 0))),
                 $capture_elapsed_ms
             );
+            foreach ($boot as $key=>$value) { $diagnostic .= ';'.$key.'='.$value; }
             // Guest emits ONLY fixed CDP error markers; never send raw CDP
             // frames, navigation targets or stdout to a user-facing Ability.
             $cdp_error = 'none';
@@ -422,7 +441,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 array('warnings' => array($diagnostic))
             );
         }
-        QemuCaptureProgress::report('png_decode');
+        QemuCaptureProgress::report('png_decode',$boot);
         $base64 = preg_replace('/\s+/', '', $base64);
         $image = is_string($base64) && strlen($base64) <= self::MAX_ENCODED
             ? base64_decode($base64, true) : false;
