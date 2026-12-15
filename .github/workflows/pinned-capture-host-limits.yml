@@ -1,0 +1,52 @@
+name: Beta.147 pinned capture under host limits
+on:
+  push:
+    branches: [research/beta147-host-limit-capture]
+permissions:
+  contents: read
+jobs:
+  constrained-capture:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+          extensions: zip
+      - name: Install exact published runtime and build candidate overlay
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          gh release download v1.4.0-beta.142 --repo "$GITHUB_REPOSITORY" --pattern mcp-qemu-chromium159-runtime-v1.zip --dir "$RUNNER_TEMP"
+          php tests/Integration/pinned-runtime-install-smoke.php "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" "$RUNNER_TEMP/runtime-test"
+          dir="$RUNNER_TEMP/candidate/browser/qemu-capture-overlay"
+          mkdir -p "$dir"
+          cc -static -O2 -Wall -Wextra -Werror -DMCP_CAPTURE_SHM_PROBE -DMCP_CAPTURE_ACK_SECONDS=45 '-DMCP_CAPTURE_OPTIMIZE_FOR_SPEED="true"' scripts/qemu-guest-cdp-screenshot.c -o "$RUNNER_TEMP/cdp"
+          cc -static -O2 -Wall -Wextra -Werror scripts/qemu-capture-watchdog.c -o "$dir/watchdog"
+          python3 scripts/build-pinned-capture-overlay.py "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" "$RUNNER_TEMP/cdp" "$dir/guest-capture.cpio.gz"
+      - name: Verify genuine pixels under 2GiB host VA and slow relay
+        run: |
+          set -Eeuo pipefail
+          export MCP_CI_WP_ROOT="$RUNNER_TEMP/runtime-test/wordpress/"
+          runtime="$RUNNER_TEMP/runtime-test/.divi5-mcp-runtime/bundles/f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69"
+          sha256sum "$runtime/guest-root.qcow2" "$runtime/guest-small.cpio.gz" >"$RUNNER_TEMP/original.sha256"
+          failed=0
+          for delay in 0 1; do
+            export MCP_CI_SLOW_RELAY="$delay"
+            started=$SECONDS
+            set +e
+            timeout --signal=TERM --kill-after=8s 170s prlimit --as=2147483648:2147483648 --stack=2097152:2097152 -- php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/constrained-$delay.png" compositor
+            rc=$?
+            if [[ "$rc" == 0 ]]; then
+              python3 tests/Integration/verify-cdp-png.py "$RUNNER_TEMP/constrained-$delay.png" 390 360 green
+              rc=$?
+            fi
+            set -e
+            echo "CONSTRAINED_CAPTURE_RESULT slow_relay=$delay exit=$rc elapsed_s=$((SECONDS-started))"
+            if [[ "$rc" != 0 ]]; then failed=1; fi
+          done
+          sha256sum -c "$RUNNER_TEMP/original.sha256"
+          exit "$failed"

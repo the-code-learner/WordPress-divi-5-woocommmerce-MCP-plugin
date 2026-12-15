@@ -74,6 +74,10 @@ $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
                 $markup);
         }
         if ($stress && preg_match('~^https://example\\.test/wp-content/fixture-[0-9]{2}\\.css\\?ver=1$~D', $url)) {
+            // Fixed CLI-only research delay; never an ability input.
+            if ($compositor && getenv('MCP_CI_SLOW_RELAY') === '1') {
+                usleep(150000);
+            }
             $css = '.et_pb_section{display:block}.et_pb_row{min-height:1px}';
             if ($compositor && preg_match('/fixture-(\d{2})\.css/', $url, $m)) {
                 $i=(int)$m[1];
