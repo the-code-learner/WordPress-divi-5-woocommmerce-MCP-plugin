@@ -229,6 +229,21 @@ namespace {
         $calls=$GLOBALS['test_render_calls'];
         Jobs::run($lid);
         check($GLOBALS['test_render_calls']===$calls,'late cron cannot duplicate local capture');
+        $events_before=count($GLOBALS['test_events']);
+        $local_only=Jobs::start(array_merge($args,array('dispatch_mode'=>'local','capture_path'=>'surface')));
+        $local_only_id=$local_only['job_id'];
+        check(($local_only['local_dispatch']??null)==='requested' &&
+            $local_only['cron_dispatch']==='not_requested','explicit local-only dispatch');
+        check(count($GLOBALS['test_events'])===$events_before+1 &&
+            $GLOBALS['test_events'][$events_before][1]==='divi5_wc_mcp_capture_job_cleanup','local-only schedules cleanup, not run');
+        $deadline=microtime(true)+12;
+        do {
+            usleep(100000);
+            $observed=Jobs::status($local_only_id);
+        } while (in_array($observed['state'],array('pending','running'),true) && microtime(true)<$deadline);
+        check($observed['state']==='completed' && $observed['worker_lock_held']===false &&
+            is_int($observed['local_dispatch_at']),'real local-only worker completed without cron');
+        echo "LOCAL_ONLY_CAPTURE_WORKER_PASS\n";
         echo "DETACHED_PHP_CAPTURE_WORKER_PASS\n";
         $_SERVER['DOCUMENT_ROOT']=$root;
         check(Jobs::start($args)['error_code']==='capture_private_storage_unavailable','webroot refusal');
