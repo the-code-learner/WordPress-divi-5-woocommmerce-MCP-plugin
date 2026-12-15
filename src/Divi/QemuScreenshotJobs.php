@@ -47,6 +47,82 @@ final class QemuScreenshotJobs {
         return hash('sha256', home_url('/') . ':' . get_current_blog_id());
     }
 
+    /** Independent installation identity, not a request URL or header. */
+    private static function installation_identity(): ?string {
+        global $wpdb;
+        $root=realpath((string)ABSPATH);
+        if (!is_string($root) || !is_object($wpdb) || !is_string($wpdb->prefix??null)
+            || !defined('DB_NAME') || !defined('DB_HOST')) { return null; }
+        $parts=array($root,(string)get_current_blog_id(),$wpdb->prefix,(string)DB_NAME,(string)DB_HOST);
+        $encoded=json_encode($parts,JSON_UNESCAPED_SLASHES);
+        return is_string($encoded)?hash('sha256',$encoded):null;
+    }
+
+    private static function context_url($url): bool {
+        if (!is_string($url) || strlen($url)>2048 || preg_match('/[\\x00-\\x20\\x7f]/',$url)
+            || strpos($url,chr(92))!==false || substr($url,-1)!=='/') { return false; }
+        $p=parse_url($url);
+        return is_array($p) && in_array($p['scheme']??'',array('http','https'),true)
+            && is_string($p['host']??null) && strlen($p['host'])<=253
+            && preg_match('/^[a-zA-Z0-9][a-zA-Z0-9.-]*$/D',$p['host'])
+            && !isset($p['user']) && !isset($p['pass']) && !isset($p['query']) && !isset($p['fragment'])
+            && (!isset($p['port']) || ($p['port']>=1 && $p['port']<=65535));
+    }
+
+    /** CLI-only, authenticated context recovery. No URL from argv or MCP. */
+    public static function run_local_context(string $id,string $evidence): int {
+        if (PHP_SAPI!=='cli' || !self::valid_id($id) || !defined('ABSPATH')
+            || !function_exists('is_multisite') || is_multisite()) { return 70; }
+        $runtime=QemuRuntimeStore::private_bundle_root((string)ABSPATH);
+        if ($runtime==='') { return 71; }
+        $base=dirname(dirname($runtime));
+        $dir=dirname($evidence);
+        $name=basename($dir);
+        if (dirname($dir)!==$base || !preg_match('/^capture-jobs-([a-f0-9]{64})$/D',$name,$match)
+            || $evidence!==$dir.'/local-'.$id || realpath($evidence)!==$evidence) { return 71; }
+        foreach (array($base,$dir,$evidence) as $path) {
+            $mode=@fileperms($path);
+            if (is_link($path) || !is_dir($path) || !is_int($mode) || ($mode&0077)!==0) { return 71; }
+        }
+        // Verify the exact directory's signed state first, without changing WP context.
+        $reason=null;
+        $s=self::read_state($dir,$reason,$match[1]);
+        if ($s===null) { return $reason??73; }
+        if (!hash_equals($s['id'],$id) || self::phase($s,time())!=='pending') { return 76; }
+        if (!is_int($s['local_dispatch_at']??null)) { return 77; }
+        $context=$s['local_context']??null;
+        // Legacy signed jobs may run only when the original native identity matches.
+        if (!is_array($context)) { return hash_equals($match[1],self::site_key())?self::run($id,true):79; }
+        $installation=self::installation_identity();
+        if ($installation===null || !is_string($context['installation']??null)
+            || !hash_equals($installation,$context['installation'])
+            || !self::context_url($context['home']??null) || !self::context_url($context['site_url']??null)
+            || !hash_equals($match[1],hash('sha256',$context['home'].':'.get_current_blog_id()))) { return 79; }
+        // These are the dispatcher-authenticated effective WP options, never
+        // arbitrary caller URLs. Scope the restoration to this CLI invocation.
+        $home=static function() use ($context):string { return rtrim($context['home'],'/'); };
+        $site=static function() use ($context):string { return rtrim($context['site_url'],'/'); };
+        $previous=get_current_user_id();
+        $https=$_SERVER['HTTPS']??null;
+        wp_set_current_user($s['owner']);
+        if (!self::authorized($s['post_id'])) { wp_set_current_user($previous); return 79; }
+        $_SERVER['HTTPS']=strpos($context['home'],'https://')===0?'on':'off';
+        add_filter('option_home',$home,PHP_INT_MAX);
+        add_filter('option_siteurl',$site,PHP_INT_MAX);
+        try {
+            // Fail closed on any remaining plugin filters or scheme mismatch.
+            if (home_url('/')!==$context['home'] || site_url('/')!==$context['site_url']
+                || self::directory(false)!==$dir) { return 79; }
+            // Normal run rechecks the signed state, job ID, lock and permissions.
+            return self::run($id,true);
+        } finally {
+            remove_filter('option_home',$home,PHP_INT_MAX);
+            remove_filter('option_siteurl',$site,PHP_INT_MAX);
+            if ($https===null) { unset($_SERVER['HTTPS']); } else { $_SERVER['HTTPS']=$https; }
+            wp_set_current_user($previous);
+        }
+    }
+
     /** A fixed sibling of the canonical WP root, never an upload or URL. */
     private static function directory(bool $create): ?string {
         if (!defined('ABSPATH')) { return null; }
@@ -118,7 +194,7 @@ final class QemuScreenshotJobs {
         } finally { umask($old); }
     }
 
-    private static function read_state(string $dir, ?int &$reason = null): ?array {
+    private static function read_state(string $dir, ?int &$reason = null, ?string $expected_site = null): ?array {
         $reason = 73;
         $path = $dir . '/state.json';
         if (!is_file($path) || is_link($path) || @filesize($path) > 32768) { return null; }
@@ -137,7 +213,7 @@ final class QemuScreenshotJobs {
             && is_string($s['id']) && self::valid_id($s['id'])
             && is_int($s['owner']) && $s['owner'] > 0 && is_int($s['post_id']) && $s['post_id'] > 0
             && is_int($s['created']) && is_string($s['phase'])
-            && ($s['site'] ?? '') === self::site_key() ? $s : null;
+            && ($s['site'] ?? '') === ($expected_site ?? self::site_key()) ? $s : null;
     }
 
     private static function save_state(string $dir, array $state): bool {
@@ -383,6 +459,16 @@ final class QemuScreenshotJobs {
             if (file_exists($evidence) || is_link($evidence) ||
                 !@mkdir($evidence,0700) || !@chmod($evidence,0700)) {
                 return self::error('capture_local_worker_unavailable');
+            }
+            $installation=self::installation_identity();
+            if ($installation!==null && function_exists('site_url')) {
+                $home=home_url('/'); $site=site_url('/');
+                if (!self::context_url($home) || !self::context_url($site)
+                    || !hash_equals($s['site'],hash('sha256',$home.':'.get_current_blog_id()))) {
+                    self::clear_local_evidence($dir,$id);
+                    return self::error('capture_local_worker_unavailable');
+                }
+                $s['local_context']=array('installation'=>$installation,'home'=>$home,'site_url'=>$site);
             }
             $s['local_dispatch_at'] = time();
             if (!self::save_state($dir, $s)) {

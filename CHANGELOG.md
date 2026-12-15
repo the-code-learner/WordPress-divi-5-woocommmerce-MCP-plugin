@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 92-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 93-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,19 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
-## [1.4.0-beta.153] - 2026-12-15
+## [1.4.0-beta.154] - 2026-12-15
 
 ### Changed (candidate; mandatory Hostinger QA pending)
+
+- One bounded pre-request QEMU boot retry, explicit child reap and shared capture deadline.
+- Detailed initramfs entry and early mount checkpoints; verified overlay profile v7.
+- Restore signed effective WordPress home and site URL in the local CLI only after HMAC, independent installation identity and permission checks.
+- Six negative admission cases exercised in real disposable WordPress; natural and forced recovery real-pixel research passed.
+- No Chromium rebuild, no capture default change.
+
+## [1.4.0-beta.153] - 2026-12-15
+
+### Changed (published 2026-12-15 15:55:18 UTC; installed on Hostinger, site identity mismatch and early boot stall observed)
 
 - Retry missing BeginFrame image data up to four bounded attempts, retaining PNG validation and explicit error evidence.
 - Persist kernel, early init and root mount checkpoints in the worker heartbeat.

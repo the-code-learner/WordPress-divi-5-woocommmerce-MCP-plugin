@@ -48,13 +48,6 @@ if (realpath((string)ABSPATH) !== $mcp_capture_wp_root ||
     !function_exists('is_multisite') || is_multisite() ||
     !class_exists(\CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotJobs::class)) { exit(66); }
 mcp_capture_cli_marker($mcp_capture_evidence,'wp_loaded');
-// Evidence path is already canonical and constrained to this WP root.
-// Diagnose context mismatch; never override the signed site identity.
-if (!hash_equals(substr(basename($mcp_capture_parent),strlen('capture-jobs-')),
-    hash('sha256',home_url('/').':'.get_current_blog_id()))) {
-    mcp_capture_cli_marker($mcp_capture_evidence,'worker_returned');
-    exit(79);
-}
-$mcp_capture_result = \CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotJobs::run($mcp_capture_job_id, true);
+$mcp_capture_result = \CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotJobs::run_local_context($mcp_capture_job_id,$mcp_capture_evidence);
 mcp_capture_cli_marker($mcp_capture_evidence,'worker_returned');
 exit($mcp_capture_result);

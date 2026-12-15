@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.153
+Stable tag: 1.4.0-beta.154
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 92 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 93 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,7 +122,13 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.154 =
+* Recover a stalled early QEMU boot once, after verified child reap, within the shared capture deadline.
+* Retain initramfs mount checkpoints and authenticate local WordPress context independently of web/CLI URL differences.
+* Six negative admission tests and real-pixel recovery research passed; live acceptance pending.
+
 = 1.4.0-beta.153 =
+* Published: 2026-12-15 15:55:18 UTC. Official 22,766,583-byte ZIP installed on Hostinger; web-site identity mismatch and early boot stall observed.
 * Bound explicit frame readback retries; distinguish absent and invalid PNG data; retain boot checkpoints.
 * Reconstruct validated home hostname and port in local CLI; report site mismatch while preserving HMAC and authorization.
 * Real-pixel and disposable WordPress tests passed; live acceptance pending.
