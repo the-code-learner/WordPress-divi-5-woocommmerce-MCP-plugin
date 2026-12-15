@@ -393,6 +393,42 @@ foreach (array('divi-document-validate'=>$semantic_ops,'divi-document-native-val
             'Shared adapter JSON serialization failed '.$name.' '.$case);
         mcp_ci_assert((string)get_post_field('post_content',$dry_post)===$before,'Shared adapter dry-run unexpectedly persisted');
         echo 'PASS SHARED_MCP_DRY_RUN '.$name.' case='.$case.' json_bytes='.strlen($shared_json).PHP_EOL;
+        // Use the pinned adapter's own STDIO JSON-RPC parser/router/DTO
+        // serialization, not a local imitation of the MCP result envelope.
+        $adapter = \WP\MCP\Core\McpAdapter::instance();
+        $server = $adapter->get_server('mcp-adapter-default-server');
+        if (!$server) {
+            rest_get_server(); // Trigger the normal REST registration in WP-CLI.
+            $server = $adapter->get_server('mcp-adapter-default-server');
+        }
+        mcp_ci_assert($server instanceof \WP\MCP\Core\McpServer, 'Default MCP server unavailable');
+        $bridge = new \WP\MCP\Cli\StdioServerBridge($server);
+        $handle_request = new ReflectionMethod($bridge,'handle_request');
+        $handle_request->setAccessible(true);
+        $rpc = array('jsonrpc'=>'2.0','id'=>17,'method'=>'tools/call',
+            'params'=>array('name'=>'mcp-adapter-execute-ability',
+                'arguments'=>array('ability_name'=>'divi5-woocommerce-mcp/'.$name,'parameters'=>$shared_input)));
+        $wire = $handle_request->invoke($bridge,wp_json_encode($rpc));
+        $response = json_decode($wire,true);
+        mcp_ci_assert(is_array($response) && ($response['jsonrpc']??null)==='2.0' &&
+            ($response['id']??null)===17 && !isset($response['error']),
+            'MCP JSON-RPC protocol error '.$name.' '.$case);
+        $rpc_result=$response['result']??array();
+        mcp_ci_assert(empty($rpc_result['isError']) && is_array($rpc_result['structuredContent']??null),
+            'MCP tools/call execution error '.$name.' '.$case);
+        $rpc_payload=$rpc_result['structuredContent']['data']??null;
+        mcp_ci_assert(is_array($rpc_payload),'MCP structured payload absent '.$name.' '.$case);
+        foreach (array('success','valid','persisted','error_code','document_token') as $field) {
+            mcp_ci_assert(($rpc_payload[$field]??null)===($expected[$field]??null),
+                'MCP JSON-RPC differs on '.$field.' '.$name.' '.$case);
+        }
+        mcp_ci_assert(array_column($rpc_payload['errors']??array(),'code')===array_column($expected['errors']??array(),'code'),
+            'MCP JSON-RPC planner errors differ '.$name.' '.$case);
+        $rpc_text=json_decode($rpc_result['content'][0]['text']??'',true);
+        mcp_ci_assert(($rpc_text['data']??null)===$rpc_payload,'MCP text and structuredContent disagree');
+        mcp_ci_assert((string)get_post_field('post_content',$dry_post)===$before,'MCP JSON-RPC dry-run persisted');
+        echo 'PASS MCP_JSONRPC_DRY_RUN '.$name.' case='.$case.' json_bytes='.strlen($wire).PHP_EOL;
+
     }
     $input['document_token']=str_repeat('0',64);
     $stale=$ability->execute($input);
