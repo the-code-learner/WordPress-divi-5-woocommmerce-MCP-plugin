@@ -92,7 +92,7 @@ final class CleanBreakAbilities {
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'document_validate' ),
 				'permission_callback' => array( self::class, 'can_read_document' ),
-				'input_schema'        => self::document_batch_schema(),
+				'input_schema'        => self::document_batch_schema( true ),
 				'output_schema'       => self::generic_output_schema(),
 				'meta'                => self::mcp_meta( true, false, true ),
 			)
@@ -160,11 +160,15 @@ final class CleanBreakAbilities {
 			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
 		}
 
-		return DocumentMutationEngine::validate(
+		$result = DocumentMutationEngine::validate(
 			(int) $input['post_id'],
 			(string) $input['document_token'],
 			(array) $input['operations']
 		);
+		if ( isset( $input['include_blocks'] ) && false === $input['include_blocks'] ) {
+			unset( $result['blocks'] );
+		}
+		return $result;
 	}
 
 	/**
@@ -197,8 +201,8 @@ final class CleanBreakAbilities {
 	/**
 	 * @return array<string, mixed>
 	 */
-	private static function document_batch_schema(): array {
-		return array(
+	private static function document_batch_schema( bool $validation = false ): array {
+		$schema = array(
 			'type'                 => 'object',
 			'required'             => array( 'post_id', 'document_token', 'operations' ),
 			'additionalProperties' => false,
@@ -229,6 +233,14 @@ final class CleanBreakAbilities {
 				),
 			),
 		);
+		if ( $validation ) {
+			$schema['properties']['include_blocks'] = array(
+				'type'        => 'boolean',
+				'default'     => true,
+				'description' => 'Include the planned raw WordPress block tree in the dry-run response. False omits only that field.',
+			);
+		}
+		return $schema;
 	}
 
 	/**
