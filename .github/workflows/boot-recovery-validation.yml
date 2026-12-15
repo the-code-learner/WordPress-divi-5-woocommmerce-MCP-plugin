@@ -42,6 +42,8 @@ jobs:
           cc -static -O2 -Wall -Wextra -Werror scripts/qemu-capture-watchdog.c -o "$dir/watchdog"
           cc -static -O2 -Wall -Wextra -Werror scripts/qemu-guest-serial-http-proxy.c -o "$dir/serial-proxy"
           python3 scripts/build-pinned-capture-overlay.py "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" "$RUNNER_TEMP/cdp" "$dir/guest-capture.cpio.gz"
+      - name: Require complete HTTP payloads and graceful TCP closure
+        run: python3 tests/Integration/guest-proxy-completion-smoke.py
       - name: Require actual pixels with competing host CPU workload
         run: |
           set -Eeuo pipefail
