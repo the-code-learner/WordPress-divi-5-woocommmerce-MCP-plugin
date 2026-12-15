@@ -38,6 +38,9 @@
 #ifndef MCP_CAPTURE_ACK_SECONDS
 #define MCP_CAPTURE_ACK_SECONDS 24U
 #endif
+#ifndef MCP_CAPTURE_DRAIN_SECONDS
+#define MCP_CAPTURE_DRAIN_SECONDS 14U
+#endif
 #ifndef MCP_CAPTURE_OPTIMIZE_FOR_SPEED
 #define MCP_CAPTURE_OPTIMIZE_FOR_SPEED "false"
 #endif
@@ -538,7 +541,7 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
         "\"params\":{\"url\":\"http://10.0.2.100:8080/\"}}",
         3, 35, "NAVIGATE");
     if (result) return result;
-    result = drain_for(fd, 14);
+    result = drain_for(fd, MCP_CAPTURE_DRAIN_SECONDS);
     if (result) return result;
     result = command_ack(fd, "{\"id\":4,\"method\":\"Page.stopLoading\"}",
                          4, 12, "STOP");

@@ -143,7 +143,11 @@ if (!in_array($document, $hits, true) ||
     !in_array($origin . '/wp-content/screen.css?ver=1', $hits, true) ||
     (!$nojs && !in_array($origin . '/wp-content/screen.js?ver=1', $hits, true)) ||
     ($stress && count($hits) < 20) || ($compositor && count(array_unique($hits)) < 92)) {
-    fwrite(STDERR, "PHP_QEMU_SCREENSHOT_ASSETS_MISSING\n");
+    $asset_stats = $relay->statistics();
+    fwrite(STDERR, "PHP_QEMU_SCREENSHOT_ASSETS_MISSING hits=" . count(array_unique($hits))
+        . " sent=" . (int)($asset_stats['serial_frames_sent'] ?? 0)
+        . " expected=" . ($compositor ? 92 : ($nojs ? 2 : 3))
+        . " last_ms=" . (int)($asset_stats['request_last_ms'] ?? -1) . "\n");
     exit(2);
 }
 // Keep the full gzip+virtio-serial pixel test mandatory even when the
