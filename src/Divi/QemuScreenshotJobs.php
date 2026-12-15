@@ -14,6 +14,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
 
 require_once __DIR__ . '/QemuCaptureProgress.php';
+require_once __DIR__ . '/QemuCaptureLockProbe.php';
 
 final class QemuScreenshotJobs {
     private const RUN = 'divi5_wc_mcp_capture_job_run';
@@ -354,6 +355,13 @@ final class QemuScreenshotJobs {
         if (!self::owned($s, $id)) { return self::error('invalid_or_unauthorized_job'); }
         $out = self::public_state($s);
         $out['worker_lock_held'] = self::lock_held($dir);
+        if ($out['worker_lock_held'] === true && in_array($out['state'],array('stalled','expired'),true)) {
+            $probe = QemuCaptureLockProbe::inspect($dir . '/job.lock',QemuRuntimeStore::private_bundle_root(ABSPATH));
+            $latest = self::read_state($dir);
+            if (self::owned($latest,$id) && in_array(self::phase($latest,time()),array('stalled','expired'),true)) {
+                $out['lock_reference_probe'] = $probe;
+            }
+        }
         return $out;
     }
 
