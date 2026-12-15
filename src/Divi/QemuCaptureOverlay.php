@@ -15,7 +15,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 require_once __DIR__ . '/QemuRuntimeStore.php';
 
 final class QemuCaptureOverlay {
-    public const PROFILE = 'cdp-bounded-boot-recovery-shm64-v7';
+    public const PROFILE = 'cdp-bounded-boot-recovery-shm64-proxy-v8';
     private const MAX_BYTES = 8388608;
 
     public static function watchdog(): ?string {

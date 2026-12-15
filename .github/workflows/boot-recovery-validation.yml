@@ -8,6 +8,8 @@ on:
       - 'src/Divi/QemuCaptureProgress.php'
       - 'scripts/qemu-capture-watchdog.c'
       - 'scripts/build-pinned-capture-overlay.py'
+      - 'scripts/qemu-guest-serial-http-proxy.c'
+      - 'tests/Integration/guest-proxy-completion-smoke.py'
       - 'tests/Integration/qemu-watchdog-smoke.py'
       - 'tests/Integration/qemu-capture-relay-smoke.php'
       - '.github/workflows/boot-recovery-validation.yml'
@@ -38,6 +40,7 @@ jobs:
           cc -static -O2 -Wall -Wextra -Werror -DMCP_CAPTURE_SHM_PROBE -DMCP_CAPTURE_SCREENCAST -DMCP_CAPTURE_ACK_SECONDS=45 '-DMCP_CAPTURE_OPTIMIZE_FOR_SPEED="true"' scripts/qemu-guest-cdp-screenshot.c -o "$RUNNER_TEMP/cdp"
           cc -static -O2 -Wall -Wextra -Werror scripts/qemu-capture-launcher.c -o "$dir/capture-launcher"
           cc -static -O2 -Wall -Wextra -Werror scripts/qemu-capture-watchdog.c -o "$dir/watchdog"
+          cc -static -O2 -Wall -Wextra -Werror scripts/qemu-guest-serial-http-proxy.c -o "$dir/serial-proxy"
           python3 scripts/build-pinned-capture-overlay.py "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" "$RUNNER_TEMP/cdp" "$dir/guest-capture.cpio.gz"
       - name: Require actual pixels with competing host CPU workload
         run: |

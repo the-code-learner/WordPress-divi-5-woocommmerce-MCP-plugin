@@ -355,6 +355,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             return self::error('qemu_capture_png_invalid');
         }
         $overlay_applied = strpos($prefix, 'GUEST_CAPTURE_OVERLAY_APPLIED') !== false;
+        $proxy_applied = strpos($prefix, 'GUEST_SERIAL_PROXY_OVERLAY_APPLIED') !== false;
         $shm_verified = strpos($prefix, 'GUEST_CAPTURE_SHM_64M') !== false
             && strpos($prefix, 'GUEST_CAPTURE_SHM_OTHER') === false
             && strpos($prefix, 'GUEST_CAPTURE_SHM_256M') === false;
@@ -386,7 +387,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             }
         }
         if ($timed_out || !$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false
-            || ($overlay_required && (!$overlay_applied || !$shm_verified || !$path_verified))
+            || ($overlay_required && (!$overlay_applied || !$proxy_applied || !$shm_verified || !$path_verified))
             || ($expected_path === 'beginframe' && !$beginframe_verified)) {
             // Fixed, privacy-safe acceptance markers; no native output,
             // HTML, signed preview links, secrets or raw error strings.
@@ -491,7 +492,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 }
             }
             $diagnostic .= ';cdp_error=' . $cdp_error . ';cdp_stage=' . $cdp_stage
-                . ';overlay_required=' . (int) $overlay_required . ';overlay_applied=' . (int) $overlay_applied
+                . ';overlay_required=' . (int) $overlay_required . ';overlay_applied=' . (int) $overlay_applied . ';proxy_applied=' . (int) $proxy_applied
                 . ';guest_shm_64m=' . (int) $shm_verified . ';capture_path=' . $capture_path
                  . ';screencast_ack=' . (int)(strpos($prefix,'GUEST_SCREENCAST_ACK') !== false)
                  . ';screencast_frame=' . (int)(strpos($prefix,'GUEST_SCREENCAST_FRAME') !== false)
@@ -505,7 +506,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                  . ';beginframe_data_present=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_PRESENT') !== false)
                  . ';beginframe_data_invalid=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_INVALID') !== false) . $health . $page_evidence;
             return array_merge(
-                self::error($timed_out ? 'qemu_capture_timeout' : (($overlay_required && (!$overlay_applied || !$shm_verified || !$path_verified))
+                self::error($timed_out ? 'qemu_capture_timeout' : (($overlay_required && (!$overlay_applied || !$proxy_applied || !$shm_verified || !$path_verified))
                     ? 'qemu_capture_overlay_invalid' : 'qemu_capture_guest_failed')),
                 array('warnings' => array($diagnostic))
             );
@@ -530,7 +531,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         if ($document_failure !== null) {
             return $document_failure;
         }
-        $overlay_warning = $overlay_required ? array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-bounded-boot-recovery-shm64-v7;capture_path=' . $capture_path) : array();
+        $overlay_warning = $overlay_required ? array('qemu_capture_diagnostic:v10;overlay_applied=1;proxy_applied=1;guest_shm_64m=1;capture_profile=cdp-bounded-boot-recovery-shm64-proxy-v8;capture_path=' . $capture_path) : array();
         if ($health !== '') { $overlay_warning[]='qemu_capture_diagnostic:v10;guest_health=observed' . $health . $page_evidence; }
         if ($expected_path === 'beginframe' && $beginframe_verified) {
             $overlay_warning[]='qemu_capture_diagnostic:v10;beginframe_first=1;beginframe_second=1;beginframe_png=1';
