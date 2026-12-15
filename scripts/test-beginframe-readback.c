@@ -95,7 +95,27 @@ static void run_case(int mode,int expected) {
     printf("BEGINFRAME_PROTOCOL_CASE_PASS mode=%d rc=%d\n",mode,expected);
 }
 
+static void page_evidence_case(void) {
+    page_evidence=0;
+    observe_page_event("{\"method\":\"Page.frameNavigated\",\"params\":{\"frame\":{\"url\":\"about:blank\"}}}");
+    observe_page_event("{\"method\":\"Page.loadEventFired\"}");
+    assert(page_evidence==0);
+    observe_page_event("{\"method\":\"Page.frameNavigated\",\"params\":{\"frame\":{\"parentId\":\"child\",\"url\":\"http://10.0.2.100:8080/\"}}}");
+    assert(page_evidence==0);
+    observe_navigation_result("{\"result\":{\"errorText\":\"private value\"}}");
+    assert(page_evidence==DOC_NAV_ERROR);
+    page_evidence=0;
+    observe_navigation_result("{\"result\":{\"frameId\":\"private value\"}}");
+    observe_page_event("{\"method\":\"Page.frameNavigated\",\"params\":{\"frame\":{\"url\":\"http://10.0.2.100:8080/\"}}}");
+    observe_page_event("{\"method\":\"Page.domContentEventFired\"}");
+    observe_page_event("{\"method\":\"Page.loadEventFired\"}");
+    observe_page_event("{\"method\":\"Page.lifecycleEvent\",\"params\":{\"name\":\"firstPaint\"}}");
+    observe_page_event("{\"method\":\"Page.lifecycleEvent\",\"params\":{\"name\":\"firstContentfulPaint\"}}");
+    assert(page_evidence==(DOC_NAV_ACK|DOC_COMMIT|DOC_DOM|DOC_LOAD|DOC_PAINT|DOC_CONTENTFUL_PAINT));
+    puts("PAGE_EVIDENCE_ENUM_PASS");
+}
 int main(void) {
+    page_evidence_case();
     char temp[]="/tmp/mcp-readback-test-XXXXXX";
     assert(mkdtemp(temp) && chdir(temp)==0);
     alarm(65);

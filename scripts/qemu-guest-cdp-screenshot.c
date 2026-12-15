@@ -426,6 +426,58 @@ static void receive_failure(void) {
     fprintf(stderr, "%s\n", classification);
 }
 
+#ifdef MCP_CAPTURE_SCREENCAST
+/* Fixed enum evidence only. Never log document URLs, frame IDs or event bodies.
+ * Page-level DOM/load events are observations, not proof of correct pixels.
+ * Root commit is matched to the one fixed guest origin. */
+static void capture_marker(const char *marker);
+static unsigned int page_evidence=0;
+enum { DOC_NAV_ACK=1U, DOC_NAV_ERROR=2U, DOC_COMMIT=4U, DOC_DOM=8U,
+       DOC_LOAD=16U, DOC_PAINT=32U, DOC_CONTENTFUL_PAINT=64U,
+       DOC_LIFECYCLE_ACK=128U };
+static int json_string_is(const char *value,const char *literal) {
+    if(!value || *value!='"') return 0;
+    size_t n=strlen(literal);
+    return !strncmp(value+1,literal,n) && value[n+1]=='"';
+}
+static void observe_page_event(const char *message) {
+    const char *method=top_level_field(message,"method");
+    const char *params=top_level_field(message,"params");
+    if(json_string_is(method,"Page.frameNavigated") && params) {
+        const char *frame=top_level_field(params,"frame");
+        if(frame && !top_level_field(frame,"parentId") &&
+           json_string_is(top_level_field(frame,"url"),"http://10.0.2.100:8080/"))
+            page_evidence|=DOC_COMMIT;
+    }
+    if(!(page_evidence&DOC_COMMIT)) return;
+    if(json_string_is(method,"Page.domContentEventFired")) page_evidence|=DOC_DOM;
+    else if(json_string_is(method,"Page.loadEventFired")) page_evidence|=DOC_LOAD;
+    else if(json_string_is(method,"Page.lifecycleEvent") && params) {
+        const char *name=top_level_field(params,"name");
+        if(json_string_is(name,"firstPaint")) page_evidence|=DOC_PAINT;
+        else if(json_string_is(name,"firstContentfulPaint")) page_evidence|=DOC_CONTENTFUL_PAINT;
+    }
+}
+static void observe_navigation_result(const char *message) {
+    const char *result=top_level_field(message,"result");
+    const char *error=result?top_level_field(result,"errorText"):NULL;
+    const char *download=result?top_level_field(result,"isDownload"):NULL;
+    if(!result || (error && !json_string_is(error,"")) ||
+       (download && !strncmp(download,"true",4))) page_evidence|=DOC_NAV_ERROR;
+    else page_evidence|=DOC_NAV_ACK;
+}
+static void emit_page_evidence(void) {
+    char marker[240];
+    int n=snprintf(marker,sizeof(marker),
+        "GUEST_PAGE_EVIDENCE nav_ack=%u nav_error=%u commit=%u dom=%u load=%u paint=%u contentful_paint=%u lifecycle_ack=%u\n",
+        !!(page_evidence&DOC_NAV_ACK),!!(page_evidence&DOC_NAV_ERROR),
+        !!(page_evidence&DOC_COMMIT),!!(page_evidence&DOC_DOM),
+        !!(page_evidence&DOC_LOAD),!!(page_evidence&DOC_PAINT),
+        !!(page_evidence&DOC_CONTENTFUL_PAINT),!!(page_evidence&DOC_LIFECYCLE_ACK));
+    if(n>0 && (size_t)n<sizeof(marker)) capture_marker(marker);
+}
+#endif
+
 /*
  * Wait for a precise matching top-level command id, discarding untrusted
  * notifications and unrelated replies. Neither event bodies nor page data
@@ -457,6 +509,9 @@ static int await_id(int fd, int expected, unsigned int seconds,
             return -1;
         }
         (void)size;
+#ifdef MCP_CAPTURE_SCREENCAST
+        observe_page_event(message);
+#endif
         if (response_id(message, expected)) {
             if (top_level_field(message, "error")) {
                 free(message);
@@ -480,6 +535,9 @@ static int command_ack(int fd, const char *json, int id,
         fprintf(stderr, "MCP_CDP_STAGE_%s_FAILED\n", stage);
         return 92;
     }
+#ifdef MCP_CAPTURE_SCREENCAST
+    if(id==3) observe_navigation_result(result);
+#endif
     free(result);
     fprintf(stderr, "MCP_CDP_STAGE_%s_OK\n", stage);
     return 0;
@@ -510,6 +568,9 @@ static int drain_for(int fd, unsigned int seconds) {
             return 92;
         }
         (void)size;
+#ifdef MCP_CAPTURE_SCREENCAST
+        observe_page_event(message);
+#endif
         free(message);
     }
     fprintf(stderr, "MCP_CDP_STAGE_DRAIN_FAILED\n");
@@ -681,6 +742,7 @@ static int capture_screencast(int fd, unsigned int width, unsigned int height) {
             break;
         }
         (void)size;
+        observe_page_event(message);
         if (response_id(message,21)) {
             if (top_level_field(message,"error")) {
                 free(message);
@@ -756,6 +818,10 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
             "\"params\":{\"value\":true}}", 10, 12, "SCRIPT");
         if (result) return result;
     }
+#ifdef MCP_CAPTURE_SCREENCAST
+    /* Enable fixed lifecycle observation; failure is diagnostic, not a new gate. */
+    if (!command_ack(fd, "{\"id\":11,\"method\":\"Page.setLifecycleEventsEnabled\",\"params\":{\"enabled\":true}}",11,5,"LIFECYCLE")) page_evidence|=DOC_LIFECYCLE_ACK;
+#endif
     /* Ensure the real HTML document has committed before starting the
      * rendering interval. Fixed endpoint; no arbitrary URL or token input. */
     result = command_ack(fd, "{\"id\":3,\"method\":\"Page.navigate\","
@@ -923,6 +989,7 @@ int main(int argc, char **argv) {
     close(fd);
 #ifdef MCP_CAPTURE_SCREENCAST
     guest_health(1);
+    emit_page_evidence();
 #endif
     return result;
 }
