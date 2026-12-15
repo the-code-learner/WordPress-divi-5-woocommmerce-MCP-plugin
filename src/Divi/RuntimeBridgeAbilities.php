@@ -101,6 +101,13 @@ final class RuntimeBridgeAbilities {
 							'type'    => 'integer',
 							'minimum' => 1,
 						),
+						'anchor'       => array(
+							'type'        => 'string',
+							'maxLength'   => 129,
+							'pattern'     => '^(#?[A-Za-z0-9_.:-]{1,128})?$',
+							'default'     => '',
+							'description' => 'Optional local HTML ID, with or without #. Screen captures show the element; full-page captures begin at its scrolled viewport. Missing IDs fail explicitly.',
+						),
 						'preset'       => array(
 							'type'        => 'string',
 							'enum'        => ScreenshotPresets::NAMES,
@@ -168,7 +175,14 @@ final class RuntimeBridgeAbilities {
 							'type'    => 'integer',
 							'minimum' => 1,
 						),
-						'preset'       => array(
+						'anchor'        => array(
+							'type'        => 'string',
+							'maxLength'   => 129,
+							'pattern'     => '^(#?[A-Za-z0-9_.:-]{1,128})?$',
+							'default'     => '',
+							'description' => 'Optional local HTML ID, with or without #. Screen captures show the element; full-page captures begin at its scrolled viewport. Missing IDs fail explicitly.',
+						),
+						'preset'        => array(
 							'type'        => 'string',
 							'enum'        => ScreenshotPresets::NAMES,
 							'default'     => 'custom',
@@ -441,7 +455,11 @@ final class RuntimeBridgeAbilities {
 
 		$input = ScreenshotPresets::resolve( $input );
 		if ( null === $input ) {
-			return array( 'success' => false, 'error_code' => 'capture_invalid_request', 'error_message' => 'Choose a PNG preset or provide a custom width.' );
+			return array(
+				'success'       => false,
+				'error_code'    => 'capture_invalid_request',
+				'error_message' => 'Choose a PNG preset or provide a custom width, and use only a local HTML ID for anchor.',
+			);
 		}
 
 		return ScreenshotRenderer::render(
@@ -453,7 +471,8 @@ final class RuntimeBridgeAbilities {
 			isset( $input['quality'] ) && is_int( $input['quality'] ) ? $input['quality'] : null,
 			! isset( $input['javascript'] ) || true === $input['javascript'],
 			isset( $input['capture_path'] ) && is_string( $input['capture_path'] ) ? $input['capture_path'] : 'auto',
-			$input['preset']
+			$input['preset'],
+			$input['anchor']
 		);
 	}
 
