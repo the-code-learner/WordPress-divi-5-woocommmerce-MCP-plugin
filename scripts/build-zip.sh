@@ -40,6 +40,24 @@ if [[ "${BUNDLE_GO_RENDERER:-0}" == "1" ]]; then
   test -s "${STAGE_DIR}/browser/go-webengine-linux-amd64/sha256.txt"
 fi
 
+# Ordinary releases ship only this small guest helper overlay, never a new
+# copy of the already verified persistent Chromium/QEMU runtime.
+if [[ "${BUNDLE_QEMU_CAPTURE_OVERLAY:-0}" == "1" ]]; then
+  : "${MCP_PINNED_RUNTIME_ARCHIVE:?Official pinned runtime archive required to build overlay}"
+  overlay="$STAGE_DIR/browser/qemu-capture-overlay"
+  mkdir -p "$overlay"
+  helper="$(mktemp)"
+  trap 'rm -f "$helper"' EXIT
+  cc -static -O2 -Wall -Wextra -Werror -DMCP_CAPTURE_ACK_SECONDS=45 \
+    '-DMCP_CAPTURE_OPTIMIZE_FOR_SPEED="true"' \
+    "$ROOT_DIR/scripts/qemu-guest-cdp-screenshot.c" -o "$helper"
+  cc -static -O2 -Wall -Wextra -Werror "$ROOT_DIR/scripts/qemu-capture-watchdog.c" -o "$overlay/watchdog"
+  python3 "$ROOT_DIR/scripts/build-pinned-capture-overlay.py" \
+    "$MCP_PINNED_RUNTIME_ARCHIVE" "$helper" "$overlay/guest-capture.cpio.gz"
+  rm -f "$helper"
+  trap - EXIT
+fi
+
 if [[ "${BUNDLE_QEMU_BROWSER:-0}" == "1" ]]; then
   bash "${ROOT_DIR}/scripts/bundle-qemu-browser.sh" "${STAGE_DIR}"
   test -s "${STAGE_DIR}/browser/qemu-chromium159/guest-root.qcow2"

@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 83-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 85-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,14 +16,31 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
-## [1.4.0-beta.144] - 2026-12-15
+## [1.4.0-beta.146] - 2026-12-15
 
-### Added (candidate; Hostinger QA required after official publication)
+### Changed (candidate; mandatory Hostinger QA pending publication)
+
+- Persist signed worker heartbeat, bounded fixed-enum checkpoints and numeric relay/guest progress. Observe the existing lock without breaking it; record a fixed PHP fatal marker when shutdown permits. Check the capture deadline before another upstream request.
+- Include a release-owned static QEMU watchdog, SHA-256/size bound to the overlay manifest. Bind watchdog to its PHP parent and QEMU child to watchdog with Linux parent-death signals, and enforce an independent 145-second deadline on the owned direct child. Preserve inherited lock until child exit; no caller-selected PID, arbitrary MCP command or forced unlock. Test parent death and lock release with disposable subprocesses.
+- This is a containment and diagnosis change, not a proven real-page rendering fix. The old unsupervised beta.145 job may still hold its lock; live Hostinger acceptance remains mandatory.
+
+## [1.4.0-beta.145] - 2026-12-15
+
+### Changed (published 2026-12-15 00:13:25 UTC; actual Hostinger overlay verified, capture stalled)
+
+- Build a small release-owned capture initramfs from the exact published digest-pinned Chromium159 runtime. Verify ABI, archive identity, base initramfs hash and overlay SHA-256/size; QEMU snapshot mode applies the new CDP helper to the temporary guest only. A missing, tampered or unapplied overlay fails closed for persistent captures; no old-helper fallback.
+- Strict top-level CDP response ID/error handling, speed-oriented PNG encoding and bounded 45-second capture ACK experiment. Keep isolated guest network, existing relay and PNG bounds unchanged. Expose verified profile and actual guest application evidence.
+- Test the actual slim distribution and all five viewport/stress/full-page CSS/JS pixel modes on the pinned runtime installed by the production installer, including original guest disk/initramfs hash checks. Release workflows ship only the overlay and ordinary plugin code/Go renderer, not a new browser.
+- Actual Hostinger update via MCP succeeded first try (21,971,717-byte ZIP), 61 verified persistent runtime files retained and overlay profile verified. Draft #259 job stalled, no terminal guest diagnostic or PNG, subsequent start returned busy. Current-token native dry-run remains broken.
+
+## [1.4.0-beta.144] - 2026-12-14
+
+### Added (published 2026-12-14 23:40:56 UTC; live async lifecycle passed, visual and dry-run acceptance failed)
 
 - Private asynchronous real Chromium PNG start/status/result abilities, initial administrator-only single-job scope, owner and live post permission checks, signed site-bound state, expiration, and optional bounded Base64 chunk retrieval with SHA-256 reconstruction verification. Existing sync screenshot path remains available.
 - Faster bounded multi-member runtime extraction, correct authenticated member count and progress timestamp. Future sidecar-aware releases remain below 30 MB and reuse the exact pinned runtime.
 - Scope semantic and native validation descriptors to used and inserted module types; skip unnecessary breakpoint discovery for set/unset/preset while retaining existing validation checks. Live dry-run acceptance still required.
-- No new browser binary or ABI. The real-page CDP capture ACK timeout remains unresolved; asynchronous jobs isolate request lifetime and expose structured failures. All official betas require live Hostinger upgrade and QA, not CI alone.
+- No new browser binary or ABI. Live Hostinger MCP update succeeded first try (20,426,961-byte ZIP), 61 verified persistent files retained. All three live asynchronous jobs exposed structured capture ACK failures, not an MCP disconnect. Both current-token dry-runs still failed. All official betas require live Hostinger upgrade and QA, not CI alone.
 
 ## [1.4.0-beta.143] - 2026-12-14
 

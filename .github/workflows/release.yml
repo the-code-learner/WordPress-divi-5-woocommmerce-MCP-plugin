@@ -50,11 +50,12 @@ jobs:
         with:
           go-version: '1.27.4'
 
-      - name: Install trusted QEMU microvm packaging prerequisites
+      - name: Fetch pinned runtime for small release overlay
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          sudo apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            qemu-system-x86 qemu-utils linux-image-virtual busybox-static cpio e2fsprogs
+          set -Eeuo pipefail
+          gh release download v1.4.0-beta.142 --repo "$GITHUB_REPOSITORY" --pattern mcp-qemu-chromium159-runtime-v1.zip --dir "$RUNNER_TEMP"
 
       - name: Build version-gated plugin ZIP with Go CSS engine and optional bundled QEMU
         env:
@@ -68,6 +69,8 @@ jobs:
               jq -e '.assets[] | select(.name=="mcp-qemu-chromium159-runtime-v1.zip") |
                 select(.size==175172105 and .digest=="sha256:f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69")' >/dev/null
             export BUNDLE_QEMU_BROWSER=0
+            export BUNDLE_QEMU_CAPTURE_OVERLAY=1
+            export MCP_PINNED_RUNTIME_ARCHIVE="$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip"
           fi
           ./scripts/build-zip.sh
           stage=build/mcp-bridge-for-divi-woocommerce
@@ -77,6 +80,8 @@ jobs:
             test ! -e "$stage/browser/qemu-chromium159"
             test -f "$stage/src/Divi/QemuRuntimeAutoInstaller.php"
             test -f "$stage/src/Divi/QemuRuntimeSidecarArchive.php"
+            test -s "$stage/browser/qemu-capture-overlay/guest-capture.cpio.gz"
+            test -s "$stage/browser/qemu-capture-overlay/manifest.json"
             test "$(stat -c '%s' "build/mcp-bridge-for-divi-woocommerce.zip")" -lt 30000000
           else
             test -s "$stage/browser/qemu-chromium159/guest-root.qcow2"

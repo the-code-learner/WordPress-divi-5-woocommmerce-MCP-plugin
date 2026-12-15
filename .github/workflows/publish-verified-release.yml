@@ -93,12 +93,13 @@ jobs:
         if: steps.gate.outputs.publish == 'true'
         run: bash -n scripts/bundle-qemu-browser.sh
 
-      - name: Install trusted QEMU microvm packaging prerequisites
+      - name: Fetch pinned runtime for small release overlay
+        env:
+          GH_TOKEN: ${{ github.token }}
         if: steps.gate.outputs.publish == 'true'
         run: |
-          sudo apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            qemu-system-x86 qemu-utils linux-image-virtual busybox-static cpio e2fsprogs
+          set -Eeuo pipefail
+          gh release download v1.4.0-beta.142 --repo "$GITHUB_REPOSITORY" --pattern mcp-qemu-chromium159-runtime-v1.zip --dir "$RUNNER_TEMP"
 
       - name: Verify and build release ZIP
         if: steps.gate.outputs.publish == 'true'
@@ -123,6 +124,8 @@ jobs:
                   exit 1
                 }
             export BUNDLE_QEMU_BROWSER=0
+            export BUNDLE_QEMU_CAPTURE_OVERLAY=1
+            export MCP_PINNED_RUNTIME_ARCHIVE="$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip"
           fi
           if [[ "${TAG_VERSION}" == *-beta.* ]]; then
             echo '::notice::Official beta release: Hostinger QA is mandatory immediately AFTER update-self installs this release. Do not mark beta validated or promote stable before acceptance.'
@@ -139,6 +142,8 @@ jobs:
             test ! -e "$stage/browser/qemu-chromium159"
             test -f "$stage/src/Divi/QemuRuntimeAutoInstaller.php"
             test -f "$stage/src/Divi/QemuRuntimeSidecarArchive.php"
+            test -s "$stage/browser/qemu-capture-overlay/guest-capture.cpio.gz"
+            test -s "$stage/browser/qemu-capture-overlay/manifest.json"
           else
             test -x "$stage/browser/qemu-chromium159/qemu/run-qemu"
             test -x "$stage/browser/qemu-chromium159/host-capabilities"
