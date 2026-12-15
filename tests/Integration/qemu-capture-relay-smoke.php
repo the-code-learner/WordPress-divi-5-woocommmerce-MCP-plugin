@@ -156,7 +156,7 @@ if (($stats['root_document_bytes'] ?? 0) <= 300000 ||
     exit(5);
 }
 if (is_string($ci_wp_root) && $ci_wp_root !== ''
-    && !in_array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-fast-png-ack45-shm64-v2',
+    && !in_array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-screencast-viewport-shm64-v3;capture_path=' . ($fullpage ? 'surface' : 'screencast'),
         $result['warnings'] ?? array(), true)) {
     throw new RuntimeException('actual capture overlay application not confirmed');
 }
