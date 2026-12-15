@@ -614,6 +614,17 @@ static int capture_beginframe(int fd,unsigned int width,unsigned int height) {
     capture_marker("GUEST_BEGINFRAME_SECOND_ACK\n");
     for (int attempt=0;attempt<4;++attempt) {
         char cmd[256];
+        if (attempt==1) {
+            unsigned int alternate=width<4096?width+1:width-1;
+            int m=snprintf(cmd,sizeof(cmd),
+                "{\"id\":41,\"method\":\"Emulation.setDeviceMetricsOverride\",\"params\":{\"width\":%u,\"height\":%u,\"deviceScaleFactor\":1,\"mobile\":false}}",alternate,height);
+            if(m<=0||(size_t)m>=sizeof(cmd)||command_ack(fd,cmd,41,8,"CAPTURE")) return 92;
+            if(command_ack(fd,"{\"id\":42,\"method\":\"HeadlessExperimental.beginFrame\",\"params\":{}}",42,8,"CAPTURE")) return 92;
+            m=snprintf(cmd,sizeof(cmd),
+                "{\"id\":43,\"method\":\"Emulation.setDeviceMetricsOverride\",\"params\":{\"width\":%u,\"height\":%u,\"deviceScaleFactor\":1,\"mobile\":false}}",width,height);
+            if(m<=0||(size_t)m>=sizeof(cmd)||command_ack(fd,cmd,43,8,"CAPTURE")) return 92;
+            capture_marker("GUEST_BEGINFRAME_VIEWPORT_RESTORED\n");
+        }
         int id=33+attempt;
         int n=snprintf(cmd,sizeof(cmd),
             "{\"id\":%d,\"method\":\"HeadlessExperimental.beginFrame\",\"params\":{\"screenshot\":{\"format\":\"png\"}}}",id);

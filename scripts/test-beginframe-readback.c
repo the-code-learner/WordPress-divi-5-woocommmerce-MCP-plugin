@@ -24,8 +24,13 @@ static void expect_request(int fd,int id) {
     for(size_t i=0;i<n;++i) body[i]^=mask[i%4];
     body[n]=0;
     assert(response_id(body,id));
-    assert(strstr(body,"HeadlessExperimental.beginFrame"));
-    assert((strstr(body,"\"screenshot\"")!=NULL)==(id>=33));
+    if(id==41 || id==43) {
+        assert(strstr(body,"Emulation.setDeviceMetricsOverride"));
+        assert(strstr(body,id==41?"\"width\":2":"\"width\":1"));
+    } else {
+        assert(strstr(body,"HeadlessExperimental.beginFrame"));
+        assert((strstr(body,"\"screenshot\"")!=NULL)==(id>=33 && id<=36));
+    }
 }
 
 static void reply(int fd,int id,const char *result) {
@@ -40,6 +45,12 @@ static void reply(int fd,int id,const char *result) {
     assert(exact_send(fd,body,(size_t)n)==0);
 }
 
+static void invalidate(int fd) {
+    for(int id=41;id<=43;++id) {
+        expect_request(fd,id);
+        reply(fd,id,"\"result\":{}");
+    }
+}
 static void serve(int fd,int mode) {
     const char *empty="\"result\":{\"hasDamage\":false}";
     expect_request(fd,31);reply(fd,31,empty);
@@ -47,10 +58,12 @@ static void serve(int fd,int mode) {
     expect_request(fd,33);
     if(mode==0) {
         reply(fd,33,empty);
+        invalidate(fd);
         expect_request(fd,34);
         reply(fd,34,"\"result\":{\"hasDamage\":true,\"screenshotData\":\"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL5sAAAAASUVORK5CYII=\"}");
     } else if(mode==1) {
         reply(fd,33,empty);
+        invalidate(fd);
         for(int id=34;id<=36;++id) {
             expect_request(fd,id);
             reply(fd,id,id==35?"\"result\":{\"hasDamage\":false,\"screenshotData\":\"\"}":empty);
