@@ -74,7 +74,7 @@ def entry(name, payload, mode, ino):
     return out + b"\0" * ((-len(out)) % 4)
 
 
-def build_overlay(original, helper, output, guest_shm_mib=64):
+def build_overlay(original, helper, output, guest_shm_mib=None):
     init = original_init(original)
     anchor = b"exec /bin/busybox switch_root /newroot /init"
     if init.count(anchor) != 1:
@@ -93,18 +93,24 @@ def build_overlay(original, helper, output, guest_shm_mib=64):
 fi
 echo GUEST_CAPTURE_OVERLAY_APPLIED
 '''
-    if guest_shm_mib == 256:
-        # Research only: change the exact old init line in the ephemeral
-        # snapshot, never the authenticated original qcow2. A successful
-        # guest mount must emit the explicit experimental marker.
-        inject += b'''if ! /bin/busybox grep -Fqx '/bin/busybox mount -t tmpfs -o size=64m tmpfs /dev/shm' /newroot/init ||
-   ! /bin/busybox sed -i 's|^/bin/busybox mount -t tmpfs -o size=64m tmpfs /dev/shm$|/bin/busybox mount -t tmpfs -o size=256m tmpfs /dev/shm \\&\\& echo GUEST_CAPTURE_SHM_MOUNT_REQUEST_OK|' /newroot/init ||
-   ! /bin/busybox grep -Fqx '/bin/busybox mount -t tmpfs -o size=256m tmpfs /dev/shm && echo GUEST_CAPTURE_SHM_MOUNT_REQUEST_OK' /newroot/init; then
-  echo GUEST_CAPTURE_OVERLAY_FAILED
-  /bin/busybox poweroff -f
-  exit 1
-fi
-'''
+    # Research only: devtmpfs moves over /dev, hiding the disk's /dev/shm.
+    # Recreate it in the active device filesystem before mounting tmpfs.
+    # Both A/B variants must fail closed if the mount cannot be established.
+    if guest_shm_mib is not None:
+        size = str(guest_shm_mib).encode("ascii")
+        old = b"/bin/busybox mount -t tmpfs -o size=64m tmpfs /dev/shm"
+        new = (b"if ! /bin/busybox mkdir -p /dev/shm || "
+               b"! /bin/busybox mount -t tmpfs -o size=" + size +
+               b"m,mode=1777 tmpfs /dev/shm; then echo GUEST_CAPTURE_SHM_MOUNT_FAILED; "
+               b"/bin/busybox poweroff -f; exit 1; fi")
+        # Replace the pinned command in the ephemeral guest snapshot.
+        inject += (b"if ! /bin/busybox grep -Fqx '" + old + b"' /newroot/init ||\n"
+                   b"   ! /bin/busybox sed -i 's@^" + old + b"$@" +
+                   new + b"@' /newroot/init ||\n"
+                   b"   ! /bin/busybox grep -Fqx '" + new + b"' /newroot/init; then\n"
+                   b"  echo GUEST_CAPTURE_OVERLAY_FAILED\n"
+                   b"  /bin/busybox poweroff -f\n"
+                   b"  exit 1\nfi\n")
     patched = init.replace(anchor, inject + anchor)
     archive = entry("mcp-capture-helper", payload, stat.S_IFREG | 0o755, 1)
     archive += entry("init", patched, stat.S_IFREG | 0o755, 2)
@@ -136,7 +142,7 @@ def main():
     parser.add_argument("archive", type=pathlib.Path)
     parser.add_argument("helper", type=pathlib.Path)
     parser.add_argument("output", type=pathlib.Path)
-    parser.add_argument("--guest-shm-mib", type=int, choices=(64, 256), default=64)
+    parser.add_argument("--guest-shm-mib", type=int, choices=(64, 256), default=None)
     args = parser.parse_args()
     build_overlay(pinned_initramfs(args.archive), args.helper, args.output, args.guest_shm_mib)
 
