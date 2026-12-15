@@ -127,9 +127,10 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 * Add a 92-request compositor pixel regression alongside the existing capture modes, and report bounded WP-Cron dispatch, scheduled-event and lock evidence for authorized pending jobs. Hostinger QA pending.
 
 = 1.4.0-beta.146 =
+* Published: 2026-12-15 01:33:49 UTC. Official 22,346,019-byte ZIP installed via MCP; persistent runtime retained, watchdog and worker lock release verified. Two CDP capture timeouts and one pending job stalled; no live PNG.
 * Add private HMAC-protected worker heartbeat, fixed execution/cleanup checkpoints, bounded counters and read-only lock status. Record a fixed fatal marker when PHP shutdown runs.
 * Ship a small SHA-verified native capture watchdog: Linux parent-death binding, fixed 145-second deadline and only its own QEMU child. Preserve the existing lock, never force-unlock or kill unrelated processes. Test watchdog expiry and inherited-lock release after parent exit.
-* Candidate: requires official Hostinger installation and live QA. The previous unsupervised job may still hold its lock; no real-page PNG or dry-run fix established.
+* Hostinger QA: the old unsupervised lock cleared without forced unlock. Worker containment passed; actual real-page PNG remains unavailable.
 
 = 1.4.0-beta.145 =
 * Published: 2026-12-15 00:13:25 UTC. Official 21,971,717-byte ZIP installed via MCP first try; 61 runtime members retained and overlay verified. Actual job on draft #259 stalled; subsequent job rejected as busy. No PNG.
