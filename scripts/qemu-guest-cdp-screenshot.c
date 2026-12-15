@@ -32,6 +32,12 @@
 #define MAX_PAGE_PIXELS 100000000ULL
 #define LOCAL_PORT 9222
 #define SCREENSHOT "/tmp/mcp-image.png"
+#ifndef MCP_CAPTURE_ACK_SECONDS
+#define MCP_CAPTURE_ACK_SECONDS 24U
+#endif
+#ifndef MCP_CAPTURE_OPTIMIZE_FOR_SPEED
+#define MCP_CAPTURE_OPTIMIZE_FOR_SPEED "false"
+#endif
 
 /* Fixed error classification only; no page content, CDP frames or secrets. */
 static int last_receive_failure = 0;
@@ -267,14 +273,51 @@ fail:
     return -1;
 }
 
+/* CDP notifications may contain nested ids, errors or strings that look
+ * like JSON fields. Match only a genuine top-level object key. */
+static const char *skip_space(const char *p) {
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') ++p;
+    return p;
+}
+
+static const char *top_level_field(const char *json, const char *key) {
+    const char *p = skip_space(json);
+    if (*p != '{') return NULL;
+    unsigned int depth = 1;
+    const size_t key_len = strlen(key);
+    for (++p; *p; ++p) {
+        if (*p == '"') {
+            const char *start = ++p;
+            while (*p && *p != '"') {
+                if (*p == '\\') {
+                    if (!p[1]) return NULL;
+                    ++p;
+                }
+                ++p;
+            }
+            if (!*p) return NULL;
+            const char *after = skip_space(p + 1);
+            if (depth == 1 && *after == ':' &&
+                (size_t)(p - start) == key_len && !memcmp(start, key, key_len))
+                return skip_space(after + 1);
+        } else if (*p == '{' || *p == '[') {
+            ++depth;
+        } else if (*p == '}' || *p == ']') {
+            if (--depth == 0) break;
+        }
+    }
+    return NULL;
+}
+
 static int response_id(const char *json, int expected) {
-    const char *id = strstr(json, "\"id\"");
-    if (!id) return 0;
-    id = strchr(id, ':');
-    if (!id) return 0;
-    id++;
-    while (*id == ' ' || *id == '\t') id++;
-    return atoi(id) == expected;
+    const char *id = top_level_field(json, "id");
+    if (!id || *id < '0' || *id > '9') return 0;
+    char *end = NULL;
+    errno = 0;
+    long value = strtol(id, &end, 10);
+    if (errno || end == id || value != expected) return 0;
+    end = (char *)skip_space(end);
+    return *end == ',' || *end == '}';
 }
 
 static int value64(char c) {
@@ -410,7 +453,7 @@ static int await_id(int fd, int expected, unsigned int seconds,
         }
         (void)size;
         if (response_id(message, expected)) {
-            if (strstr(message, "\"error\"")) {
+            if (top_level_field(message, "error")) {
                 free(message);
                 fprintf(stderr, "MCP_CDP_ERROR_COMMAND\n");
                 return -1;
@@ -535,20 +578,20 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
          * keeps PNG dimensions aligned with the bounded page geometry. */
         n = snprintf(capture_command, sizeof(capture_command),
             "{\"id\":5,\"method\":\"Page.captureScreenshot\","
-            "\"params\":{\"format\":\"png\",\"fromSurface\":true,"
+            "\"params\":{\"format\":\"png\",\"optimizeForSpeed\":" MCP_CAPTURE_OPTIMIZE_FOR_SPEED ",\"fromSurface\":true,"
             "\"captureBeyondViewport\":true,\"clip\":"
             "{\"x\":0,\"y\":0,\"width\":%u,\"height\":%u,\"scale\":1}}}",
             width, image_height);
     } else {
         n = snprintf(capture_command, sizeof(capture_command),
             "{\"id\":5,\"method\":\"Page.captureScreenshot\","
-            "\"params\":{\"format\":\"png\",\"fromSurface\":true,"
+            "\"params\":{\"format\":\"png\",\"optimizeForSpeed\":" MCP_CAPTURE_OPTIMIZE_FOR_SPEED ",\"fromSurface\":true,"
             "\"captureBeyondViewport\":false}}");
     }
     if (n <= 0 || (size_t)n >= sizeof(capture_command) ||
         command(fd, capture_command)) return 91;
     char *message = NULL;
-    if (await_id(fd, 5, 24, &message)) {
+    if (await_id(fd, 5, MCP_CAPTURE_ACK_SECONDS, &message)) {
         fprintf(stderr, "MCP_CDP_STAGE_CAPTURE_FAILED\n");
         return 92;
     }
