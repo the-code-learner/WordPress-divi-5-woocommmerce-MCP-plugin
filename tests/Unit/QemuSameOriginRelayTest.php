@@ -95,7 +95,7 @@ final class QemuSameOriginRelayTest extends TestCase {
                 return array('status'=>200,'mime'=>'text/html','body'=>'<p>actual document</p>');
             },static function () use (&$calls): string {
                 ++$calls;
-                return 'https://example.test/draft/?preview=true&_divi_mcp_ss_sig=private'.$calls;
+                return 'https://example.test/draft/?preview=true&_divi_mcp_screenshot=1&_divi_mcp_ss_post=259&_divi_mcp_ss_user=17&_divi_mcp_ss_exp=123&_divi_mcp_ss_target=target&_divi_mcp_ss_sig=private'.$calls;
             });
         self::assertSame(0,$calls);
         self::assertStringContainsString('403 Forbidden',$relay->respond('GET /another-page/ HTTP/1.1'));
@@ -109,7 +109,9 @@ final class QemuSameOriginRelayTest extends TestCase {
     }
 
     public function test_root_factory_denial_never_fetches_unsigned_or_cross_origin_document(): void {
-        foreach (array('', 'https://other.test/draft/', 'https://example.test/other/') as $invalid) {
+        foreach (array('', 'https://other.test/draft/', 'https://example.test/other/',
+            'https://example.test/draft/',
+            'https://example.test/draft/?post=999&_divi_mcp_screenshot=1&_divi_mcp_ss_post=259&_divi_mcp_ss_user=17&_divi_mcp_ss_exp=123&_divi_mcp_ss_target=target&_divi_mcp_ss_sig=private') as $invalid) {
             $relay=new QemuSameOriginRelay('https://example.test/draft/','https://example.test/',
                 static function (): array { self::fail('Unauthorized upstream fetch'); },
                 static function () use ($invalid): string { return $invalid; });

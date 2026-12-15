@@ -30,7 +30,7 @@ final class QemuSameOriginRelay {
     private ?string $unixDirectory = null;
     private bool $helperSpawned = false;
     private $fetcher;
-    private $rootUrlFactory;
+    private ?\Closure $rootUrlFactory;
     private string $authToken;
     private int $requests = 0;
     private int $bytes = 0;
@@ -165,15 +165,14 @@ final class QemuSameOriginRelay {
             ++$this->blocked;
             return self::http(403, 'text/plain', 'Forbidden');
         }
-        $is_root = $url === $this->page_url;
+        $is_root = $m[2] === '/';
         $fetch_start = microtime(true);
         // Only the pinned root GET can mint a credential. Never pass guest
         // input to the factory or use it for static resources.
         if ($is_root && $this->rootUrlFactory !== null) {
             try { $signed = ($this->rootUrlFactory)(); }
             catch (\Throwable $e) { $signed = ''; }
-            if (!is_string($signed) || self::url_parts($signed) !== self::url_parts($this->page_url)
-                || parse_url($signed, PHP_URL_PATH) !== parse_url($this->page_url, PHP_URL_PATH)) {
+            if (!is_string($signed) || !self::same_preview_target($this->page_url,$signed)) {
                 ++$this->upstreamFailures;
                 $this->rootUpstreamStatus = -1;
                 $this->rootDocumentResult = 'preview_authorization_denied';
@@ -258,6 +257,26 @@ final class QemuSameOriginRelay {
             $this->rootDocumentResult = 'ok';
         }
         return self::http(200, $mime, $wire, $encoding);
+    }
+
+    /** The trusted signer can add only the six preview authorization fields. */
+    private static function same_preview_target(string $pinned,string $signed): bool {
+        if (self::url_parts($signed) !== self::url_parts($pinned)
+            || parse_url($signed, PHP_URL_PATH) !== parse_url($pinned, PHP_URL_PATH)) {
+            return false;
+        }
+        parse_str((string) parse_url($pinned, PHP_URL_QUERY), $expected);
+        parse_str((string) parse_url($signed, PHP_URL_QUERY), $actual);
+        foreach (array('_divi_mcp_screenshot','_divi_mcp_ss_post','_divi_mcp_ss_user',
+            '_divi_mcp_ss_exp','_divi_mcp_ss_target','_divi_mcp_ss_sig') as $key) {
+            if (isset($expected[$key]) || !isset($actual[$key]) || !is_string($actual[$key])) {
+                return false;
+            }
+            unset($actual[$key]);
+        }
+        ksort($expected);
+        ksort($actual);
+        return $expected === $actual;
     }
 
     private static function wordpress_fetch(string $url): array {
