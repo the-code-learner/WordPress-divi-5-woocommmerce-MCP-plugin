@@ -6,6 +6,7 @@ import os
 import pathlib
 import pty
 import random
+import select
 import socket
 import struct
 import subprocess
@@ -70,10 +71,27 @@ def scenario(root, variant, encoding, n, delayed):
             if proc.poll() is not None or time.monotonic()>until:
                 raise RuntimeError("proxy failed readiness")
             time.sleep(.01)
+        # Rejected incomplete/oversized headers must not produce any serial
+        # request. A subsequent valid request on the same proxy must work.
+        if n == 4096:
+            for label,request in (
+                ("incomplete", b"GET / HTTP/1.1\r\nHost: localhost\r\n"),
+                ("oversized", b"GET / HTTP/1.1\r\nX-Large: "+b"a"*16384+b"\r\n\r\n"),
+            ):
+                with socket.create_connection(("127.0.0.1",port),timeout=15) as rejected:
+                    try:
+                        rejected.sendall(request)
+                        rejected.shutdown(socket.SHUT_WR)
+                        assert rejected.recv(1)==b""
+                    except ConnectionResetError:
+                        pass
+                assert not select.select([master],[],[],.1)[0], "Rejected request reached serial relay"
+                assert proc.poll() is None, "Proxy exited after rejected request"
+                print(f"PROXY_REJECT_PASS case={label}",flush=True)
         thread=threading.Thread(target=serial,daemon=True)
         thread.start()
         with socket.create_connection(("127.0.0.1",port),timeout=15) as client:
-            client.sendall(b"GET / HTTP/1.1\r\nHost: localhost\r\nUser-Agent: Chromium-test\r\nAccept: */*\r\nAccept-Encoding: gzip\r\nConnection: keep-alive\r\n\r\n")
+            client.sendall(b"GET / HTTP/1.1\r\nHost: localhost\r\nUser-Agent: Chromium-test\r\nCookie: lab-only=never-forward\r\nAccept: */*\r\nAccept-Encoding: gzip\r\nConnection: keep-alive\r\n\r\n")
             if delayed:
                 time.sleep(.2)
             try:
@@ -88,7 +106,7 @@ def scenario(root, variant, encoding, n, delayed):
             except TimeoutError:
                 end="timeout"
         thread.join(timeout=3)
-        complete=bytes(data)==response
+        complete=bytes(data)==response and not error and not thread.is_alive()
         print(f"PROXY_COMPLETION variant={variant} encoding={encoding} bytes={n} delayed={int(delayed)} received={len(data)} expected={len(response)} complete={int(complete)} end={end} serial_errors={len(error)}",flush=True)
         return complete,end
     finally:
