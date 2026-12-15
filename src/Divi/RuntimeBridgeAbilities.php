@@ -186,6 +186,12 @@ final class RuntimeBridgeAbilities {
 							'type'    => 'boolean',
 							'default' => true,
 						),
+						'dispatch_mode' => array(
+							'type'    => 'string',
+							'enum'    => array( 'cron', 'local' ),
+							'default' => 'cron',
+							'description' => 'Use local PHP CLI without scheduling a competing cron render.',
+						),
 						'capture_path' => array(
 							'type'    => 'string',
 							'enum'    => array( 'auto', 'surface', 'view', 'screencast' ),

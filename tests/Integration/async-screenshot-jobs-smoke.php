@@ -203,6 +203,7 @@ namespace {
         // Actual detached PHP process, not a parent cron callback.
         file_put_contents(ABSPATH . 'wp-load.php', '<?php define("MCP_LOCAL_WORKER_FIXTURE_ROOT",'
             . var_export($root,true) . '); require ' . var_export(__FILE__,true) . ';');
+        check(Jobs::start(array_merge($args,array('dispatch_mode'=>'invalid')))['error_code']==='capture_invalid_request','invalid dispatch mode');
         check(Jobs::start(array_merge($args,array('capture_path'=>'invalid')))['error_code']==='capture_invalid_request','invalid capture path');
         check(Jobs::start(array_merge($args,array('capture_path'=>'view','full_page'=>true)))['error_code']==='capture_invalid_request','fullpage view rejected');
         $selected=Jobs::start(array_merge($args,array('capture_path'=>'view')));

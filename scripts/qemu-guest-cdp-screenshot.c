@@ -556,7 +556,7 @@ static int capture_screencast(int fd, unsigned int width, unsigned int height) {
         width, height);
     if (n <= 0 || (size_t)n >= sizeof(cmd) || command(fd, cmd)) return 91;
     uint64_t deadline = monotonic_millis() + (uint64_t)MCP_CAPTURE_ACK_SECONDS * 1000U;
-    int accepted = 0, saved = 0;
+    int accepted = 0, saved = 0, frame_seen = 0;
     for (unsigned int frames=0; frames<4096U; ++frames) {
         uint64_t now = monotonic_millis();
         if (now >= deadline) break;
@@ -585,7 +585,7 @@ static int capture_screencast(int fd, unsigned int width, unsigned int height) {
             const char *method=top_level_field(message,"method");
             static const char name[]="\"Page.screencastFrame\"";
             if (method && !strncmp(method,name,sizeof(name)-1)) {
-                capture_marker("GUEST_SCREENCAST_FRAME\n");
+                if (!frame_seen) { capture_marker("GUEST_SCREENCAST_FRAME\n"); frame_seen=1; }
                 const char *params=top_level_field(message,"params");
                 const char *sid=params ? top_level_field(params,"sessionId") : NULL;
                 const char *data=params ? top_level_field(params,"data") : NULL;

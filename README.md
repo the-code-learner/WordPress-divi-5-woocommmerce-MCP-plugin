@@ -8,7 +8,7 @@ A WordPress plugin that exposes controlled WordPress and Divi 5 capabilities to 
 
 The primary Divi surface is the **clean-break Runtime + Document API**: runtime-driven discovery, normalized document reads, dry-run validation, atomic semantic/native mutation, server-side render inspection, and an optional real-pixel screenshot ability.
 
-> **Latest published plugin release (2026-12-15):** `1.4.0-beta.147` (prerelease; stable remains `1.3.0`)  
+> **Latest published plugin release (2026-12-15):** `1.4.0-beta.148` (prerelease; stable remains `1.3.0`)  
 > **Clean-break API generation:** `clean-break-1`  
 > **Clean-break API version:** `1.2.0-alpha.1`  
 > **Primary API:** `clean-break-runtime-document+generic-runtime-bridge`
@@ -49,7 +49,9 @@ A source checkout is not the distributable package. Production builds are create
 
 **Published beta.147:** [v1.4.0-beta.147](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.147), installed on Hostinger; 64MiB guest tmpfs verified on a real capture, but CDP capture still timed out. Two asynchronous jobs lost their scheduled events before worker entry.
 
-**Candidate beta.148:** Use genuine Chromium screencast frames for viewport PNGs; retain surface capture for full-page PNGs and the immutable runtime. Add explicit bounded local PHP worker dispatch and missing-event recovery. Live acceptance remains mandatory.
+**Published beta.148:** [v1.4.0-beta.148](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.148), installed on Hostinger after a connector timeout and successful retry. Screencast reached capture but timed out on two real pages; both workers released their locks.
+
+**Candidate beta.149:** Select surface, view or screencast per viewport request; keep full-page surface capture. Record screencast ACK/frame/PNG milestones. Allow explicit local-only job dispatch and preserve only fixed WordPress DB environment keys, proven in disposable real WordPress. Hostinger acceptance remains mandatory.
 
 **Mandatory live beta acceptance:** Every published beta must be installed on Hostinger and tested through MCP for the exact installed version, retained runtime, changed abilities and relevant regressions. CI is necessary but does not constitute live acceptance. A genuine nonwhite page PNG is still required for screenshot fidelity. Do not install unpublished candidate ZIPs or replace an already verified runtime unnecessarily.
 
@@ -75,7 +77,7 @@ A source checkout is not the distributable package. Production builds are create
 
 ### Complete chronological release history
 
-The [timestamp-ordered published release ledger](docs/release-history.md) records all **87 published plugin GitHub releases through beta.147**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
+The [timestamp-ordered published release ledger](docs/release-history.md) records all **88 published plugin GitHub releases through beta.148**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
 
 ## MCP endpoint and OAuth
 
