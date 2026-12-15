@@ -13,6 +13,8 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 
 use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
 
+require_once __DIR__ . '/QemuCaptureProgress.php';
+
 final class QemuScreenshotJobs {
     private const RUN = 'divi5_wc_mcp_capture_job_run';
     private const CLEAN = 'divi5_wc_mcp_capture_job_cleanup';
@@ -85,6 +87,19 @@ final class QemuScreenshotJobs {
         fclose($handle);
     }
 
+    /** Read-only nonblocking lock observation. Never unlink or break a lock. */
+    private static function lock_held(string $dir): ?bool {
+        $path = $dir . '/job.lock';
+        if (is_link($path) || !is_file($path)) { return null; }
+        $handle = @fopen($path, 'r+b');
+        if (!$handle) { return null; }
+        $would_block = 0;
+        $acquired = flock($handle, LOCK_EX | LOCK_NB, $would_block);
+        if ($acquired) { flock($handle, LOCK_UN); }
+        fclose($handle);
+        return $acquired ? false : ($would_block ? true : null);
+    }
+
     private static function atomic_write(string $path, string $data): bool {
         $tmp = $path . '.tmp';
         if (is_link($path) || is_link($tmp)
@@ -144,6 +159,9 @@ final class QemuScreenshotJobs {
         return array('success' => !$failed, 'job_id' => $s['id'], 'post_id' => $s['post_id'],
             'state' => $phase, 'created_at' => $s['created'],
             'started_at' => $s['started'] ?? null, 'finished_at' => $s['finished'] ?? null,
+            'heartbeat_at' => $s['heartbeat_at'] ?? null, 'worker_stage' => $s['worker_stage'] ?? null,
+            'worker_progress' => $s['worker_progress'] ?? array(),
+            'fatal_observed' => $s['fatal_observed'] ?? false,
             'expires_at' => $s['created'] + self::TTL,
             'image_available' => $phase === 'completed',
             'image_width' => $s['image_width'] ?? null, 'image_height' => $s['image_height'] ?? null,
@@ -237,25 +255,51 @@ final class QemuScreenshotJobs {
             return;
         }
         $previous_user = get_current_user_id();
+        $armed = false;
+        $reserve = null;
         try {
             $s = self::read_state($dir);
             if ($s === null || !hash_equals($s['id'], $id) || self::phase($s, time()) !== 'pending') { return; }
             $s['phase'] = 'running'; $s['started'] = time();
+            $s['heartbeat_at'] = $s['started']; $s['worker_stage'] = 'worker_authorization';
             if (!self::save_state($dir, $s)) { return; }
+            $armed = true;
+            $reserve = str_repeat('r', 131072);
+            register_shutdown_function(static function () use (&$armed,&$reserve,&$s,$dir,$lock): void {
+                $reserve = null;
+                if (!$armed || !is_resource($lock)) { return; }
+                $last = error_get_last();
+                if (is_array($last) && in_array($last['type'] ?? 0,
+                    array(E_ERROR,E_PARSE,E_CORE_ERROR,E_COMPILE_ERROR,E_USER_ERROR),true)) {
+                    $s['phase'] = 'failed'; $s['finished'] = time();
+                    $s['error_code'] = 'capture_worker_fatal'; $s['fatal_observed'] = true;
+                    self::save_state($dir,$s);
+                }
+                // External SIGKILL cannot run this handler. Preserve the last
+                // signed heartbeat and let the existing watchdog report stalled.
+            });
+            QemuCaptureProgress::observe(static function (string $stage,array $counts) use (&$s,$dir): void {
+                $s['heartbeat_at'] = time(); $s['worker_stage'] = $stage;
+                if ($counts !== array()) { $s['worker_progress'] = $counts; }
+                self::save_state($dir,$s);
+            });
             // Revalidate the initiating user and policy at execution time.
             wp_set_current_user($s['owner']);
             $request = self::input($s['request'] ?? array());
             if ($request === null || $request['post_id'] !== $s['post_id'] || !self::authorized($s['post_id'])) {
                 $result = self::error('forbidden');
             } else {
+                QemuCaptureProgress::report('renderer_enter');
                 $result = ScreenshotRenderer::render($request['post_id'], $request['width'],
                     $request['full_page'], $request['height'], 'png', null, $request['javascript']);
             }
+            QemuCaptureProgress::report('renderer_returned');
             $s['warnings'] = self::safe_warnings($result['warnings'] ?? array());
             $s['finished'] = time();
             $s['phase'] = 'failed';
             $s['error_code'] = self::safe_code($result['error_code'] ?? null);
             if (!empty($result['success'])) {
+                QemuCaptureProgress::report('result_store');
                 // Return only validated image bytes and bounded public metadata,
                 // never a preview URL or arbitrary renderer exception text.
                 $png = $result['image_base64'] ?? null;
@@ -283,6 +327,7 @@ final class QemuScreenshotJobs {
                     } else { $s['error_code'] = 'capture_result_write_failed'; }
                 } else { $s['error_code'] = 'capture_result_invalid'; }
             }
+            $s['worker_stage'] = 'worker_finished'; $s['heartbeat_at'] = time();
             self::save_state($dir, $s);
         } catch (\Throwable $e) {
             if (isset($s) && is_array($s) && $s['id'] === $id) {
@@ -290,6 +335,9 @@ final class QemuScreenshotJobs {
                 self::save_state($dir, $s);
             }
         } finally {
+            $armed = false;
+            $reserve = null;
+            QemuCaptureProgress::observe(null);
             wp_set_current_user($previous_user);
             self::unlock($lock);
         }
@@ -304,7 +352,9 @@ final class QemuScreenshotJobs {
         $dir = self::directory(false);
         $s = $dir === null ? null : self::read_state($dir);
         if (!self::owned($s, $id)) { return self::error('invalid_or_unauthorized_job'); }
-        return self::public_state($s);
+        $out = self::public_state($s);
+        $out['worker_lock_held'] = self::lock_held($dir);
+        return $out;
     }
 
     public static function result(string $id, ?int $offset = null, ?int $limit = null): array {

@@ -370,6 +370,8 @@ jobs:
           set -Eeuo pipefail
           cc -O2 -Wall -Wextra -Werror scripts/test-cdp-response-parser.c -o "$RUNNER_TEMP/parser-test"
           "$RUNNER_TEMP/parser-test"
+          cc -static -O2 -Wall -Wextra -Werror -DMCP_WATCHDOG_SECONDS=2 scripts/qemu-capture-watchdog.c -o "$RUNNER_TEMP/watchdog-test"
+          python3 tests/Integration/qemu-watchdog-smoke.py "$RUNNER_TEMP/watchdog-test"
           python3 -m py_compile scripts/build-pinned-capture-overlay.py tests/Integration/verify-cdp-png.py
           gh release download v1.4.0-beta.142 --repo "$GITHUB_REPOSITORY" --pattern mcp-qemu-chromium159-runtime-v1.zip --dir "$RUNNER_TEMP"
 
@@ -397,6 +399,8 @@ jobs:
               m=json.loads(z.read(root+'qemu-capture-overlay/manifest.json'))
               overlay=z.read(root+'qemu-capture-overlay/guest-capture.cpio.gz')
               assert len(overlay)==m['overlay_bytes'] and hashlib.sha256(overlay).hexdigest()==m['overlay_sha256']
+              watchdog=z.read(root+'qemu-capture-overlay/watchdog')
+              assert len(watchdog)==m['watchdog_bytes'] and hashlib.sha256(watchdog).hexdigest()==m['watchdog_sha256']
           assert os.path.getsize(p)<30_000_000
           print("SLIM_CAPTURE_OVERLAY_ZIP_PASS",os.path.getsize(p),len(overlay))
           PY

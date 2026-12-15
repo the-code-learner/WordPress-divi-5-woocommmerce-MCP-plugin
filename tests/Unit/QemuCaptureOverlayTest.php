@@ -25,12 +25,19 @@ final class QemuCaptureOverlayTest extends TestCase {
         try {
             file_put_contents($base, 'base');
             file_put_contents($overlay, 'base+overlay');
-            $m = array('format'=>1,'runtime_archive_sha256'=>QemuRuntimeStore::pinned_archive_sha256(),
+            $watchdog = $dir . '/watchdog';
+            file_put_contents($watchdog,'watchdog');
+            $m = array('format'=>2,'watchdog_sha256'=>hash_file('sha256',$watchdog),'watchdog_bytes'=>filesize($watchdog),'runtime_archive_sha256'=>QemuRuntimeStore::pinned_archive_sha256(),
                 'guest_abi'=>QemuRuntimeStore::guest_abi(),'profile'=>QemuCaptureOverlay::PROFILE,
                 'base_initrd_sha256'=>hash_file('sha256',$base),'overlay_sha256'=>hash_file('sha256',$overlay),
                 'overlay_bytes'=>filesize($overlay));
             file_put_contents($manifest,json_encode($m));
             self::assertSame($overlay,$method->invoke(null,$dir,$base));
+            file_put_contents($watchdog,'tampered');
+            clearstatcache();
+            self::assertNull($method->invoke(null,$dir,$base));
+            file_put_contents($watchdog,'watchdog');
+            clearstatcache();
             file_put_contents($overlay,'base+tamper!');
             clearstatcache();
             self::assertNull($method->invoke(null,$dir,$base));
@@ -48,7 +55,7 @@ final class QemuCaptureOverlayTest extends TestCase {
             symlink($base,$overlay);
             self::assertNull($method->invoke(null,$dir,$base));
         } finally {
-            @unlink($overlay); @unlink($manifest); @unlink($base); @rmdir($dir);
+            @unlink($dir . '/watchdog'); @unlink($overlay); @unlink($manifest); @unlink($base); @rmdir($dir);
         }
     }
 }

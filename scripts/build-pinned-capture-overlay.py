@@ -103,7 +103,9 @@ echo GUEST_CAPTURE_OVERLAY_APPLIED
     with output.open("xb") as f:
         f.write(combined)
     manifest = {
-        "format": 1,
+        "format": 2,
+        "watchdog_sha256": digest(output.parent / "watchdog"),
+        "watchdog_bytes": (output.parent / "watchdog").stat().st_size,
         "runtime_archive_sha256": PIN,
         "guest_abi": "chromium159-cdp-fullpage-v1",
         "profile": "cdp-fast-png-ack45-v1",

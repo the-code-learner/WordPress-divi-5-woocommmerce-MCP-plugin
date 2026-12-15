@@ -24,6 +24,10 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi {
         public static function render(int $post, int $width, bool $full, ?int $height, string $format, ?int $quality, bool $js): array {
             ++$GLOBALS['test_render_calls'];
             $GLOBALS['test_render_owner'] = $GLOBALS['test_user'];
+            QemuCaptureProgress::report('qemu_poll',array('requests'=>3,'guest_boot'=>1,'private_url'=>'never expose'));
+            if (isset($GLOBALS['test_job_id'])) {
+                $GLOBALS['test_running_status'] = QemuScreenshotJobs::status($GLOBALS['test_job_id']);
+            }
             if ($GLOBALS['test_fail_render']) {
                 return array('success'=>false,'error_code'=>'qemu_capture_guest_failed',
                     'warnings'=>array('qemu_capture_diagnostic:v10;cdp_error=ack_timeout;cdp_stage=capture',
@@ -67,6 +71,7 @@ namespace {
         $job = Jobs::start($args);
         check($job['state']==='pending' && $GLOBALS['test_render_calls']===0,'start must not render');
         $id = $job['job_id'];
+        $GLOBALS['test_job_id'] = $id;
         check(count($GLOBALS['test_events'])===2,'run and cleanup scheduled');
         check(Jobs::start($args)['error_code']==='capture_job_busy','duplicate pending job');
         check(Jobs::result($id)['state']==='pending','pending result');
@@ -78,11 +83,16 @@ namespace {
         check($GLOBALS['test_render_calls']===0,'wrong worker ID');
         Jobs::run($id);
         check($GLOBALS['test_render_calls']===1 && $GLOBALS['test_render_owner']===17 && $GLOBALS['test_user']===0,'worker identity and restore');
+        $running=$GLOBALS['test_running_status'];
+        check($running['state']==='running' && $running['worker_stage']==='qemu_poll' && $running['heartbeat_at']>0 && $running['worker_lock_held']===true,'live signed heartbeat and lock evidence');
+        check($running['worker_progress']===array('requests'=>3,'guest_boot'=>1),'only fixed numeric heartbeat fields');
+        unset($GLOBALS['test_job_id']);
         Jobs::run($id);
         check($GLOBALS['test_render_calls']===1,'duplicate worker ignored');
         $GLOBALS['test_user']=17;
         $status=Jobs::status($id);
         check($status['state']==='completed' && !isset($status['image_base64']),'lightweight completed status');
+        check($status['worker_stage']==='worker_finished' && $status['worker_lock_held']===false,'completed worker released lock');
         $result=Jobs::result($id);
         check($result['success'] && $result['image_base64']!=='' && !isset($result['page_url']),'PNG result only');
         $part=Jobs::result($id,0,16);
