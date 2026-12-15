@@ -338,7 +338,7 @@ static int value64(char c) {
 /* Parse only the numeric CSS document height reported by the owned CDP tab.
  * No evaluate/javascript or arbitrary document-origin output is needed. */
 static int measured_page_height(const char *layout, unsigned int width,
-                                unsigned int viewport, unsigned int *out) {
+                                unsigned int viewport, unsigned int cap, unsigned int *out, int *truncated) {
     const char *key = strstr(layout, "\"cssContentSize\"");
     if (!key) return -1;
     const char *start = strchr(key, '{');
@@ -353,7 +353,10 @@ static int measured_page_height(const char *layout, unsigned int width,
     char *tail = NULL;
     double raw = strtod(field, &tail);
     if (errno || !tail || tail == field || tail > finish ||
-        !(raw >= 0.0) || raw > (double)MAX_PAGE_HEIGHT) return -1;
+        !(raw >= 0.0) || raw > 1.0e15 || (cap && cap != 6000U)) return -1;
+    *truncated = cap && raw > (double)cap;
+    if (*truncated) raw = (double)cap;
+    if (raw > (double)MAX_PAGE_HEIGHT) return -1;
     unsigned int h = (unsigned int)raw;
     if ((double)h < raw) ++h;
     if (h < viewport) h = viewport;
@@ -872,13 +875,34 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
         fprintf(stderr, "MCP_CDP_STAGE_LAYOUT_FAILED\n");
         return 92;
     }
-    if (fullpage && measured_page_height(metrics, width, height, &image_height)) {
+    unsigned int cap = 0;
+    int truncated = 0;
+#ifdef MCP_CAPTURE_SCREENCAST
+    if (fullpage) {
+        char cmdline[4096];
+        FILE *cmdfile = fopen("/proc/cmdline", "r");
+        if (!cmdfile) { free(metrics); return 96; }
+        int ok = fgets(cmdline, sizeof(cmdline), cmdfile) != NULL && strchr(cmdline, '\n') != NULL;
+        fclose(cmdfile);
+        if (!ok) { free(metrics); return 96; }
+        for (char *p = strtok(cmdline, " \r\n\t"); p; p = strtok(NULL, " \r\n\t")) {
+            if (strncmp(p, "mcp_fullpage_cap=", 17)) continue;
+            if (cap || strcmp(p + 17, "6000")) { free(metrics); return 96; }
+            cap = 6000U;
+        }
+    }
+#endif
+    if (fullpage && measured_page_height(metrics, width, height, cap, &image_height, &truncated)) {
         free(metrics);
         fprintf(stderr, "MCP_CDP_ERROR_DIMENSIONS\n");
         fprintf(stderr, "MCP_CDP_STAGE_LAYOUT_FAILED\n");
         return 96;
     }
     free(metrics);
+#ifdef MCP_CAPTURE_SCREENCAST
+    if (cap) capture_marker("GUEST_FULLPAGE_CAP_APPLIED\n");
+    if (truncated) capture_marker("GUEST_FULLPAGE_TRUNCATED\n");
+#endif
     fprintf(stderr, "MCP_CDP_STAGE_LAYOUT_OK\n");
     /*
      * Live WordPress layout commands ACK but compositor capture can stall

@@ -94,12 +94,18 @@ final class RuntimeBridgeAbilities {
 				'permission_callback' => array( self::class, 'can_read_document' ),
 				'input_schema'        => array(
 					'type'                 => 'object',
-					'required'             => array( 'post_id', 'width' ),
+					'required'             => array( 'post_id' ),
 					'additionalProperties' => false,
 					'properties'           => array(
 						'post_id'      => array(
 							'type'    => 'integer',
 							'minimum' => 1,
+						),
+						'preset'       => array(
+							'type'        => 'string',
+							'enum'        => ScreenshotPresets::NAMES,
+							'default'     => 'custom',
+							'description' => 'Named PNG geometry overrides width, height and full_page. Named full-page images are capped at 6000 pixels; custom requires width and keeps existing engine safety limits.',
 						),
 						'width'        => array(
 							'type'    => 'integer',
@@ -155,12 +161,18 @@ final class RuntimeBridgeAbilities {
 				'permission_callback' => array( self::class, 'can_start_screenshot_job' ),
 				'input_schema'        => array(
 					'type'                 => 'object',
-					'required'             => array( 'post_id', 'width' ),
+					'required'             => array( 'post_id' ),
 					'additionalProperties' => false,
 					'properties'           => array(
 						'post_id'       => array(
 							'type'    => 'integer',
 							'minimum' => 1,
+						),
+						'preset'       => array(
+							'type'        => 'string',
+							'enum'        => ScreenshotPresets::NAMES,
+							'default'     => 'custom',
+							'description' => 'Named PNG geometry overrides width, height and full_page. Named full-page images are capped at 6000 pixels; custom requires width and keeps existing engine safety limits.',
 						),
 						'width'         => array(
 							'type'    => 'integer',
@@ -427,6 +439,11 @@ final class RuntimeBridgeAbilities {
 			return DelegatedPermissions::forbidden( (int) ( $input['post_id'] ?? 0 ) );
 		}
 
+		$input = ScreenshotPresets::resolve( $input );
+		if ( null === $input ) {
+			return array( 'success' => false, 'error_code' => 'capture_invalid_request', 'error_message' => 'Choose a PNG preset or provide a custom width.' );
+		}
+
 		return ScreenshotRenderer::render(
 			(int) $input['post_id'],
 			(int) $input['width'],
@@ -435,7 +452,8 @@ final class RuntimeBridgeAbilities {
 			isset( $input['format'] ) && is_string( $input['format'] ) ? $input['format'] : 'png',
 			isset( $input['quality'] ) && is_int( $input['quality'] ) ? $input['quality'] : null,
 			! isset( $input['javascript'] ) || true === $input['javascript'],
-			isset( $input['capture_path'] ) && is_string( $input['capture_path'] ) ? $input['capture_path'] : 'auto'
+			isset( $input['capture_path'] ) && is_string( $input['capture_path'] ) ? $input['capture_path'] : 'auto',
+			$input['preset']
 		);
 	}
 

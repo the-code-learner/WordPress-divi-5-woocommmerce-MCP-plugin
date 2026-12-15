@@ -14,6 +14,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
 
 require_once __DIR__ . '/QemuCaptureProgress.php';
+require_once __DIR__ . '/ScreenshotPresets.php';
 
 final class QemuScreenshotJobs {
     private const RUN = 'divi5_wc_mcp_capture_job_run';
@@ -247,6 +248,8 @@ final class QemuScreenshotJobs {
             'fatal_observed' => $s['fatal_observed'] ?? false,
             'expires_at' => $s['created'] + self::TTL,
             'image_available' => $phase === 'completed',
+            'preset' => $s['request']['preset'] ?? 'custom',
+            'full_page_truncated' => $s['full_page_truncated'] ?? null,
             'image_width' => $s['image_width'] ?? null, 'image_height' => $s['image_height'] ?? null,
             'image_byte_size' => $s['image_byte_size'] ?? null,
             'error_code' => $phase === 'stalled' ? 'capture_worker_stalled' :
@@ -255,6 +258,8 @@ final class QemuScreenshotJobs {
     }
 
     private static function input(array $args): ?array {
+        $args = ScreenshotPresets::resolve($args);
+        if ($args === null) { return null; }
         $post = $args['post_id'] ?? null;
         $width = $args['width'] ?? null;
         $full = $args['full_page'] ?? true;
@@ -269,7 +274,7 @@ final class QemuScreenshotJobs {
             return null;
         }
         return array('post_id' => $post, 'width' => $width, 'full_page' => $full,
-            'height' => $full ? null : ($height ?? 900), 'javascript' => $js, 'capture_path' => $path);
+            'height' => $full && $args['preset'] === 'custom' ? null : ($height ?? 900), 'javascript' => $js, 'capture_path' => $path, 'preset' => $args['preset']);
     }
 
     public static function start(array $args): array {
@@ -597,7 +602,7 @@ final class QemuScreenshotJobs {
             } else {
                 QemuCaptureProgress::report('renderer_enter');
                 $result = ScreenshotRenderer::render($request['post_id'], $request['width'],
-                    $request['full_page'], $request['height'], 'png', null, $request['javascript'], $request['capture_path']);
+                    $request['full_page'], $request['height'], 'png', null, $request['javascript'], $request['capture_path'], $request['preset']);
             }
             QemuCaptureProgress::report('renderer_returned');
             $s['warnings'] = self::safe_warnings($result['warnings'] ?? array());
@@ -621,6 +626,8 @@ final class QemuScreenshotJobs {
                         'image_height' => $result['image_height'], 'image_byte_size' => $result['image_byte_size'],
                         'image_file' => 'divi-' . $s['post_id'] . '-' . $id . '.png',
                         'render_method' => $method, 'javascript_enabled' => $request['javascript'],
+                        'preset' => $request['preset'],
+                        'full_page_truncated' => ($result['full_page_truncated'] ?? false) === true,
                         'error_code' => null, 'error_message' => null);
                     $json = json_encode($payload, JSON_UNESCAPED_SLASHES);
                     if (is_string($json) && strlen($json) <= self::MAX_RESULT
@@ -630,6 +637,7 @@ final class QemuScreenshotJobs {
                         $s['image_width'] = $result['image_width'];
                         $s['image_height'] = $result['image_height'];
                         $s['image_byte_size'] = $result['image_byte_size'];
+                        $s['full_page_truncated'] = $payload['full_page_truncated'];
                     } else { $s['error_code'] = 'capture_result_write_failed'; }
                 } else { $s['error_code'] = 'capture_result_invalid'; }
             }

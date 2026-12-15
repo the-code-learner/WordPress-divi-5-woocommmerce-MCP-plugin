@@ -105,7 +105,10 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         $full_page = $request['full_page'] ?? false;
         // A full-page image retains an ordinary 900px-high browser viewport;
         // CDP then measures document height without changing responsive CSS.
-        $height = $full_page === true ? 900 : ($request['height'] ?? null);
+        $preset = $request['preset'] ?? 'custom';
+        $capped = $full_page === true && in_array($preset,array('mobile_full_page','laptop_full_page'),true);
+        $height = $full_page === true && !$capped ? 900 : ($request['height'] ?? null);
+        $max_height = $capped ? 6000 : 30000;
         $javascript = $request['javascript'] ?? true;
         $requested_path = $request['capture_path'] ?? 'auto';
         if (!in_array($requested_path,array('auto','surface','view','screencast','beginframe'),true)
@@ -184,7 +187,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             '-drive', 'if=none,id=rootdisk,format=qcow2,cache=writeback,file=' . $paths['disk'],
             '-device', 'virtio-blk-device,drive=rootdisk',
             '-kernel', $paths['kernel'], '-initrd', $paths['initrd'],
-            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=7 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_nojs=' . ($javascript ? '0' : '1') . ' mcp_width=' . $width . ' mcp_height=' . $height . ' mcp_fullpage=' . ($full_page ? '1' : '0') . ' mcp_capture_path=' . $expected_path,
+            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=7 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_nojs=' . ($javascript ? '0' : '1') . ' mcp_width=' . $width . ' mcp_height=' . $height . ' mcp_fullpage=' . ($full_page ? '1' : '0') . ' mcp_capture_path=' . $expected_path . ($capped ? ' mcp_fullpage_cap=6000' : ''),
         );
         if ($overlay_required) {
             $watchdog = QemuCaptureOverlay::watchdog();
@@ -521,8 +524,13 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             substr($image, 0, 8) !== "\x89PNG\r\n\x1a\n" ||
             unpack('N', substr($image, 16, 4))[1] !== $width ||
             ($full_page
-                ? ($png_height < $height || $png_height > 30000 || $width * $png_height > 100000000)
+                ? ($png_height < $height || $png_height > $max_height || $width * $png_height > 100000000)
                 : $png_height !== $height)) {
+            return self::error('qemu_capture_png_invalid');
+        }
+        $cap_applied = strpos($prefix, 'GUEST_FULLPAGE_CAP_APPLIED') !== false;
+        $truncated = strpos($prefix, 'GUEST_FULLPAGE_TRUNCATED') !== false;
+        if ($capped && (!$cap_applied || ($truncated && $png_height !== $max_height))) {
             return self::error('qemu_capture_png_invalid');
         }
         // A syntactically valid PNG may simply depict the relay's 502
@@ -538,6 +546,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         }
         return array(
             'success' => true, 'image_data' => $image,
+            'full_page_truncated' => $capped && $truncated,
             'render_method' => $this->id() . ($javascript ? '' : '-css-only'),
             'javascript_enabled' => $javascript,
             'warnings' => array_merge($overlay_warning, $javascript
