@@ -23,7 +23,7 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Capture additional fixed kernel checkpoints at loglevel 7 and retain both failed boot attempts.
 - Preserve strict root-document rejection diagnostics and final relay counters at PNG decode.
 - Omit Page.stopLoading only for BeginFrame; restore beta.140 View capture command without optimizeForSpeed.
-- Issue private preview tokens for 120s within the existing verifier ceiling to cover bounded boot recovery; test aged, expired, future and tampered tokens in real WordPress.
+- Sign private preview URLs only at the pinned root relay request, retaining the original 60s lifetime and rechecking the initiating user and delegated permission.
 - Preserve real-PNG and document acceptance, current deadlines, full-page surface and immutable runtime.
 
 ## [1.4.0-beta.154] - 2026-12-15

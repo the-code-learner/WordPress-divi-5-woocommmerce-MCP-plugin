@@ -270,19 +270,19 @@ mcp_ci_assert(false === strpos($preview_markup, 'mcp-preview-local-capture'), 'S
 mcp_ci_assert('draft' === get_post_status($post_id), 'Preview page must not publish the Awwwards draft');
 echo 'PASS Authenticated same-origin live draft preview UI, desktop/tablet/mobile and local tab capture' . PHP_EOL;
  
-// The private preview is signed before QEMU boots. A 40s retry plus a
-// normal second boot can cross the old 60s expiry. Exercise real WP HMAC
-// admission without sleeping or exposing a signed URL in CI output.
+// Exercise the actual deferred signer against real WordPress HMAC admission.
+// The factory holds no timestamp/credential and is invoked only by the relay.
 $preview_renderer = \CodeLearner\Divi5WooCommerceMCP\Divi\ScreenshotRenderer::class;
-$preview_sign = new ReflectionMethod($preview_renderer, 'sign_preview_url');
+$preview_sign = new ReflectionMethod($preview_renderer, 'preview_url_factory');
 $preview_sign->setAccessible(true);
 $preview_owner = get_current_user_id();
+$preview_factory = $preview_sign->invoke(null, get_preview_post_link($post_id), $post_id);
 $preview_now = time();
-$preview_signed = $preview_sign->invoke(null, get_preview_post_link($post_id), $post_id);
+$preview_signed = $preview_factory();
 $preview_parts = wp_parse_url($preview_signed);
 parse_str($preview_parts['query'], $preview_args);
-mcp_ci_assert((int)$preview_args['_divi_mcp_ss_exp'] >= $preview_now+119 &&
-    (int)$preview_args['_divi_mcp_ss_exp'] <= time()+120, 'Preview expiry must cover bounded QEMU retry within existing ceiling');
+mcp_ci_assert((int)$preview_args['_divi_mcp_ss_exp'] >= $preview_now+59 &&
+    (int)$preview_args['_divi_mcp_ss_exp'] <= time()+60, 'Preview must be signed at invocation with original 60s lifetime');
 $saved_get = $_GET;
 $saved_uri = $_SERVER['REQUEST_URI'] ?? null;
 $saved_active = $GLOBALS['divi5_mcp_screenshot_preview_active'] ?? null;
@@ -290,7 +290,6 @@ try {
     $_SERVER['REQUEST_URI'] = ($preview_parts['path'] ?? '/') . '?' . $preview_parts['query'];
     $_GET = $preview_args;
     mcp_ci_assert($preview_renderer::determine_preview_user(0) === $preview_owner, 'Real WP preview signature rejected');
-    // Simulate an originally 120s token at age 75s: 45s remain.
     // Re-sign only the expiry using the exact same target/owner/post.
     foreach (array(45=>true, -1=>false, 130=>false) as $remaining=>$allowed) {
         $_GET = $preview_args;
@@ -308,12 +307,15 @@ try {
     $_GET = $preview_args;
     $_SERVER['REQUEST_URI'] .= '&mcp_wrong_target=1';
     mcp_ci_assert($preview_renderer::determine_preview_user(0) === 0, 'Wrong preview target accepted');
+    wp_set_current_user(0);
+    mcp_ci_assert($preview_factory() === '', 'Deferred signer accepted a different current user');
 } finally {
+    wp_set_current_user($preview_owner);
     $_GET = $saved_get;
     if ($saved_uri === null) { unset($_SERVER['REQUEST_URI']); } else { $_SERVER['REQUEST_URI'] = $saved_uri; }
     if ($saved_active === null) { unset($GLOBALS['divi5_mcp_screenshot_preview_active']); } else { $GLOBALS['divi5_mcp_screenshot_preview_active'] = $saved_active; }
 }
-echo 'PASS SIGNED_PREVIEW_RETRY_WINDOW real WordPress HMAC, aged/expired/future/tampered/wrong-target cases' . PHP_EOL;
+echo 'PASS SIGNED_PREVIEW_LAZY_FACTORY real WordPress HMAC, expiry/tamper/target/owner cases' . PHP_EOL;
 
 
 // Exercise the real Abilities API, not just class-level planners or tool

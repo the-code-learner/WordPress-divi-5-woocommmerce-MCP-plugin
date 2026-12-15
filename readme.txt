@@ -124,7 +124,7 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 = 1.4.0-beta.155 =
 * Add earlier kernel checkpoints and preserve root-document diagnostics; test two isolated compositor command variants.
-* Cover the bounded boot retry with the existing 120-second preview verification ceiling; retain target and permission checks.
+* Sign private preview URLs only when the relay requests the document; keep the original 60-second lifetime, target and permission checks.
 * Keep existing runtime, security boundaries and PNG acceptance; live QA pending.
 
 = 1.4.0-beta.154 =

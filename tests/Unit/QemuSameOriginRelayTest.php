@@ -86,6 +86,38 @@ final class QemuSameOriginRelayTest extends TestCase {
         self::assertStringContainsString('SENSITIVE', $requested[0]);
     }
 
+    public function test_root_factory_is_lazy_and_never_used_for_assets_or_invalid_requests(): void {
+        $calls=0;
+        $requested=array();
+        $relay=new QemuSameOriginRelay('https://example.test/draft/?preview=true','https://example.test/',
+            static function (string $url) use (&$requested): array {
+                $requested[]=$url;
+                return array('status'=>200,'mime'=>'text/html','body'=>'<p>actual document</p>');
+            },static function () use (&$calls): string {
+                ++$calls;
+                return 'https://example.test/draft/?preview=true&_divi_mcp_ss_sig=private'.$calls;
+            });
+        self::assertSame(0,$calls);
+        self::assertStringContainsString('403 Forbidden',$relay->respond('GET /another-page/ HTTP/1.1'));
+        $relay->respond('GET /wp-content/a.css HTTP/1.1');
+        self::assertSame(0,$calls);
+        self::assertStringNotContainsString('private1',$relay->respond('GET / HTTP/1.1'));
+        $relay->respond('GET / HTTP/1.1');
+        self::assertSame(2,$calls);
+        self::assertStringContainsString('private1',$requested[1]);
+        self::assertStringContainsString('private2',$requested[2]);
+    }
+
+    public function test_root_factory_denial_never_fetches_unsigned_or_cross_origin_document(): void {
+        foreach (array('', 'https://other.test/draft/', 'https://example.test/other/') as $invalid) {
+            $relay=new QemuSameOriginRelay('https://example.test/draft/','https://example.test/',
+                static function (): array { self::fail('Unauthorized upstream fetch'); },
+                static function () use ($invalid): string { return $invalid; });
+            self::assertStringContainsString('502 Bad Gateway',$relay->respond('GET / HTTP/1.1'));
+            self::assertSame('preview_authorization_denied',$relay->statistics()['root_document_result']);
+        }
+    }
+
     public function test_refuses_guest_direct_private_requests_and_cross_origin_redirects(): void {
         $calls = 0;
         $relay = $this->relay(static function () use (&$calls): array {

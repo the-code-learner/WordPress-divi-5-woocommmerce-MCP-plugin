@@ -63,7 +63,7 @@ A source checkout is not the distributable package. Production builds are create
 
 **Published beta.154:** [v1.4.0-beta.154](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.154), published 2026-12-15 16:57:33 UTC. Installed on Hostinger with retained runtime. CLI admission and bounded recovery verified live; actual page PNG fidelity not yet reproduced.
 
-**Candidate beta.155:** Earlier kernel markers, strict root-document evidence, BeginFrame without stopLoading, historical View CDP parameters and private preview lifetime within the existing 120s verifier ceiling. Existing security, runtime and full-page contract unchanged; mandatory CI and live QA pending.
+**Candidate beta.155:** Earlier kernel markers, strict root-document evidence, BeginFrame without stopLoading, historical View CDP parameters and deferred private preview signing with the original 60s lifetime. Existing security, runtime and full-page contract unchanged; mandatory CI and live QA pending.
 
 **Mandatory live beta acceptance:** Every published beta must be installed on Hostinger and tested through MCP for the exact installed version, retained runtime, changed abilities and relevant regressions. CI is necessary but does not constitute live acceptance. A genuine nonwhite page PNG is still required for screenshot fidelity. Do not install unpublished candidate ZIPs or replace an already verified runtime unnecessarily.
 
