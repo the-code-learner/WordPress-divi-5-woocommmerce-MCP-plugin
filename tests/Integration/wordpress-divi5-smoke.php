@@ -270,5 +270,46 @@ mcp_ci_assert(false === strpos($preview_markup, 'mcp-preview-local-capture'), 'S
 mcp_ci_assert('draft' === get_post_status($post_id), 'Preview page must not publish the Awwwards draft');
 echo 'PASS Authenticated same-origin live draft preview UI, desktop/tablet/mobile and local tab capture' . PHP_EOL;
 
+// Exercise the real Abilities API, not just class-level planners or tool
+// registration. Match a one-module draft like the minimal live QA case.
+$dry_text = 'Disposable dry-run validation fixture';
+$dry_block = array('blockName'=>'divi/text',
+    'attrs'=>array('content'=>array('innerContent'=>array('desktop'=>array('value'=>$dry_text)))),
+    'innerBlocks'=>array(),'innerHTML'=>'','innerContent'=>array());
+$dry_post = wp_insert_post(array('post_type'=>'page','post_status'=>'draft',
+    'post_title'=>'CI dry-run API fixture','post_content'=>wp_slash(serialize_block($dry_block))),true);
+mcp_ci_assert(is_int($dry_post) && $dry_post > 0, 'Unable to create disposable dry-run fixture');
+$before = (string) get_post_field('post_content',$dry_post);
+$dry_doc = wp_get_ability('divi5-woocommerce-mcp/divi-document-get')->execute(array('post_id'=>$dry_post));
+mcp_ci_assert(is_array($dry_doc) && !empty($dry_doc['success']) && $dry_doc['node_count']===1,'Actual Ability document read failed');
+$dry_node = $dry_doc['nodes'][0];
+$dry_token = $dry_doc['document_token'];
+$dry_handle = $dry_node['handle'];
+$semantic_ops = array(array('op'=>'set','handle'=>$dry_handle,'property'=>'content.innerContent','value'=>$dry_text));
+$native_ops = array(array('op'=>'set','handle'=>$dry_handle,'native_path'=>'content.innerContent.desktop.value','value'=>$dry_text));
+foreach (array('divi-document-validate'=>$semantic_ops,'divi-document-native-validate'=>$native_ops) as $name=>$ops) {
+    $ability = wp_get_ability('divi5-woocommerce-mcp/'.$name);
+    mcp_ci_assert($ability!==null,'Missing dry-run ability '.$name);
+    $input = array('post_id'=>$dry_post,'document_token'=>$dry_token,'operations'=>$ops);
+    $direct = $name==='divi-document-validate'
+        ? \CodeLearner\Divi5WooCommerceMCP\Divi\DocumentMutationEngine::validate($dry_post,$dry_token,$ops)
+        : \CodeLearner\Divi5WooCommerceMCP\Divi\RuntimeNativeWriter::validate($dry_post,$dry_token,$ops);
+    mcp_ci_assert(!empty($direct['success']) && !empty($direct['valid']) && empty($direct['persisted']),
+        'Direct planner invalid '.$name.': '.wp_json_encode($direct['errors'] ?? array()));
+    $out = $ability->execute($input);
+    mcp_ci_assert(!is_wp_error($out), 'Ability execution WP_Error '.$name.': '.(is_wp_error($out)?$out->get_error_code():'none'));
+    mcp_ci_assert(is_array($out) && !empty($out['success']) && !empty($out['valid']) && empty($out['persisted']),
+        'Actual Ability dry-run failed '.$name);
+    $json = wp_json_encode($out);
+    mcp_ci_assert(is_string($json) && json_last_error()===JSON_ERROR_NONE,'Ability JSON serialization failed '.$name);
+    $decoded=json_decode($json,true);
+    mcp_ci_assert(is_array($decoded) && $decoded['document_token']===$dry_token,'Ability JSON token roundtrip failed '.$name);
+    $input['document_token']=str_repeat('0',64);
+    $stale=$ability->execute($input);
+    mcp_ci_assert(is_array($stale) && ($stale['error_code'] ?? '')==='stale_document_token','Stale guard failed '.$name);
+    mcp_ci_assert((string)get_post_field('post_content',$dry_post)===$before,'Dry-run unexpectedly persisted '.$name);
+    echo 'PASS ACTUAL_WP_ABILITY_DRY_RUN '.$name.' json_bytes='.strlen($json).PHP_EOL;
+}
+
 echo 'PASS Random Awwwards-inspired Divi 5 draft with no Code/HTML/CSS/JS modules; blocks=' . count($found) . PHP_EOL;
 echo 'NOTE Pixel-level fidelity and responsive visual comparison need real Hostinger draft screenshots; ephemeral CI is only a structural smoke' . PHP_EOL;
