@@ -41,17 +41,21 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi {
 }
 namespace {
     use CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotJobs as Jobs;
-    $root = sys_get_temp_dir() . '/divi-capture-smoke-' . bin2hex(random_bytes(6));
-    mkdir($root . '/public_html', 0700, true);
+    $local_child = defined('MCP_LOCAL_WORKER_FIXTURE_ROOT');
+    $root = $local_child ? MCP_LOCAL_WORKER_FIXTURE_ROOT :
+        sys_get_temp_dir() . '/divi-capture-smoke-' . bin2hex(random_bytes(6));
+    if (!$local_child) { mkdir($root . '/public_html', 0700, true); }
     define('ABSPATH', $root . '/public_html/');
+    define('DIVI5_WC_MCP_DIR', dirname(__DIR__,2) . '/');
     $_SERVER['DOCUMENT_ROOT'] = ABSPATH;
-    $GLOBALS['test_user'] = 17;
+    $GLOBALS['test_user'] = $local_child ? 0 : 17;
     $GLOBALS['test_allowed'] = true;
     $GLOBALS['test_render_calls'] = 0;
     $GLOBALS['test_fail_render'] = false;
     $GLOBALS['test_events'] = array();
     function home_url(string $path): string { return 'https://test.invalid' . $path; }
     function get_current_blog_id(): int { return 1; }
+    function is_multisite(): bool { return false; }
     function get_current_user_id(): int { return $GLOBALS['test_user']; }
     function wp_set_current_user(int $id): void { $GLOBALS['test_user'] = $id; }
     function wp_salt(string $scheme): string { return str_repeat('secret',8); }
@@ -74,6 +78,7 @@ namespace {
         if (!$ok) { throw new \RuntimeException($message); }
     }
     require_once dirname(__DIR__,2) . '/src/Divi/QemuScreenshotJobs.php';
+    if ($local_child) { return; }
     try {
         $args = array('post_id'=>259,'width'=>390,'height'=>360,'full_page'=>false);
         check(Jobs::start(array_merge($args,array('width'=>1)))['error_code']==='capture_invalid_request','width validation');
@@ -194,6 +199,30 @@ namespace {
         $css_result=Jobs::result($css['job_id']);
         check($css_result['success'] && $css_result['javascript_enabled']===false
             && $css_result['render_method']==='qemu-chromium159-restricted-wordpress-css-only','CSS-only real PNG accepted');
+        // Actual detached PHP process, not a parent cron callback.
+        file_put_contents(ABSPATH . 'wp-load.php', '<?php define("MCP_LOCAL_WORKER_FIXTURE_ROOT",'
+            . var_export($root,true) . '); require ' . var_export(__FILE__,true) . ';');
+        $local=Jobs::start($args);
+        $lid=$local['job_id'];
+        Jobs::run($lid,true);
+        check(Jobs::status($lid)['state']==='pending','local worker requires signed dispatch');
+        $GLOBALS['test_user']=18;
+        check(Jobs::dispatch_local($lid)['error_code']==='invalid_or_unauthorized_job','wrong owner local dispatch');
+        $GLOBALS['test_user']=17;
+        $launch=Jobs::dispatch_local($lid);
+        check(($launch['local_dispatch']??null)==='requested','detached PHP launch');
+        $deadline=microtime(true)+12;
+        do {
+            usleep(100000);
+            $observed=Jobs::status($lid);
+        } while (in_array($observed['state'],array('pending','running'),true) && microtime(true)<$deadline);
+        check($observed['state']==='completed' && $observed['worker_lock_held']===false
+            && is_int($observed['local_dispatch_at']),'real local worker completed');
+        check(Jobs::result($lid)['success'],'local worker result');
+        $calls=$GLOBALS['test_render_calls'];
+        Jobs::run($lid);
+        check($GLOBALS['test_render_calls']===$calls,'late cron cannot duplicate local capture');
+        echo "DETACHED_PHP_CAPTURE_WORKER_PASS\n";
         $_SERVER['DOCUMENT_ROOT']=$root;
         check(Jobs::start($args)['error_code']==='capture_private_storage_unavailable','webroot refusal');
         echo "ASYNC_SCREENSHOT_JOB_LIFECYCLE_PASS\n";
