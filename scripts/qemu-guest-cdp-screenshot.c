@@ -652,11 +652,17 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
      * allow one bounded second for a new frame before real surface capture.
      * CDP stays guest-only: no new target, URL or external listener.
      */
+#ifdef MCP_CAPTURE_VIEW_NO_ACTIVATE
+    if (fullpage) {
+#endif
     result = command_ack(fd, "{\"id\":7,\"method\":\"Page.bringToFront\"}",
                          7, 12, "ACTIVATE");
     if (result) return result;
     result = drain_for(fd, 1);
     if (result) return result;
+#ifdef MCP_CAPTURE_VIEW_NO_ACTIVATE
+    }
+#endif
 #ifdef MCP_CAPTURE_SCREENCAST
     if (!fullpage) return capture_screencast(fd, width, height);
 #endif
@@ -674,7 +680,12 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
     } else {
         n = snprintf(capture_command, sizeof(capture_command),
             "{\"id\":5,\"method\":\"Page.captureScreenshot\","
-            "\"params\":{\"format\":\"png\",\"optimizeForSpeed\":" MCP_CAPTURE_OPTIMIZE_FOR_SPEED ",\"fromSurface\":true,"
+            "\"params\":{\"format\":\"png\",\"optimizeForSpeed\":" MCP_CAPTURE_OPTIMIZE_FOR_SPEED
+#ifdef MCP_CAPTURE_VIEW_PATH
+            ",\"fromSurface\":false,"
+#else
+            ",\"fromSurface\":true,"
+#endif
             "\"captureBeyondViewport\":false}}");
     }
     if (n <= 0 || (size_t)n >= sizeof(capture_command) ||
