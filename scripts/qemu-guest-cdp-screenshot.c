@@ -545,6 +545,61 @@ static void capture_marker(const char *marker) {
         close(console);
     }
 }
+/* Fixed, content-free resource evidence. Browser log matching is a hint,
+ * never a raw log, page string, URL, process list or claim of causality. */
+static const char *browser_log_class(const char *log) {
+    if (strstr(log,"Out of memory") || strstr(log,"out of memory") ||
+        strstr(log,"Failed to allocate") || strstr(log,"Cannot allocate memory"))
+        return "memory";
+    if (strstr(log,"GPU process exited unexpectedly") ||
+        strstr(log,"GPU process isn't usable") || strstr(log,"ContextResult::kFatalFailure"))
+        return "gpu";
+    if (strstr(log,"Render process gone") || strstr(log,"Renderer process crashed"))
+        return "renderer";
+    if (strstr(log,"No space left on device")) return "storage";
+    return "none";
+}
+static const char *resource_bucket(uint64_t kib,int known) {
+    if (!known) return "unknown";
+    if (kib<16384U) return "lt16m";
+    if (kib<65536U) return "16to64m";
+    if (kib<262144U) return "64to256m";
+    return "ge256m";
+}
+static void guest_health(int after) {
+    unsigned long long avail=0;
+    int known=0;
+    FILE *f=fopen("/proc/meminfo","r");
+    if (f) {
+        char line[256];
+        for (int i=0;i<64 && fgets(line,sizeof(line),f);++i) {
+            if (sscanf(line,"MemAvailable: %llu kB",&avail)==1) { known=1; break; }
+        }
+        fclose(f);
+    }
+    struct statfs shm;
+    int mounted=statfs("/dev/shm",&shm)==0 && (unsigned long)shm.f_type==0x01021994UL;
+    uint64_t free_kib=mounted ? ((uint64_t)shm.f_bavail*(uint64_t)shm.f_bsize)/1024U : 0;
+    char log[16385]={0};
+    int fd=open("/tmp/mcp-cdp-browser-log",O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
+    const char *cls="unknown";
+    if (fd>=0) {
+        struct stat st;
+        if (!fstat(fd,&st) && S_ISREG(st.st_mode) && st.st_size>=0) {
+            off_t offset=st.st_size>(off_t)(sizeof(log)-1)?st.st_size-(off_t)(sizeof(log)-1):0;
+            if (lseek(fd,offset,SEEK_SET)>=0) {
+                ssize_t n=read(fd,log,sizeof(log)-1);
+                if (n>=0) { log[n]='\0'; cls=browser_log_class(log); }
+            }
+        }
+        close(fd);
+    }
+    char marker[180];
+    int n=snprintf(marker,sizeof(marker),"GUEST_HEALTH_%s mem=%s shm=%s browser=%s\n",
+        after?"POST":"PRE",resource_bucket((uint64_t)avail,known),resource_bucket(free_kib,mounted),cls);
+    if (n>0 && (size_t)n<sizeof(marker)) capture_marker(marker);
+}
+
 /* Alternate real-pixel compositor path. Only an owned, already navigated
  * viewport; no scrolling, resize, remote service, or synthetic bitmap.
  * All frames remain private, and dimension validation is unchanged. */
@@ -701,6 +756,7 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
     capture_marker(!strcmp(mode,"view") ? "GUEST_CAPTURE_PATH_VIEW\n" :
         (!strcmp(mode,"screencast") ? "GUEST_CAPTURE_PATH_SCREENCAST\n" :
         "GUEST_CAPTURE_PATH_SURFACE\n"));
+    guest_health(0);
     if (!strcmp(mode,"screencast")) return capture_screencast(fd,width,height);
 #endif
     char capture_command[320];
@@ -788,5 +844,8 @@ int main(int argc, char **argv) {
     int result = screenshot(fd, (unsigned int)width, (unsigned int)height,
                             nojs, fullpage);
     close(fd);
+#ifdef MCP_CAPTURE_SCREENCAST
+    guest_health(1);
+#endif
     return result;
 }

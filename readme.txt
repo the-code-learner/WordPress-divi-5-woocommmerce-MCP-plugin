@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.149
+Stable tag: 1.4.0-beta.150
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 88 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 89 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,7 +122,12 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.150 =
+* Add fixed, bounded guest memory and browser health evidence plus private shell/PHP/WordPress/worker bootstrap milestones.
+* Keep all capture methods and immutable Chromium runtime unchanged; mandatory live acceptance pending.
+
 = 1.4.0-beta.149 =
+* Published: 2026-12-15 11:50:15 UTC. 22,353,343-byte ZIP installed on Hostinger. Real View capture timed out; local-only worker never entered. Disposable real Divi HTTP pixel tests passed.
 * Select auto, surface, view or screencast per viewport request with verified actual path. Full page remains surface.
 * Separate screencast ACK, frame and valid PNG diagnostics. Permit local-only asynchronous dispatch; preserve fixed WordPress DB environment keys. Live acceptance pending.
 

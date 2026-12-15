@@ -216,6 +216,7 @@ final class QemuScreenshotJobs {
                 || (file_exists($dir . '/result.json') && !@unlink($dir . '/result.json'))) {
                 return self::error('capture_private_storage_unavailable');
             }
+            if ($previous !== null) { self::clear_local_evidence($dir,$previous['id']); }
             $id = bin2hex(random_bytes(16));
             $state = array('id' => $id, 'site' => self::site_key(), 'owner' => get_current_user_id(),
                 'post_id' => $request['post_id'], 'created' => time(), 'phase' => 'pending',
@@ -301,6 +302,43 @@ final class QemuScreenshotJobs {
         return $out;
     }
 
+    /** Private, fixed milestone files, never native stdout or stderr. */
+    private static function local_evidence_dir(string $dir, string $id): string {
+        return $dir . '/local-' . $id;
+    }
+
+    private static function local_evidence(string $dir, string $id): array {
+        $path=self::local_evidence_dir($dir,$id);
+        $out=array('shell_entered'=>false,'php_entered'=>false,'wp_loaded'=>false,
+            'worker_returned'=>false,'exit_class'=>'unknown');
+        if (is_link($path) || !is_dir($path)) { return $out; }
+        foreach (array('shell_entered','php_entered','wp_loaded','worker_returned') as $marker) {
+            $file=$path.'/'.$marker;
+            $out[$marker]=is_file($file) && !is_link($file)
+                && @file_get_contents($file,false,null,0,2)==='1';
+        }
+        $file=$path.'/exit';
+        if (is_file($file) && !is_link($file)) {
+            $rc=@file_get_contents($file,false,null,0,5);
+            if (is_string($rc) && preg_match('/^[0-9]{1,3}$/D',$rc)) {
+                $n=(int)$rc;
+                $out['exit_class']=$n===0?'clean':($n===124||$n===137?'timeout':
+                    ($n===126||$n===127?'exec_failed':($n===64||$n===65||$n===66?'bootstrap_rejected':'other')));
+            }
+        }
+        return $out;
+    }
+
+    private static function clear_local_evidence(string $dir,string $id): void {
+        $path=self::local_evidence_dir($dir,$id);
+        if (is_link($path) || !is_dir($path)) { return; }
+        foreach (array('shell_entered','php_entered','wp_loaded','worker_returned','exit') as $marker) {
+            $file=$path.'/'.$marker;
+            if (is_file($file) && !is_link($file)) { @unlink($file); }
+        }
+        @rmdir($path);
+    }
+
     /** One explicit detached local launch for the same signed pending job.
      * No caller-supplied executable, command, path, owner or URL. Cron may
      * race this request, but the original state/lock admits only one render.
@@ -338,13 +376,23 @@ final class QemuScreenshotJobs {
                 return self::public_state($s);
             }
             if (isset($s['local_dispatch_at'])) { return self::error('capture_local_worker_already_requested'); }
+            $evidence=self::local_evidence_dir($dir,$id);
+            if (file_exists($evidence) || is_link($evidence) ||
+                !@mkdir($evidence,0700) || !@chmod($evidence,0700)) {
+                return self::error('capture_local_worker_unavailable');
+            }
             $s['local_dispatch_at'] = time();
-            if (!self::save_state($dir, $s)) { return self::error('capture_state_write_failed'); }
+            if (!self::save_state($dir, $s)) {
+                self::clear_local_evidence($dir,$id);
+                return self::error('capture_state_write_failed');
+            }
         } finally { self::unlock($lock); }
-        $command = '( umask 077; exec ' . escapeshellarg($timeout)
+        $command = '( umask 077; set -C; printf 1 > ' . escapeshellarg($evidence . '/shell_entered')
+            . ' ; ' . escapeshellarg($timeout)
             . ' --signal=TERM --kill-after=5s 210s ' . escapeshellarg($php)
             . ' -d register_argc_argv=1 -f ' . escapeshellarg($entry) . ' -- '
-            . escapeshellarg($root) . ' ' . escapeshellarg($id)
+            . escapeshellarg($root) . ' ' . escapeshellarg($id) . ' ' . escapeshellarg($evidence)
+            . ' ; rc=$?; printf "%s" "$rc" > ' . escapeshellarg($evidence . '/exit')
             . ' ) </dev/null >/dev/null 2>&1 &';
         $descriptors = array(0=>array('file','/dev/null','r'),
             1=>array('file','/dev/null','w'),2=>array('file','/dev/null','w'));
@@ -538,6 +586,7 @@ final class QemuScreenshotJobs {
         if (!self::owned($s, $id)) { return self::error('invalid_or_unauthorized_job'); }
         $out = self::public_state($s);
         $out['worker_lock_held'] = self::lock_held($dir);
+        if (isset($s['local_dispatch_at'])) { $out['local_evidence']=self::local_evidence($dir,$id); }
         if ($s['phase'] === 'pending' && !isset($s['started'])) {
             $out['cron_evidence'] = self::cron_evidence($id);
         }
@@ -601,6 +650,7 @@ final class QemuScreenshotJobs {
         try {
             $s = self::read_state($dir);
             if ($s !== null && hash_equals($s['id'], $id) && self::phase($s, time()) === 'expired') {
+                self::clear_local_evidence($dir,$id);
                 foreach (array('result.json', 'result.json.tmp', 'state.json.tmp', 'state.json') as $file) {
                     if (is_file($dir . '/' . $file) && !is_link($dir . '/' . $file)) { @unlink($dir . '/' . $file); }
                 }

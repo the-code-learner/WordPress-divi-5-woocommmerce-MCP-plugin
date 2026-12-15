@@ -243,6 +243,29 @@ namespace {
         } while (in_array($observed['state'],array('pending','running'),true) && microtime(true)<$deadline);
         check($observed['state']==='completed' && $observed['worker_lock_held']===false &&
             is_int($observed['local_dispatch_at']),'real local-only worker completed without cron');
+        $deadline=microtime(true)+3;
+        do {
+            usleep(100000);
+            $observed=Jobs::status($local_only_id);
+            $e=$observed['local_evidence']??array();
+        } while (($e['exit_class']??'unknown')==='unknown' && microtime(true)<$deadline);
+        check(!empty($e['shell_entered']) && !empty($e['php_entered']) &&
+            !empty($e['wp_loaded']) && !empty($e['worker_returned']) &&
+            $e['exit_class']==='clean','complete local bootstrap evidence');
+        // Simulate WordPress aborting before it returns from wp-load.php.
+        // This is a private disposable fixture, no real credentials.
+        file_put_contents(ABSPATH.'wp-load.php','<?php exit(0);');
+        $broken=Jobs::start(array_merge($args,array('dispatch_mode'=>'local')));
+        $deadline=microtime(true)+5;
+        do {
+            usleep(100000);
+            $observed=Jobs::status($broken['job_id']);
+            $e=$observed['local_evidence']??array();
+        } while (($e['exit_class']??'unknown')==='unknown' && microtime(true)<$deadline);
+        check($observed['state']==='pending' && $e['shell_entered'] && $e['php_entered'] &&
+            !$e['wp_loaded'] && !$e['worker_returned'] &&
+            $e['exit_class']==='clean','bootstrap abort classified without logs');
+        echo "LOCAL_BOOTSTRAP_EVIDENCE_PASS\n";
         echo "LOCAL_ONLY_CAPTURE_WORKER_PASS\n";
         echo "DETACHED_PHP_CAPTURE_WORKER_PASS\n";
         $_SERVER['DOCUMENT_ROOT']=$root;

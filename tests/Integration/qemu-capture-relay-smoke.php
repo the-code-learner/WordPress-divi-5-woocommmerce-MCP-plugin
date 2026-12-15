@@ -129,7 +129,7 @@ if (!$result['success']) {
     // The engine itself creates only a static, bounded enum/count diagnostic.
     // Never print native output, signed fixture URL or private response bytes.
     foreach (($result['warnings'] ?? array()) as $warning) {
-        if (is_string($warning) && strlen($warning) < 800 &&
+        if (is_string($warning) && strlen($warning) <= 4096 &&
             preg_match('/^qemu_capture_diagnostic:v10;[a-z0-9_=;\\-]+$/D', $warning)) {
             fwrite(STDERR, "PHP_QEMU_SAFE_DIAGNOSTIC " . $warning . "\n");
         }
@@ -157,9 +157,19 @@ if (($stats['root_document_bytes'] ?? 0) <= 300000 ||
     exit(5);
 }
 if (is_string($ci_wp_root) && $ci_wp_root !== ''
-    && !in_array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-selectable-viewport-shm64-v4;capture_path=' . ($capture_path === 'auto' ? ($fullpage ? 'surface' : 'screencast') : $capture_path),
+    && !in_array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-selectable-health-shm64-v5;capture_path=' . ($capture_path === 'auto' ? ($fullpage ? 'surface' : 'screencast') : $capture_path),
         $result['warnings'] ?? array(), true)) {
     throw new RuntimeException('actual capture overlay application not confirmed');
+}
+if (is_string($ci_wp_root) && $ci_wp_root !== '') {
+    $health_ok=false;
+    foreach (($result['warnings']??array()) as $warning) {
+        if (is_string($warning) && preg_match('/^qemu_capture_diagnostic:v10;guest_health=observed;guest_mem_pre=(lt16m|16to64m|64to256m|ge256m);guest_shm_free_pre=(lt16m|16to64m|64to256m|ge256m);guest_browser_pre=(unknown|none|memory|gpu|renderer|storage);guest_mem_post=(lt16m|16to64m|64to256m|ge256m);guest_shm_free_post=(lt16m|16to64m|64to256m|ge256m);guest_browser_post=(unknown|none|memory|gpu|renderer|storage)$/D',$warning)) {
+            echo "GUEST_HEALTH_PROOF " . $warning . "\n";
+            $health_ok=true;
+        }
+    }
+    if (!$health_ok) { throw new RuntimeException('actual bounded guest health markers not confirmed'); }
 }
 $image_height = is_string($result['image_data'] ?? null) && strlen($result['image_data']) >= 24
     ? (int) unpack('N', substr($result['image_data'], 20, 4))[1] : 0;
