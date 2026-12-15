@@ -192,6 +192,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                     $checkpoint['host_elapsed_ms'] = (int) ((microtime(true)-$capture_started_at)*1000);
                     $checkpoint['overlay_applied'] = (int) (strpos($prefix,'GUEST_CAPTURE_OVERLAY_APPLIED') !== false);
                     $checkpoint['guest_boot'] = (int) (strpos($prefix,'GUEST_CHROME_BOOTED') !== false);
+                    $checkpoint['guest_shm_64m'] = (int) (strpos($prefix,'GUEST_CAPTURE_SHM_64M') !== false);
                     $checkpoint['png_begin'] = (int) $started;
                     $checkpoint['png_end'] = (int) $finished;
                     QemuCaptureProgress::report('qemu_poll',$checkpoint);
@@ -266,8 +267,11 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             return self::error('qemu_capture_png_invalid');
         }
         $overlay_applied = strpos($prefix, 'GUEST_CAPTURE_OVERLAY_APPLIED') !== false;
+        $shm_verified = strpos($prefix, 'GUEST_CAPTURE_SHM_64M') !== false
+            && strpos($prefix, 'GUEST_CAPTURE_SHM_OTHER') === false
+            && strpos($prefix, 'GUEST_CAPTURE_SHM_256M') === false;
         if ($timed_out || !$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false
-            || ($overlay_required && !$overlay_applied)) {
+            || ($overlay_required && (!$overlay_applied || !$shm_verified))) {
             // Fixed, privacy-safe acceptance markers; no native output,
             // HTML, signed preview links, secrets or raw error strings.
             // Snapshot actual guestfwd traffic BEFORE the independent
@@ -370,9 +374,10 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 }
             }
             $diagnostic .= ';cdp_error=' . $cdp_error . ';cdp_stage=' . $cdp_stage
-                . ';overlay_required=' . (int) $overlay_required . ';overlay_applied=' . (int) $overlay_applied;
+                . ';overlay_required=' . (int) $overlay_required . ';overlay_applied=' . (int) $overlay_applied
+                . ';guest_shm_64m=' . (int) $shm_verified;
             return array_merge(
-                self::error($timed_out ? 'qemu_capture_timeout' : (($overlay_required && !$overlay_applied)
+                self::error($timed_out ? 'qemu_capture_timeout' : (($overlay_required && (!$overlay_applied || !$shm_verified))
                     ? 'qemu_capture_overlay_invalid' : 'qemu_capture_guest_failed')),
                 array('warnings' => array($diagnostic))
             );
@@ -397,7 +402,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         if ($document_failure !== null) {
             return $document_failure;
         }
-        $overlay_warning = $overlay_required ? array('qemu_capture_diagnostic:v10;overlay_applied=1;capture_profile=cdp-fast-png-ack45-v1') : array();
+        $overlay_warning = $overlay_required ? array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-fast-png-ack45-shm64-v2') : array();
         return array(
             'success' => true, 'image_data' => $image,
             'render_method' => $this->id() . ($javascript ? '' : '-css-only'),

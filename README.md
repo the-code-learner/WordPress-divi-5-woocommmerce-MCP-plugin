@@ -8,7 +8,7 @@ A WordPress plugin that exposes controlled WordPress and Divi 5 capabilities to 
 
 The primary Divi surface is the **clean-break Runtime + Document API**: runtime-driven discovery, normalized document reads, dry-run validation, atomic semantic/native mutation, server-side render inspection, and an optional real-pixel screenshot ability.
 
-> **Latest published plugin release (2026-12-15):** `1.4.0-beta.145` (prerelease; stable remains `1.3.0`)  
+> **Latest published plugin release (2026-12-15):** `1.4.0-beta.146` (prerelease; stable remains `1.3.0`)  
 > **Clean-break API generation:** `clean-break-1`  
 > **Clean-break API version:** `1.2.0-alpha.1`  
 > **Primary API:** `clean-break-runtime-document+generic-runtime-bridge`
@@ -45,7 +45,9 @@ A source checkout is not the distributable package. Production builds are create
 
 **Published beta:** [v1.4.0-beta.145](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.145), published 2026-12-15 00:13:25 UTC. Official 21.97 MB ZIP installed on Hostinger via MCP first try; all 61 persistent runtime files and the new capture overlay verified. Actual draft #259 capture stalled and subsequent start returned busy; no real-page PNG or current-token dry-run fix.
 
-**Candidate beta.146:** Signed worker heartbeat and fixed phase checkpoints; independent static parent-bound QEMU watchdog with 145-second deadline, verified in the release overlay manifest. Retain the existing lock while the owned child is alive and never force-unlock the old unsupervised job. No new Chromium runtime or ABI. [#185](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/issues/185), [#232](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/issues/232).
+**Published beta.146:** [v1.4.0-beta.146](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.146), Installed on Hostinger; persistent runtime retained. Two real-page jobs returned CDP capture ACK timeout with worker lock released; later minimum viewport job never started in WP-Cron. No live PNG.
+
+**Candidate beta.147:** Correctly mount and verify 64MiB guest tmpfs after devtmpfs pivot, retain pinned runtime, add bounded WP-Cron dispatch/event evidence. Research A/B verified 64/256MiB and 92-request real pixels (40s each). Live acceptance remains mandatory.
 
 **Mandatory live beta acceptance:** Every published beta must be installed on Hostinger and tested through MCP for the exact installed version, retained runtime, changed abilities and relevant regressions. CI is necessary but does not constitute live acceptance. A genuine nonwhite page PNG is still required for screenshot fidelity. Do not install unpublished candidate ZIPs or replace an already verified runtime unnecessarily.
 
@@ -71,7 +73,7 @@ A source checkout is not the distributable package. Production builds are create
 
 ### Complete chronological release history
 
-The [timestamp-ordered published release ledger](docs/release-history.md) records all **81 published plugin GitHub releases through beta.141**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
+The [timestamp-ordered published release ledger](docs/release-history.md) records all **86 published plugin GitHub releases through beta.146**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
 
 ## MCP endpoint and OAuth
 

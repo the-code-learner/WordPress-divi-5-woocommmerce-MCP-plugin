@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.146
+Stable tag: 1.4.0-beta.147
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 85 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 86 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,10 +122,15 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.147 =
+* Recreate and mount guest shared memory after the devtmpfs pivot, verify 64MiB actual capacity and reject unverified persistent captures without replacing Chromium.
+* Add a 92-request compositor pixel regression alongside the existing capture modes, and report bounded WP-Cron dispatch, scheduled-event and lock evidence for authorized pending jobs. Hostinger QA pending.
+
 = 1.4.0-beta.146 =
+* Published: 2026-12-15 01:33:49 UTC. Official 22,346,019-byte ZIP installed via MCP; persistent runtime retained, watchdog and worker lock release verified. Two CDP capture timeouts and one pending job stalled; no live PNG.
 * Add private HMAC-protected worker heartbeat, fixed execution/cleanup checkpoints, bounded counters and read-only lock status. Record a fixed fatal marker when PHP shutdown runs.
 * Ship a small SHA-verified native capture watchdog: Linux parent-death binding, fixed 145-second deadline and only its own QEMU child. Preserve the existing lock, never force-unlock or kill unrelated processes. Test watchdog expiry and inherited-lock release after parent exit.
-* Candidate: requires official Hostinger installation and live QA. The previous unsupervised job may still hold its lock; no real-page PNG or dry-run fix established.
+* Hostinger QA: the old unsupervised lock cleared without forced unlock. Worker containment passed; actual real-page PNG remains unavailable.
 
 = 1.4.0-beta.145 =
 * Published: 2026-12-15 00:13:25 UTC. Official 21,971,717-byte ZIP installed via MCP first try; 61 runtime members retained and overlay verified. Actual job on draft #259 stalled; subsequent job rejected as busy. No PNG.

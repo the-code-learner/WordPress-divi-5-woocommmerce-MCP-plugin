@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 85-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 86-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,13 +16,21 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
+## [1.4.0-beta.147] - 2026-12-15
+
+### Changed (candidate; mandatory Hostinger QA pending)
+
+- Create /dev/shm after the devtmpfs pivot, require successful 64MiB tmpfs mount with mode 1777 and verify actual capacity in the capture helper; reject unverified persistent captures. Keep the original runtime immutable and add the 92-request compositor pixel gate.
+- Expose bounded WP-Cron dispatch and pending-event/lock evidence without clearing locks or returning tokens. Live screenshot acceptance remains unproven.
+
 ## [1.4.0-beta.146] - 2026-12-15
 
-### Changed (candidate; mandatory Hostinger QA pending publication)
+### Changed
 
+- Published 2026-12-15 01:33:49 UTC; installed on Hostinger via MCP. Two real-page jobs timed out at capture ACK and released their locks; a later minimum viewport job stalled before starting. No live PNG.
 - Persist signed worker heartbeat, bounded fixed-enum checkpoints and numeric relay/guest progress. Observe the existing lock without breaking it; record a fixed PHP fatal marker when shutdown permits. Check the capture deadline before another upstream request.
 - Include a release-owned static QEMU watchdog, SHA-256/size bound to the overlay manifest. Bind watchdog to its PHP parent and QEMU child to watchdog with Linux parent-death signals, and enforce an independent 145-second deadline on the owned direct child. Preserve inherited lock until child exit; no caller-selected PID, arbitrary MCP command or forced unlock. Test parent death and lock release with disposable subprocesses.
-- This is a containment and diagnosis change, not a proven real-page rendering fix. The old unsupervised beta.145 job may still hold its lock; live Hostinger acceptance remains mandatory.
+- This is a containment and diagnosis change, not a proven real-page rendering fix. The old unsupervised beta.145 lock subsequently cleared without forced unlock; real-page pixel acceptance remains unproven.
 
 ## [1.4.0-beta.145] - 2026-12-15
 
