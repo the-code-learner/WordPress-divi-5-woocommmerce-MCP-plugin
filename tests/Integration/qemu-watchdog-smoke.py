@@ -18,6 +18,18 @@ with tempfile.TemporaryDirectory() as d:
                                 pass_fds=(f.fileno(),), timeout=6)
         assert result.returncode == 124 and time.monotonic()-start < 6
         fcntl.flock(f, fcntl.LOCK_UN)
+    # Explicit TERM must reap the supervisor's own child and release the lock.
+    with lock.open("r+") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        p = subprocess.Popen([watchdog, str(os.getpid()), "/bin/sleep", "60"],
+                             pass_fds=(f.fileno(),))
+        time.sleep(0.25)
+        p.terminate()
+        assert p.wait(timeout=2)==123
+        fcntl.flock(f, fcntl.LOCK_UN)
+    with lock.open("r+") as f:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    print("QEMU_WATCHDOG_TERM_REAP_LOCK_PASS")
     # A disposable parent opens and inherits the lock into the supervisor.
     # After it exits, PDEATHSIG must release the lock without waiting 60s.
     code = '''
