@@ -118,17 +118,20 @@ final class QemuScreenshotJobs {
         } finally { umask($old); }
     }
 
-    private static function read_state(string $dir): ?array {
+    private static function read_state(string $dir, ?int &$reason = null): ?array {
+        $reason = 73;
         $path = $dir . '/state.json';
         if (!is_file($path) || is_link($path) || @filesize($path) > 32768) { return null; }
         $raw = @file_get_contents($path);
         $signed = is_string($raw) ? json_decode($raw, true) : null;
         if (!is_array($signed) || !isset($signed['state'], $signed['hmac'])
             || !is_array($signed['state']) || !is_string($signed['hmac'])) { return null; }
+        $reason = 74;
         $encoded = json_encode($signed['state'], JSON_UNESCAPED_SLASHES);
         $secret = wp_salt('auth');
         if (!is_string($encoded) || strlen($secret) < 32
             || !hash_equals(hash_hmac('sha256', $encoded, $secret), $signed['hmac'])) { return null; }
+        $reason = 75;
         $s = $signed['state'];
         return isset($s['id'], $s['owner'], $s['post_id'], $s['created'], $s['phase'])
             && is_string($s['id']) && self::valid_id($s['id'])
@@ -323,7 +326,7 @@ final class QemuScreenshotJobs {
             if (is_string($rc) && preg_match('/^[0-9]{1,3}$/D',$rc)) {
                 $n=(int)$rc;
                 $out['exit_class']=$n===0?'clean':($n===124||$n===137?'timeout':
-                    ($n===126||$n===127?'exec_failed':($n===64||$n===65||$n===66?'bootstrap_rejected':'other')));
+                    ($n===126||$n===127?'exec_failed':($n===64||$n===65||$n===66?'bootstrap_rejected':(array(70=>'worker_input_rejected',71=>'worker_directory_unavailable',72=>'worker_lock_unavailable',73=>'worker_state_unreadable',74=>'worker_signature_rejected',75=>'worker_state_identity_rejected',76=>'worker_job_not_pending',77=>'worker_dispatch_missing',78=>'worker_initial_write_failed')[$n]??'other'))));
             }
         }
         return $out;
@@ -400,6 +403,9 @@ final class QemuScreenshotJobs {
         // in wp-config.php. Keep only fixed WordPress keys in the local child.
         // Never put values in command text, job state or diagnostics.
         $env = array('PATH'=>'/usr/bin:/bin','LANG'=>'C');
+        // Fixed transport context derived by WordPress, not from caller input.
+        // wp_salt and signed site identity remain independently verified.
+        if (function_exists('is_ssl') && is_ssl()) { $env['MCP_CAPTURE_REQUEST_HTTPS']='1'; }
         foreach (array('WORDPRESS_DB_HOST','WORDPRESS_DB_NAME','WORDPRESS_DB_USER',
             'WORDPRESS_DB_PASSWORD','WORDPRESS_DB_CHARSET','WORDPRESS_DB_COLLATE',
             'WORDPRESS_TABLE_PREFIX') as $key) {
@@ -435,10 +441,10 @@ final class QemuScreenshotJobs {
     }
 
     /** Only the scheduled ID, never a URL/path/owner supplied by a caller. */
-    public static function run(string $id, bool $local = false): void {
-        if (!self::valid_id($id) || ($local && PHP_SAPI !== 'cli')) { return; }
+    public static function run(string $id, bool $local = false): int {
+        if (!self::valid_id($id) || ($local && PHP_SAPI !== 'cli')) { return 70; }
         $dir = self::directory(false);
-        if ($dir === null) { return; }
+        if ($dir === null) { return 71; }
         $lock = self::lock($dir);
         if ($local) {
             for ($i=0; !$lock && $i<30; ++$i) {
@@ -448,18 +454,20 @@ final class QemuScreenshotJobs {
         }
         if (!$lock) {
             if (!$local) { wp_schedule_single_event(time() + 5, self::RUN, array($id)); }
-            return;
+            return 72;
         }
         $previous_user = get_current_user_id();
         $armed = false;
         $reserve = null;
         try {
-            $s = self::read_state($dir);
-            if ($s === null || !hash_equals($s['id'], $id) || self::phase($s, time()) !== 'pending'
-                || ($local && !is_int($s['local_dispatch_at'] ?? null))) { return; }
+            $reason = null;
+            $s = self::read_state($dir,$reason);
+            if ($s === null) { return $reason ?? 73; }
+            if (!hash_equals($s['id'], $id) || self::phase($s, time()) !== 'pending') { return 76; }
+            if ($local && !is_int($s['local_dispatch_at'] ?? null)) { return 77; }
             $s['phase'] = 'running'; $s['started'] = time();
             $s['heartbeat_at'] = $s['started']; $s['worker_stage'] = 'worker_authorization';
-            if (!self::save_state($dir, $s)) { return; }
+            if (!self::save_state($dir, $s)) { return 78; }
             $armed = true;
             $reserve = str_repeat('r', 131072);
             register_shutdown_function(static function () use (&$armed,&$reserve,&$s,$dir,$lock): void {
@@ -538,6 +546,7 @@ final class QemuScreenshotJobs {
             wp_set_current_user($previous_user);
             self::unlock($lock);
         }
+        return 0;
     }
 
     private static function owned(?array $state, string $id): bool {

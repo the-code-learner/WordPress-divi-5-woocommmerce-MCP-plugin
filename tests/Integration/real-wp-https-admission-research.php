@@ -1,0 +1,63 @@
+<?php
+/** Disposable WordPress only. No renderer or live site, inert invalid request. */
+declare(strict_types=1);
+if (PHP_SAPI!=='cli' || getenv('MCP_CI_LOCAL_WORKER')!=='1' ||
+    !is_file('/var/www/html/wp-load.php')) { exit(64); }
+$_SERVER['DOCUMENT_ROOT']='/var/www/html';
+$_SERVER['HTTPS']='on';
+require '/var/www/html/wp-load.php';
+use CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotJobs as Jobs;
+use CodeLearner\Divi5WooCommerceMCP\Divi\QemuRuntimeStore as Store;
+if (get_option('home')!=='http://127.0.0.1:8080' ||
+    home_url('/')!=='https://127.0.0.1:8080/' ||
+    get_option('blogname')!=='MCP isolated CI' || !is_ssl() || is_multisite()) { exit(65); }
+$owner=get_user_by('login','ci-admin');
+if (!$owner) { exit(66); }
+wp_set_current_user((int)$owner->ID);
+$post=wp_insert_post(array('post_title'=>'Inert HTTPS admission fixture','post_type'=>'page',
+    'post_status'=>'draft','post_author'=>(int)$owner->ID),true);
+if (!is_int($post) || $post<1 || !current_user_can('manage_options')) { exit(67); }
+$base=dirname(dirname(Store::private_bundle_root(ABSPATH)));
+$site=hash('sha256',home_url('/').':'.get_current_blog_id());
+$dir=$base.'/capture-jobs-'.$site;
+umask(0077);
+if (!is_dir($dir) && !mkdir($dir,0700)) { exit(68); }
+if (file_exists($dir.'/state.json') || is_link($dir)) { exit(69); }
+function job(string $dir,string $site,int $owner,int $post,bool $local): string {
+    $id=bin2hex(random_bytes(16));
+    $state=array('id'=>$id,'site'=>$site,'owner'=>$owner,'post_id'=>$post,
+        'created'=>time(),'phase'=>'pending','request'=>array('post_id'=>$post,
+        'width'=>1,'height'=>100,'full_page'=>false,'javascript'=>false));
+    if ($local) $state['local_dispatch_at']=time();
+    $encoded=json_encode($state,JSON_UNESCAPED_SLASHES);
+    $signed=json_encode(array('state'=>$state,'hmac'=>hash_hmac('sha256',$encoded,wp_salt('auth'))),JSON_UNESCAPED_SLASHES);
+    if (file_put_contents($dir.'/state.json',$signed)!==strlen($signed)) { exit(70); }
+    return $id;
+}
+$id=job($dir,$site,(int)$owner->ID,$post,true);
+$evidence=$dir.'/local-'.$id;
+if (!mkdir($evidence,0700)) { exit(71); }
+$entry=DIVI5_WC_MCP_DIR.'src/Divi/capture-worker-cli.php';
+$spec=array(0=>array('file','/dev/null','r'),1=>array('file','/dev/null','w'),2=>array('file','/dev/null','w'));
+// Original CLI transport context: no HTTPS flag, same DB configuration.
+$proc=proc_open(array('/usr/bin/timeout','--kill-after=3s','20s',PHP_BINARY,
+    '-d','register_argc_argv=1','-f',$entry,'--',rtrim(ABSPATH,'/'),$id,$evidence),
+    $spec,$pipes,null,null,array('bypass_shell'=>true));
+$rc=is_resource($proc)?proc_close($proc):-1;
+$s=Jobs::status($id);
+echo 'HTTPS_CONTEXT_MISMATCH exit='.$rc.' pending='.(int)(($s['state']??null)==='pending').PHP_EOL;
+if ($rc!==71 || ($s['state']??null)!=='pending' || !is_file($evidence.'/wp_loaded')) { exit(72); }
+// Actual production dispatcher: only fixed is_ssl context and DB allowlist.
+$id=job($dir,$site,(int)$owner->ID,$post,false);
+$dispatch=Jobs::dispatch_local($id);
+if (($dispatch['local_dispatch']??null)!=='requested') { exit(73); }
+$deadline=microtime(true)+20;
+do {
+    usleep(200000);
+    $s=Jobs::status($id);
+} while (in_array($s['state']??'',array('pending','running'),true) && microtime(true)<$deadline);
+echo 'HTTPS_CONTEXT_FIXED state='.($s['state']??'unknown').' worker_entered='.(int)is_int($s['started_at']??null)
+    .' expected_rejection='.(int)(($s['error_code']??null)==='forbidden').PHP_EOL;
+if (($s['state']??null)!=='failed' || ($s['error_code']??null)!=='forbidden' ||
+    ($s['worker_lock_held']??null)!==false || !is_int($s['started_at']??null)) { exit(74); }
+echo "REAL_WP_HTTPS_ADMISSION_PASS\n";
