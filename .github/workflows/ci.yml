@@ -319,7 +319,12 @@ jobs:
           grep -Fq "escapeshellarg(\$root) . ' ' . escapeshellarg(\$id)" src/Divi/QemuScreenshotJobs.php
           grep -Fq "'bypass_shell'=>true" src/Divi/QemuScreenshotJobs.php
           grep -Fq "PHP_SAPI !== 'cli'" src/Divi/capture-worker-cli.php
-          grep -Fq '::run($mcp_capture_job_id, true)' src/Divi/capture-worker-cli.php
+          grep -Fq '::run_local_context($mcp_capture_job_id,$mcp_capture_evidence)' src/Divi/capture-worker-cli.php
+          grep -Fq 'self::read_state($dir,$reason,$match[1])' src/Divi/QemuScreenshotJobs.php
+          grep -Fq 'hash_equals($installation,$context['"'"'installation'"'"'])' src/Divi/QemuScreenshotJobs.php
+          grep -Fq 'return self::run($id,true);' src/Divi/QemuScreenshotJobs.php
+          grep -Fq 'hash_equals(hash_hmac(' src/Divi/QemuScreenshotJobs.php
+          grep -Fq 'if (!self::authorized($s['"'"'post_id'"'"']))' src/Divi/QemuScreenshotJobs.php
           test -f build/mcp-bridge-for-divi-woocommerce/src/Divi/capture-worker-cli.php
           ! grep -Eq -- 'shell_exec|passthru\(|--no-sandbox|curl |wget ' src/Divi/QemuScreenshotJobs.php src/Divi/capture-worker-cli.php
           # Serial mode isolates the guest more strictly than SLIRP:
