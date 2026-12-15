@@ -181,17 +181,22 @@ final class QemuScreenshotJobs {
         $full = $args['full_page'] ?? true;
         $height = $args['height'] ?? null;
         $js = $args['javascript'] ?? true;
+        $path = $args['capture_path'] ?? 'auto';
         if (!is_int($post) || $post < 1 || !is_int($width) || $width < 240 || $width > 4096
             || !is_bool($full) || !is_bool($js) || ($args['format'] ?? 'png') !== 'png'
+            || !in_array($path,array('auto','surface','view','screencast'),true)
+            || ($full && !in_array($path,array('auto','surface'),true))
             || ($height !== null && (!is_int($height) || $height < 100 || $height > 8192))) {
             return null;
         }
         return array('post_id' => $post, 'width' => $width, 'full_page' => $full,
-            'height' => $full ? null : ($height ?? 900), 'javascript' => $js);
+            'height' => $full ? null : ($height ?? 900), 'javascript' => $js, 'capture_path' => $path);
     }
 
     public static function start(array $args): array {
         $request = self::input($args);
+        $dispatch_mode = $args['dispatch_mode'] ?? 'cron';
+        if (!in_array($dispatch_mode,array('cron','local'),true)) { return self::error('capture_invalid_request'); }
         if ($request === null) { return self::error('capture_invalid_request'); }
         if (!self::authorized($request['post_id'])) { return self::error('forbidden'); }
         if (QemuRuntimeStore::source() !== 'persistent_verified') {
@@ -217,7 +222,7 @@ final class QemuScreenshotJobs {
                 'request' => $request);
             if (!self::save_state($dir, $state)) { return self::error('capture_state_write_failed'); }
             if (true !== wp_schedule_single_event(time() + self::TTL, self::CLEAN, array($id))
-                || true !== wp_schedule_single_event(time(), self::RUN, array($id))) {
+                || ($dispatch_mode === 'cron' && true !== wp_schedule_single_event(time(), self::RUN, array($id)))) {
                 $state['phase'] = 'failed'; $state['error_code'] = 'capture_schedule_failed';
                 self::save_state($dir, $state);
                 return self::error('capture_schedule_failed');
@@ -225,6 +230,16 @@ final class QemuScreenshotJobs {
         } catch (\Throwable $e) {
             return self::error('capture_start_failed');
         } finally { self::unlock($lock); }
+        if ($dispatch_mode === 'local') {
+            $out = self::dispatch_local($id);
+            if (($out['success'] ?? false) !== true) {
+                // Preserve the signed pending job and its ID for explicit recovery.
+                $out = array_merge(self::public_state($state),array('local_dispatch'=>'unavailable',
+                    'local_dispatch_error'=>$out['error_code'] ?? 'capture_local_worker_unavailable'));
+            }
+            $out['cron_dispatch']='not_requested';
+            return $out;
+        }
         // WordPress spawns a separate HTTP cron request (nonblocking).
         // A busy/disabled loopback may delay execution; status stays pending.
         $dispatch = 'unavailable';
@@ -333,10 +348,20 @@ final class QemuScreenshotJobs {
             . ' ) </dev/null >/dev/null 2>&1 &';
         $descriptors = array(0=>array('file','/dev/null','r'),
             1=>array('file','/dev/null','w'),2=>array('file','/dev/null','w'));
+        // Some installations resolve DB configuration from process environment
+        // in wp-config.php. Keep only fixed WordPress keys in the local child.
+        // Never put values in command text, job state or diagnostics.
+        $env = array('PATH'=>'/usr/bin:/bin','LANG'=>'C');
+        foreach (array('WORDPRESS_DB_HOST','WORDPRESS_DB_NAME','WORDPRESS_DB_USER',
+            'WORDPRESS_DB_PASSWORD','WORDPRESS_DB_CHARSET','WORDPRESS_DB_COLLATE',
+            'WORDPRESS_TABLE_PREFIX') as $key) {
+            $value = getenv($key);
+            if (is_string($value) && strlen($value) <= 8192) { $env[$key] = $value; }
+        }
         $exit = -1;
         try {
             $proc = @proc_open(array('/bin/sh','-c',$command), $descriptors, $pipes, $root,
-                array('PATH'=>'/usr/bin:/bin','LANG'=>'C'), array('bypass_shell'=>true));
+                $env, array('bypass_shell'=>true));
             if (is_resource($proc)) { $exit = @proc_close($proc); }
         } catch (\Throwable $e) { /* Launch outcome only. */ }
         $out = self::public_state($s);
@@ -415,7 +440,7 @@ final class QemuScreenshotJobs {
             } else {
                 QemuCaptureProgress::report('renderer_enter');
                 $result = ScreenshotRenderer::render($request['post_id'], $request['width'],
-                    $request['full_page'], $request['height'], 'png', null, $request['javascript']);
+                    $request['full_page'], $request['height'], 'png', null, $request['javascript'], $request['capture_path']);
             }
             QemuCaptureProgress::report('renderer_returned');
             $s['warnings'] = self::safe_warnings($result['warnings'] ?? array());

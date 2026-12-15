@@ -97,39 +97,45 @@ final class RuntimeBridgeAbilities {
 					'required'             => array( 'post_id', 'width' ),
 					'additionalProperties' => false,
 					'properties'           => array(
-						'post_id'    => array(
+						'post_id'      => array(
 							'type'    => 'integer',
 							'minimum' => 1,
 						),
-						'width'      => array(
+						'width'        => array(
 							'type'    => 'integer',
 							'minimum' => 240,
 							'maximum' => 4096,
 						),
-						'full_page'  => array(
+						'full_page'    => array(
 							'type'    => 'boolean',
 							'default' => true,
 						),
-						'height'     => array(
+						'height'       => array(
 							'type'    => array( 'integer', 'null' ),
 							'minimum' => 100,
 							'maximum' => 8192,
 							'default' => null,
 						),
-						'format'     => array(
+						'format'       => array(
 							'type'    => 'string',
 							'enum'    => array( 'png', 'jpeg' ),
 							'default' => 'png',
 						),
-						'quality'    => array(
+						'quality'      => array(
 							'type'    => array( 'integer', 'null' ),
 							'minimum' => 1,
 							'maximum' => 100,
 							'default' => null,
 						),
-						'javascript' => array(
+						'javascript'   => array(
 							'type'    => 'boolean',
 							'default' => true,
+						),
+						'capture_path' => array(
+							'type'        => 'string',
+							'enum'        => array( 'auto', 'surface', 'view', 'screencast' ),
+							'default'     => 'auto',
+							'description' => 'Viewport capture method; full page supports auto or surface only.',
 						),
 					),
 				),
@@ -152,33 +158,45 @@ final class RuntimeBridgeAbilities {
 					'required'             => array( 'post_id', 'width' ),
 					'additionalProperties' => false,
 					'properties'           => array(
-						'post_id'    => array(
+						'post_id'       => array(
 							'type'    => 'integer',
 							'minimum' => 1,
 						),
-						'width'      => array(
+						'width'         => array(
 							'type'    => 'integer',
 							'minimum' => 240,
 							'maximum' => 4096,
 						),
-						'height'     => array(
+						'height'        => array(
 							'type'    => array( 'integer', 'null' ),
 							'minimum' => 100,
 							'maximum' => 8192,
 							'default' => null,
 						),
-						'full_page'  => array(
+						'full_page'     => array(
 							'type'    => 'boolean',
 							'default' => true,
 						),
-						'format'     => array(
+						'format'        => array(
 							'type'    => 'string',
 							'enum'    => array( 'png' ),
 							'default' => 'png',
 						),
-						'javascript' => array(
+						'javascript'    => array(
 							'type'    => 'boolean',
 							'default' => true,
+						),
+						'dispatch_mode' => array(
+							'type'        => 'string',
+							'enum'        => array( 'cron', 'local' ),
+							'default'     => 'cron',
+							'description' => 'Use local PHP CLI without scheduling a competing cron render.',
+						),
+						'capture_path'  => array(
+							'type'        => 'string',
+							'enum'        => array( 'auto', 'surface', 'view', 'screencast' ),
+							'default'     => 'auto',
+							'description' => 'Viewport capture method; full page supports auto or surface only.',
 						),
 					),
 				),
@@ -412,7 +430,8 @@ final class RuntimeBridgeAbilities {
 			isset( $input['height'] ) && is_int( $input['height'] ) ? $input['height'] : null,
 			isset( $input['format'] ) && is_string( $input['format'] ) ? $input['format'] : 'png',
 			isset( $input['quality'] ) && is_int( $input['quality'] ) ? $input['quality'] : null,
-			! isset( $input['javascript'] ) || true === $input['javascript']
+			! isset( $input['javascript'] ) || true === $input['javascript'],
+			isset( $input['capture_path'] ) && is_string( $input['capture_path'] ) ? $input['capture_path'] : 'auto'
 		);
 	}
 

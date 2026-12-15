@@ -446,6 +446,11 @@ jobs:
               "$PWD/build/mcp-bridge-for-divi-woocommerce" "$scratch/$name.png" "$mode"
             python3 tests/Integration/verify-cdp-png.py "$scratch/$name.png" 390 "$height" "$color"
           done
+          for path in view surface; do
+            timeout --signal=TERM --kill-after=8s 170s php tests/Integration/qemu-capture-relay-smoke.php \
+              "$PWD/build/mcp-bridge-for-divi-woocommerce" "$scratch/$path.png" compositor "$path"
+            python3 tests/Integration/verify-cdp-png.py "$scratch/$path.png" 390 360 green
+          done
           sha256sum -c "$scratch/original.sha256"
           echo VERIFIED_PERSISTENT_CAPTURE_OVERLAY_REAL_PIXELS_PASS
 
