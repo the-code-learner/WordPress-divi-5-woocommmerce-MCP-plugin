@@ -488,7 +488,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 array('warnings' => array($diagnostic))
             );
         }
-        QemuCaptureProgress::report('png_decode',$boot);
+        QemuCaptureProgress::report('png_decode',array_merge($relay->statistics(),$boot,array('png_begin'=>1,'png_end'=>1,'overlay_applied'=>(int)$overlay_applied,'guest_boot'=>(int)(strpos($prefix,'GUEST_CHROME_BOOTED')!==false),'guest_shm_64m'=>(int)$shm_verified)));
         $base64 = preg_replace('/\s+/', '', $base64);
         $image = is_string($base64) && strlen($base64) <= self::MAX_ENCODED
             ? base64_decode($base64, true) : false;
