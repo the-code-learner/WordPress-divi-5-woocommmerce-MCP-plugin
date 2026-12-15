@@ -21,6 +21,8 @@ final class QemuScreenshotJobs {
     private const TTL = 900;
     private const PENDING_LIMIT = 300;
     private const RUNNING_LIMIT = 240;
+    private const MAX_REQUEUES = 2;
+    private const REQUEUE_INTERVAL = 15;
     private const MAX_RESULT = 36700160;
 
     public static function hooks(): void {
@@ -158,6 +160,7 @@ final class QemuScreenshotJobs {
         $failed = in_array($phase, array('failed', 'stalled', 'expired'), true);
         return array('success' => !$failed, 'job_id' => $s['id'], 'post_id' => $s['post_id'],
             'state' => $phase, 'created_at' => $s['created'],
+            'requeue_count' => min(self::MAX_REQUEUES, max(0, (int)($s['requeue_count'] ?? 0))),
             'started_at' => $s['started'] ?? null, 'finished_at' => $s['finished'] ?? null,
             'heartbeat_at' => $s['heartbeat_at'] ?? null, 'worker_stage' => $s['worker_stage'] ?? null,
             'worker_progress' => $s['worker_progress'] ?? array(),
@@ -231,6 +234,53 @@ final class QemuScreenshotJobs {
         } catch (\Throwable $e) { $dispatch = 'error'; }
         $out = self::public_state($state);
         // Only the dispatch outcome, not a claim that the worker started.
+        $out['cron_dispatch'] = $dispatch;
+        return $out;
+    }
+
+    /** Explicit owner-authorized recovery of a consumed, never-started event.
+     * Same signed job, original TTL, no new renderer or forced cron unlock.
+     */
+    public static function requeue(string $id): array {
+        $dir = self::directory(false);
+        $s = $dir === null ? null : self::read_state($dir);
+        if (!self::owned($s, $id)) { return self::error('invalid_or_unauthorized_job'); }
+        $lock = self::lock($dir);
+        if (!$lock) { return self::error('capture_job_busy'); }
+        try {
+            $s = self::read_state($dir);
+            if (!self::owned($s, $id)) { return self::error('invalid_or_unauthorized_job'); }
+            if (self::phase($s, time()) !== 'pending' || isset($s['started'])) {
+                return self::public_state($s);
+            }
+            $count = (int)($s['requeue_count'] ?? 0);
+            if ($count >= self::MAX_REQUEUES) { return self::error('capture_requeue_limit'); }
+            if (time() - (int)($s['last_requeue'] ?? $s['created']) < self::REQUEUE_INTERVAL) {
+                return self::error('capture_requeue_cooldown');
+            }
+            $evidence = self::cron_evidence($id);
+            if ($evidence['run_event'] !== 'missing' || $evidence['cron_lock'] !== 'absent') {
+                return self::error('capture_requeue_not_needed');
+            }
+            // Persist attempt before scheduling so concurrent callers cannot
+            // bypass the bound. The existing worker lock and signed phase
+            // still prevent a second render if cron races with recovery.
+            $s['requeue_count'] = $count + 1;
+            $s['last_requeue'] = time();
+            if (!self::save_state($dir, $s)) { return self::error('capture_state_write_failed'); }
+            if (true !== wp_schedule_single_event(time(), self::RUN, array($id))) {
+                return self::error('capture_schedule_failed');
+            }
+        } catch (\Throwable $e) {
+            return self::error('capture_schedule_failed');
+        } finally { self::unlock($lock); }
+        $out = self::public_state($s);
+        $dispatch = 'unavailable';
+        try {
+            if (function_exists('spawn_cron')) {
+                $dispatch = @spawn_cron() ? 'requested' : 'not_requested';
+            }
+        } catch (\Throwable $e) { $dispatch = 'error'; }
         $out['cron_dispatch'] = $dispatch;
         return $out;
     }

@@ -144,6 +144,37 @@ namespace {
         $GLOBALS['test_allowed']=true;
         check(Jobs::status($next['job_id'])['error_code']==='forbidden','permission checked in worker');
         check($GLOBALS['test_render_calls']===1,'revoked job never renders');
+        // Simulate WP-Cron consuming the run event without entering run().
+        $recover=Jobs::start($args);
+        $rid=$recover['job_id'];
+        check(Jobs::requeue($rid)['error_code']==='capture_requeue_cooldown','initial cooldown');
+        $age_job=static function (int $attempts=0) use ($dir): void {
+            $signed=json_decode(file_get_contents($dir.'/state.json'),true);
+            $signed['state']['created']=time()-60;
+            $signed['state']['last_requeue']=time()-20;
+            $signed['state']['requeue_count']=$attempts;
+            $signed['hmac']=hash_hmac('sha256',json_encode($signed['state'],JSON_UNESCAPED_SLASHES),wp_salt('auth'));
+            file_put_contents($dir.'/state.json',json_encode($signed,JSON_UNESCAPED_SLASHES));
+        };
+        $age_job();
+        $GLOBALS['test_user']=18;
+        check(Jobs::requeue($rid)['error_code']==='invalid_or_unauthorized_job','wrong owner recovery');
+        $GLOBALS['test_user']=17;
+        check(Jobs::requeue($rid)['error_code']==='capture_requeue_not_needed','existing event cannot requeue');
+        $GLOBALS['test_cron_missing']=true;
+        $GLOBALS['test_cron_lock']=(string)time();
+        check(Jobs::requeue($rid)['error_code']==='capture_requeue_not_needed','cron lock respected');
+        unset($GLOBALS['test_cron_lock']);
+        $before=Jobs::status($rid);
+        $requeued=Jobs::requeue($rid);
+        check($requeued['job_id']===$rid && $requeued['requeue_count']===1 && $requeued['expires_at']===$before['expires_at'],'same job and expiry');
+        check(Jobs::requeue($rid)['error_code']==='capture_requeue_cooldown','repeat recovery cooldown');
+        $age_job(2);
+        check(Jobs::requeue($rid)['error_code']==='capture_requeue_limit','bounded recovery');
+        unset($GLOBALS['test_cron_missing']);
+        Jobs::run($rid);
+        Jobs::run($rid);
+        check($GLOBALS['test_render_calls']===2 && Jobs::status($rid)['state']==='completed','recovered job rendered once');
         $GLOBALS['test_fail_render']=true;
         $failed=Jobs::start($args);
         Jobs::run($failed['job_id']);
