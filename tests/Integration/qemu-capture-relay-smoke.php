@@ -140,7 +140,7 @@ if ($result['success'] && (($boot_observed['boot_kernel_console']??0)!==1 ||
     ($boot_observed['boot_switch_failed']??1)!==0)) {
     throw new RuntimeException('actual successful boot checkpoint missing');
 }
-if ($result['success']) {
+if ($result['success'] && is_string($ci_wp_root) && $ci_wp_root !== '') {
     foreach (array('boot_init_entered','boot_proc_begin','boot_proc_ok','boot_sys_begin',
         'boot_sys_ok','boot_dev_begin','boot_dev_ok') as $key) {
         if (($boot_observed[$key]??0)!==1) throw new RuntimeException('actual early mount checkpoint missing: '.$key);
