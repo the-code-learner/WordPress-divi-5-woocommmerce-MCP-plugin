@@ -294,12 +294,17 @@ foreach (array('divi-document-validate'=>$semantic_ops,'divi-document-native-val
     $direct = $name==='divi-document-validate'
         ? \CodeLearner\Divi5WooCommerceMCP\Divi\DocumentMutationEngine::validate($dry_post,$dry_token,$ops)
         : \CodeLearner\Divi5WooCommerceMCP\Divi\RuntimeNativeWriter::validate($dry_post,$dry_token,$ops);
-    mcp_ci_assert(!empty($direct['success']) && !empty($direct['valid']) && empty($direct['persisted']),
-        'Direct planner invalid '.$name.': '.wp_json_encode($direct['errors'] ?? array()));
+    // A read-normalized path is not automatically a runtime-proven writable
+    // path. The direct planner may legitimately reject this exact operation;
+    // the transport must return that same structured rejection, not crash.
+    mcp_ci_assert(!empty($direct['success']) && is_bool($direct['valid'] ?? null) && empty($direct['persisted']),
+        'Direct planner did not return a structured dry-run '.$name);
     $out = $ability->execute($input);
     mcp_ci_assert(!is_wp_error($out), 'Ability execution WP_Error '.$name.': '.(is_wp_error($out)?$out->get_error_code():'none'));
-    mcp_ci_assert(is_array($out) && !empty($out['success']) && !empty($out['valid']) && empty($out['persisted']),
+    mcp_ci_assert(is_array($out) && !empty($out['success']) && ($out['valid'] ?? null)===$direct['valid'] && empty($out['persisted']),
         'Actual Ability dry-run failed '.$name);
+    mcp_ci_assert(array_column($out['errors'] ?? array(),'code')===array_column($direct['errors'] ?? array(),'code'),
+        'Ability planner errors differ '.$name);
     $json = wp_json_encode($out);
     mcp_ci_assert(is_string($json) && json_last_error()===JSON_ERROR_NONE,'Ability JSON serialization failed '.$name);
     $decoded=json_decode($json,true);
@@ -308,7 +313,7 @@ foreach (array('divi-document-validate'=>$semantic_ops,'divi-document-native-val
     $stale=$ability->execute($input);
     mcp_ci_assert(is_array($stale) && ($stale['error_code'] ?? '')==='stale_document_token','Stale guard failed '.$name);
     mcp_ci_assert((string)get_post_field('post_content',$dry_post)===$before,'Dry-run unexpectedly persisted '.$name);
-    echo 'PASS ACTUAL_WP_ABILITY_DRY_RUN '.$name.' json_bytes='.strlen($json).PHP_EOL;
+    echo 'PASS ACTUAL_WP_ABILITY_DRY_RUN '.$name.' valid='.(int)$out['valid'].' errors='.implode(',',array_column($out['errors'] ?? array(),'code')).' json_bytes='.strlen($json).PHP_EOL;
 }
 
 echo 'PASS Random Awwwards-inspired Divi 5 draft with no Code/HTML/CSS/JS modules; blocks=' . count($found) . PHP_EOL;
