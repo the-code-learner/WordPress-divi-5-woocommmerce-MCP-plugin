@@ -122,7 +122,28 @@ echo GUEST_CAPTURE_OVERLAY_APPLIED
 fi
 echo GUEST_BEGINFRAME_LAUNCHER_APPLIED
 '''
-    patched = init.replace(anchor, inject + anchor)
+    # Exact anchors on the verified immutable initramfs; no changes to
+    # mount semantics or security, only fixed phase markers.
+    before = b"""exec </dev/console >/dev/console 2>&1
+/bin/busybox mount -t proc proc /proc
+/bin/busybox mount -t sysfs sysfs /sys
+/bin/busybox mount -t devtmpfs devtmpfs /dev
+echo GUEST_EARLY_INIT_STARTED"""
+    after = b"""exec </dev/console >/dev/console 2>&1
+echo GUEST_INIT_ENTERED
+echo GUEST_INIT_PROC_BEGIN
+/bin/busybox mount -t proc proc /proc
+if [ "$?" -eq 0 ]; then echo GUEST_INIT_PROC_OK; else echo GUEST_INIT_PROC_FAILED; fi
+echo GUEST_INIT_SYS_BEGIN
+/bin/busybox mount -t sysfs sysfs /sys
+if [ "$?" -eq 0 ]; then echo GUEST_INIT_SYS_OK; else echo GUEST_INIT_SYS_FAILED; fi
+echo GUEST_INIT_DEV_BEGIN
+/bin/busybox mount -t devtmpfs devtmpfs /dev
+if [ "$?" -eq 0 ]; then echo GUEST_INIT_DEV_OK; else echo GUEST_INIT_DEV_FAILED; fi
+echo GUEST_EARLY_INIT_STARTED"""
+    if init.count(before) != 1:
+        raise ValueError("pinned early mount contract changed")
+    patched = init.replace(before, after).replace(anchor, inject + anchor)
     archive = entry("mcp-capture-helper", payload, stat.S_IFREG | 0o755, 1)
     archive += entry("init", patched, stat.S_IFREG | 0o755, 2)
     archive += entry("mcp-capture-launcher", launcher, stat.S_IFREG | 0o755, 4)

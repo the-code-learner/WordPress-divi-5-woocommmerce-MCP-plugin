@@ -193,7 +193,8 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         $qemu_stderr_tail = '';
         // Sticky bounded boot observations survive rolling serial-buffer truncation.
         $boot = array('boot_kernel_console'=>0,'boot_early_init'=>0,'boot_root_mounted'=>0,
-            'boot_virtio_missing'=>0,'boot_mount_failed'=>0,'boot_switch_failed'=>0);
+            'boot_virtio_missing'=>0,'boot_mount_failed'=>0,'boot_switch_failed'=>0,
+            'boot_initramfs_unpack'=>0,'boot_initramfs_freed'=>0,'boot_run_init'=>0,'boot_init_entered'=>0,'boot_proc_begin'=>0,'boot_proc_ok'=>0,'boot_proc_failed'=>0,'boot_sys_begin'=>0,'boot_sys_ok'=>0,'boot_sys_failed'=>0,'boot_dev_begin'=>0,'boot_dev_ok'=>0,'boot_dev_failed'=>0);
         $boot_tail = '';
         $observe_boot = static function (string $chunk) use (&$boot,&$boot_tail): void {
             $candidate = $boot_tail . $chunk;
@@ -202,7 +203,20 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 'boot_root_mounted'=>'GUEST_EXT4_ROOT_MOUNTED',
                 'boot_virtio_missing'=>'GUEST_VIRTIO_BLOCK_NOT_FOUND',
                 'boot_mount_failed'=>'GUEST_EXT4_MOUNT_FAILED',
-                'boot_switch_failed'=>'GUEST_SWITCH_ROOT_FAILED') as $key=>$marker) {
+                'boot_switch_failed'=>'GUEST_SWITCH_ROOT_FAILED',
+                'boot_initramfs_unpack'=>'Trying to unpack rootfs image as initramfs',
+                'boot_initramfs_freed'=>'Freeing initrd memory:',
+                'boot_run_init'=>'Run /init as init process',
+                'boot_init_entered'=>'GUEST_INIT_ENTERED',
+                'boot_proc_begin'=>'GUEST_INIT_PROC_BEGIN',
+                'boot_proc_ok'=>'GUEST_INIT_PROC_OK',
+                'boot_proc_failed'=>'GUEST_INIT_PROC_FAILED',
+                'boot_sys_begin'=>'GUEST_INIT_SYS_BEGIN',
+                'boot_sys_ok'=>'GUEST_INIT_SYS_OK',
+                'boot_sys_failed'=>'GUEST_INIT_SYS_FAILED',
+                'boot_dev_begin'=>'GUEST_INIT_DEV_BEGIN',
+                'boot_dev_ok'=>'GUEST_INIT_DEV_OK',
+                'boot_dev_failed'=>'GUEST_INIT_DEV_FAILED') as $key=>$marker) {
                 if (strpos($candidate,$marker)!==false) { $boot[$key]=1; }
             }
             $boot_tail=substr($candidate,-128);
