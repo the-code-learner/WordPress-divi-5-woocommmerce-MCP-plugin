@@ -1,7 +1,7 @@
-name: Real WordPress web origin local admission research
+name: Real WordPress signed local context research
 on:
   push:
-    branches: [feature/bounded-readback-boot-evidence]
+    branches: [feature/bounded-early-boot-recovery]
   pull_request:
     paths:
       - 'src/Divi/QemuScreenshotJobs.php'
@@ -58,7 +58,7 @@ jobs:
           <?php
           /* Disposable fixture simulating host-dependent home configuration. */
           add_filter('option_home',static function($url) {
-              return isset($_SERVER['HTTP_HOST']) && $_SERVER['HTTP_HOST']==='127.0.0.1:8080'
+              return defined('MCP_CI_WEB_CONTEXT') && MCP_CI_WEB_CONTEXT && isset($_SERVER['HTTP_HOST']) && $_SERVER['HTTP_HOST']==='127.0.0.1:8080'
                   ? $url : 'http://cli-fixture.invalid:8080';
           });
           PHP
