@@ -15,7 +15,8 @@ if (!is_string($mcp_capture_wp_root) || !is_file($mcp_capture_wp_root . '/wp-loa
 $mcp_capture_job_id = $argv[2];
 $_SERVER['DOCUMENT_ROOT'] = $mcp_capture_wp_root;
 require $mcp_capture_wp_root . '/wp-load.php';
-if (!defined('ABSPATH') || realpath((string)ABSPATH) !== $mcp_capture_wp_root ||
+if ( ! defined( 'ABSPATH' ) ) { exit(66); }
+if (realpath((string)ABSPATH) !== $mcp_capture_wp_root ||
     !defined('DIVI5_WC_MCP_DIR') || realpath((string)DIVI5_WC_MCP_DIR) !== dirname(__DIR__, 2) ||
     !function_exists('is_multisite') || is_multisite() ||
     !class_exists(\CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotJobs::class)) { exit(66); }
