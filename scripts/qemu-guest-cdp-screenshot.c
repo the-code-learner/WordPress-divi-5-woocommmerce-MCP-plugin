@@ -34,7 +34,9 @@
 #define MAX_PAGE_HEIGHT 30000U
 #define MAX_PAGE_PIXELS 100000000ULL
 #define LOCAL_PORT 9222
+#ifndef SCREENSHOT
 #define SCREENSHOT "/tmp/mcp-image.png"
+#endif
 #ifndef MCP_CAPTURE_ACK_SECONDS
 #define MCP_CAPTURE_ACK_SECONDS 24U
 #endif
