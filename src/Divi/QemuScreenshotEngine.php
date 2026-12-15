@@ -398,6 +398,9 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             return $document_failure;
         }
         $overlay_warning = $overlay_required ? array('qemu_capture_diagnostic:v10;overlay_applied=1;capture_profile=cdp-fast-png-ack45-v1') : array();
+        if (strpos($prefix,'GUEST_CAPTURE_SHM_256M') !== false) {
+            $overlay_warning[] = 'qemu_capture_diagnostic:v10;guest_shm_256m=1';
+        }
         return array(
             'success' => true, 'image_data' => $image,
             'render_method' => $this->id() . ($javascript ? '' : '-css-only'),

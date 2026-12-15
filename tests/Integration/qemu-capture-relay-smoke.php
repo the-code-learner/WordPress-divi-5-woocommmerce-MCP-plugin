@@ -7,8 +7,9 @@ declare(strict_types=1);
 $mode = $argv[3] ?? 'normal';
 $nojs = $mode === 'nojs' || $mode === 'stress-nojs' || $mode === 'fullpage-nojs';
 $fullpage = $mode === 'fullpage' || $mode === 'fullpage-nojs';
-$stress = $mode === 'stress' || $mode === 'stress-nojs';
-if (!in_array($mode, array('normal', 'nojs', 'stress', 'stress-nojs', 'fullpage', 'fullpage-nojs'), true)) {
+$compositor = $mode === 'compositor';
+$stress = $mode === 'stress' || $mode === 'stress-nojs' || $compositor;
+if (!in_array($mode, array('normal', 'nojs', 'stress', 'stress-nojs', 'fullpage', 'fullpage-nojs', 'compositor'), true)) {
     fwrite(STDERR, "invalid fixed smoke mode\n");
     exit(6);
 }
@@ -36,7 +37,7 @@ $document = $origin . '/draft/?_divi_mcp_ss_sig=SENSITIVE';
 $hits = array();
 $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
     $document, $origin . '/',
-    static function (string $url) use ($document, &$hits, $stress, $fullpage): array {
+    static function (string $url) use ($document, &$hits, $stress, $fullpage, $compositor): array {
         $hits[] = $url;
         if ($url === $document) {
             $extra = '';
@@ -44,7 +45,7 @@ $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
                 // Thirty authorized first-party requests and a DOM with
                 // thousands of *actual elements*, not just HTML comments.
                 // No live site text, credentials, draft URLs or cookies.
-                for ($i = 1; $i <= 27; ++$i) {
+                for ($i = 1; $i <= ($compositor ? 89 : 27); ++$i) {
                     $extra .= '<link rel="stylesheet" href="https://example.test/wp-content/fixture-' .
                         sprintf('%02d', $i) . '.css?ver=1">';
                 }
@@ -55,6 +56,16 @@ $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
                     ? '<main style="height:1800px">Tall first-party page body</main>' .
                         str_repeat('<!-- Divi editor-rendered markup and styles fixture -->', 6500)
                     : str_repeat('<!-- Divi editor-rendered markup and styles fixture -->', 6500));
+            if ($compositor) {
+                // Real painted layers, nested DOM, independent CSS resources.
+                // Keep the center background visible for the existing red/green
+                // pixel check. No real WordPress data or external requests.
+                $layers = '';
+                for ($i=1; $i<=89; ++$i) {
+                    $layers .= '<div class="mcp-compositor-layer layer-' . $i . '">Card ' . $i . '</div>';
+                }
+                $markup = '<div class="mcp-compositor-scene">' . $layers . '</div>' . $markup;
+            }
             return array('status'=>200, 'mime'=>'text/html', 'body'=>
                 '<!doctype html><meta charset="utf-8">' .
                 '<link rel="stylesheet" href="https://example.test/wp-content/screen.css?ver=1">' .
@@ -63,8 +74,18 @@ $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
                 $markup);
         }
         if ($stress && preg_match('~^https://example\\.test/wp-content/fixture-[0-9]{2}\\.css\\?ver=1$~D', $url)) {
-            return array('status'=>200, 'mime'=>'text/css',
-                'body'=>'.et_pb_section{display:block}.et_pb_row{min-height:1px}');
+            $css = '.et_pb_section{display:block}.et_pb_row{min-height:1px}';
+            if ($compositor && preg_match('/fixture-(\d{2})\.css/', $url, $m)) {
+                $i=(int)$m[1];
+                $css .= '.layer-'.$i.'{position:absolute;width:136px;height:110px;left:'
+                    .($i%2===0 ? 8 : 246).'px;top:'.(($i*17)%230).'px;'
+                    .'background:linear-gradient(135deg,#d9e3f2,#334155);'
+                    .'transform:translateZ(0) rotate('.(($i%9)-4).'deg);'
+                    .'will-change:transform;box-shadow:0 6px 12px #0005;'
+                    .'filter:contrast(1.05);border-radius:8px;overflow:hidden}'
+                    .'.mcp-compositor-scene{position:relative;height:360px}';
+            }
+            return array('status'=>200, 'mime'=>'text/css','body'=>$css);
         }
         if ($url === 'https://example.test/wp-content/screen.css?ver=1') {
             return array('status'=>200, 'mime'=>'text/css',
@@ -117,7 +138,7 @@ if (!$result['success']) {
 if (!in_array($document, $hits, true) ||
     !in_array($origin . '/wp-content/screen.css?ver=1', $hits, true) ||
     (!$nojs && !in_array($origin . '/wp-content/screen.js?ver=1', $hits, true)) ||
-    ($stress && count($hits) < 20)) {
+    ($stress && count($hits) < 20) || ($compositor && count(array_unique($hits)) < 92)) {
     fwrite(STDERR, "PHP_QEMU_SCREENSHOT_ASSETS_MISSING\n");
     exit(2);
 }
@@ -138,6 +159,10 @@ if (is_string($ci_wp_root) && $ci_wp_root !== ''
     && !in_array('qemu_capture_diagnostic:v10;overlay_applied=1;capture_profile=cdp-fast-png-ack45-v1',
         $result['warnings'] ?? array(), true)) {
     throw new RuntimeException('actual capture overlay application not confirmed');
+}
+if ($compositor && getenv('MCP_EXPECT_SHM_256M') === '1'
+    && !in_array('qemu_capture_diagnostic:v10;guest_shm_256m=1',$result['warnings'] ?? array(),true)) {
+    throw new RuntimeException('experimental 256MiB mount not confirmed');
 }
 $image_height = is_string($result['image_data'] ?? null) && strlen($result['image_data']) >= 24
     ? (int) unpack('N', substr($result['image_data'], 20, 4))[1] : 0;

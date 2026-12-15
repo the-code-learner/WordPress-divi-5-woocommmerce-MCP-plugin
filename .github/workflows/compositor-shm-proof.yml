@@ -1,0 +1,59 @@
+name: Compositor stress and guest shared-memory A/B proof
+
+on:
+  push:
+    branches: [feature/cdp-compositor-stress-proof]
+
+permissions:
+  contents: read
+
+jobs:
+  compositor:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+          extensions: zip
+      - name: Fetch and install exact published persistent runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          gh release download v1.4.0-beta.142 --repo "$GITHUB_REPOSITORY" --pattern mcp-qemu-chromium159-runtime-v1.zip --dir "$RUNNER_TEMP"
+          php tests/Integration/pinned-runtime-install-smoke.php "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" "$RUNNER_TEMP/runtime-test"
+      - name: Build two small research overlays; same helper and watchdog
+        run: |
+          set -Eeuo pipefail
+          cc -static -O2 -Wall -Wextra -Werror -DMCP_CAPTURE_ACK_SECONDS=45 '-DMCP_CAPTURE_OPTIMIZE_FOR_SPEED="true"' scripts/qemu-guest-cdp-screenshot.c -o "$RUNNER_TEMP/cdp"
+          cc -static -O2 -Wall -Wextra -Werror scripts/qemu-capture-watchdog.c -o "$RUNNER_TEMP/watchdog"
+          for size in 64 256; do
+            dir="$RUNNER_TEMP/shm-$size/browser/qemu-capture-overlay"
+            mkdir -p "$dir"
+            cp "$RUNNER_TEMP/watchdog" "$dir/watchdog"
+            python3 scripts/build-pinned-capture-overlay.py "$RUNNER_TEMP/mcp-qemu-chromium159-runtime-v1.zip" "$RUNNER_TEMP/cdp" "$dir/guest-capture.cpio.gz" --guest-shm-mib "$size"
+          done
+      - name: Compare exact 92-request real-pixel compositor fixture
+        run: |
+          set -Eeuo pipefail
+          export MCP_CI_WP_ROOT="$RUNNER_TEMP/runtime-test/wordpress/"
+          runtime="$RUNNER_TEMP/runtime-test/.divi5-mcp-runtime/bundles/f6a878021ba976e32e36eef0238d7a4a16095cb4a1514f4b67a536f4b18f8e69"
+          sha256sum "$runtime/guest-root.qcow2" "$runtime/guest-small.cpio.gz" >"$RUNNER_TEMP/original.sha256"
+          for size in 64 256; do
+            export MCP_EXPECT_SHM_256M=0
+            if [[ "$size" == 256 ]]; then export MCP_EXPECT_SHM_256M=1; fi
+            set +e
+            timeout --signal=TERM --kill-after=8s 170s php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/shm-$size" "$RUNNER_TEMP/shm-$size.png" compositor
+            rc=$?
+            if [[ "$rc" == 0 ]]; then
+              python3 tests/Integration/verify-cdp-png.py "$RUNNER_TEMP/shm-$size.png" 390 360 green
+              rc=$?
+            fi
+            set -e
+            echo "COMPOSITOR_SHM_RESULT mib=$size exit=$rc"
+            if [[ "$rc" != 0 ]]; then echo "Research variant did not pass; do not claim capture success"; fi
+          done
+          sha256sum -c "$RUNNER_TEMP/original.sha256"
