@@ -127,7 +127,7 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 * Separate screencast ACK, frame and valid PNG diagnostics. Permit local-only asynchronous dispatch; preserve fixed WordPress DB environment keys. Live acceptance pending.
 
 = 1.4.0-beta.148 =
-* Published 2026-12-15 11:06:50 UTC, 22,351,019 bytes. Installed on Hostinger after retry; two real viewport screencasts timed out with complete resource relay and released locks.
+* Published: 2026-12-15 11:06:50 UTC. 22,351,019 bytes. Installed on Hostinger after retry; two real viewport screencasts timed out with complete resource relay and released locks.
 * Use actual Chromium screencast PNG frames for viewport captures and retain the existing full-page surface capture path. Verify the selected guest capture path and shared-memory mount.
 * Add explicit owner-authorized recovery of a missing cron event and one bounded local PHP CLI dispatch of the same signed job, retaining permissions and duplicate-render protection. Hostinger acceptance pending.
 
