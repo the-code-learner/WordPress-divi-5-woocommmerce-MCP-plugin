@@ -375,6 +375,12 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                     . ';guest_browser_' . $stage . '=' . $matches[3];
             }
         }
+        $page_evidence = '';
+        if (preg_match('/(?:^|\n)GUEST_PAGE_EVIDENCE nav_ack=([01]) nav_error=([01]) commit=([01]) dom=([01]) load=([01]) paint=([01]) contentful_paint=([01]) lifecycle_ack=([01])(?:\r?\n|$)/',$prefix,$page_matches)) {
+            foreach (array('nav_ack','nav_error','commit','dom','load','paint','contentful_paint','lifecycle_ack') as $index=>$field) {
+                $page_evidence .= ';page_' . $field . '=' . $page_matches[$index+1];
+            }
+        }
         if ($timed_out || !$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false
             || ($overlay_required && (!$overlay_applied || !$shm_verified || !$path_verified))
             || ($expected_path === 'beginframe' && !$beginframe_verified)) {
@@ -480,12 +486,6 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                     break;
                 }
             }
-            $page_evidence = '';
-            if (preg_match('/(?:^|\n)GUEST_PAGE_EVIDENCE nav_ack=([01]) nav_error=([01]) commit=([01]) dom=([01]) load=([01]) paint=([01]) contentful_paint=([01]) lifecycle_ack=([01])(?:\r?\n|$)/',$prefix,$page_matches)) {
-                foreach (array('nav_ack','nav_error','commit','dom','load','paint','contentful_paint','lifecycle_ack') as $index=>$field) {
-                    $page_evidence .= ';page_' . $field . '=' . $page_matches[$index+1];
-                }
-            }
             $diagnostic .= ';cdp_error=' . $cdp_error . ';cdp_stage=' . $cdp_stage
                 . ';overlay_required=' . (int) $overlay_required . ';overlay_applied=' . (int) $overlay_applied
                 . ';guest_shm_64m=' . (int) $shm_verified . ';capture_path=' . $capture_path
@@ -527,14 +527,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             return $document_failure;
         }
         $overlay_warning = $overlay_required ? array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-bounded-boot-recovery-shm64-v7;capture_path=' . $capture_path) : array();
-        if ($health !== '') { $overlay_warning[]='qemu_capture_diagnostic:v10;guest_health=observed' . $health; }
-        if (preg_match('/(?:^|\n)GUEST_PAGE_EVIDENCE nav_ack=([01]) nav_error=([01]) commit=([01]) dom=([01]) load=([01]) paint=([01]) contentful_paint=([01]) lifecycle_ack=([01])(?:\r?\n|$)/',$prefix,$page_matches)) {
-            $page_warning='qemu_capture_diagnostic:v10';
-            foreach (array('nav_ack','nav_error','commit','dom','load','paint','contentful_paint','lifecycle_ack') as $index=>$field) {
-                $page_warning .= ';page_' . $field . '=' . $page_matches[$index+1];
-            }
-            $overlay_warning[]=$page_warning;
-        }
+        if ($health !== '') { $overlay_warning[]='qemu_capture_diagnostic:v10;guest_health=observed' . $health . $page_evidence; }
         if ($expected_path === 'beginframe' && $beginframe_verified) {
             $overlay_warning[]='qemu_capture_diagnostic:v10;beginframe_first=1;beginframe_second=1;beginframe_png=1';
         }

@@ -470,10 +470,10 @@ static void emit_page_evidence(void) {
     char marker[240];
     int n=snprintf(marker,sizeof(marker),
         "GUEST_PAGE_EVIDENCE nav_ack=%u nav_error=%u commit=%u dom=%u load=%u paint=%u contentful_paint=%u lifecycle_ack=%u\n",
-        !!(page_evidence&DOC_NAV_ACK),!!(page_evidence&DOC_NAV_ERROR),
-        !!(page_evidence&DOC_COMMIT),!!(page_evidence&DOC_DOM),
-        !!(page_evidence&DOC_LOAD),!!(page_evidence&DOC_PAINT),
-        !!(page_evidence&DOC_CONTENTFUL_PAINT),!!(page_evidence&DOC_LIFECYCLE_ACK));
+        (unsigned int)!!(page_evidence&DOC_NAV_ACK),(unsigned int)!!(page_evidence&DOC_NAV_ERROR),
+        (unsigned int)!!(page_evidence&DOC_COMMIT),(unsigned int)!!(page_evidence&DOC_DOM),
+        (unsigned int)!!(page_evidence&DOC_LOAD),(unsigned int)!!(page_evidence&DOC_PAINT),
+        (unsigned int)!!(page_evidence&DOC_CONTENTFUL_PAINT),(unsigned int)!!(page_evidence&DOC_LIFECYCLE_ACK));
     if(n>0 && (size_t)n<sizeof(marker)) capture_marker(marker);
 }
 #endif
