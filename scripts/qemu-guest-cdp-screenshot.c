@@ -514,6 +514,89 @@ static int drain_for(int fd, unsigned int seconds) {
     return 92;
 }
 
+#ifdef MCP_CAPTURE_SCREENCAST
+/* Alternate real-pixel compositor path. Only an owned, already navigated
+ * viewport; no scrolling, resize, remote service, or synthetic bitmap.
+ * All frames remain private, and dimension validation is unchanged. */
+static int capture_screencast(int fd, unsigned int width, unsigned int height) {
+    char cmd[320];
+    int n = snprintf(cmd, sizeof(cmd),
+        "{\"id\":21,\"method\":\"Page.startScreencast\","
+        "\"params\":{\"format\":\"png\",\"maxWidth\":%u,\"maxHeight\":%u,\"everyNthFrame\":1}}",
+        width, height);
+    if (n <= 0 || (size_t)n >= sizeof(cmd) || command(fd, cmd)) return 91;
+    uint64_t deadline = monotonic_millis() + (uint64_t)MCP_CAPTURE_ACK_SECONDS * 1000U;
+    int accepted = 0, saved = 0;
+    for (unsigned int frames=0; frames<4096U; ++frames) {
+        uint64_t now = monotonic_millis();
+        if (now >= deadline) break;
+        int remaining = (int)(deadline-now);
+        if (remaining > 2500) remaining=2500;
+        struct pollfd pfd={.fd=fd,.events=POLLIN,.revents=0};
+        int ready=poll(&pfd,1,remaining);
+        if (ready==0 || (ready<0 && errno==EINTR)) continue;
+        if (ready<0 || !(pfd.revents & POLLIN)) break;
+        char *message=NULL;
+        size_t size=0;
+        if (ws_next_message(fd,&message,&size)) {
+            receive_failure();
+            break;
+        }
+        (void)size;
+        if (response_id(message,21)) {
+            if (top_level_field(message,"error")) {
+                free(message);
+                fprintf(stderr,"MCP_CDP_ERROR_COMMAND\n");
+                break;
+            }
+            accepted=1;
+        } else {
+            const char *method=top_level_field(message,"method");
+            static const char name[]="\"Page.screencastFrame\"";
+            if (method && !strncmp(method,name,sizeof(name)-1)) {
+                const char *params=top_level_field(message,"params");
+                const char *sid=params ? top_level_field(params,"sessionId") : NULL;
+                const char *data=params ? top_level_field(params,"data") : NULL;
+                char *tail=NULL;
+                errno=0;
+                long session=sid && *sid>='0' && *sid<='9' ? strtol(sid,&tail,10) : -1;
+                if (errno || !tail || session<0 || session>2147483647L ||
+                    (*skip_space(tail)!=',' && *skip_space(tail)!='}')) {
+                    free(message);
+                    break;
+                }
+                n=snprintf(cmd,sizeof(cmd),
+                    "{\"id\":22,\"method\":\"Page.screencastFrameAck\",\"params\":{\"sessionId\":%ld}}",session);
+                if (n<=0 || (size_t)n>=sizeof(cmd) || command(fd,cmd)) {
+                    free(message);
+                    break;
+                }
+                if (!saved && data && *data=='"') {
+                    const char *end=strchr(data+1,'"');
+                    if (end && (size_t)(end-data-1)<=MAX_CDP &&
+                        decode_png(data+1,(size_t)(end-data-1),width,height)==0) {
+                        saved=1;
+                    }
+                }
+            }
+        }
+        free(message);
+        if (accepted && saved) {
+            /* Stop the cast; socket closure also destroys the owned session. */
+            if (command_ack(fd,"{\"id\":23,\"method\":\"Page.stopScreencast\"}",23,5,"CAPTURE")) {
+                unlink(SCREENSHOT);
+                return 92;
+            }
+            fprintf(stderr,"MCP_CDP_SCREENCAST_PNG_OK\n");
+            return 0;
+        }
+    }
+    if (saved) unlink(SCREENSHOT);
+    fprintf(stderr,"MCP_CDP_ERROR_ACK_TIMEOUT\nMCP_CDP_STAGE_CAPTURE_FAILED\n");
+    return 92;
+}
+#endif
+
 static int screenshot(int fd, unsigned int width, unsigned int height, int nojs, int fullpage) {
     int result = command_ack(fd, "{\"id\":1,\"method\":\"Page.enable\"}",
                              1, 12, "PAGE");
@@ -574,6 +657,17 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
     if (result) return result;
     result = drain_for(fd, 1);
     if (result) return result;
+#ifdef MCP_CAPTURE_SCREENCAST
+    const char *path_marker = fullpage ? "GUEST_CAPTURE_PATH_SURFACE\n" : "GUEST_CAPTURE_PATH_SCREENCAST\n";
+    int path_console = open("/dev/console", O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+    if (path_console >= 0) {
+        ssize_t written = write(path_console, path_marker, strlen(path_marker));
+        if (written < 0 || (size_t)written != strlen(path_marker))
+            fputs("MCP_CDP_PATH_MARKER_WRITE_FAILED\n", stderr);
+        close(path_console);
+    }
+    if (!fullpage) return capture_screencast(fd, width, height);
+#endif
     char capture_command[320];
     if (fullpage) {
         /* CDP captures the actual CSS document, without resizing the viewport

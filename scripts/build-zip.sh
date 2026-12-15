@@ -48,7 +48,7 @@ if [[ "${BUNDLE_QEMU_CAPTURE_OVERLAY:-0}" == "1" ]]; then
   mkdir -p "$overlay"
   helper="$(mktemp)"
   trap 'rm -f "$helper"' EXIT
-  cc -static -O2 -Wall -Wextra -Werror -DMCP_CAPTURE_SHM_PROBE -DMCP_CAPTURE_ACK_SECONDS=45 \
+  cc -static -O2 -Wall -Wextra -Werror -DMCP_CAPTURE_SHM_PROBE -DMCP_CAPTURE_SCREENCAST -DMCP_CAPTURE_ACK_SECONDS=45 \
     '-DMCP_CAPTURE_OPTIMIZE_FOR_SPEED="true"' \
     "$ROOT_DIR/scripts/qemu-guest-cdp-screenshot.c" -o "$helper"
   cc -static -O2 -Wall -Wextra -Werror "$ROOT_DIR/scripts/qemu-capture-watchdog.c" -o "$overlay/watchdog"
