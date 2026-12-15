@@ -24,6 +24,7 @@
 #include <sys/socket.h>
 #include <sys/types.h>
 #include <sys/time.h>
+#include <time.h>
 #include <termios.h>
 #include <unistd.h>
 
@@ -66,6 +67,36 @@ static int read_request_line(int client, char *line, size_t limit) {
         line[i++] = (char)c;
     }
     return -1;
+}
+
+/* Discard only headers, never forward them. Enforce an absolute monotonic
+ * deadline and byte cap even if the client trickles individual bytes. */
+static int discard_headers(int client) {
+    struct timespec start, now;
+    if (clock_gettime(CLOCK_MONOTONIC, &start)) return 0;
+    unsigned int length=0, line_length=0;
+    int previous='\n';
+    while (length < 16384U) {
+        if (clock_gettime(CLOCK_MONOTONIC, &now)) return 0;
+        int64_t elapsed=(int64_t)(now.tv_sec-start.tv_sec)*1000+
+            (now.tv_nsec-start.tv_nsec)/1000000;
+        if (elapsed < 0 || elapsed >= 12000) return 0;
+        struct pollfd item={client,POLLIN,0};
+        int ready=poll(&item,1,(int)(12000-elapsed));
+        if (ready<0 && errno==EINTR) continue;
+        if (ready<=0) return 0;
+        unsigned char c;
+        ssize_t n=recv(client,&c,1,MSG_DONTWAIT);
+        if(n<0 && (errno==EINTR || errno==EAGAIN || errno==EWOULDBLOCK)) continue;
+        if(n!=1) return 0;
+        ++length;
+        if(c=='\n') {
+            if(line_length==1 && previous=='\r') return 1;
+            line_length=0;
+        } else ++line_length;
+        previous=c;
+    }
+    return 0;
 }
 
 int main(void) {
@@ -126,6 +157,7 @@ int main(void) {
         char line[REQUEST_MAX + 1];
         int n = read_request_line(client, line, sizeof(line));
         if (n <= 0 || n > (int)REQUEST_MAX) { close(client); continue; }
+        if (!discard_headers(client)) { close(client); continue; }
         uint32_t req_len = htonl((uint32_t)n);
         if (!rw_exact(serial, &req_len, 4, 1) ||
             !rw_exact(serial, line, (size_t)n, 1)) {

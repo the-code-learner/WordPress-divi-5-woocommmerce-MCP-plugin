@@ -122,6 +122,18 @@ echo GUEST_CAPTURE_OVERLAY_APPLIED
 fi
 echo GUEST_BEGINFRAME_LAUNCHER_APPLIED
 '''
+    proxy = (output.parent / "serial-proxy").read_bytes()
+    if not 0 < len(proxy) <= MAX_HELPER or proxy[:4] != b"\x7fELF":
+        raise ValueError("invalid static serial proxy")
+    inject += b'''if ! /bin/busybox cp /mcp-capture-serial-proxy /newroot/bin/mcp-serial-proxy ||
+   ! /bin/busybox chmod 0755 /newroot/bin/mcp-serial-proxy ||
+   ! /bin/busybox cmp /mcp-capture-serial-proxy /newroot/bin/mcp-serial-proxy >/dev/null 2>&1; then
+  echo GUEST_CAPTURE_OVERLAY_FAILED
+  /bin/busybox poweroff -f
+  exit 1
+fi
+echo GUEST_SERIAL_PROXY_OVERLAY_APPLIED
+'''
     # Exact anchors on the verified immutable initramfs; no changes to
     # mount semantics or security, only fixed phase markers.
     before = b"""exec </dev/console >/dev/console 2>&1
@@ -147,6 +159,7 @@ echo GUEST_EARLY_INIT_STARTED"""
     archive = entry("mcp-capture-helper", payload, stat.S_IFREG | 0o755, 1)
     archive += entry("init", patched, stat.S_IFREG | 0o755, 2)
     archive += entry("mcp-capture-launcher", launcher, stat.S_IFREG | 0o755, 4)
+    archive += entry("mcp-capture-serial-proxy", proxy, stat.S_IFREG | 0o755, 5)
     archive += entry("TRAILER!!!", b"", 0, 3)
     combined = original + gzip.compress(archive, compresslevel=9, mtime=0)
     if len(combined) > MAX_INIT:
@@ -159,7 +172,7 @@ echo GUEST_EARLY_INIT_STARTED"""
         "watchdog_bytes": (output.parent / "watchdog").stat().st_size,
         "runtime_archive_sha256": PIN,
         "guest_abi": "chromium159-cdp-fullpage-v1",
-        "profile": "cdp-bounded-boot-recovery-shm64-v7",
+        "profile": "cdp-bounded-boot-recovery-shm64-proxy-v8",
         "base_initrd_sha256": hashlib.sha256(original).hexdigest(),
         "overlay_sha256": hashlib.sha256(combined).hexdigest(),
         "overlay_bytes": len(combined),

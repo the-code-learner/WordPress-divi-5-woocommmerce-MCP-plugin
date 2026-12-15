@@ -189,7 +189,7 @@ if (($stats['root_document_bytes'] ?? 0) <= 300000 ||
     exit(5);
 }
 if (is_string($ci_wp_root) && $ci_wp_root !== ''
-    && !in_array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-bounded-boot-recovery-shm64-v7;capture_path=' . ($capture_path === 'auto' ? ($fullpage ? 'surface' : 'screencast') : $capture_path),
+    && !in_array('qemu_capture_diagnostic:v10;overlay_applied=1;proxy_applied=1;guest_shm_64m=1;capture_profile=cdp-bounded-boot-recovery-shm64-proxy-v8;capture_path=' . ($capture_path === 'auto' ? ($fullpage ? 'surface' : 'screencast') : $capture_path),
         $result['warnings'] ?? array(), true)) {
     throw new RuntimeException('actual capture overlay application not confirmed');
 }
