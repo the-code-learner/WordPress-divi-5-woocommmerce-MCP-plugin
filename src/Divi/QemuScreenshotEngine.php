@@ -111,6 +111,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             'disk' => $root . 'guest-root.qcow2',
         );
         $overlay_required = QemuRuntimeStore::source() === 'persistent_verified';
+        if ($expected_path === 'beginframe' && !$overlay_required) { return self::error('qemu_capture_overlay_invalid'); }
         if ($overlay_required) {
             $overlay = QemuCaptureOverlay::resolve();
             if ($overlay === null) { return self::error('qemu_capture_overlay_invalid'); }
@@ -281,7 +282,12 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             if (strpos($prefix,'GUEST_CAPTURE_PATH_' . strtoupper($path_name)) !== false) { $paths_seen[]=$path_name; }
         }
         $capture_path = count($paths_seen) === 1 ? $paths_seen[0] : 'unknown';
-        $path_verified = $capture_path === $expected_path && ($expected_path !== 'beginframe' || strpos($prefix,'GUEST_BEGINFRAME_LAUNCHER_APPLIED') !== false);
+        $beginframe_verified = strpos($prefix,'GUEST_BEGINFRAME_LAUNCHER_APPLIED') !== false
+            && strpos($prefix,'GUEST_BEGINFRAME_FIRST_ACK') !== false
+            && strpos($prefix,'GUEST_BEGINFRAME_SECOND_ACK') !== false
+            && strpos($prefix,'GUEST_BEGINFRAME_PNG_OK') !== false;
+        $path_verified = $capture_path === $expected_path
+            && ($expected_path !== 'beginframe' || $beginframe_verified);
         $health = '';
         foreach (array('pre','post') as $stage) {
             $pattern = '/(?:^|\n)GUEST_HEALTH_' . strtoupper($stage)
@@ -432,6 +438,9 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         }
         $overlay_warning = $overlay_required ? array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-explicit-frame-health-shm64-v6;capture_path=' . $capture_path) : array();
         if ($health !== '') { $overlay_warning[]='qemu_capture_diagnostic:v10;guest_health=observed' . $health; }
+        if ($expected_path === 'beginframe' && $beginframe_verified) {
+            $overlay_warning[]='qemu_capture_diagnostic:v10;beginframe_first=1;beginframe_second=1;beginframe_png=1';
+        }
         return array(
             'success' => true, 'image_data' => $image,
             'render_method' => $this->id() . ($javascript ? '' : '-css-only'),

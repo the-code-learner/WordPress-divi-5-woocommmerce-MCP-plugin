@@ -161,6 +161,11 @@ if (is_string($ci_wp_root) && $ci_wp_root !== ''
         $result['warnings'] ?? array(), true)) {
     throw new RuntimeException('actual capture overlay application not confirmed');
 }
+if ($capture_path === 'beginframe' &&
+    !in_array('qemu_capture_diagnostic:v10;beginframe_first=1;beginframe_second=1;beginframe_png=1',
+        $result['warnings'] ?? array(),true)) {
+    throw new RuntimeException('actual explicit frame ACK and PNG markers not confirmed');
+}
 if (is_string($ci_wp_root) && $ci_wp_root !== '') {
     $health_ok=false;
     foreach (($result['warnings']??array()) as $warning) {

@@ -89,7 +89,7 @@ int main(int argc, char **argv) {
       // DevTools endpoint is guest-loopback ONLY; the page's actual origin
       // remains the isolated 10.0.2.100 local proxy over PHP virtio-serial.
       if(explicit_frame_mode()) {
-      execl(B,B,"--headless","--disable-gpu",
+        execl(B,B,"--headless","--disable-gpu",
             "--enable-begin-frame-control","--run-all-compositor-stages-before-draw",
             "--disable-background-networking","--disable-extensions",
             "--no-first-run","--no-default-browser-check",
@@ -98,7 +98,7 @@ int main(int argc, char **argv) {
             "--user-data-dir=/tmp/chrome-cdp-profile",
             dims,"about:blank",(char*)NULL);
       } else {
-      execl(B,B,"--headless","--disable-gpu",
+        execl(B,B,"--headless","--disable-gpu",
             "--disable-background-networking","--disable-extensions",
             "--no-first-run","--no-default-browser-check",
             "--remote-debugging-address=127.0.0.1",
