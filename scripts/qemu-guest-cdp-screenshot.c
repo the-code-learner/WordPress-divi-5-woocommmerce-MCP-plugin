@@ -819,7 +819,18 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
             "\"captureBeyondViewport\":true,\"clip\":"
             "{\"x\":0,\"y\":0,\"width\":%u,\"height\":%u,\"scale\":1}}}",
             width, image_height);
-    } else {
+    }
+#ifdef MCP_CAPTURE_SCREENCAST
+    else if (!strcmp(mode,"view")) {
+        /* Reproduce the actual beta.140 viewport CDP request. The
+         * optimizeForSpeed field was absent in the two historical live
+         * successful captures. Keep current deadlines and PNG checks. */
+        n = snprintf(capture_command,sizeof(capture_command),
+            "{\"id\":5,\"method\":\"Page.captureScreenshot\","
+            "\"params\":{\"format\":\"png\",\"fromSurface\":false,\"captureBeyondViewport\":false}}");
+    }
+#endif
+    else {
         n = snprintf(capture_command, sizeof(capture_command),
             "{\"id\":5,\"method\":\"Page.captureScreenshot\","
             "\"params\":{\"format\":\"png\",\"optimizeForSpeed\":" MCP_CAPTURE_OPTIMIZE_FOR_SPEED ",\"fromSurface\":%s,"
