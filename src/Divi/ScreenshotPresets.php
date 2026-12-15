@@ -30,7 +30,8 @@ final class ScreenshotPresets {
         $input['width'] = $mobile ? 390 : 1366;
         $input['height'] = $mobile ? 844 : 768;
         $input['full_page'] = $full;
-        if (!$full && ($input['capture_path'] ?? 'auto') === 'auto') {
+        $input['capture_path'] = $input['capture_path'] ?? 'auto';
+        if (!$full && $input['capture_path'] === 'auto') {
             $input['capture_path'] = 'beginframe';
         }
         return $input;

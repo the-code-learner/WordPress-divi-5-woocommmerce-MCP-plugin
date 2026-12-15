@@ -301,7 +301,7 @@ final class ScreenshotRenderer {
 			'image_width'        => $image_info['width'],
 			'image_height'       => $image_info['height'],
 			'preset'             => $preset,
-			'full_page_truncated' => ( $result['full_page_truncated'] ?? false ) === true,
+			'full_page_truncated' => ( $engine_result['full_page_truncated'] ?? false ) === true,
 			'render_method'      => $render_method,
 			'warnings'           => $warnings,
 			'error_code'         => null,

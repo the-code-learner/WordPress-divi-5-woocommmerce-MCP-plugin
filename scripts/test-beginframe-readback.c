@@ -118,7 +118,20 @@ static void page_evidence_case(void) {
     assert(page_evidence==DOC_NAV_ACK && root_frame_id[0]==0);
     puts("PAGE_EVIDENCE_ENUM_PASS");
 }
+static void page_height_limits(void) {
+    unsigned int h=0;
+    int truncated=0;
+    assert(!measured_page_height("{\"cssContentSize\":{\"height\":1834.2}}",390,844,6000,&h,&truncated) && h==1835 && !truncated);
+    assert(!measured_page_height("{\"cssContentSize\":{\"height\":100000}}",1366,768,6000,&h,&truncated) && h==6000 && truncated);
+    assert(!measured_page_height("{\"cssContentSize\":{\"height\":6000}}",390,844,6000,&h,&truncated) && h==6000 && !truncated);
+    assert(!measured_page_height("{\"cssContentSize\":{\"height\":500}}",390,844,6000,&h,&truncated) && h==844 && !truncated);
+    assert(!measured_page_height("{\"cssContentSize\":{\"height\":12000}}",390,900,0,&h,&truncated) && h==12000 && !truncated);
+    assert(measured_page_height("{\"cssContentSize\":{\"height\":100000}}",390,900,0,&h,&truncated));
+    assert(measured_page_height("{\"cssContentSize\":{\"height\":-1}}",390,844,6000,&h,&truncated));
+    puts("PAGE_HEIGHT_PRESETS_PASS");
+}
 int main(void) {
+    page_height_limits();
     page_evidence_case();
     char temp[]="/tmp/mcp-readback-test-XXXXXX";
     assert(mkdtemp(temp) && chdir(temp)==0);

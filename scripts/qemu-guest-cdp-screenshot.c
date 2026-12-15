@@ -360,7 +360,7 @@ static int measured_page_height(const char *layout, unsigned int width,
     unsigned int h = (unsigned int)raw;
     if ((double)h < raw) ++h;
     if (h < viewport) h = viewport;
-    if (h > MAX_PAGE_HEIGHT ||
+    if ((cap && h > cap) || h > MAX_PAGE_HEIGHT ||
         (uint64_t)h * (uint64_t)width > MAX_PAGE_PIXELS) return -1;
     *out = h;
     return 0;

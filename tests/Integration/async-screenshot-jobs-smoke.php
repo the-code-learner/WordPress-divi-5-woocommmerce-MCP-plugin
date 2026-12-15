@@ -21,9 +21,10 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi {
         }
     }
     final class ScreenshotRenderer {
-        public static function render(int $post, int $width, bool $full, ?int $height, string $format, ?int $quality, bool $js, string $capture_path = 'auto'): array {
+        public static function render(int $post, int $width, bool $full, ?int $height, string $format, ?int $quality, bool $js, string $capture_path = 'auto', string $preset = 'custom'): array {
             ++$GLOBALS['test_render_calls'];
             $GLOBALS['test_capture_path']=$capture_path;
+            $GLOBALS['test_geometry']=array($preset,$width,$height,$full);
             $GLOBALS['test_render_owner'] = $GLOBALS['test_user'];
             QemuCaptureProgress::report('qemu_poll',array('requests'=>3,'guest_boot'=>1,'private_url'=>'never expose'));
             if (isset($GLOBALS['test_job_id'])) {
@@ -221,6 +222,20 @@ namespace {
         $explicit=Jobs::start(array_merge($args,array('capture_path'=>'beginframe')));
         Jobs::run($explicit['job_id']);
         check($GLOBALS['test_capture_path']==='beginframe','explicit frame selection survives signed job');
+        foreach (array(
+            'mobile_screen'=>array(390,844,false),
+            'laptop_screen'=>array(1366,768,false),
+            'mobile_full_page'=>array(390,844,true),
+            'laptop_full_page'=>array(1366,768,true)
+        ) as $preset=>$geometry) {
+            $named=Jobs::start(array('post_id'=>259,'preset'=>$preset));
+            check($named['success'] && $named['preset']===$preset,'named preset admission');
+            Jobs::run($named['job_id']);
+            check($GLOBALS['test_geometry']===array_merge(array($preset),$geometry),'signed named preset geometry');
+            check(Jobs::result($named['job_id'])['preset']===$preset,'named preset result');
+        }
+        check(Jobs::start(array('post_id'=>259,'preset'=>'custom'))['error_code']==='capture_invalid_request','custom requires width');
+        check(Jobs::start(array('post_id'=>259,'preset'=>'invalid'))['error_code']==='capture_invalid_request','unknown preset rejected');
         $local=Jobs::start($args);
         $lid=$local['job_id'];
         Jobs::run($lid,true);
