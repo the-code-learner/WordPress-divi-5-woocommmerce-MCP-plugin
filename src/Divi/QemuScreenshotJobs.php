@@ -184,7 +184,7 @@ final class QemuScreenshotJobs {
         $path = $args['capture_path'] ?? 'auto';
         if (!is_int($post) || $post < 1 || !is_int($width) || $width < 240 || $width > 4096
             || !is_bool($full) || !is_bool($js) || ($args['format'] ?? 'png') !== 'png'
-            || !in_array($path,array('auto','surface','view','screencast'),true)
+            || !in_array($path,array('auto','surface','view','screencast','beginframe'),true)
             || ($full && !in_array($path,array('auto','surface'),true))
             || ($height !== null && (!is_int($height) || $height < 100 || $height > 8192))) {
             return null;

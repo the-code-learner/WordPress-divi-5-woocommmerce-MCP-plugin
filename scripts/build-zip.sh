@@ -52,8 +52,10 @@ if [[ "${BUNDLE_QEMU_CAPTURE_OVERLAY:-0}" == "1" ]]; then
     '-DMCP_CAPTURE_OPTIMIZE_FOR_SPEED="true"' \
     "$ROOT_DIR/scripts/qemu-guest-cdp-screenshot.c" -o "$helper"
   cc -static -O2 -Wall -Wextra -Werror "$ROOT_DIR/scripts/qemu-capture-watchdog.c" -o "$overlay/watchdog"
+  cc -static -O2 -Wall -Wextra -Werror "$ROOT_DIR/scripts/qemu-capture-launcher.c" -o "$overlay/capture-launcher"
   python3 "$ROOT_DIR/scripts/build-pinned-capture-overlay.py" \
     "$MCP_PINNED_RUNTIME_ARCHIVE" "$helper" "$overlay/guest-capture.cpio.gz"
+  rm -f "$overlay/capture-launcher"
   rm -f "$helper"
   trap - EXIT
 fi

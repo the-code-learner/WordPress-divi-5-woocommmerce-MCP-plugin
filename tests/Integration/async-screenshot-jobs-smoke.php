@@ -209,6 +209,10 @@ namespace {
         $selected=Jobs::start(array_merge($args,array('capture_path'=>'view')));
         Jobs::run($selected['job_id']);
         check($GLOBALS['test_capture_path']==='view','selected path survives signed job');
+        check(Jobs::start(array_merge($args,array('capture_path'=>'beginframe','full_page'=>true)))['error_code']==='capture_invalid_request','fullpage beginframe rejected');
+        $explicit=Jobs::start(array_merge($args,array('capture_path'=>'beginframe')));
+        Jobs::run($explicit['job_id']);
+        check($GLOBALS['test_capture_path']==='beginframe','explicit frame selection survives signed job');
         $local=Jobs::start($args);
         $lid=$local['job_id'];
         Jobs::run($lid,true);

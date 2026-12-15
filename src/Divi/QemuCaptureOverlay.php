@@ -15,7 +15,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 require_once __DIR__ . '/QemuRuntimeStore.php';
 
 final class QemuCaptureOverlay {
-    public const PROFILE = 'cdp-selectable-health-shm64-v5';
+    public const PROFILE = 'cdp-explicit-frame-health-shm64-v6';
     private const MAX_BYTES = 8388608;
 
     public static function watchdog(): ?string {

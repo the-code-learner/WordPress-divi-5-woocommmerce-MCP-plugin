@@ -91,8 +91,8 @@ final class ScreenshotRenderer {
 	): array {
 		$warnings = array();
 		$format   = strtolower( trim( $format ) );
-		if ( ! in_array( $capture_path, array( 'auto', 'surface', 'view', 'screencast' ), true ) || ( $full_page && ! in_array( $capture_path, array( 'auto', 'surface' ), true ) ) ) {
-			return self::failure( $post_id, '', $width, $height, $full_page, $format, $quality, $warnings, 'invalid_capture_path', 'Full-page capture requires surface; viewport supports surface, view and screencast.' );
+		if ( ! in_array( $capture_path, array( 'auto', 'surface', 'view', 'screencast', 'beginframe' ), true ) || ( $full_page && ! in_array( $capture_path, array( 'auto', 'surface' ), true ) ) ) {
+			return self::failure( $post_id, '', $width, $height, $full_page, $format, $quality, $warnings, 'invalid_capture_path', 'Full-page capture requires surface; viewport supports surface, view, screencast and beginframe.' );
 		}
 
 		if ( $width < self::MIN_WIDTH || $width > self::MAX_WIDTH ) {
