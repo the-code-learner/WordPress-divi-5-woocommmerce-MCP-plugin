@@ -35,5 +35,6 @@ if (realpath((string)ABSPATH) !== $mcp_capture_wp_root ||
     !function_exists('is_multisite') || is_multisite() ||
     !class_exists(\CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotJobs::class)) { exit(66); }
 mcp_capture_cli_marker($mcp_capture_evidence,'wp_loaded');
-\CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotJobs::run($mcp_capture_job_id, true);
+$mcp_capture_result = \CodeLearner\Divi5WooCommerceMCP\Divi\QemuScreenshotJobs::run($mcp_capture_job_id, true);
 mcp_capture_cli_marker($mcp_capture_evidence,'worker_returned');
+exit($mcp_capture_result);

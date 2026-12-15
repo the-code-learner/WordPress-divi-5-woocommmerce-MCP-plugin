@@ -54,12 +54,12 @@ namespace {
     $GLOBALS['test_render_calls'] = 0;
     $GLOBALS['test_fail_render'] = false;
     $GLOBALS['test_events'] = array();
-    function home_url(string $path): string { return 'https://test.invalid' . $path; }
+    function home_url(string $path): string { return (defined('MCP_LOCAL_WRONG_SITE') ? 'http://test.invalid' : 'https://test.invalid') . $path; }
     function get_current_blog_id(): int { return 1; }
     function is_multisite(): bool { return false; }
     function get_current_user_id(): int { return $GLOBALS['test_user']; }
     function wp_set_current_user(int $id): void { $GLOBALS['test_user'] = $id; }
-    function wp_salt(string $scheme): string { return str_repeat('secret',8); }
+    function wp_salt(string $scheme): string { return str_repeat(defined('MCP_LOCAL_WRONG_SALT') ? 'different' : 'secret',8); }
     function wp_schedule_single_event(int $at, string $hook, array $args): bool {
         $GLOBALS['test_events'][] = array($at,$hook,$args);
         return true;
