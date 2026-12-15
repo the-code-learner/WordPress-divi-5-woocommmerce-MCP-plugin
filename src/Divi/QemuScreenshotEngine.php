@@ -166,6 +166,10 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         $args = array(
             $paths['launcher'], '-machine', 'microvm',
             '-accel', 'tcg,thread=single,tb-size=128', '-cpu', 'max',
+            // Instruction-based virtual time avoids PIT/TSC calibration stalls
+            // reproduced under single-core host CPU contention. Keep the
+            // existing wall-clock watchdog and capture deadline unchanged.
+            '-icount', 'shift=auto,align=off,sleep=on',
             '-smp', '1', '-m', '896M', '-nodefaults',
             // No host AF_INET socket and no QEMU SLIRP dependency.
             // Chromium reaches a guest-only 10.0.2.100/32 listener; its

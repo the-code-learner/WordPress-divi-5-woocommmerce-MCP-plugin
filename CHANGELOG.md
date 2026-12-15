@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 96-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 97-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,17 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
-## [1.4.0-beta.157] - 2026-12-15
+## [1.4.0-beta.158] - 2026-12-15
 
 ### Changed (candidate; mandatory Hostinger QA pending)
+
+- Use fixed QEMU `-icount shift=auto,align=off,sleep=on` to stabilize virtual time under host CPU contention; no runtime archive change or extension to the wall-clock deadline.
+- Require real CSS-only, JavaScript and full-page PNGs under competing CPU load; retain natural and forced recovery checks. Virtual-time timing changes need live verification.
+- Add optional `include_blocks=false` to native and semantic validation responses only; same planner, permission and token guards, full response remains default.
+
+## [1.4.0-beta.157] - 2026-12-15
+
+### Changed (published 2026-12-15 20:45:19 UTC; installed on Hostinger; all three live captures lacked observed paint and PNG)
 
 - Explicit BeginFrame only: invalidate viewport height by one pixel, restore the requested dimensions before readback, and acknowledge layout. Resize events may occur; no page script is injected.
 - Observe fixed document navigation/commit/load and main-frame paint markers without logging event bodies or private identifiers; observations are diagnostic, not proof of correct pixels.
