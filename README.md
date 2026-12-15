@@ -69,7 +69,9 @@ A source checkout is not the distributable package. Production builds are create
 
 **Published beta.157:** [v1.4.0-beta.157](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.157), published 2026-12-15 20:45:19 UTC; installed on Hostinger with retained runtime. All three live captures committed the document but did not observe DOM/load/paint; no PNG.
 
-**Candidate beta.158:** QEMU instruction-counted virtual clock for CPU contention stability; fixed host watchdog and capture deadline unchanged. Exact runtime contention tests passed CSS-only, JavaScript and full-page pixels. Optional compact native/semantic dry-run response (`include_blocks=false`) preserves planner semantics and default response. Mandatory exact release CI and live QA pending.
+**Published beta.158:** [v1.4.0-beta.158](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.158), published 2026-12-15 22:07:01 UTC; installed on Hostinger with retained runtime. First live CSS-only capture booted on the first attempt but produced no PNG. Compact native and semantic validation returned structured errors on a native Divi draft; full responses still failed.
+
+**Candidate beta.159:** Replace guest HTTP proxy via verified ephemeral v8 overlay. Bounded header discard prevents TCP reset and response truncation without forwarding headers or changing the persistent runtime. Require actual proxy installation evidence and full HTTP payload/FIN regression tests. Mandatory exact release CI and live QA pending.
 
 **Mandatory live beta acceptance:** Every published beta must be installed on Hostinger and tested through MCP for the exact installed version, retained runtime, changed abilities and relevant regressions. CI is necessary but does not constitute live acceptance. A genuine nonwhite page PNG is still required for screenshot fidelity. Do not install unpublished candidate ZIPs or replace an already verified runtime unnecessarily.
 
@@ -95,7 +97,7 @@ A source checkout is not the distributable package. Production builds are create
 
 ### Complete chronological release history
 
-The [timestamp-ordered published release ledger](docs/release-history.md) records all **97 published plugin GitHub releases through beta.157**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
+The [timestamp-ordered published release ledger](docs/release-history.md) records all **98 published plugin GitHub releases through beta.158**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
 
 ## MCP endpoint and OAuth
 
