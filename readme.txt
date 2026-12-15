@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.159
+Stable tag: 1.4.0-beta.160
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 98 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 99 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,9 +122,14 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.160 =
+* Add mobile_screen (390x844), laptop_screen (1366x768), mobile_full_page and laptop_full_page with matching widths and a 6000px capture cap; custom keeps existing engine safety limits.
+* Optional anchor accepts a local HTML ID, positions the element and fails explicitly when missing. Anchored full-page capture starts from its scrolled viewport. Return anchor_applied and full_page_truncated. Live QA pending.
+
 = 1.4.0-beta.159 =
+* Published: 2026-12-15 22:50:06 UTC. Official 23,144,374-byte ZIP installed on Hostinger; actual 390x360 PNGs verified with JavaScript enabled and disabled.
 * Correct guest HTTP proxy header draining and require exact responses and graceful TCP closure; reject oversized or incomplete headers.
-* Install the verified replacement only through the ephemeral v8 overlay, retaining the persistent Chromium archive and capture safety gates. Live QA pending.
+* Install the verified replacement only through the ephemeral v8 overlay, retaining the persistent Chromium archive and capture safety gates.
 
 = 1.4.0-beta.158 =
 * Published: 2026-12-15 22:07:01 UTC. Official 22,774,258-byte ZIP installed on Hostinger; first live CSS-only boot succeeded, but PNG absent. Compact validation verified on a native Divi draft.
