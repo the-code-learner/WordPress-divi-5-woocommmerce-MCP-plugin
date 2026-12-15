@@ -282,6 +282,16 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         }
         $capture_path = count($paths_seen) === 1 ? $paths_seen[0] : 'unknown';
         $path_verified = $capture_path === $expected_path;
+        $health = '';
+        foreach (array('pre','post') as $stage) {
+            $pattern = '/(?:^|\n)GUEST_HEALTH_' . strtoupper($stage)
+                . ' mem=(unknown|lt16m|16to64m|64to256m|ge256m) shm=(unknown|lt16m|16to64m|64to256m|ge256m) browser=(unknown|none|memory|gpu|renderer|storage)(?:\r?\n|$)/';
+            if (preg_match($pattern,$prefix,$matches)) {
+                $health .= ';guest_mem_' . $stage . '=' . $matches[1]
+                    . ';guest_shm_free_' . $stage . '=' . $matches[2]
+                    . ';guest_browser_' . $stage . '=' . $matches[3];
+            }
+        }
         if ($timed_out || !$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false
             || ($overlay_required && (!$overlay_applied || !$shm_verified || !$path_verified))) {
             // Fixed, privacy-safe acceptance markers; no native output,
@@ -390,7 +400,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 . ';guest_shm_64m=' . (int) $shm_verified . ';capture_path=' . $capture_path
                  . ';screencast_ack=' . (int)(strpos($prefix,'GUEST_SCREENCAST_ACK') !== false)
                  . ';screencast_frame=' . (int)(strpos($prefix,'GUEST_SCREENCAST_FRAME') !== false)
-                 . ';screencast_png=' . (int)(strpos($prefix,'GUEST_SCREENCAST_VALID_PNG') !== false);
+                 . ';screencast_png=' . (int)(strpos($prefix,'GUEST_SCREENCAST_VALID_PNG') !== false) . $health;
             return array_merge(
                 self::error($timed_out ? 'qemu_capture_timeout' : (($overlay_required && (!$overlay_applied || !$shm_verified || !$path_verified))
                     ? 'qemu_capture_overlay_invalid' : 'qemu_capture_guest_failed')),
@@ -417,7 +427,8 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         if ($document_failure !== null) {
             return $document_failure;
         }
-        $overlay_warning = $overlay_required ? array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-selectable-viewport-shm64-v4;capture_path=' . $capture_path) : array();
+        $overlay_warning = $overlay_required ? array('qemu_capture_diagnostic:v10;overlay_applied=1;guest_shm_64m=1;capture_profile=cdp-selectable-health-shm64-v5;capture_path=' . $capture_path) : array();
+        if ($health !== '') { $overlay_warning[]='qemu_capture_diagnostic:v10;guest_health=observed' . $health; }
         return array(
             'success' => true, 'image_data' => $image,
             'render_method' => $this->id() . ($javascript ? '' : '-css-only'),
