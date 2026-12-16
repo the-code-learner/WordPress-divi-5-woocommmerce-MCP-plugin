@@ -29,6 +29,13 @@ final class ExternalScreenshotPolicyTest extends TestCase {
         self::assertTrue(ExternalScreenshotPolicy::public_ipv4('93.184.216.34'));
     }
 
+    public function test_transport_failure_categories_never_expose_raw_errors(): void {
+        foreach (array(6=>'dns',28=>'timeout',60=>'tls',7=>'transport',23=>'transport') as $errno=>$expected) {
+            self::assertSame($expected,ExternalScreenshotPolicy::transport_failure($errno,false));
+        }
+        self::assertSame('size',ExternalScreenshotPolicy::transport_failure(23,true));
+    }
+
     public function test_public_homepages_need_no_preconfigured_hosts(): void {
         foreach (array('https://example.org/', 'https://www.awwwards.com/', 'https://monument.tv') as $url) {
             self::assertTrue(ExternalScreenshotPolicy::root($url),$url);

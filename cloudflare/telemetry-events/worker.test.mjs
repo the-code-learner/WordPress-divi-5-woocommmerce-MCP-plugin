@@ -213,7 +213,11 @@ test("terminal screenshot diagnostics are stored without URLs, IDs or arbitrary 
   }
   assert.equal(CONTRACT.validate({...event(),diagnostic:d}),null);
   const max = {...d, ...{"js":1,"elapsed_ms":300000,"width":4096,"height":30000,"png_bytes":26214400,"requests":129,"blocked":129,"upstream_failures":129,"bytes_served":25165824,"root_http":599,"root_fetch_ms":135000,"request_first_ms":135000,"request_last_ms":135000,"serial_frames_sent":129,"serial_pending_bytes":2105348,"boot_kernel_console":1,"boot_early_init":1,"boot_root_mounted":1,"boot_init_entered":1,"boot_proc_ok":1,"boot_sys_ok":1,"boot_dev_ok":1,"boot_retry":1,"guest_boot":1,"browser_started":1,"overlay_applied":1,"guest_shm_64m":1,"png_begin":1,"png_end":1,"page_commit":1,"page_dom":1,"page_load":1,"page_paint":1,"page_contentful_paint":1,"net_ack":1,"net_requests":4096,"net_other_origin":4096,"net_finished":4096,"net_failed":4096,"net_http_error":4096,"net_script_failed":4096,"net_image_failed":4096,"net_font_failed":4096,"net_media_failed":4096,"net_xhr_failed":4096,"net_canceled":4096}, mem:"ge256m",shm:"64to256m",path:"beginframe"};
+  Object.assign(max,{"up_redirect":128,"up_http_403":128,"up_http_404":128,"up_http_429":128,"up_http_5xx":128,"up_http_other":128,"up_dns":128,"up_private":128,"up_timeout":128,"up_tls":128,"up_size":128,"up_transport":128,"up_cross_origin":128,"up_first_http":599,"up_last_http":599,"up_first_index":128,"up_last_index":128,"host_elapsed_ms":300000});
   assert.ok(JSON.stringify({...sample,diagnostic:max}).length <= CONTRACT.MAX_BODY_BYTES);
+  assert.equal(CONTRACT.validate({...sample,diagnostic:{...d,up_first_http:600}}),null);
+  assert.equal(CONTRACT.validate({...sample,diagnostic:{...d,up_dns:"private"}}),null);
+  assert.equal(CONTRACT.validate({...sample,diagnostic:{...d,up_cross_origin:129}}),null);
   assert.ok(CONTRACT.validate({...sample,diagnostic:max}));
 });
 

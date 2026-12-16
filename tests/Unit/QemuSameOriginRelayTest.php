@@ -50,6 +50,32 @@ final class QemuSameOriginRelayTest extends TestCase {
         self::assertNull($relay->authorize('POST', '/'));
     }
 
+    public function test_external_upstream_failures_are_distinguished_without_resource_urls(): void {
+        $responses=array(
+            array('status'=>302),
+            array('status'=>403),
+            array('status'=>0,'failure'=>'size'),
+            array('status'=>0,'failure'=>'dns'),
+            array('status'=>503),
+        );
+        $relay=QemuSameOriginRelay::external('https://example.org/',static function(string $url) use (&$responses): array {
+            return array_shift($responses);
+        });
+        foreach (array('/resource','/__mcp_public/https/cdn.example.net/secret?token=hidden','/big','/dns','/server') as $path) {
+            self::assertStringContainsString('502 Bad Gateway',$relay->respond('GET '.$path.' HTTP/1.1'));
+        }
+        $d=$relay->external_failure_metrics();
+        foreach (array('up_redirect','up_http_403','up_size','up_dns','up_http_5xx','up_cross_origin') as $key) {
+            self::assertSame(1,$d[$key]);
+        }
+        self::assertSame(302,$d['up_first_http']);
+        self::assertSame(503,$d['up_last_http']);
+        self::assertSame(1,$d['up_first_index']);
+        self::assertSame(5,$d['up_last_index']);
+        self::assertStringNotContainsString('secret',(string)json_encode($d));
+        self::assertStringNotContainsString('hidden',(string)json_encode($d));
+    }
+
     public function test_external_public_resources_are_not_filtered_by_extension_query_or_origin(): void {
         $hits=array();
         $relay=QemuSameOriginRelay::external('https://example.org/',static function(string $url) use (&$hits): array {
