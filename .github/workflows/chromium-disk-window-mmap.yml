@@ -1,0 +1,24 @@
+name: Research bounded disk-window mmap under RLIMIT_AS (offline only)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/chromium-disk-window-mmap.yml'
+      - 'scripts/chromium-disk-window-mmap-probe.c'
+      - 'tests/RendererBench/chromium-disk-window-mmap-smoke.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  disk-window-mmap:
+    name: 1/8/32 GiB logical arenas under 64 and 256 MiB RLIMIT_AS
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile strict native C and verify sparse address-translation windows
+        run: |
+          set -Eeuo pipefail
+          bash tests/RendererBench/chromium-disk-window-mmap-smoke.sh | tee "$GITHUB_STEP_SUMMARY"
