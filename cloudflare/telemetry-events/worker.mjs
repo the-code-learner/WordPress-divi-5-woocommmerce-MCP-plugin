@@ -24,7 +24,7 @@ const FIELDS = new Set([
   "php_version", "divi_detected", "woocommerce_detected", "from_version",
   "to_version", "component", "operation", "failure_category", "count", "diagnostic"
 ]);
-const MAX_BODY_BYTES = 2048;
+const MAX_BODY_BYTES = 4096;
 const MAX_REQUESTS_PER_DAY = 120;
 const MAX_GLOBAL_REQUESTS_PER_DAY = 20000;
 
@@ -155,7 +155,25 @@ const DIAGNOSTIC_CAPS = {
   "net_font_failed": 4096,
   "net_media_failed": 4096,
   "net_xhr_failed": 4096,
-  "net_canceled": 4096
+  "net_canceled": 4096,
+  "up_redirect": 128,
+  "up_http_403": 128,
+  "up_http_404": 128,
+  "up_http_429": 128,
+  "up_http_5xx": 128,
+  "up_http_other": 128,
+  "up_dns": 128,
+  "up_private": 128,
+  "up_timeout": 128,
+  "up_tls": 128,
+  "up_size": 128,
+  "up_transport": 128,
+  "up_cross_origin": 128,
+  "up_first_http": 599,
+  "up_last_http": 599,
+  "up_first_index": 128,
+  "up_last_index": 128,
+  "host_elapsed_ms": 300000
 };
 function captureDiagnostic(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw) ||

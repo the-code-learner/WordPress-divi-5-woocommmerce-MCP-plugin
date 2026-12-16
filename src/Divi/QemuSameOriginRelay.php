@@ -41,6 +41,27 @@ final class QemuSameOriginRelay {
     private int $rootUpstreamStatus = -1;
     private string $rootDocumentResult = 'not_requested';
     private int $upstreamFailures = 0;
+    private const FAILURE_COUNTERS = array('up_redirect','up_http_403','up_http_404','up_http_429','up_http_5xx','up_http_other','up_dns','up_private','up_timeout','up_tls','up_size','up_transport','up_cross_origin');
+    private array $failureMetrics = array();
+    private function note_external_failure(int $status,string $failure,string $url): void {
+        if (!$this->external) { return; }
+        $key='up_transport';
+        if ($status>=300 && $status<400) { $key='up_redirect'; }
+        elseif (in_array($status,array(403,404,429),true)) { $key='up_http_'.$status; }
+        elseif ($status>=500 && $status<=599) { $key='up_http_5xx'; }
+        elseif ($status!==0 && $status!==200) { $key='up_http_other'; }
+        elseif (in_array($failure,array('dns','private','timeout','tls','size','transport'),true)) { $key='up_'.$failure; }
+        $this->failureMetrics[$key]=min(128,($this->failureMetrics[$key]??0)+1);
+        if (parse_url($url,PHP_URL_HOST)!==parse_url($this->origin,PHP_URL_HOST)) {
+            $this->failureMetrics['up_cross_origin']=min(128,($this->failureMetrics['up_cross_origin']??0)+1);
+        }
+        if (!isset($this->failureMetrics['up_first_index'])) {
+            $this->failureMetrics['up_first_index']=min(128,$this->requests);
+            $this->failureMetrics['up_first_http']=$status;
+        }
+        $this->failureMetrics['up_last_index']=min(128,$this->requests);
+        $this->failureMetrics['up_last_http']=$status;
+    }
     private int $rootDocumentBytes = 0;
     private int $rootWireBytes = 0;
     private string $rootContentEncoding = 'identity';
@@ -217,6 +238,8 @@ final class QemuSameOriginRelay {
         }
         if ($safe_status !== 200) {
             ++$this->upstreamFailures;
+            $kind=is_array($response)&&is_string($response['failure']??null)?$response['failure']:'transport';
+            $this->note_external_failure($safe_status,$kind,$url);
         }
         if (!is_array($response) || ($response['status'] ?? 0) !== 200 ||
             !isset($response['body']) || !is_string($response['body']) ||
@@ -526,6 +549,12 @@ final class QemuSameOriginRelay {
             $offset += $n;
         }
         fclose($peer);
+    }
+
+    /** Aggregate only, never URL, path, host or response contents. */
+    public function external_failure_metrics(): array {
+        if (!$this->external) { return array(); }
+        return array_merge(array_fill_keys(self::FAILURE_COUNTERS,0),$this->failureMetrics);
     }
 
     public function statistics(): array {

@@ -84,12 +84,15 @@ final class EventQueueTest extends TestCase {
 			'error_code' => 'qemu_capture_document_not_ready', 'post_id' => 123,
 			'request' => array( 'source_type' => 'external', 'preset' => 'laptop_screen', 'javascript' => true, 'url' => 'https://private.test' ),
 			'worker_progress' => array( 'requests' => 42, 'private' => 'secret' ),
-			'warnings' => array( 'qemu_capture_diagnostic:v10;page_load=0;net_other_origin=3;url=private;guest_mem_post=ge256m' ),
+			'warnings' => array( 'qemu_capture_diagnostic:v10;page_load=0;net_other_origin=3;up_redirect=1;up_first_http=302;up_first_index=2;host_elapsed_ms=95059;url=private;guest_mem_post=ge256m' ),
 		);
 		$d = \CodeLearner\Divi5WooCommerceMCP\Telemetry\CaptureDiagnostic::from_state( $state );
 		self::assertSame( 98000, $d['elapsed_ms'] );
 		self::assertSame( 42, $d['requests'] );
 		self::assertSame( 3, $d['net_other_origin'] );
+		self::assertSame( 1, $d['up_redirect'] );
+		self::assertSame( 302, $d['up_first_http'] );
+		self::assertSame( 95059, $d['host_elapsed_ms'] );
 		self::assertSame( 'ge256m', $d['mem'] );
 		self::assertStringNotContainsString( 'private', (string) json_encode( $d ) );
 		self::assertSame( $d, EventQueue::normalize( 'capture_diagnostic', array( 'diagnostic' => $d ) )['diagnostic'] );

@@ -53,19 +53,23 @@ final class ExternalScreenshotPolicy {
     }
 
     public static function fetch(string $url): array {
-        if (!self::allowed($url) || !function_exists('curl_init') || !function_exists('dns_get_record')) { return array('status'=>0); }
+        // Keep the existing status-only result for rejected targets; callers
+        // never receive a resolved address, URL, header or cURL error message.
+        if (!self::allowed($url)) { return array('status'=>0); }
+        if (!function_exists('curl_init') || !function_exists('dns_get_record')) { return array('status'=>0,'failure'=>'transport'); }
         $host=self::host($url);
         $records=@dns_get_record($host,DNS_A);
-        if (!is_array($records) || !$records || count($records)>32) { return array('status'=>0); }
+        if (!is_array($records) || !$records || count($records)>32) { return array('status'=>0,'failure'=>'dns'); }
         $ips=array();
         foreach ($records as $r) {
-            if (($r['type']??'')!=='A' || !is_string($r['ip']??null) || !self::public_ipv4($r['ip'])) { return array('status'=>0); }
+            if (($r['type']??'')!=='A' || !is_string($r['ip']??null) || !self::public_ipv4($r['ip'])) { return array('status'=>0,'failure'=>'private'); }
             $ips[]=$r['ip'];
         }
         $ip=$ips[0];
         $ch=curl_init($url);
-        if ($ch===false) { return array('status'=>0); }
+        if ($ch===false) { return array('status'=>0,'failure'=>'transport'); }
         $body='';
+        $size_exceeded=false;
         $max=2097152;
         try {
             if (!curl_setopt_array($ch,array(
@@ -76,17 +80,27 @@ final class ExternalScreenshotPolicy {
                 CURLOPT_CONNECTTIMEOUT_MS=>2500, CURLOPT_TIMEOUT_MS=>5000, CURLOPT_NOSIGNAL=>true,
                 CURLOPT_HTTPHEADER=>array('Accept-Encoding: identity'), CURLOPT_USERAGENT=>'Divi5-MCP-Reference-Capture/1',
                 CURLOPT_NETRC=>CURL_NETRC_IGNORED, CURLOPT_RETURNTRANSFER=>false,
-                CURLOPT_WRITEFUNCTION=>static function($handle,string $chunk) use (&$body,$max): int {
-                    if (strlen($body)+strlen($chunk)>$max) { return 0; }
+                CURLOPT_WRITEFUNCTION=>static function($handle,string $chunk) use (&$body,$max,&$size_exceeded): int {
+                    if (strlen($body)+strlen($chunk)>$max) { $size_exceeded=true; return 0; }
                     $body.=$chunk;
                     return strlen($chunk);
                 }
-            ))) { return array('status'=>0); }
+            ))) { return array('status'=>0,'failure'=>'transport'); }
             $ok=curl_exec($ch);
-            if ($ok===false || curl_getinfo($ch,CURLINFO_PRIMARY_IP)!==$ip) { return array('status'=>0); }
+            if ($ok===false) { return array('status'=>0,'failure'=>self::transport_failure(curl_errno($ch),$size_exceeded)); }
+            if (curl_getinfo($ch,CURLINFO_PRIMARY_IP)!==$ip) { return array('status'=>0,'failure'=>'private'); }
             return array('status'=>(int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE),
                 'mime'=>(string)curl_getinfo($ch,CURLINFO_CONTENT_TYPE),'body'=>$body);
         } finally { curl_close($ch); }
+    }
+
+    /** Stable libcurl error numbers; no raw error text or destination data. */
+    public static function transport_failure(int $errno,bool $size_exceeded): string {
+        if ($size_exceeded) { return 'size'; }
+        if (in_array($errno,array(5,6),true)) { return 'dns'; }
+        if ($errno===28) { return 'timeout'; }
+        if (in_array($errno,array(35,51,53,54,58,59,60,64,66,77,80,82,83,90,91,98),true)) { return 'tls'; }
+        return 'transport';
     }
 
     private function __construct() {}

@@ -530,6 +530,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                  . ';beginframe_data_absent=' . min(6,substr_count($prefix,'GUEST_BEGINFRAME_DATA_ABSENT'))
                  . ';beginframe_data_present=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_PRESENT') !== false)
                  . ';beginframe_data_invalid=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_INVALID') !== false) . $health . $page_evidence . $network_evidence;
+            foreach ($relay->external_failure_metrics() as $key=>$value) { $diagnostic.=';'.$key.'='.$value; }
             $failure = $timed_out ? 'qemu_capture_timeout' : (($overlay_required && (!$overlay_applied || !$proxy_applied || !$shm_verified || !$path_verified))
                     ? 'qemu_capture_overlay_invalid' : 'qemu_capture_guest_failed');
             if (!$timed_out && (($external_capture && (preg_match('/(?:^|\n)GUEST_EXTERNAL_NOT_READY(?:\r?\n|$)/',$prefix) === 1
@@ -583,6 +584,8 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 . min(129,max(0,(int)($statistics['blocked']??0))) . ';relay_upstream_failures='
                 . min(129,max(0,(int)($statistics['upstream_failures']??0))) . ';relay_bytes='
                 . min(25165824,max(0,(int)($statistics['bytes_served']??0))) . $network_evidence;
+            $last=count($overlay_warning)-1;
+            foreach ($relay->external_failure_metrics() as $key=>$value) { $overlay_warning[$last].=';'.$key.'='.$value; }
         }
         $network_notice=$external_capture
             ? 'Public external GET resources, including CDN dependencies, are relayed through DNS-pinned HTTPS. Private destinations, credentials, non-GET traffic and direct guest networking remain blocked.'
