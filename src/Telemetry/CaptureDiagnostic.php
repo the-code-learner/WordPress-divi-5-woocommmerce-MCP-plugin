@@ -16,7 +16,7 @@ final class CaptureDiagnostic {
 		'source' => array( 'internal', 'external' ),
 		'preset' => array( 'custom', 'mobile_screen', 'laptop_screen', 'mobile_full_page', 'laptop_full_page' ),
 		'outcome' => array( 'completed', 'failed' ),
-		'error' => array( 'none', 'other', 'forbidden', 'capture_worker_failed', 'capture_worker_fatal', 'capture_result_invalid', 'capture_result_write_failed', 'qemu_capture_overlay_invalid', 'qemu_capture_unavailable', 'qemu_capture_anchor_not_found', 'qemu_capture_anchor_unavailable', 'qemu_capture_unsupported', 'qemu_capture_origin_invalid', 'qemu_capture_relay_failed', 'qemu_capture_process_failed', 'qemu_capture_early_boot_stalled', 'qemu_capture_document_not_ready', 'qemu_capture_timeout', 'qemu_capture_guest_failed', 'qemu_capture_png_invalid', 'qemu_capture_document_unavailable' ),
+		'error' => array( 'none', 'other', 'forbidden', 'capture_worker_failed', 'capture_worker_fatal', 'capture_worker_stalled', 'capture_schedule_failed', 'capture_result_invalid', 'capture_result_write_failed', 'qemu_capture_overlay_invalid', 'qemu_capture_unavailable', 'qemu_capture_anchor_not_found', 'qemu_capture_anchor_unavailable', 'qemu_capture_unsupported', 'qemu_capture_origin_invalid', 'qemu_capture_relay_failed', 'qemu_capture_process_failed', 'qemu_capture_early_boot_stalled', 'qemu_capture_document_not_ready', 'qemu_capture_timeout', 'qemu_capture_guest_failed', 'qemu_capture_png_invalid', 'qemu_capture_document_unavailable' ),
 		'mem' => array( 'unknown', 'lt16m', '16to64m', '64to256m', 'ge256m' ),
 		'shm' => array( 'unknown', 'lt16m', '16to64m', '64to256m', 'ge256m' ),
 		'path' => array( 'unknown', 'beginframe', 'surface', 'view', 'screencast' ),

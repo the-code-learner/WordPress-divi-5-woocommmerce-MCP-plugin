@@ -97,6 +97,13 @@ final class EventQueueTest extends TestCase {
 		self::assertNull( EventQueue::normalize( 'capture_diagnostic', array( 'diagnostic' => array_merge( $d, array( 'net_requests' => 4097 ) ) ) ) );
 	}
 
+	public function test_runtime_diagnostic_contract_rejects_unverified_ready_state(): void {
+		$d = array( 'version' => '1.4.0-beta.162', 'phase' => 'ready', 'error' => 'none', 'downloaded_bytes' => 175172105, 'files_installed' => 61, 'verified' => 1 );
+		self::assertSame( $d, EventQueue::normalize( 'runtime_diagnostic', array( 'diagnostic' => $d ) )['diagnostic'] );
+		self::assertNull( EventQueue::normalize( 'runtime_diagnostic', array( 'diagnostic' => array_merge( $d, array( 'verified' => 0 ) ) ) ) );
+		self::assertNull( EventQueue::normalize( 'runtime_diagnostic', array( 'diagnostic' => array_merge( $d, array( 'url' => 'private' ) ) ) ) );
+	}
+
 	public function test_retry_backoff_is_bounded_and_exponential(): void {
 		self::assertSame( 300, EventQueue::retry_seconds( 1 ) );
 		self::assertSame( 600, EventQueue::retry_seconds( 2 ) );

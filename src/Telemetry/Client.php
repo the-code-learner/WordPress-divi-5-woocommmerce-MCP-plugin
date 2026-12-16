@@ -144,8 +144,10 @@ final class Client {
 	 */
 	public static function filter_event_payload( array $payload ): array {
 		$filtered = array_intersect_key( $payload, self::EVENT_KEYS );
-		if ( 'capture_diagnostic' === ( $filtered['event_type'] ?? '' ) ) {
-			$diagnostic = CaptureDiagnostic::normalize( $filtered['diagnostic'] ?? null );
+		$type     = $filtered['event_type'] ?? '';
+		if ( in_array( $type, array( 'capture_diagnostic', 'runtime_diagnostic' ), true ) ) {
+			$diagnostic = 'capture_diagnostic' === $type ? CaptureDiagnostic::normalize( $filtered['diagnostic'] ?? null ) :
+				RuntimeDiagnostic::normalize( $filtered['diagnostic'] ?? null );
 			if ( null === $diagnostic ) {
 				return array();
 			}

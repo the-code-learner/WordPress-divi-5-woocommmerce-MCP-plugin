@@ -9,7 +9,7 @@
 const EVENTS = new Set([
   "plugin_first_seen", "plugin_updated", "plugin_activated",
   "plugin_deactivated", "component_changed", "operation_failed",
-  "operation_succeeded", "plugin_crash", "telemetry_test", "capture_diagnostic"
+  "operation_succeeded", "plugin_crash", "telemetry_test", "capture_diagnostic", "runtime_diagnostic"
 ]);
 const COMPONENTS = new Set(["wordpress", "divi", "woocommerce"]);
 const OPERATIONS = new Set([
@@ -68,6 +68,8 @@ const DIAGNOSTIC_ENUMS = {
     "forbidden",
     "capture_worker_failed",
     "capture_worker_fatal",
+    "capture_worker_stalled",
+    "capture_schedule_failed",
     "capture_result_invalid",
     "capture_result_write_failed",
     "qemu_capture_overlay_invalid",
@@ -176,6 +178,20 @@ function captureDiagnostic(raw) {
   return clean;
 }
 
+const RUNTIME_PHASES = ["reinstalling","downloading","verifying","extracting","ready","retry_pending"];
+const RUNTIME_ERRORS = ["none","other","private_root_unavailable","private_storage_unavailable","unsafe_storage_path","lock_unavailable","installer_exception","site_secret_unavailable","existing_bundle_quarantine_failed","unsafe_staging_path","staging_not_writable","insufficient_disk_space","partial_download_invalid","archive_activation_failed","chunk_cleanup_failed","server_range_unsupported","range_transfer_failed","download_storage_failed","download_append_failed","staged_file_tampered","runtime_directory_failed","runtime_file_install_failed","runtime_permissions_failed","runtime_hash_failed","runtime_manifest_failed","runtime_commit_verification_failed","official_archive_failure","runtime_extraction_failure"];
+function runtimeDiagnostic(d) {
+  if (!d || typeof d !== "object" || Array.isArray(d) || Object.keys(d).length !== 6 ||
+      !["version","phase","error","downloaded_bytes","files_installed","verified"].every(k=>Object.hasOwn(d,k)) ||
+      typeof d.version !== "string" || !/^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-beta\.\d{1,6})?$/.test(d.version) ||
+      !RUNTIME_PHASES.includes(d.phase) || !RUNTIME_ERRORS.includes(d.error) ||
+      !Number.isInteger(d.downloaded_bytes) || d.downloaded_bytes<0 || d.downloaded_bytes>175172105 ||
+      !Number.isInteger(d.files_installed) || d.files_installed<0 || d.files_installed>256 ||
+      ![0,1].includes(d.verified) || (d.phase==="ready")!==(d.verified===1) ||
+      (d.phase==="retry_pending")===(d.error==="none")) return null;
+  return {version:d.version,phase:d.phase,error:d.error,downloaded_bytes:d.downloaded_bytes,files_installed:d.files_installed,verified:d.verified};
+}
+
 function validate(data) {
   if (data === null || typeof data !== "object" || Array.isArray(data)) {
     return null;
@@ -213,8 +229,10 @@ function validate(data) {
       !data.operation) return null;
   if (data.event_type === "operation_failed" && !data.failure_category) return null;
 
-  const diagnostic = data.event_type === "capture_diagnostic" ? captureDiagnostic(data.diagnostic) : null;
-  if (data.event_type === "capture_diagnostic" ? !diagnostic : Object.hasOwn(data,"diagnostic")) return null;
+  const diagnosticType = ["capture_diagnostic","runtime_diagnostic"].includes(data.event_type);
+  const diagnostic = data.event_type === "capture_diagnostic" ? captureDiagnostic(data.diagnostic) :
+    (data.event_type === "runtime_diagnostic" ? runtimeDiagnostic(data.diagnostic) : null);
+  if (diagnosticType ? !diagnostic : Object.hasOwn(data,"diagnostic")) return null;
 
   return {
     diagnostic,

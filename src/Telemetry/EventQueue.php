@@ -46,6 +46,7 @@ final class EventQueue {
 		'plugin_crash'        => true,
 		'telemetry_test'      => true,
 		'capture_diagnostic'  => true,
+		'runtime_diagnostic'  => true,
 	);
 
 	private const COMPONENTS = array(
@@ -94,8 +95,9 @@ final class EventQueue {
 		$clean = array(
 			'event_type' => $type,
 		);
-		if ( 'capture_diagnostic' === $type ) {
-			$diagnostic = CaptureDiagnostic::normalize( $metadata['diagnostic'] ?? null );
+		if ( in_array( $type, array( 'capture_diagnostic', 'runtime_diagnostic' ), true ) ) {
+			$diagnostic = 'capture_diagnostic' === $type ? CaptureDiagnostic::normalize( $metadata['diagnostic'] ?? null ) :
+				RuntimeDiagnostic::normalize( $metadata['diagnostic'] ?? null );
 			return null === $diagnostic ? null : array_merge( $clean, array( 'diagnostic' => $diagnostic ) );
 		}
 		if ( isset( $metadata['diagnostic'] ) ) {

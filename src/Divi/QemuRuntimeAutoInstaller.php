@@ -451,8 +451,12 @@ final class QemuRuntimeAutoInstaller {
     }
 
     private static function save(array $state): void {
+        $previous=get_option(self::OPTION,array());
         $state['last_progress_at'] = time();
-        update_option(self::OPTION, $state, false);
+        if (update_option(self::OPTION, $state, false)
+            && class_exists(\CodeLearner\Divi5WooCommerceMCP\Telemetry\RuntimeDiagnostic::class)) {
+            \CodeLearner\Divi5WooCommerceMCP\Telemetry\RuntimeDiagnostic::record(is_array($previous)?$previous:array(),$state);
+        }
     }
 
     private static function failure(string $code): void {
