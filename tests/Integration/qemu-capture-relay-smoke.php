@@ -7,7 +7,8 @@ declare(strict_types=1);
 $mode = $argv[3] ?? 'normal';
 $capture_path = $argv[4] ?? 'auto';
 $nojs = $mode === 'nojs' || $mode === 'stress-nojs' || $mode === 'fullpage-nojs';
-$fullpage = $mode === 'fullpage' || $mode === 'fullpage-nojs';
+$delayed = $mode === 'fullpage-delayed';
+$fullpage = $mode === 'fullpage' || $mode === 'fullpage-nojs' || $delayed;
 $compositor = $mode === 'compositor';
 $stress = $mode === 'stress' || $mode === 'stress-nojs' || $compositor;
 $preset = $argv[5] ?? 'custom';
@@ -20,7 +21,7 @@ $height=$geometry['height'];
 $capture_path=$geometry['capture_path'];
 $anchor=$geometry['anchor'];
 $capped=$preset !== 'custom' && $fullpage;
-if (!in_array($mode, array('normal', 'nojs', 'stress', 'stress-nojs', 'fullpage', 'fullpage-nojs', 'compositor'), true)) {
+if (!in_array($mode, array('normal', 'nojs', 'stress', 'stress-nojs', 'fullpage', 'fullpage-nojs', 'compositor', 'fullpage-delayed'), true)) {
     fwrite(STDERR, "invalid fixed smoke mode\n");
     exit(6);
 }
@@ -48,15 +49,15 @@ $document = $origin . '/draft/?_divi_mcp_ss_sig=SENSITIVE';
 $hits = array();
 $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
     $document, $origin . '/',
-    static function (string $url) use ($document, &$hits, $stress, $fullpage, $compositor, $capped, $anchor): array {
+    static function (string $url) use ($document, &$hits, $stress, $fullpage, $compositor, $capped, $anchor, $delayed): array {
         $hits[] = $url;
         if ($url === $document) {
             $extra = '';
-            if ($stress) {
+            if ($stress || $delayed) {
                 // Thirty authorized first-party requests and a DOM with
                 // thousands of *actual elements*, not just HTML comments.
                 // No live site text, credentials, draft URLs or cookies.
-                for ($i = 1; $i <= ($compositor ? 89 : 27); ++$i) {
+                for ($i = 1; $i <= ($compositor ? 89 : ($delayed ? 25 : 27)); ++$i) {
                     $extra .= '<link rel="stylesheet" href="https://example.test/wp-content/fixture-' .
                         sprintf('%02d', $i) . '.css?ver=1">';
                 }
@@ -87,7 +88,8 @@ $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
                 '<body>MCP<script src="https://example.test/wp-content/screen.js?ver=1"></script>' .
                 $markup);
         }
-        if ($stress && preg_match('~^https://example\\.test/wp-content/fixture-[0-9]{2}\\.css\\?ver=1$~D', $url)) {
+        if (($stress || $delayed) && preg_match('~^https://example\\.test/wp-content/fixture-[0-9]{2}\\.css\\?ver=1$~D', $url)) {
+            if ($delayed) { usleep(650000); }
             $css = '.et_pb_section{display:block}.et_pb_row{min-height:1px}';
             if ($compositor && preg_match('/fixture-(\d{2})\.css/', $url, $m)) {
                 $i=(int)$m[1];
@@ -194,7 +196,7 @@ if (!$result['success']) {
 if (!in_array($document, $hits, true) ||
     !in_array($origin . '/wp-content/screen.css?ver=1', $hits, true) ||
     (!$nojs && !in_array($origin . '/wp-content/screen.js?ver=1', $hits, true)) ||
-    ($stress && count($hits) < 20) || ($compositor && count(array_unique($hits)) < 92)) {
+    (($stress || $delayed) && count($hits) < 20) || ($compositor && count(array_unique($hits)) < 92)) {
     fwrite(STDERR, "PHP_QEMU_SCREENSHOT_ASSETS_MISSING\n");
     exit(2);
 }
@@ -239,6 +241,10 @@ if (is_string($ci_wp_root) && $ci_wp_root !== '') {
     }
     if (!$page_ok) { throw new RuntimeException('actual document commit/lifecycle evidence missing'); }
 }
+if ($fullpage && is_string($ci_wp_root) && $ci_wp_root !== '' && !in_array('qemu_capture_diagnostic:v10;fullpage_ready=1',$result['warnings']??array(),true)) {
+    throw new RuntimeException('actual full-page readiness not proven');
+}
+if ($delayed) { echo 'FULLPAGE_DELAYED_READY_PASS requests='.count($hits).PHP_EOL; }
 $image_height = is_string($result['image_data'] ?? null) && strlen($result['image_data']) >= 24
     ? (int) unpack('N', substr($result['image_data'], 20, 4))[1] : 0;
 if (($result['javascript_enabled'] ?? null) !== !$nojs ||
