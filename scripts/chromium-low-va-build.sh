@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Manual-only source-build experiment for Chromium 159, NEVER WordPress runtime.
-# Requires a provisioned x86_64 Linux builder with >=100GiB free disk,
-# depot_tools GN/autoninja and a fully synced, exact-tag Chromium checkout.
+# Requires a provisioned x86_64 Linux builder with >=100GiB free disk BEFORE fetching source,
+# depot_tools GN/autoninja and a fully synced, exact-source-commit Chromium checkout.
 # Does not fetch unknown source, alter host limits, change sandbox flags,
 # or package binaries for WordPress distribution.
 set -Eeuo pipefail
@@ -17,16 +17,16 @@ for tool in git gn autoninja sha256sum prlimit timeout; do
   command -v "$tool" >/dev/null || { echo "Missing builder tool: $tool" >&2; exit 66; }
 done
 src="$(cd "$src" && pwd -P)"
-if test "$(git -C "$src" rev-parse HEAD)" != "$(git -C "$src" rev-parse 'refs/tags/159.0.8154.59^{commit}')"; then
-  echo "Refusing an unpinned Chromium source: checkout tag 159.0.8154.59" >&2
+if test "$(git -C "$src" rev-parse HEAD)" != "feb46ee808abee961e9321277b70b55697d3f8ad"; then
+  echo "Refusing source other than Chromium 159.0.8154.59 commit feb46ee8" >&2
   exit 67
 fi
 test -f "$src/headless/BUILD.gn" && test -f "$src/v8/BUILD.gn" || {
   echo "Chromium/V8 source checkout is incomplete" >&2; exit 68;
 }
 disk_kib="$(df -Pk "$src" | awk 'END {print $4}')"
-if test "$disk_kib" -lt 104857600; then
-  echo "Builder has less than 100GiB free, refusing massive compile" >&2
+if test "$disk_kib" -lt 20971520; then
+  echo "Builder has less than 20GiB free AFTER source sync, refusing massive compile" >&2
   exit 69
 fi
 out="out/mcp-low-va-$variant"
@@ -36,7 +36,7 @@ case "$variant" in
   cat > "$src/$out/args.gn" <<'GN'
 is_debug = false
 is_component_build = false
-symbol_level = 1
+symbol_level = 0
 v8_enable_sandbox = false
 GN
   ;;
@@ -44,7 +44,7 @@ GN
   cat > "$src/$out/args.gn" <<'GN'
 is_debug = false
 is_component_build = false
-symbol_level = 1
+symbol_level = 0
 v8_enable_sandbox = false
 use_partition_alloc_as_malloc = false
 enable_backup_ref_ptr_support = false
@@ -54,7 +54,7 @@ GN
   cat > "$src/$out/args.gn" <<'GN'
 is_debug = false
 is_component_build = false
-symbol_level = 1
+symbol_level = 0
 v8_enable_sandbox = false
 v8_enable_pointer_compression = false
 GN
@@ -64,7 +64,7 @@ cd "$src"
 # If a flag is no longer accepted at this tag, GN fails CLOSED.
 gn gen "$out" --fail-on-unused-args
 # Build the actual headless-shell target, not a synthetic renderer.
-autoninja -C "$out" headless_shell
+autoninja -j 2 -C "$out" headless_shell
 binary="$src/$out/headless_shell"
 test -x "$binary"
 # Standard startup only; Chromium sandbox flags are untouched.
