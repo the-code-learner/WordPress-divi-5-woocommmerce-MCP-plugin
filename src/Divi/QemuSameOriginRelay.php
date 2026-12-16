@@ -22,6 +22,7 @@ final class QemuSameOriginRelay {
 
     private string $page_url;
     private string $origin;
+    private bool $external = false;
     private $listener = null;
     private $serialPeer = null;
     private string $serialReceive = '';
@@ -77,6 +78,13 @@ final class QemuSameOriginRelay {
         $this->startedAt = microtime(true);
     }
 
+    public static function external(string $url): self {
+        if (!ExternalScreenshotPolicy::root($url)) { throw new \InvalidArgumentException('external_capture_not_allowed'); }
+        $relay=new self($url,$url,array(ExternalScreenshotPolicy::class,'fetch'));
+        $relay->external=true;
+        return $relay;
+    }
+
     private static function url_parts(string $url): ?array {
         $parts = parse_url($url);
         if (!is_array($parts) || !isset($parts['scheme'], $parts['host']) ||
@@ -110,7 +118,7 @@ final class QemuSameOriginRelay {
             return null;
         }
         if ($target === '/') {
-            return $this->page_url;
+            return !$this->external || ExternalScreenshotPolicy::root($this->page_url) ? $this->page_url : null;
         }
         $parts = parse_url($target);
         if (!is_array($parts) || isset($parts['host'], $parts['scheme']) ||
@@ -130,17 +138,19 @@ final class QemuSameOriginRelay {
             return null;
         }
         // No arbitrary PHP, REST, admin or page actions via a guest-controlled URL.
-        if (!preg_match('~^/(?:wp-content/|wp-includes/|wp-admin/(?:css|js)/)~D', $decoded) ||
+        if ((!$this->external && !preg_match('~^/(?:wp-content/|wp-includes/|wp-admin/(?:css|js)/)~D', $decoded)) ||
             !preg_match('/\.(?:css|js|mjs|png|jpe?g|gif|webp|svg|ico|avif|woff2?|ttf|otf|eot|json)$/iD', $decoded)) {
             return null;
         }
+        if ($this->external && preg_match('~(?:^|/)(?:wp-admin|wp-json|xmlrpc|admin|logout|login|api)(?:/|$)~i',$decoded)) { return null; }
         if (isset($parts['query'])) {
             $query = (string) $parts['query'];
             if (strlen($query) > 512 || !preg_match('/^(?:(?:ver|v|version)=[A-Za-z0-9._-]{0,80})(?:&(?:ver|v|version)=[A-Za-z0-9._-]{0,80})*$/D', $query)) {
                 return null;
             }
         }
-        return $this->origin . $target;
+        $url=$this->origin . $target;
+        return !$this->external || ExternalScreenshotPolicy::allowed($url) ? $url : null;
     }
 
     /** Return a complete bounded HTTP/1.1 response, with no upstream cookies or redirects. */

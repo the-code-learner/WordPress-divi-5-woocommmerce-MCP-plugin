@@ -20,10 +20,33 @@ final class CleanBreakAbilities {
 
 	public static function register_abilities(): void {
 		wp_register_ability(
+			'divi5-woocommerce-mcp/divi-workflow-guide',
+			array(
+				'label'               => __( 'Get recommended Divi agent workflows', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Start here for multi-step Divi tasks: recommended tool sequences for creating native landing pages, safe semantic or native edits, real screenshot comparison, and version restoration. Advisory only; does not execute or grant access.', 'mcp-bridge-for-divi-woocommerce' ),
+				'category'            => self::CATEGORY,
+				'execute_callback'    => array( self::class, 'workflow_guide' ),
+				'permission_callback' => array( self::class, 'can_read_runtime' ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'additionalProperties' => false,
+					'properties'           => array(
+						'goal' => array(
+							'type' => 'string',
+							'enum' => WorkflowGuide::GOALS,
+						),
+					),
+				),
+				'output_schema'       => self::generic_output_schema(),
+				'meta'                => self::mcp_meta( true, false, true ),
+			)
+		);
+
+		wp_register_ability(
 			'divi5-woocommerce-mcp/divi-runtime-describe',
 			array(
 				'label'               => __( 'Describe Divi runtime', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Describes the active Divi runtime, discovered modules, providers, compatibility modes, and proven or unknown authoring capabilities.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Describes the active Divi runtime, discovered modules, providers, compatibility modes, and proven or unknown authoring capabilities. For multi-step tasks call divi-workflow-guide first; then divi-module-describe for the relevant module.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'runtime_describe' ),
 				'permission_callback' => array( self::class, 'can_read_runtime' ),
@@ -60,7 +83,7 @@ final class CleanBreakAbilities {
 			'divi5-woocommerce-mcp/divi-document-get',
 			array(
 				'label'               => __( 'Get normalized Divi document', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Returns a normalized Divi document AST with snapshot-scoped stable handles, current numeric paths, runtime provenance, and optional raw native attributes.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Returns a normalized Divi document AST with snapshot-scoped stable handles, current numeric paths, runtime provenance, and optional raw native attributes. Read before every mutation batch and after each persisted write; old handles and tokens are snapshot-scoped.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'document_get' ),
 				'permission_callback' => array( self::class, 'can_read_document' ),
@@ -88,7 +111,7 @@ final class CleanBreakAbilities {
 			'divi5-woocommerce-mcp/divi-document-validate',
 			array(
 				'label'               => __( 'Validate Divi document mutations', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Dry-runs an atomic semantic mutation batch against one exact Divi document snapshot without persistence.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Dry-runs an atomic semantic mutation batch against one exact Divi document snapshot without persistence. First read divi-document-get; use include_blocks=false for compact dry-runs. Only submit the same token and valid operations to divi-document-mutate when valid=true.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'document_validate' ),
 				'permission_callback' => array( self::class, 'can_read_document' ),
@@ -102,7 +125,7 @@ final class CleanBreakAbilities {
 			'divi5-woocommerce-mcp/divi-document-mutate',
 			array(
 				'label'               => __( 'Mutate Divi document atomically', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Validates a semantic mutation batch against one exact Divi document snapshot and persists it with one native block write only when the full batch is valid.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Validates a semantic mutation batch against one exact Divi document snapshot and persists it with one native block write only when the full batch is valid. Validate first, require persisted=true, refresh the document, then render and verify real PNGs. See divi-workflow-guide.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'document_mutate' ),
 				'permission_callback' => array( self::class, 'can_read_document' ),
@@ -116,6 +139,13 @@ final class CleanBreakAbilities {
 	/**
 	 * @return array<string, mixed>
 	 */
+	public static function workflow_guide( array $input = array() ): array {
+		if ( ! self::can_read_runtime() ) {
+			return DelegatedPermissions::forbidden();
+		}
+		return WorkflowGuide::describe( (string) ( $input['goal'] ?? '' ) );
+	}
+
 	public static function runtime_describe(): array {
 		if ( ! self::can_read_runtime() ) {
 			return DelegatedPermissions::forbidden();

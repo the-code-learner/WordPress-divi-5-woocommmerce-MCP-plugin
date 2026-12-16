@@ -73,7 +73,11 @@ A source checkout is not the distributable package. Production builds are create
 
 **Published beta.159:** [v1.4.0-beta.159](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.159), published 2026-12-15 22:50:06 UTC; installed on Hostinger with retained runtime. Two actual 390x360 screenshots of native Divi draft 259 succeeded, with JavaScript disabled and enabled; the guest proxy fix restored observed document lifecycle and real PNG output.
 
-**Candidate beta.160:** Four named PNG presets: `mobile_screen` (390x844), `laptop_screen` (1366x768), `mobile_full_page` and `laptop_full_page` (matching widths, maximum 6000px height). Custom geometry retains existing absolute limits. Optional `anchor` accepts a local HTML ID with or without #; viewport captures position the element, full-page captures begin at its scrolled viewport. Missing IDs fail explicitly. Returns `anchor_applied` and `full_page_truncated`; no page edits or infinite scrolling. Exact release CI and live QA pending.
+**Published beta.160:** [v1.4.0-beta.160](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.160), published 2026-12-16 00:30:14 UTC; installed on Hostinger. Both named screen presets succeeded; mobile full-page returned incomplete pixels and is not accepted as live full-page QA.
+
+**Candidate beta.161:** Retain the ten latest successful private PNGs by job ID, enforce full-page document readiness, expose five advisory agent workflows with cross-tool descriptions, and add restricted external HTTPS homepage capture without manual domain authorization. External screenshots use public IPv4 DNS pinning, verified TLS, no cookies, proxies, redirects or cross-origin assets, and the same isolated microVM, bounded preset geometry and shared history. Mandatory CI and live QA pending.
+
+External reference capture requires an authorized administrator MCP session but no hostname allowlist or `wp-config.php` changes. Any syntactically valid public HTTPS homepage is eligible; each outbound fetch must resolve to public IPv4 addresses and connect to a pinned address with verified TLS. Private, reserved and local destinations are rejected. Use `divi-screenshot-external-start` with `url` (HTTPS homepage only) and a named preset. Retrieve through the existing status/result tools. Redirects, CDN assets, dynamic API routes, custom geometry and non-homepage targets are intentionally unsupported in this initial external implementation; missing assets may affect fidelity. Inspect actual pixels before accepting a result.
 
 **Mandatory live beta acceptance:** Every published beta must be installed on Hostinger and tested through MCP for the exact installed version, retained runtime, changed abilities and relevant regressions. CI is necessary but does not constitute live acceptance. A genuine nonwhite page PNG is still required for screenshot fidelity. Do not install unpublished candidate ZIPs or replace an already verified runtime unnecessarily.
 
@@ -99,7 +103,7 @@ A source checkout is not the distributable package. Production builds are create
 
 ### Complete chronological release history
 
-The [timestamp-ordered published release ledger](docs/release-history.md) records all **99 published plugin GitHub releases through beta.159**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
+The [timestamp-ordered published release ledger](docs/release-history.md) records all **100 published plugin GitHub releases through beta.160**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
 
 ## MCP endpoint and OAuth
 

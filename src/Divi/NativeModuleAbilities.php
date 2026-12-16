@@ -23,7 +23,7 @@ final class NativeModuleAbilities {
 			'divi5-woocommerce-mcp/divi-insert-native-module',
 			array(
 				'label'               => __( 'Insert registered native Divi 5 module', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Inserts any registered native divi/* module, including validated nested child modules. Call divi-list-modules and divi-get-module-schema first, then provide the runtime-native attributes object. Draft or pending content and unfiltered_html permission are required.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Inserts any registered native divi/* module, including validated nested child modules. Call divi-list-modules and divi-get-module-schema first, then provide the runtime-native attributes object. Draft or pending content and unfiltered_html permission are required. Read divi-get-layout for actual parent paths, then inspect after insertion. For new landing pages see divi-workflow-guide; prefer native modules over Code.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'insert_native_module' ),
 				'permission_callback' => array( self::class, 'can_insert_native_module' ),

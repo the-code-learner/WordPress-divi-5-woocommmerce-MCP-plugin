@@ -60,7 +60,7 @@ final class RuntimeBridgeAbilities {
 			'divi5-woocommerce-mcp/divi-document-native-validate',
 			array(
 				'label'               => __( 'Validate generic Divi native mutations', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Dry-runs schema/runtime-validated native mutations, including raw set/unset, responsive/state values, module presets, and semantic Custom Attributes, without persistence.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Dry-runs schema/runtime-validated native mutations, including raw set/unset, responsive/state values, module presets, and semantic Custom Attributes, without persistence. Obtain current handles and token from divi-document-get, inspect divi-module-describe, and set include_blocks=false. Only proceed on valid=true.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'native_validate' ),
 				'permission_callback' => array( self::class, 'can_read_document' ),
@@ -74,7 +74,7 @@ final class RuntimeBridgeAbilities {
 			'divi5-woocommerce-mcp/divi-document-native-mutate',
 			array(
 				'label'               => __( 'Mutate generic Divi native attributes', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Atomically writes only runtime-proven or adapter-proven Divi native paths on draft/pending content, guarded by a snapshot token and block schema validation.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Atomically writes only runtime-proven or adapter-proven Divi native paths on draft/pending content, guarded by a snapshot token and block schema validation. Use divi-document-native-validate first with the same batch; refresh document after persistence, then divi-render and real screenshots.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'native_mutate' ),
 				'permission_callback' => array( self::class, 'can_mutate_native_document' ),
@@ -162,7 +162,7 @@ final class RuntimeBridgeAbilities {
 			'divi5-woocommerce-mcp/divi-screenshot-start',
 			array(
 				'label'               => __( 'Start asynchronous Divi PNG capture', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Queues one real Chromium screenshot outside the MCP request. Admin only; returns a job ID, not an image. Poll divi-screenshot-status and retrieve divi-screenshot-result after completion.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Queues one real Chromium screenshot outside the MCP request. Admin only; returns a job ID, not an image. Poll divi-screenshot-status and retrieve divi-screenshot-result after completion. For visual QA use matching viewport presets and verified anchors; inspect actual pixels, not just status. See divi-workflow-guide.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'screenshot_start' ),
 				'permission_callback' => array( self::class, 'can_start_screenshot_job' ),
@@ -231,6 +231,66 @@ final class RuntimeBridgeAbilities {
 			)
 		);
 
+		wp_register_ability(
+			'divi5-woocommerce-mcp/divi-screenshot-external-start',
+			array(
+				'label'               => __( 'Capture a public external HTTPS homepage', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Admin-only external reference PNG. No hostname allowlist or manual approval required; public HTTPS homepages only. DNS is checked and pinned to a public IPv4 address before each fetch. Private, reserved and local destinations are rejected. No redirects, direct guest network, cookies, or cross-origin assets. Poll divi-screenshot-status and retrieve divi-screenshot-result; history is shared with local captures. Missing external resources may affect fidelity.', 'mcp-bridge-for-divi-woocommerce' ),
+				'category'            => self::CATEGORY,
+				'execute_callback'    => array( self::class, 'screenshot_external_start' ),
+				'permission_callback' => array( self::class, 'can_run_async_preflight' ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'required'             => array( 'url', 'preset' ),
+					'additionalProperties' => false,
+					'properties'           => array(
+						'url'           => array(
+							'type'      => 'string',
+							'maxLength' => 2048,
+						),
+						'preset'        => array(
+							'type' => 'string',
+							'enum' => array( 'mobile_screen', 'laptop_screen', 'mobile_full_page', 'laptop_full_page' ),
+						),
+						'anchor'        => array(
+							'type'      => 'string',
+							'maxLength' => 129,
+							'pattern'   => '^(#?[A-Za-z0-9_.:-]{1,128})?$',
+						),
+						'javascript'    => array(
+							'type'    => 'boolean',
+							'default' => true,
+						),
+						'dispatch_mode' => array(
+							'type'    => 'string',
+							'enum'    => array( 'cron', 'local' ),
+							'default' => 'local',
+						),
+					),
+				),
+				'output_schema'       => self::generic_output_schema(),
+				'meta'                => self::mcp_meta( false, false, false ),
+			)
+		);
+
+		wp_register_ability(
+			'divi5-woocommerce-mcp/divi-screenshot-history',
+			array(
+				'label'               => __( 'List retained Divi screenshots', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Lists the last ten successful PNG results, newest first, filtered to the current authorized owner. Retrieve a PNG using divi-screenshot-result and its job ID. No image bytes or private URLs are returned here.', 'mcp-bridge-for-divi-woocommerce' ),
+				'category'            => self::CATEGORY,
+				'execute_callback'    => array( self::class, 'screenshot_history' ),
+				'permission_callback' => array( self::class, 'can_run_async_preflight' ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'additionalProperties' => false,
+					'properties'           => (object) array(),
+				),
+				'output_schema'       => self::generic_output_schema(),
+				'meta'                => self::mcp_meta( true, false, true ),
+			)
+		);
+
 		foreach ( array(
 			'status' => __( 'Inspect asynchronous PNG capture', 'mcp-bridge-for-divi-woocommerce' ),
 			'result' => __( 'Retrieve asynchronous PNG capture', 'mcp-bridge-for-divi-woocommerce' ),
@@ -239,7 +299,7 @@ final class RuntimeBridgeAbilities {
 				'divi5-woocommerce-mcp/divi-screenshot-' . $action,
 				array(
 					'label'               => $label,
-					'description'         => __( 'Admin-only. Owner and current post permission are checked again. Status is lightweight; result returns validated base64 PNG only after completion (optional aligned offset and limit for large images). Jobs expire after 15 minutes; the next job replaces the previous result.', 'mcp-bridge-for-divi-woocommerce' ),
+					'description'         => __( 'Admin-only. Owner and current post permission are checked again. Status is lightweight; result returns validated base64 PNG only after completion (optional aligned offset and limit for large images). Active jobs expire after 15 minutes; the last ten successful PNG results remain retrievable by their job IDs.', 'mcp-bridge-for-divi-woocommerce' ),
 					'category'            => self::CATEGORY,
 					'execute_callback'    => array( self::class, 'screenshot_' . $action ),
 					'permission_callback' => array( self::class, 'can_run_async_preflight' ),
@@ -363,7 +423,7 @@ final class RuntimeBridgeAbilities {
 			'divi5-woocommerce-mcp/divi-render',
 			array(
 				'label'               => __( 'Render and inspect Divi document', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Renders a Divi document server-side through WordPress block callbacks, returning HTML metadata, generated classes/IDs, inline CSS, warnings, and optional markup inspection. Browser computed styles are reported separately as unavailable.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Renders a Divi document server-side through WordPress block callbacks, returning HTML metadata, generated classes/IDs, inline CSS, warnings, and optional markup inspection. Browser computed styles are reported separately as unavailable. Use this to verify IDs and markup before divi-screenshot-start; it is not visual proof. See divi-workflow-guide.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'render' ),
 				'permission_callback' => array( self::class, 'can_read_document' ),
@@ -504,6 +564,11 @@ final class RuntimeBridgeAbilities {
 			? QemuScreenshotJobs::start( $input ) : DelegatedPermissions::forbidden();
 	}
 
+	public static function screenshot_external_start( array $input ): array {
+		return self::can_run_async_preflight()
+			? QemuScreenshotJobs::start_external( $input ) : DelegatedPermissions::forbidden();
+	}
+
 	public static function screenshot_dispatch_local( array $input ): array {
 		return self::can_run_async_preflight()
 			? QemuScreenshotJobs::dispatch_local( (string) ( $input['job_id'] ?? '' ) ) : DelegatedPermissions::forbidden();
@@ -512,6 +577,11 @@ final class RuntimeBridgeAbilities {
 	public static function screenshot_requeue( array $input ): array {
 		return self::can_run_async_preflight()
 			? QemuScreenshotJobs::requeue( (string) ( $input['job_id'] ?? '' ) ) : DelegatedPermissions::forbidden();
+	}
+
+	public static function screenshot_history(): array {
+		return self::can_run_async_preflight()
+			? QemuScreenshotJobs::history() : DelegatedPermissions::forbidden();
 	}
 
 	public static function screenshot_status( array $input ): array {

@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.160
+Stable tag: 1.4.0-beta.161
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 99 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 100 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,9 +122,15 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.161 =
+* Retain the latest ten private PNG results with shared screenshot history, and require bounded full-page readiness.
+* Add advisory workflow guidance for native authoring, validation, visual QA and version restoration.
+* Add administrator-only public HTTPS homepage screenshot ability without manual domain authorization, with public IPv4 DNS pinning, no redirects or cookies, and named bounded PNG presets. External results share local screenshot history. CI and live QA pending.
+
 = 1.4.0-beta.160 =
+* Published: 2026-12-16 00:30:14 UTC. Official 23,149,573-byte ZIP installed on Hostinger; both named screen presets succeeded, incomplete mobile full-page not accepted.
 * Add mobile_screen (390x844), laptop_screen (1366x768), mobile_full_page and laptop_full_page with matching widths and a 6000px capture cap; custom keeps existing engine safety limits.
-* Optional anchor accepts a local HTML ID, positions the element and fails explicitly when missing. Anchored full-page capture starts from its scrolled viewport. Return anchor_applied and full_page_truncated. Live QA pending.
+* Optional anchor accepts a local HTML ID, positions the element and fails explicitly when missing. Anchored full-page capture starts from its scrolled viewport. Return anchor_applied and full_page_truncated.
 
 = 1.4.0-beta.159 =
 * Published: 2026-12-15 22:50:06 UTC. Official 23,144,374-byte ZIP installed on Hostinger; actual 390x360 PNGs verified with JavaScript enabled and disabled.

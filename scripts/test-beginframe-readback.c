@@ -138,6 +138,14 @@ static void page_height_limits(void) {
 }
 int main(void) {
     page_height_limits();
+    page_evidence=DOC_NAV_ACK|DOC_COMMIT|DOC_DOM;
+    assert(!fullpage_ready());
+    page_evidence|=DOC_LOAD;
+    assert(fullpage_ready());
+    page_evidence|=DOC_NAV_ERROR;
+    assert(!fullpage_ready());
+    page_evidence=0;
+    puts("FULLPAGE_READINESS_ENUM_PASS");
     page_evidence_case();
     char temp[]="/tmp/mcp-readback-test-XXXXXX";
     assert(mkdtemp(temp) && chdir(temp)==0);
