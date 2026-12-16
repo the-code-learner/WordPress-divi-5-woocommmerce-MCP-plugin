@@ -1,0 +1,97 @@
+name: Free hosted V8 low-VA isolation (no full Chromium)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/free-v8-low-va-isolation.yml'
+      - 'scripts/v8-low-va-d8-matrix.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: free-v8-low-va-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  d8-v8-isolate:
+    name: Pinned V8 159 / sandbox ${{ matrix.v8_sandbox }} / free Ubuntu
+    runs-on: ubuntu-22.04
+    timeout-minutes: 165
+    strategy:
+      fail-fast: false
+      matrix:
+        v8_sandbox: ['on', 'off']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover disk on free public-repository runner
+        run: |
+          set -Eeuo pipefail
+          echo 'Before cleanup:' >> "$GITHUB_STEP_SUMMARY"
+          df -h / >> "$GITHUB_STEP_SUMMARY"
+          for path in /usr/share/dotnet /usr/local/lib/android /usr/local/share/powershell \
+            /usr/share/swift /usr/local/.ghcup /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/julia /opt/az /usr/share/gradle; do
+            if test -d "$path" && test ! -L "$path"; then sudo rm -rf -- "$path"; fi
+          done
+          echo 'After cleanup:' >> "$GITHUB_STEP_SUMMARY"
+          df -h / >> "$GITHUB_STEP_SUMMARY"
+          test "$(df -Pk / | awk 'END {print $4}')" -ge 20971520
+      - name: Setup pinned V8 depot_tools
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$RUNNER_TEMP/depot_tools"
+          # Same-step PATH: GitHub PATH updates apply only to later steps.
+          export PATH="$RUNNER_TEMP/depot_tools:$PATH"
+          "$RUNNER_TEMP/depot_tools/ensure_bootstrap"
+          test -s "$RUNNER_TEMP/depot_tools/python3_bin_reldir.txt"
+          echo "$RUNNER_TEMP/depot_tools" >> "$GITHUB_PATH"
+      - name: Download exact V8 dependency revision from Chromium 159
+        shell: bash
+        timeout-minutes: 75
+        env:
+          DEPOT_TOOLS_UPDATE: '0'
+          GCLIENT_PY3: '1'
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/v8-pinned"
+          cd "$RUNNER_TEMP/v8-pinned"
+          gclient config --name v8 https://chromium.googlesource.com/v8/v8.git
+          gclient sync --no-history --nohooks --jobs 4 \
+            --revision v8@f2f87d7723b08e31fde6cca9148937ce907309cf
+          test "$(git -C v8 rev-parse HEAD)" = f2f87d7723b08e31fde6cca9148937ce907309cf
+          gclient runhooks
+          df -h /
+      - name: Generate GN and compile d8
+        shell: bash
+        timeout-minutes: 120
+        env:
+          DEPOT_TOOLS_UPDATE: '0'
+          GCLIENT_PY3: '1'
+        run: |
+          set -Eeuo pipefail
+          cd "$RUNNER_TEMP/v8-pinned/v8"
+          mkdir -p out/mcp-d8
+          if test '${{ matrix.v8_sandbox }}' = off; then flag=false; else flag=true; fi
+          printf 'is_debug = false\nis_component_build = false\nsymbol_level = 0\nv8_enable_sandbox = %s\n' "$flag" > out/mcp-d8/args.gn
+          gn gen out/mcp-d8 --fail-on-unused-args
+          autoninja -j 2 -C out/mcp-d8 d8
+          test -x out/mcp-d8/d8
+      - name: Run real JavaScript isolate under each RLIMIT_AS
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash scripts/v8-low-va-d8-matrix.sh \
+            "$RUNNER_TEMP/v8-pinned/v8/out/mcp-d8/d8" "$RUNNER_TEMP/d8-matrix.csv"
+          echo '### d8 fixed JavaScript under virtual-address limits (MiB)' >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/d8-matrix.csv" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload finite status only (no V8 executable)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v8-d8-sandbox-${{ matrix.v8_sandbox }}
+          path: ${{ runner.temp }}/d8-matrix.csv
+          retention-days: 7
+          if-no-files-found: ignore
