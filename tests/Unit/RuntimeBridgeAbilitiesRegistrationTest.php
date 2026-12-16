@@ -43,6 +43,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 				'divi5-woocommerce-mcp/divi-document-native-validate',
 				'divi5-woocommerce-mcp/divi-document-native-mutate',
 				'divi5-woocommerce-mcp/divi-screenshot',
+				'divi5-woocommerce-mcp/divi-screenshot-history',
 				'divi5-woocommerce-mcp/divi-qemu-async-preflight-start',
 				'divi5-woocommerce-mcp/divi-qemu-async-preflight-status',
 				'divi5-woocommerce-mcp/divi-render',

@@ -25,6 +25,7 @@ final class QemuScreenshotJobs {
     private const MAX_REQUEUES = 2;
     private const REQUEUE_INTERVAL = 15;
     private const MAX_RESULT = 36700160;
+    private const HISTORY_LIMIT = 10;
 
     public static function hooks(): void {
         add_action(self::RUN, array(self::class, 'run'));
@@ -195,9 +196,9 @@ final class QemuScreenshotJobs {
         } finally { umask($old); }
     }
 
-    private static function read_state(string $dir, ?int &$reason = null, ?string $expected_site = null): ?array {
+    private static function read_state(string $dir, ?int &$reason = null, ?string $expected_site = null, ?int $slot = null): ?array {
         $reason = 73;
-        $path = $dir . '/state.json';
+        $path = $slot === null ? $dir . '/state.json' : self::history_path($dir,$slot,'state');
         if (!is_file($path) || is_link($path) || @filesize($path) > 32768) { return null; }
         $raw = @file_get_contents($path);
         $signed = is_string($raw) ? json_decode($raw, true) : null;
@@ -217,16 +218,107 @@ final class QemuScreenshotJobs {
             && ($s['site'] ?? '') === ($expected_site ?? self::site_key()) ? $s : null;
     }
 
-    private static function save_state(string $dir, array $state): bool {
+    private static function save_state(string $dir, array $state, ?int $slot = null): bool {
         $encoded = json_encode($state, JSON_UNESCAPED_SLASHES);
         $secret = wp_salt('auth');
         if (!is_string($encoded) || strlen($secret) < 32) { return false; }
         $signed = json_encode(array('state' => $state,
             'hmac' => hash_hmac('sha256', $encoded, $secret)), JSON_UNESCAPED_SLASHES);
-        return is_string($signed) && self::atomic_write($dir . '/state.json', $signed);
+        return is_string($signed) && self::atomic_write($slot === null ? $dir . '/state.json' : self::history_path($dir,$slot,'state'), $signed);
+    }
+
+
+    // Fixed slots bound the number of retained files even after a crash.
+    // The signed state authenticates the owner, site, sequence and PNG digest.
+    private static function history_path(string $dir, int $slot, string $kind): string {
+        return $dir . '/history-' . $slot . '.' . $kind . '.json';
+    }
+
+    private static function history_states(string $dir): array {
+        $states=array();
+        for ($i=0;$i<self::HISTORY_LIMIT;++$i) {
+            $reason=null;
+            $s=self::read_state($dir,$reason,null,$i);
+            if ($s===null || $s['phase']!=='completed' || ($s['history_slot']??null)!==$i ||
+                !is_int($s['history_seq']??null) || $s['history_seq']<1 ||
+                !is_string($s['result_sha256']??null) ||
+                !preg_match('/^[a-f0-9]{64}$/D',$s['result_sha256'])) { continue; }
+            $path=self::history_path($dir,$i,'result');
+            if (is_link($path) || !is_file($path) || @filesize($path)>self::MAX_RESULT) { continue; }
+            $states[]=$s;
+        }
+        usort($states,static function(array $a,array $b): int { return $b['history_seq'] <=> $a['history_seq']; });
+        return $states;
+    }
+
+    private static function retained_state(string $dir,string $id): ?array {
+        foreach (self::history_states($dir) as $s) {
+            if (hash_equals($s['id'],$id)) { return $s; }
+        }
+        return null;
+    }
+
+    // Only called under the existing exclusive worker lock. Publish result
+    // first, then its signed metadata; a torn write is rejected by digest.
+    private static function retain(string $dir,array &$s,string $json): bool {
+        if (strlen($json)>self::MAX_RESULT || $s['phase']!=='completed' ||
+            !hash_equals($s['result_sha256'],hash('sha256',$json))) { return false; }
+        $states=self::history_states($dir);
+        foreach ($states as $known) {
+            if ($known['id']===$s['id']) { $s=$known; return true; }
+        }
+        $used=array_column($states,'history_slot');
+        $slot=null;
+        for ($i=0;$i<self::HISTORY_LIMIT;++$i) {
+            if (!in_array($i,$used,true)) { $slot=$i; break; }
+        }
+        if ($slot===null) { $slot=$states[count($states)-1]['history_slot']; }
+        $next=$s;
+        $next['history_slot']=$slot;
+        $next['history_seq']=($states[0]['history_seq']??0)+1;
+        if (!self::atomic_write(self::history_path($dir,$slot,'result'),$json) ||
+            !self::save_state($dir,$next,$slot)) { return false; }
+        $s=$next;
+        return true;
+    }
+
+    // Migrate a verified pre-history result on replacement or job cleanup.
+    private static function retain_legacy(string $dir,?array $s): bool {
+        if ($s===null || $s['phase']!=='completed' || isset($s['history_slot'])) { return true; }
+        $path=$dir.'/result.json';
+        if (!is_file($path) || is_link($path) || @filesize($path)>self::MAX_RESULT) { return true; }
+        $json=@file_get_contents($path);
+        if (!is_string($json) || !is_string($s['result_sha256']??null) ||
+            !hash_equals($s['result_sha256'],hash('sha256',$json))) { return true; }
+        return self::retain($dir,$s,$json);
+    }
+
+    public static function history(): array {
+        if (!DelegatedPermissions::can('manage_options')) { return self::error('forbidden'); }
+        $dir=self::directory(false);
+        $items=array();
+        if ($dir!==null) {
+            $states=self::history_states($dir);
+            $current=self::read_state($dir);
+            if ($current!==null && $current['phase']==='completed' && !isset($current['history_slot']) &&
+                self::phase($current,time())==='completed') { array_unshift($states,$current); }
+            foreach (array_slice($states,0,self::HISTORY_LIMIT) as $s) {
+                if (!self::owned($s,$s['id'])) { continue; }
+                $items[]=array('job_id'=>$s['id'],'post_id'=>$s['post_id'],
+                    'finished_at'=>$s['finished']??null,'preset'=>$s['request']['preset']??'custom',
+                    'image_width'=>$s['image_width']??null,'image_height'=>$s['image_height']??null,
+                    'image_byte_size'=>$s['image_byte_size']??null,
+                    'javascript_enabled'=>$s['request']['javascript']??null,
+                    'full_page_truncated'=>$s['full_page_truncated']??null,
+                    'anchor_applied'=>$s['anchor_applied']??null);
+            }
+        }
+        return array('success'=>true,'items'=>$items,'retention_limit'=>self::HISTORY_LIMIT,
+            'error_code'=>null,'error_message'=>null);
     }
 
     private static function phase(array $s, int $now): string {
+        if ($s['phase']==='completed' && isset($s['history_slot'])) { return 'completed'; }
         if ($now >= $s['created'] + self::TTL) { return 'expired'; }
         if ($s['phase'] === 'pending' && $now >= $s['created'] + self::PENDING_LIMIT) { return 'stalled'; }
         if ($s['phase'] === 'running' && $now >= (int) ($s['started'] ?? $s['created']) + self::RUNNING_LIMIT) {
@@ -246,7 +338,8 @@ final class QemuScreenshotJobs {
             'heartbeat_at' => $s['heartbeat_at'] ?? null, 'worker_stage' => $s['worker_stage'] ?? null,
             'worker_progress' => $s['worker_progress'] ?? array(),
             'fatal_observed' => $s['fatal_observed'] ?? false,
-            'expires_at' => $s['created'] + self::TTL,
+            'expires_at' => $phase==='completed' && isset($s['history_slot']) ? null : $s['created'] + self::TTL,
+            'retained' => $phase==='completed' && isset($s['history_slot']),
             'image_available' => $phase === 'completed',
             'preset' => $s['request']['preset'] ?? 'custom',
             'full_page_truncated' => $s['full_page_truncated'] ?? null,
@@ -296,7 +389,8 @@ final class QemuScreenshotJobs {
             if ($previous !== null && in_array(self::phase($previous, time()), array('pending', 'running'), true)) {
                 return self::error('capture_job_busy');
             }
-            // Single retained result per site. No unbounded queue/disk use.
+            // Preserve a legacy result before replacing its active job.
+            if (!self::retain_legacy($dir,$previous)) { return self::error('capture_result_write_failed'); }
             if (is_link($dir . '/result.json')
                 || (file_exists($dir . '/result.json') && !@unlink($dir . '/result.json'))) {
                 return self::error('capture_private_storage_unavailable');
@@ -632,8 +726,7 @@ final class QemuScreenshotJobs {
                         'anchor_applied' => ($result['anchor_applied'] ?? false) === true,
                         'error_code' => null, 'error_message' => null);
                     $json = json_encode($payload, JSON_UNESCAPED_SLASHES);
-                    if (is_string($json) && strlen($json) <= self::MAX_RESULT
-                        && self::atomic_write($dir . '/result.json', $json)) {
+                    if (is_string($json) && strlen($json) <= self::MAX_RESULT) {
                         $s['phase'] = 'completed'; $s['error_code'] = null;
                         $s['result_sha256'] = hash('sha256', $json);
                         $s['image_width'] = $result['image_width'];
@@ -641,6 +734,9 @@ final class QemuScreenshotJobs {
                         $s['image_byte_size'] = $result['image_byte_size'];
                         $s['full_page_truncated'] = $payload['full_page_truncated'];
                         $s['anchor_applied'] = $payload['anchor_applied'];
+                        if (!self::retain($dir,$s,$json)) {
+                            $s['phase']='failed'; $s['error_code']='capture_result_write_failed';
+                        }
                     } else { $s['error_code'] = 'capture_result_write_failed'; }
                 } else { $s['error_code'] = 'capture_result_invalid'; }
             }
@@ -704,6 +800,9 @@ final class QemuScreenshotJobs {
     public static function status(string $id): array {
         $dir = self::directory(false);
         $s = $dir === null ? null : self::read_state($dir);
+        if ($dir!==null && self::valid_id($id) && ($s===null || $s['id']!==$id || isset($s['history_slot']))) {
+            $s=self::retained_state($dir,$id);
+        }
         if (!self::owned($s, $id)) { return self::error('invalid_or_unauthorized_job'); }
         $out = self::public_state($s);
         $out['worker_lock_held'] = self::lock_held($dir);
@@ -721,45 +820,53 @@ final class QemuScreenshotJobs {
         }
         $dir = self::directory(false);
         if ($dir === null || !self::valid_id($id)) { return self::error('invalid_or_unauthorized_job'); }
-        $s = self::read_state($dir);
-        if (!self::owned($s, $id)) { return self::error('invalid_or_unauthorized_job'); }
-        if (self::phase($s, time()) !== 'completed') { return self::public_state($s); }
-        $lock = self::lock($dir);
+        $retained=self::retained_state($dir,$id);
+        if ($retained!==null) {
+            if (!self::owned($retained,$id)) { return self::error('invalid_or_unauthorized_job'); }
+            return self::read_result(self::history_path($dir,$retained['history_slot'],'result'),$retained,$id,$offset,$limit);
+        }
+        $s=self::read_state($dir);
+        if (!self::owned($s,$id) || isset($s['history_slot'])) { return self::error('invalid_or_unauthorized_job'); }
+        if (self::phase($s,time())!=='completed') { return self::public_state($s); }
+        $lock=self::lock($dir);
         if (!$lock) { return self::error('capture_job_busy'); }
         try {
-            $s = self::read_state($dir);
-            if (!self::owned($s, $id)) { return self::error('invalid_or_unauthorized_job'); }
-            if (self::phase($s, time()) !== 'completed') { return self::public_state($s); }
-            $path = $dir . '/result.json';
-            if (!is_file($path) || is_link($path) || @filesize($path) > self::MAX_RESULT) {
-                return self::error('capture_result_unavailable');
-            }
-            $raw = @file_get_contents($path);
-            if (!is_string($raw) || !isset($s['result_sha256'])
-                || !hash_equals($s['result_sha256'], hash('sha256', $raw))) {
-                return self::error('capture_result_invalid');
-            }
-            $payload = json_decode($raw, true);
-            if (!is_array($payload) || ($payload['job_id'] ?? '') !== $id
-                || !is_string($payload['image_base64'] ?? null)) {
-                return self::error('capture_result_invalid');
-            }
-            if ($offset === null && $limit === null) { return $payload; }
-            $encoded = $payload['image_base64'];
-            $total = strlen($encoded);
-            $offset = $offset ?? 0;
-            $limit = $limit ?? 262144;
-            if ($offset >= $total) { return self::error('capture_invalid_chunk'); }
-            $chunk = substr($encoded, $offset, $limit);
-            unset($payload['image_base64'], $payload['type']);
-            $next = $offset + strlen($chunk);
-            $payload['image_base64_chunk'] = $chunk;
-            $payload['encoded_offset'] = $offset;
-            $payload['encoded_total_bytes'] = $total;
-            $payload['encoded_sha256'] = hash('sha256', $encoded);
-            $payload['next_offset'] = $next < $total ? $next : null;
-            return $payload;
+            $s=self::read_state($dir);
+            if (!self::owned($s,$id) || isset($s['history_slot'])) { return self::error('invalid_or_unauthorized_job'); }
+            if (self::phase($s,time())!=='completed') { return self::public_state($s); }
+            return self::read_result($dir.'/result.json',$s,$id,$offset,$limit);
         } finally { self::unlock($lock); }
+    }
+
+    private static function read_result(string $path,array $s,string $id,?int $offset,?int $limit): array {
+        if (!is_file($path) || is_link($path) || @filesize($path) > self::MAX_RESULT) {
+            return self::error('capture_result_unavailable');
+        }
+        $raw = @file_get_contents($path);
+        if (!is_string($raw) || !isset($s['result_sha256'])
+            || !hash_equals($s['result_sha256'], hash('sha256', $raw))) {
+            return self::error('capture_result_invalid');
+        }
+        $payload = json_decode($raw, true);
+        if (!is_array($payload) || ($payload['job_id'] ?? '') !== $id
+            || !is_string($payload['image_base64'] ?? null)) {
+            return self::error('capture_result_invalid');
+        }
+        if ($offset === null && $limit === null) { return $payload; }
+        $encoded = $payload['image_base64'];
+        $total = strlen($encoded);
+        $offset = $offset ?? 0;
+        $limit = $limit ?? 262144;
+        if ($offset >= $total) { return self::error('capture_invalid_chunk'); }
+        $chunk = substr($encoded, $offset, $limit);
+        unset($payload['image_base64'], $payload['type']);
+        $next = $offset + strlen($chunk);
+        $payload['image_base64_chunk'] = $chunk;
+        $payload['encoded_offset'] = $offset;
+        $payload['encoded_total_bytes'] = $total;
+        $payload['encoded_sha256'] = hash('sha256', $encoded);
+        $payload['next_offset'] = $next < $total ? $next : null;
+        return $payload;
     }
 
     public static function cleanup(string $id): void {
@@ -770,7 +877,8 @@ final class QemuScreenshotJobs {
         if (!$lock) { wp_schedule_single_event(time() + 60, self::CLEAN, array($id)); return; }
         try {
             $s = self::read_state($dir);
-            if ($s !== null && hash_equals($s['id'], $id) && self::phase($s, time()) === 'expired') {
+            if ($s !== null && hash_equals($s['id'], $id) && time()>=$s['created']+self::TTL) {
+                if (!self::retain_legacy($dir,$s)) { wp_schedule_single_event(time()+60,self::CLEAN,array($id)); return; }
                 self::clear_local_evidence($dir,$id);
                 foreach (array('result.json', 'result.json.tmp', 'state.json.tmp', 'state.json') as $file) {
                     if (is_file($dir . '/' . $file) && !is_link($dir . '/' . $file)) { @unlink($dir . '/' . $file); }

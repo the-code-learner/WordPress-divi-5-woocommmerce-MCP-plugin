@@ -231,6 +231,24 @@ final class RuntimeBridgeAbilities {
 			)
 		);
 
+		wp_register_ability(
+			'divi5-woocommerce-mcp/divi-screenshot-history',
+			array(
+				'label'               => __( 'List retained Divi screenshots', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Lists the last ten successful PNG results, newest first, filtered to the current authorized owner. Retrieve a PNG using divi-screenshot-result and its job ID. No image bytes or private URLs are returned here.', 'mcp-bridge-for-divi-woocommerce' ),
+				'category'            => self::CATEGORY,
+				'execute_callback'    => array( self::class, 'screenshot_history' ),
+				'permission_callback' => array( self::class, 'can_run_async_preflight' ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'additionalProperties' => false,
+					'properties'           => (object) array(),
+				),
+				'output_schema'       => self::generic_output_schema(),
+				'meta'                => self::mcp_meta( true, false, true ),
+			)
+		);
+
 		foreach ( array(
 			'status' => __( 'Inspect asynchronous PNG capture', 'mcp-bridge-for-divi-woocommerce' ),
 			'result' => __( 'Retrieve asynchronous PNG capture', 'mcp-bridge-for-divi-woocommerce' ),
@@ -239,7 +257,7 @@ final class RuntimeBridgeAbilities {
 				'divi5-woocommerce-mcp/divi-screenshot-' . $action,
 				array(
 					'label'               => $label,
-					'description'         => __( 'Admin-only. Owner and current post permission are checked again. Status is lightweight; result returns validated base64 PNG only after completion (optional aligned offset and limit for large images). Jobs expire after 15 minutes; the next job replaces the previous result.', 'mcp-bridge-for-divi-woocommerce' ),
+					'description'         => __( 'Admin-only. Owner and current post permission are checked again. Status is lightweight; result returns validated base64 PNG only after completion (optional aligned offset and limit for large images). Active jobs expire after 15 minutes; the last ten successful PNG results remain retrievable by their job IDs.', 'mcp-bridge-for-divi-woocommerce' ),
 					'category'            => self::CATEGORY,
 					'execute_callback'    => array( self::class, 'screenshot_' . $action ),
 					'permission_callback' => array( self::class, 'can_run_async_preflight' ),
@@ -512,6 +530,11 @@ final class RuntimeBridgeAbilities {
 	public static function screenshot_requeue( array $input ): array {
 		return self::can_run_async_preflight()
 			? QemuScreenshotJobs::requeue( (string) ( $input['job_id'] ?? '' ) ) : DelegatedPermissions::forbidden();
+	}
+
+	public static function screenshot_history(): array {
+		return self::can_run_async_preflight()
+			? QemuScreenshotJobs::history() : DelegatedPermissions::forbidden();
 	}
 
 	public static function screenshot_status( array $input ): array {
