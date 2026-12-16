@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 99-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 100-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,18 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
-## [1.4.0-beta.160] - 2026-12-16
+## [1.4.0-beta.161] - 2026-12-16
 
 ### Changed (candidate; mandatory Hostinger QA pending)
+
+- Keep the latest ten private screenshot results with signed metadata and shared history; failed jobs do not rotate the history.
+- Require bounded full-page document readiness before capture.
+- Expose five advisory workflow recipes and cross-tool usage hints without expanding permissions.
+- Add opt-in external HTTPS homepage capture through a separate MCP ability, exact administrator-controlled host allowlist, public IPv4 DNS pinning, TLS validation and restricted same-origin assets. No redirects, cookies, proxies or direct guest networking. Retain external PNGs alongside local captures. Initial version intentionally excludes arbitrary paths, cross-origin CDNs and custom external geometry.
+
+## [1.4.0-beta.160] - 2026-12-16
+
+### Changed (published 2026-12-16 00:30:14 UTC; installed on Hostinger; both screen presets verified, incomplete mobile full-page not accepted)
 
 - Add four named PNG geometries and retain custom width/height/full-page compatibility in both screenshot abilities.
 - Cap named full-page captures at 6000px before rasterization and return an explicit truncation flag; custom retains existing engine safety limits.
