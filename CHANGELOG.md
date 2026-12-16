@@ -23,7 +23,7 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Keep the latest ten private screenshot results with signed metadata and shared history; failed jobs do not rotate the history.
 - Require bounded full-page document readiness before capture.
 - Expose five advisory workflow recipes and cross-tool usage hints without expanding permissions.
-- Add opt-in external HTTPS homepage capture through a separate MCP ability, exact administrator-controlled host allowlist, public IPv4 DNS pinning, TLS validation and restricted same-origin assets. No redirects, cookies, proxies or direct guest networking. Retain external PNGs alongside local captures. Initial version intentionally excludes arbitrary paths, cross-origin CDNs and custom external geometry.
+- Add external public HTTPS homepage capture through a separate administrator-only MCP ability, without a manually configured host allowlist, with public IPv4 DNS pinning, TLS validation and restricted same-origin assets. No redirects, cookies, proxies or direct guest networking. Retain external PNGs alongside local captures. Initial version intentionally excludes arbitrary paths, cross-origin CDNs and custom external geometry.
 
 ## [1.4.0-beta.160] - 2026-12-16
 

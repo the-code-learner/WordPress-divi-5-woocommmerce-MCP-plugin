@@ -29,8 +29,15 @@ final class ExternalScreenshotPolicyTest extends TestCase {
         self::assertTrue(ExternalScreenshotPolicy::public_ipv4('93.184.216.34'));
     }
 
-    public function test_default_policy_has_no_approved_hosts(): void {
-        self::assertFalse(ExternalScreenshotPolicy::root('https://example.org/'));
-        self::assertSame(array('status'=>0),ExternalScreenshotPolicy::fetch('https://example.org/'));
+    public function test_public_homepages_need_no_preconfigured_hosts(): void {
+        foreach (array('https://example.org/', 'https://www.awwwards.com/', 'https://monument.tv') as $url) {
+            self::assertTrue(ExternalScreenshotPolicy::root($url),$url);
+        }
+        foreach (array('http://example.org/', 'https://127.0.0.1/', 'https://example.internal/',
+            'https://example.org:8443/', 'https://example.org/other', 'https://example.org/?q=1') as $url) {
+            self::assertFalse(ExternalScreenshotPolicy::root($url),$url);
+        }
+        self::assertTrue(ExternalScreenshotPolicy::allowed('https://example.org/assets/style.css'));
+        self::assertSame(array('status'=>0),ExternalScreenshotPolicy::fetch('https://127.0.0.1/'));
     }
 }

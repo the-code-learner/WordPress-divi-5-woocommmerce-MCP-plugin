@@ -1,6 +1,6 @@
 <?php
 /**
- * Opt-in, DNS-pinned HTTPS fetches for external reference captures.
+ * Public, DNS-pinned HTTPS fetches for external reference captures.
  * No WordPress HTTP hooks, cookies, proxies, redirects or credentials.
  *
  * @package Divi5WooCommerceMCP
@@ -12,9 +12,8 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 // phpcs:disable -- Restricted network transport, using direct cURL for DNS pinning; same style as QemuSameOriginRelay.
 final class ExternalScreenshotPolicy {
     public static function allowed(string $url): bool {
-        if (!defined('DIVI5_MCP_EXTERNAL_SCREENSHOT_HOSTS') || !is_array(DIVI5_MCP_EXTERNAL_SCREENSHOT_HOSTS)) { return false; }
         $host=self::host($url);
-        if ($host===null || !in_array($host,DIVI5_MCP_EXTERNAL_SCREENSHOT_HOSTS,true)) { return false; }
+        if ($host===null) { return false; }
         foreach (array('home_url','site_url') as $fn) {
             if (function_exists($fn) && strtolower((string)parse_url($fn('/'),PHP_URL_HOST))===$host) { return false; }
         }

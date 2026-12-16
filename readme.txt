@@ -125,7 +125,7 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 = 1.4.0-beta.161 =
 * Retain the latest ten private PNG results with shared screenshot history, and require bounded full-page readiness.
 * Add advisory workflow guidance for native authoring, validation, visual QA and version restoration.
-* Add opt-in external HTTPS homepage screenshot ability with exact server-configured allowlist, public IPv4 DNS pinning, no redirects or cookies, and named bounded PNG presets. External results share local screenshot history. CI and live QA pending.
+* Add administrator-only public HTTPS homepage screenshot ability without manual domain authorization, with public IPv4 DNS pinning, no redirects or cookies, and named bounded PNG presets. External results share local screenshot history. CI and live QA pending.
 
 = 1.4.0-beta.160 =
 * Published: 2026-12-16 00:30:14 UTC. Official 23,149,573-byte ZIP installed on Hostinger; both named screen presets succeeded, incomplete mobile full-page not accepted.

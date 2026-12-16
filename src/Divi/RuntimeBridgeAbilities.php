@@ -234,8 +234,8 @@ final class RuntimeBridgeAbilities {
 		wp_register_ability(
 			'divi5-woocommerce-mcp/divi-screenshot-external-start',
 			array(
-				'label'               => __( 'Capture an approved external HTTPS homepage', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Admin-only opt-in external reference PNG. Requires exact host in the server-configured DIVI5_MCP_EXTERNAL_SCREENSHOT_HOSTS allowlist; HTTPS homepages only. No redirects, direct guest network, cookies, or cross-origin assets. Poll divi-screenshot-status and retrieve divi-screenshot-result; history is shared with local captures. Missing external resources may affect fidelity.', 'mcp-bridge-for-divi-woocommerce' ),
+				'label'               => __( 'Capture a public external HTTPS homepage', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Admin-only external reference PNG. No hostname allowlist or manual approval required; public HTTPS homepages only. DNS is checked and pinned to a public IPv4 address before each fetch. Private, reserved and local destinations are rejected. No redirects, direct guest network, cookies, or cross-origin assets. Poll divi-screenshot-status and retrieve divi-screenshot-result; history is shared with local captures. Missing external resources may affect fidelity.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'screenshot_external_start' ),
 				'permission_callback' => array( self::class, 'can_run_async_preflight' ),
