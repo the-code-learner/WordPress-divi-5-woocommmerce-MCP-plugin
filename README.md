@@ -75,7 +75,7 @@ A source checkout is not the distributable package. Production builds are create
 
 **Published beta.160:** [v1.4.0-beta.160](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.160), published 2026-12-16 00:30:14 UTC; installed on Hostinger. Both named screen presets succeeded; mobile full-page returned incomplete pixels and is not accepted as live full-page QA.
 
-**Published beta.161:** Published 2026-12-16 02:33:31 UTC; installed on Hostinger; workflow guide, simple external viewport and internal mobile full-page PNG verified. Monument viewport yielded premature blank frames and full-page explicitly failed readiness.
+**Published beta.161:** [v1.4.0-beta.161](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.161). Published 2026-12-16 02:33:31 UTC; installed on Hostinger; workflow guide, simple external viewport and internal mobile full-page PNG verified. Monument viewport yielded premature blank frames and full-page explicitly failed readiness.
 
 **Candidate beta.162:** Wait up to 48 seconds for external document readiness after initial navigation drain; require main-document load and contentful paint before accepting external PNGs, with bounded relay counters. Retain existing host watchdog and DNS/TLS/SSRF isolation. CI slow-resource pixel and empty-frame rejection fixtures; mandatory live Monument QA pending.
 

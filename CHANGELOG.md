@@ -20,7 +20,9 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 
 ### Changed (candidate; mandatory Hostinger QA pending)
 
-- Wait up to 48 seconds for external document readiness after initial navigation drain; require main-document load and contentful paint before accepting external PNGs, with bounded relay counters. Retain existing host watchdog and DNS/TLS/SSRF isolation. CI slow-resource pixel and empty-frame rejection fixtures; mandatory live Monument QA pending.
+- Wait up to 48 seconds for external document readiness after the initial navigation drain; require main-document load and contentful paint before accepting external PNGs.
+- Expose bounded relay counters while retaining existing host watchdog and DNS/TLS/SSRF isolation.
+- Add real Chromium slow-resource pixel and empty-frame rejection fixtures; mandatory live Monument QA pending.
 
 ## [1.4.0-beta.161] - 2026-12-16
 

@@ -123,7 +123,9 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 == Changelog ==
 
 = 1.4.0-beta.162 =
-* Wait up to 48 seconds for external document readiness after initial navigation drain; require main-document load and contentful paint before accepting external PNGs, with bounded relay counters. Retain existing host watchdog and DNS/TLS/SSRF isolation. CI slow-resource pixel and empty-frame rejection fixtures; mandatory live Monument QA pending.
+* Wait up to 48 seconds for external document readiness after the initial navigation drain; require main-document load and contentful paint before accepting external PNGs.
+* Expose bounded relay counters while retaining existing host watchdog and DNS/TLS/SSRF isolation.
+* Add real Chromium slow-resource pixel and empty-frame rejection fixtures; mandatory live Monument QA pending.
 
 = 1.4.0-beta.161 =
 * Published: 2026-12-16 02:33:31 UTC. Official 23,160,131-byte ZIP installed on Hostinger; workflow guide, simple external viewport and internal mobile full-page verified. Monument external screenshot fidelity not accepted.
