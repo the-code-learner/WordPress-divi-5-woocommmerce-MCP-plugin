@@ -25,6 +25,7 @@ mcp_ci_assert(in_array(
 
 foreach (array(
     'divi5-woocommerce-mcp/get-status',
+    'divi5-woocommerce-mcp/site-describe',
     'divi5-woocommerce-mcp/divi-runtime-describe',
     'divi5-woocommerce-mcp/divi-document-get',
     'divi5-woocommerce-mcp/divi-document-validate',
@@ -35,7 +36,25 @@ foreach (array(
     mcp_ci_assert(null !== wp_get_ability($ability), 'Missing WordPress ability: ' . $ability);
 }
 $status = \CodeLearner\Divi5WooCommerceMCP\WordPress\Abilities::get_status();
-mcp_ci_assert($status['site_url'] === home_url('/'), 'MCP status is not bound to the current WordPress homepage');
+$identity = \CodeLearner\Divi5WooCommerceMCP\Security\SiteIdentity::id();
+mcp_ci_assert(is_string($identity) && 64 === strlen($identity), 'MCP WordPress site fingerprint must persist');
+mcp_ci_assert($identity === \CodeLearner\Divi5WooCommerceMCP\Security\SiteIdentity::id(), 'Site fingerprint must be stable across requests');
+mcp_ci_assert(true === \CodeLearner\Divi5WooCommerceMCP\Security\SiteIdentity::matches($identity), 'Expected identity should match');
+mcp_ci_assert(false === \CodeLearner\Divi5WooCommerceMCP\Security\SiteIdentity::matches(str_repeat('f', 64)), 'Wrong site fingerprint must be rejected');
+$site_describe = \CodeLearner\Divi5WooCommerceMCP\WordPress\Abilities::site_describe();
+mcp_ci_assert(($site_describe['site_id'] ?? null) === $identity, 'Read-only site describe should match plugin identity');
+mcp_ci_assert(false === ($site_describe['aliases_verified'] ?? true), 'Unverified domain aliases must not be trusted');
+mcp_ci_assert(\CodeLearner\Divi5WooCommerceMCP\Security\SiteIdentity::fingerprint(str_repeat('a',32), 'https://clone.example/', 1) !== \CodeLearner\Divi5WooCommerceMCP\Security\SiteIdentity::fingerprint(str_repeat('a',32), 'https://clone.example/', 2), 'Multisite blog IDs must isolate identity');
+echo 'PASS M0 site fingerprint, site-describe, and conservative alias rules' . PHP_EOL;
+$wrong_target = \CodeLearner\Divi5WooCommerceMCP\Updates\SelfUpdater::update_self(array(
+    'expected_version' => '999.999.999',
+    'expected_site_id' => str_repeat('f', 64),
+));
+mcp_ci_assert(false === $wrong_target['success'] && 'site_identity_mismatch' === $wrong_target['error_code'], 'Wrong site must fail BEFORE GitHub update/network side effects');
+echo 'PASS Wrong-target update-self rejected before update lookup' . PHP_EOL;
+
+
+mcp_ci_assert($status['site_id'] === $identity && $status['site_url'] === home_url('/'), 'MCP status is not bound to the current WordPress homepage');
 mcp_ci_assert($status['site_host'] === (string) wp_parse_url(home_url('/'), PHP_URL_HOST), 'MCP connected domain mismatch');
 mcp_ci_assert($status['wordpress_url'] === site_url('/'), 'MCP WordPress URL mismatch');
 mcp_ci_assert($status['mcp_endpoint'] === rest_url('mcp/mcp-oauth-server'), 'MCP OAuth endpoint mismatch');

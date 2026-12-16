@@ -12,6 +12,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Admin;
 use CodeLearner\Divi5WooCommerceMCP\Version;
 use CodeLearner\Divi5WooCommerceMCP\Divi\ScreenshotRenderer;
 use CodeLearner\Divi5WooCommerceMCP\Divi\LocalBrowserEngine;
+use CodeLearner\Divi5WooCommerceMCP\Security\SiteIdentity;
 use CodeLearner\Divi5WooCommerceMCP\Telemetry\Telemetry;
 
 final class Settings {
@@ -245,9 +246,32 @@ final class Settings {
 				submit_button();
 				?>
 			</form>
+			<?php self::render_site_identity(); ?>
 			<?php self::render_telemetry_diagnostics(); ?>
 			<?php self::render_screenshot_diagnostics(); ?>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Show the installation fingerprint for disambiguating multiple connected
+	 * WordPress sites. This is not a credential and never proves aliases.
+	 */
+	public static function render_site_identity(): void {
+		$site = SiteIdentity::describe();
+		?>
+		<hr />
+		<h2><?php esc_html_e( 'Connected WordPress identity', 'mcp-bridge-for-divi-woocommerce' ); ?></h2>
+		<p><?php esc_html_e( 'Use this identifier to distinguish WordPress installations before an MCP update. It is not a password or a replacement for WordPress permissions.', 'mcp-bridge-for-divi-woocommerce' ); ?></p>
+		<table class="widefat striped" style="max-width:760px">
+			<tbody>
+				<tr><th scope="row"><?php esc_html_e( 'Site fingerprint', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><code><?php echo esc_html( $site['site_id'] ); ?></code></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'WordPress URL', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php echo esc_html( $site['wordpress_url'] ); ?></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Homepage URL', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php echo esc_html( $site['site_url'] ); ?></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Multisite blog ID', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php echo esc_html( (string) $site['blog_id'] ); ?></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Domain aliases verified', 'mcp-bridge-for-divi-woocommerce' ); ?></th><td><?php esc_html_e( 'No — configured URLs are not proof that other domains are the same installation.', 'mcp-bridge-for-divi-woocommerce' ); ?></td></tr>
+			</tbody>
+		</table>
 		<?php
 	}
 
