@@ -15,6 +15,7 @@ use CodeLearner\Divi5WooCommerceMCP\Security\DelegatedPermissions;
 
 require_once __DIR__ . '/QemuCaptureProgress.php';
 require_once __DIR__ . '/ScreenshotPresets.php';
+require_once __DIR__ . '/ExternalScreenshotPolicy.php';
 
 final class QemuScreenshotJobs {
     private const RUN = 'divi5_wc_mcp_capture_job_run';
@@ -392,6 +393,8 @@ final class QemuScreenshotJobs {
     public static function start_external(array $args): array {
         if (!DelegatedPermissions::can('manage_options') || !is_string($args['url']??null)
             || !ExternalScreenshotPolicy::root($args['url'])) { return self::error('external_capture_not_allowed'); }
+        if (!in_array($args['preset']??null,array('mobile_screen','laptop_screen','mobile_full_page','laptop_full_page'),true)) { return self::error('capture_invalid_request'); }
+        $args['dispatch_mode']=$args['dispatch_mode']??'local';
         $args['source_type']='external';
         return self::start_request($args);
     }
@@ -724,8 +727,8 @@ final class QemuScreenshotJobs {
                 if ($request['source_type']==='external') {
                     $result=self::render_external($request);
                 } else {
-                $result = ScreenshotRenderer::render($request['post_id'], $request['width'],
-                    $request['full_page'], $request['height'], 'png', null, $request['javascript'], $request['capture_path'], $request['preset'], $request['anchor']);
+                    $result = ScreenshotRenderer::render($request['post_id'], $request['width'],
+                        $request['full_page'], $request['height'], 'png', null, $request['javascript'], $request['capture_path'], $request['preset'], $request['anchor']);
                 }
             }
             QemuCaptureProgress::report('renderer_returned');

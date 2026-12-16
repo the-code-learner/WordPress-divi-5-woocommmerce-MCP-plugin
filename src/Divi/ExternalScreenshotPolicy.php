@@ -9,12 +9,16 @@ declare(strict_types=1);
 
 namespace CodeLearner\Divi5WooCommerceMCP\Divi;
 
-// phpcs:disable WordPress.WP.AlternativeFunctions.curl -- Direct cURL is needed to pin the validated destination IP and disable proxies.
+// phpcs:disable -- Restricted network transport, using direct cURL for DNS pinning; same style as QemuSameOriginRelay.
 final class ExternalScreenshotPolicy {
     public static function allowed(string $url): bool {
         if (!defined('DIVI5_MCP_EXTERNAL_SCREENSHOT_HOSTS') || !is_array(DIVI5_MCP_EXTERNAL_SCREENSHOT_HOSTS)) { return false; }
         $host=self::host($url);
-        return $host!==null && in_array($host,DIVI5_MCP_EXTERNAL_SCREENSHOT_HOSTS,true);
+        if ($host===null || !in_array($host,DIVI5_MCP_EXTERNAL_SCREENSHOT_HOSTS,true)) { return false; }
+        foreach (array('home_url','site_url') as $fn) {
+            if (function_exists($fn) && strtolower((string)parse_url($fn('/'),PHP_URL_HOST))===$host) { return false; }
+        }
+        return true;
     }
 
     public static function host(string $url): ?string {
@@ -32,7 +36,7 @@ final class ExternalScreenshotPolicy {
     }
 
     public static function public_ipv4(string $ip): bool {
-        if (filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4|FILTER_FLAG_NO_PRIV_RANGE|FILTER_FLAG_NO_RES_RANGE)===false) { return false; }
+        if (PHP_INT_SIZE<8 || filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4|FILTER_FLAG_NO_PRIV_RANGE|FILTER_FLAG_NO_RES_RANGE)===false) { return false; }
         $v=unpack('N',inet_pton($ip))[1];
         foreach (array('0.0.0.0/8','10.0.0.0/8','100.64.0.0/10','127.0.0.0/8','169.254.0.0/16','172.16.0.0/12',
             '192.0.0.0/24','192.0.2.0/24','192.88.99.0/24','192.168.0.0/16','198.18.0.0/15','198.51.100.0/24',

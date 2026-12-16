@@ -44,6 +44,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 				'divi5-woocommerce-mcp/divi-document-native-mutate',
 				'divi5-woocommerce-mcp/divi-screenshot',
 				'divi5-woocommerce-mcp/divi-screenshot-history',
+				'divi5-woocommerce-mcp/divi-screenshot-external-start',
 				'divi5-woocommerce-mcp/divi-qemu-async-preflight-start',
 				'divi5-woocommerce-mcp/divi-qemu-async-preflight-status',
 				'divi5-woocommerce-mcp/divi-render',
@@ -53,6 +54,17 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 				self::assertArrayHasKey( $ability_name, $this->abilities );
 				self::assertTrue( $this->abilities[ $ability_name ]['meta']['mcp']['public'] );
 			}
+		}
+
+		public function test_external_capture_is_separate_and_bounded(): void {
+			$external = $this->abilities['divi5-woocommerce-mcp/divi-screenshot-external-start'];
+			$schema   = $external['input_schema'];
+			self::assertSame( array( 'url', 'preset' ), $schema['required'] );
+			self::assertFalse( $schema['additionalProperties'] );
+			self::assertArrayNotHasKey( 'post_id', $schema['properties'] );
+			self::assertNotContains( 'custom', $schema['properties']['preset']['enum'] );
+			self::assertFalse( $external['meta']['annotations']['readonly'] );
+			self::assertArrayNotHasKey( 'url', $this->abilities['divi5-woocommerce-mcp/divi-screenshot-start']['input_schema']['properties'] );
 		}
 
 		public function test_native_mutation_schema_exposes_generic_operations(): void {

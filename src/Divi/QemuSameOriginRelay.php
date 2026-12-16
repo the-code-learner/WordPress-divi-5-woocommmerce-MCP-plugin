@@ -118,7 +118,7 @@ final class QemuSameOriginRelay {
             return null;
         }
         if ($target === '/') {
-            return $this->page_url;
+            return !$this->external || ExternalScreenshotPolicy::root($this->page_url) ? $this->page_url : null;
         }
         $parts = parse_url($target);
         if (!is_array($parts) || isset($parts['host'], $parts['scheme']) ||
