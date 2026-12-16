@@ -152,7 +152,7 @@ test("HTTP path, method, media type and request size are bounded", async () => {
   const db = new FakeD1();
   assert.equal((await ingest(request(event(), { method: "GET" }), { DB: db })).status, 405);
   assert.equal((await ingest(request(event(), { contentType: "text/plain" }), { DB: db })).status, 415);
-  assert.equal((await ingest(request("x".repeat(3000)), { DB: db })).status, 413);
+  assert.equal((await ingest(request("x".repeat(CONTRACT.MAX_BODY_BYTES + 1)), { DB: db })).status, 413);
   assert.equal((await ingest(new Request("https://example.test/other", { method: "POST" }), { DB: db })).status, 404);
   assert.equal((await ingest(request("{not json"), { DB: db })).status, 400);
 });
