@@ -1,0 +1,80 @@
+name: Diagnose exact Hostinger Chromium SIGTRAP ELF instruction (public binary)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/chromium-sigtrap-elf-offset.yml'
+      - 'scripts/chromium-sigtrap-elf-offset.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromium-elf-offset-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  public-binary-elf-offset:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate ELF64 address translation without downloads
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 scripts/chromium-sigtrap-elf-offset.py --self-test \
+            | grep -qx 'elf_pc_mapping_self_test=passed'
+      - name: Fetch exact published beta108 release ZIP, require SHA-256
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          zip="$RUNNER_TEMP/plugin-beta108.zip"
+          url='https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/download/v1.4.0-beta.108/mcp-bridge-for-divi-woocommerce.zip'
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 2 \
+            --connect-timeout 15 --max-time 180 -o "$zip" "$url"
+          echo '03f379822cddb686c785a7f49d4bfd03d091d5343372b31199a42a8d9cf98e51  '"$zip" \
+            | sha256sum --check --status
+          test "$(stat -c '%s' "$zip")" -eq 149131945
+          mapfile -t entries < <(unzip -Z -1 "$zip" | grep -E '(^|/)browser/chrome-headless-shell-linux64/chrome-headless-shell$')
+          test "${#entries[@]}" -eq 1
+          unzip -p "$zip" "${entries[0]}" > "$RUNNER_TEMP/chrome-headless-shell"
+          test "$(stat -c '%s' "$RUNNER_TEMP/chrome-headless-shell")" -gt 140000000
+          test "$(head -c 4 "$RUNNER_TEMP/chrome-headless-shell" | od -An -tx1 | tr -d ' \n')" = 7f454c46
+          sha256sum "$RUNNER_TEMP/chrome-headless-shell" | cut -d' ' -f1 \
+            | sed 's/^/bundled_binary_sha256=/' >> "$RUNNER_TEMP/elf-sigtrap-report.txt"
+      - name: Map Hostinger file offset to bundled ELF virtual memory address
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bin="$RUNNER_TEMP/chrome-headless-shell"
+          python3 scripts/chromium-sigtrap-elf-offset.py "$bin" \
+            >> "$RUNNER_TEMP/elf-sigtrap-report.txt"
+          # The installed browser has a private patched PT_INTERP. It is the
+          # verified *packaged* binary, not the original unpatched upstream file.
+          vma="$(awk -F= '/^mapped_vma=/ { print $2 }' "$RUNNER_TEMP/elf-sigtrap-report.txt")"
+          test "$vma" != '' && test "$vma" != 0x0
+          vmanum=$((vma))
+          readelf -W -l "$bin" | awk '/ LOAD / {print}' \
+            > "$RUNNER_TEMP/elf-load-segments.txt"
+          objdump -d -M intel --start-address="$((vmanum - 128))" \
+            --stop-address="$((vmanum + 96))" "$bin" \
+            > "$RUNNER_TEMP/elf-disassembly-around-rip.txt"
+          test -s "$RUNNER_TEMP/elf-disassembly-around-rip.txt"
+          # No binary uploaded. Show only finite fixed offsets and nearby public
+          # instructions, never a private WordPress URL, maps, PIDs or contents.
+          cat "$RUNNER_TEMP/elf-sigtrap-report.txt" >> "$GITHUB_STEP_SUMMARY"
+          echo '### Bounded public-binary instruction neighborhood' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 36 "$RUNNER_TEMP/elf-disassembly-around-rip.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload small diagnostic files only (no executable, no ZIP)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium159-beta108-sigtrap-elf-static-diagnostics
+          path: |
+            ${{ runner.temp }}/elf-sigtrap-report.txt
+            ${{ runner.temp }}/elf-load-segments.txt
+            ${{ runner.temp }}/elf-disassembly-around-rip.txt
+          retention-days: 7
+          if-no-files-found: warn
