@@ -21,9 +21,11 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi {
         }
     }
     final class ScreenshotRenderer {
-        public static function render(int $post, int $width, bool $full, ?int $height, string $format, ?int $quality, bool $js, string $capture_path = 'auto'): array {
+        public static function render(int $post, int $width, bool $full, ?int $height, string $format, ?int $quality, bool $js, string $capture_path = 'auto', string $preset = 'custom', string $anchor = ''): array {
             ++$GLOBALS['test_render_calls'];
             $GLOBALS['test_capture_path']=$capture_path;
+            $GLOBALS['test_geometry']=array($preset,$width,$height,$full);
+            $GLOBALS['test_anchor']=$anchor;
             $GLOBALS['test_render_owner'] = $GLOBALS['test_user'];
             QemuCaptureProgress::report('qemu_poll',array('requests'=>3,'guest_boot'=>1,'private_url'=>'never expose'));
             if (isset($GLOBALS['test_job_id'])) {
@@ -42,7 +44,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Divi {
             }
             return array('success'=>true,'render_method'=>'qemu-chromium159-restricted-wordpress' . ($js ? '' : '-css-only'),
                 'image_base64'=>'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZsAAAAASUVORK5CYII=',
-                'image_width'=>1,'image_height'=>1,'image_byte_size'=>68,'page_url'=>'private signed preview URL');
+                'image_width'=>1,'image_height'=>1,'image_byte_size'=>68,'anchor_applied'=>$anchor!=='','page_url'=>'private signed preview URL');
         }
     }
 }
@@ -221,6 +223,26 @@ namespace {
         $explicit=Jobs::start(array_merge($args,array('capture_path'=>'beginframe')));
         Jobs::run($explicit['job_id']);
         check($GLOBALS['test_capture_path']==='beginframe','explicit frame selection survives signed job');
+        foreach (array(
+            'mobile_screen'=>array(390,844,false),
+            'laptop_screen'=>array(1366,768,false),
+            'mobile_full_page'=>array(390,844,true),
+            'laptop_full_page'=>array(1366,768,true)
+        ) as $preset=>$geometry) {
+            $named=Jobs::start(array('post_id'=>259,'preset'=>$preset));
+            check($named['success'] && $named['preset']===$preset,'named preset admission');
+            Jobs::run($named['job_id']);
+            check($GLOBALS['test_geometry']===array_merge(array($preset),$geometry),'signed named preset geometry');
+            check(Jobs::result($named['job_id'])['preset']===$preset,'named preset result');
+        }
+        check(Jobs::start(array('post_id'=>259,'preset'=>'custom'))['error_code']==='capture_invalid_request','custom requires width');
+        check(Jobs::start(array('post_id'=>259,'preset'=>'invalid'))['error_code']==='capture_invalid_request','unknown preset rejected');
+        check(Jobs::start(array('post_id'=>259,'preset'=>'mobile_screen','anchor'=>'https://example.test/'))['error_code']==='capture_invalid_request','URL anchor rejected');
+        check(Jobs::start(array('post_id'=>259,'preset'=>'mobile_screen','anchor'=>'#bad id'))['error_code']==='capture_invalid_request','invalid anchor rejected');
+        $anchored=Jobs::start(array('post_id'=>259,'preset'=>'mobile_screen','anchor'=>'#section-2'));
+        Jobs::run($anchored['job_id']);
+        check($GLOBALS['test_anchor']==='section-2','normalized anchor survives signed job');
+        check(Jobs::result($anchored['job_id'])['anchor_applied']===true,'anchor proof survives result');
         $local=Jobs::start($args);
         $lid=$local['job_id'];
         Jobs::run($lid,true);

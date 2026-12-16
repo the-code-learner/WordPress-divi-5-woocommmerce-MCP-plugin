@@ -88,10 +88,37 @@ final class ScreenshotRenderer {
 		string $format = 'png',
 		?int $quality = null,
 		bool $javascript = true,
-		string $capture_path = 'auto'
+		string $capture_path = 'auto',
+		string $preset = 'custom',
+		string $anchor = ''
 	): array {
-		$warnings = array();
-		$format   = strtolower( trim( $format ) );
+		$warnings         = array();
+		$max_image_height = self::MAX_IMAGE_HEIGHT;
+		$anchor           = ScreenshotPresets::normalize_anchor( $anchor );
+		if ( null === $anchor ) {
+			return self::failure( $post_id, '', $width, $height, $full_page, $format, $quality, $warnings, 'capture_invalid_request', 'Invalid local HTML anchor.' );
+		}
+		if ( 'custom' !== $preset ) {
+			$geometry = ScreenshotPresets::resolve(
+				array(
+					'preset'       => $preset,
+					'format'       => $format,
+					'capture_path' => $capture_path,
+					'anchor'       => $anchor,
+				)
+			);
+			if ( null === $geometry ) {
+				return self::failure( $post_id, '', $width, $height, $full_page, $format, $quality, $warnings, 'capture_invalid_request', 'Invalid PNG preset.' );
+			}
+			$width        = $geometry['width'];
+			$height       = $geometry['height'];
+			$full_page    = $geometry['full_page'];
+			$capture_path = $geometry['capture_path'];
+			if ( $full_page ) {
+				$max_image_height = ScreenshotPresets::FULL_PAGE_LIMIT;
+			}
+		}
+		$format = strtolower( trim( $format ) );
 		if ( ! in_array( $capture_path, array( 'auto', 'surface', 'view', 'screencast', 'beginframe' ), true ) || ( $full_page && ! in_array( $capture_path, array( 'auto', 'surface' ), true ) ) ) {
 			return self::failure( $post_id, '', $width, $height, $full_page, $format, $quality, $warnings, 'invalid_capture_path', 'Full-page capture requires surface; viewport supports surface, view, screencast and beginframe.' );
 		}
@@ -109,10 +136,10 @@ final class ScreenshotRenderer {
 		}
 
 		if ( $full_page ) {
-			if ( null !== $height ) {
+			if ( 'custom' === $preset && null !== $height ) {
 				$warnings[] = 'height is ignored when full_page is true.';
 			}
-			$viewport_height = null;
+			$viewport_height = 'custom' === $preset ? null : $height;
 		} else {
 			$viewport_height = null !== $height ? $height : self::DEFAULT_HEIGHT;
 			if ( null === $height ) {
@@ -207,7 +234,9 @@ final class ScreenshotRenderer {
 			'capture_path'     => $capture_path,
 			'timeout_seconds'  => self::TIMEOUT_SECONDS,
 			'max_bytes'        => self::MAX_BYTES,
-			'max_image_height' => self::MAX_IMAGE_HEIGHT,
+			'max_image_height' => $max_image_height,
+			'preset'           => $preset,
+			'anchor'           => $anchor,
 			'max_pixels'       => self::MAX_PIXELS,
 		);
 
@@ -255,7 +284,7 @@ final class ScreenshotRenderer {
 			return self::failure( $post_id, $page_url, $width, $viewport_height, false, $format, $quality, $warnings, 'render_output_height_mismatch', 'The rendered image height does not match the requested viewport height.', self::engine_id( $engine ) );
 		}
 
-		if ( $image_info['height'] > self::MAX_IMAGE_HEIGHT || ( $image_info['width'] * $image_info['height'] ) > self::MAX_PIXELS ) {
+		if ( $image_info['height'] > $max_image_height || ( $image_info['width'] * $image_info['height'] ) > self::MAX_PIXELS ) {
 			return self::failure( $post_id, $page_url, $width, $viewport_height, $full_page, $format, $quality, $warnings, 'render_output_dimensions_exceeded', 'The rendered image exceeded the configured maximum dimensions or pixel count.', self::engine_id( $engine ) );
 		}
 
@@ -274,22 +303,25 @@ final class ScreenshotRenderer {
 		);
 
 		$metadata = array(
-			'success'            => true,
-			'post_id'            => $post_id,
-			'page_url'           => $page_url,
-			'width'              => $width,
-			'height'             => $viewport_height,
-			'full_page'          => $full_page,
-			'format'             => $format,
-			'quality'            => $quality,
-			'javascript_enabled' => $javascript,
-			'image_file'         => $image_file,
-			'image_width'        => $image_info['width'],
-			'image_height'       => $image_info['height'],
-			'render_method'      => $render_method,
-			'warnings'           => $warnings,
-			'error_code'         => null,
-			'error_message'      => null,
+			'success'             => true,
+			'post_id'             => $post_id,
+			'page_url'            => $page_url,
+			'width'               => $width,
+			'height'              => $viewport_height,
+			'full_page'           => $full_page,
+			'format'              => $format,
+			'quality'             => $quality,
+			'javascript_enabled'  => $javascript,
+			'image_file'          => $image_file,
+			'image_width'         => $image_info['width'],
+			'image_height'        => $image_info['height'],
+			'preset'              => $preset,
+			'full_page_truncated' => true === ( $engine_result['full_page_truncated'] ?? false ),
+			'anchor_applied'      => true === ( $engine_result['anchor_applied'] ?? false ),
+			'render_method'       => $render_method,
+			'warnings'            => $warnings,
+			'error_code'          => null,
+			'error_message'       => null,
 		);
 
 		return self::mcp_image_payload( $image_data, $image_info['mime_type'], $metadata );

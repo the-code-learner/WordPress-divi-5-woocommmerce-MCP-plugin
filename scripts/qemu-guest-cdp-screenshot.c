@@ -338,7 +338,8 @@ static int value64(char c) {
 /* Parse only the numeric CSS document height reported by the owned CDP tab.
  * No evaluate/javascript or arbitrary document-origin output is needed. */
 static int measured_page_height(const char *layout, unsigned int width,
-                                unsigned int viewport, unsigned int *out) {
+                                unsigned int viewport, unsigned int cap, unsigned int start_y,
+                                unsigned int *out, int *truncated) {
     const char *key = strstr(layout, "\"cssContentSize\"");
     if (!key) return -1;
     const char *start = strchr(key, '{');
@@ -353,11 +354,16 @@ static int measured_page_height(const char *layout, unsigned int width,
     char *tail = NULL;
     double raw = strtod(field, &tail);
     if (errno || !tail || tail == field || tail > finish ||
-        !(raw >= 0.0) || raw > (double)MAX_PAGE_HEIGHT) return -1;
+        !(raw >= 0.0) || raw > 1.0e15 || (cap && cap != 6000U)) return -1;
+    if ((double)start_y > raw) return -1;
+    raw -= (double)start_y;
+    *truncated = cap && raw > (double)cap;
+    if (*truncated) raw = (double)cap;
+    if (raw > (double)MAX_PAGE_HEIGHT) return -1;
     unsigned int h = (unsigned int)raw;
     if ((double)h < raw) ++h;
     if (h < viewport) h = viewport;
-    if (h > MAX_PAGE_HEIGHT ||
+    if ((cap && h > cap) || h > MAX_PAGE_HEIGHT ||
         (uint64_t)h * (uint64_t)width > MAX_PAGE_PIXELS) return -1;
     *out = h;
     return 0;
@@ -433,6 +439,7 @@ static void receive_failure(void) {
 static void capture_marker(const char *marker);
 static unsigned int page_evidence=0;
 static char root_frame_id[129];
+static char navigation_url[192]="http://10.0.2.100:8080/";
 enum { DOC_NAV_ACK=1U, DOC_NAV_ERROR=2U, DOC_COMMIT=4U, DOC_DOM=8U,
        DOC_LOAD=16U, DOC_PAINT=32U, DOC_CONTENTFUL_PAINT=64U,
        DOC_LIFECYCLE_ACK=128U };
@@ -451,7 +458,8 @@ static void observe_page_event(const char *message) {
              * never emit it. Clear observations on a new main navigation. */
             page_evidence &= ~(DOC_COMMIT|DOC_DOM|DOC_LOAD|DOC_PAINT|DOC_CONTENTFUL_PAINT);
             root_frame_id[0]=0;
-            if(json_string_is(top_level_field(frame,"url"),"http://10.0.2.100:8080/")) {
+            if(json_string_is(top_level_field(frame,"url"),"http://10.0.2.100:8080/") ||
+               json_string_is(top_level_field(frame,"url"),navigation_url)) {
                 const char *id=top_level_field(frame,"id");
                 if(id && *id=='"') {
                     size_t n=strcspn(id+1,"\"\\");
@@ -816,6 +824,91 @@ static int capture_screencast(int fd, unsigned int width, unsigned int height) {
 }
 #endif
 
+
+#ifdef MCP_CAPTURE_SCREENCAST
+/* Read a single bounded ASCII HTML id. Never accept arbitrary URLs, JS or selectors. */
+static int requested_anchor(char out[129]) {
+    char line[4096];
+    FILE *f=fopen("/proc/cmdline","r");
+    if (!f) return -1;
+    int ok=fgets(line,sizeof(line),f)!=NULL && strchr(line,'\n')!=NULL;
+    fclose(f);
+    if (!ok) return -1;
+    out[0]=0;
+    for(char *p=strtok(line," \r\n\t");p;p=strtok(NULL," \r\n\t")) {
+        if(strncmp(p,"mcp_anchor_hex=",15)) continue;
+        const char *v=p+15;
+        size_t n=strlen(v);
+        if(out[0] || !n || n>256 || n%2) return -1;
+        const char *hex="0123456789abcdef";
+        for(size_t i=0;i<n;i+=2) {
+            const char *a=strchr(hex,v[i]), *b=strchr(hex,v[i+1]);
+            if(!a || !b) return -1;
+            unsigned char c=(unsigned char)((a-hex)*16+(b-hex));
+            if(!((c>='A'&&c<='Z')||(c>='a'&&c<='z')||(c>='0'&&c<='9')||
+                 c=='_'||c=='-'||c=='.'||c==':')) return -1;
+            out[i/2]=(char)c;
+        }
+        out[n/2]=0;
+    }
+    return 0;
+}
+static int node_number(const char *obj) {
+    if(!obj) return -1;
+    const char *v=top_level_field(obj,"nodeId");
+    if(!v || *v<'0' || *v>'9') return -1;
+    char *end=NULL;
+    errno=0;
+    long id=strtol(v,&end,10);
+    if(errno || end==v || id<0 || id>2147483647L) return -1;
+    end=(char *)skip_space(end);
+    if(*end!=',' && *end!='}') return -1;
+    return (int)id;
+}
+static int position_anchor(int fd,const char *anchor) {
+    char *reply=NULL, cmd[384];
+    if(command(fd,"{\"id\":41,\"method\":\"DOM.getDocument\",\"params\":{\"depth\":0}}") ||
+       await_id(fd,41,8,&reply)) goto fail;
+    const char *r=top_level_field(reply,"result");
+    int root=node_number(r?top_level_field(r,"root"):NULL);
+    free(reply); reply=NULL;
+    if(root<=0) goto fail;
+    int n=snprintf(cmd,sizeof(cmd),
+        "{\"id\":42,\"method\":\"DOM.querySelector\",\"params\":{\"nodeId\":%d,\"selector\":\"[id=\\\"%s\\\"]\"}}",
+        root,anchor);
+    if(n<=0 || (size_t)n>=sizeof(cmd) || command(fd,cmd) || await_id(fd,42,8,&reply)) goto fail;
+    int target=node_number(top_level_field(reply,"result"));
+    free(reply); reply=NULL;
+    if(target==0) {
+        capture_marker("GUEST_ANCHOR_NOT_FOUND\n");
+        return 97;
+    }
+    if(target<0) goto fail;
+    n=snprintf(cmd,sizeof(cmd),
+        "{\"id\":43,\"method\":\"DOM.scrollIntoViewIfNeeded\",\"params\":{\"nodeId\":%d}}",target);
+    if(n<=0 || (size_t)n>=sizeof(cmd) || command_ack(fd,cmd,43,8,"ANCHOR") || drain_for(fd,1)) goto fail;
+    return 0;
+fail:
+    free(reply);
+    capture_marker("GUEST_ANCHOR_FAILED\n");
+    return 97;
+}
+static int anchor_page_offset(const char *metrics,unsigned int *out) {
+    const char *r=top_level_field(metrics,"result");
+    const char *v=r?top_level_field(r,"cssVisualViewport"):NULL;
+    const char *y=v?top_level_field(v,"pageY"):NULL;
+    if(!y) return -1;
+    char *end=NULL;
+    errno=0;
+    double raw=strtod(y,&end);
+    if(errno || end==y || !(raw>=0.0) || raw>100000000.0) return -1;
+    end=(char *)skip_space(end);
+    if(*end!=',' && *end!='}') return -1;
+    *out=(unsigned int)raw;
+    return 0;
+}
+#endif
+
 static int screenshot(int fd, unsigned int width, unsigned int height, int nojs, int fullpage) {
     int result = command_ack(fd, "{\"id\":1,\"method\":\"Page.enable\"}",
                              1, 12, "PAGE");
@@ -840,9 +933,21 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
 #endif
     /* Ensure the real HTML document has committed before starting the
      * rendering interval. Fixed endpoint; no arbitrary URL or token input. */
+#ifdef MCP_CAPTURE_SCREENCAST
+    char anchor[129];
+    if(requested_anchor(anchor)) return 97;
+    if(anchor[0]) {
+        n=snprintf(navigation_url,sizeof(navigation_url),"http://10.0.2.100:8080/#%s",anchor);
+        if(n<=0 || (size_t)n>=sizeof(navigation_url)) return 97;
+    }
+    n=snprintf(cmd,sizeof(cmd),"{\"id\":3,\"method\":\"Page.navigate\",\"params\":{\"url\":\"%s\"}}",navigation_url);
+    if(n<=0 || (size_t)n>=sizeof(cmd)) return 97;
+    result=command_ack(fd,cmd,3,35,"NAVIGATE");
+#else
     result = command_ack(fd, "{\"id\":3,\"method\":\"Page.navigate\","
         "\"params\":{\"url\":\"http://10.0.2.100:8080/\"}}",
         3, 35, "NAVIGATE");
+#endif
     if (result) return result;
     result = drain_for(fd, 14);
     if (result) return result;
@@ -864,7 +969,10 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
     if (result) return result;
     /* Page.getLayoutMetrics distinguishes a responsive renderer/layout
      * from an unresponsive compositor without exposing geometry or content. */
-    unsigned int image_height = height;
+    unsigned int image_height = height, start_y = 0;
+#ifdef MCP_CAPTURE_SCREENCAST
+    if(anchor[0] && (result=position_anchor(fd,anchor))) return result;
+#endif
     if (command(fd, "{\"id\":6,\"method\":\"Page.getLayoutMetrics\"}"))
         return 91;
     char *metrics = NULL;
@@ -872,13 +980,41 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
         fprintf(stderr, "MCP_CDP_STAGE_LAYOUT_FAILED\n");
         return 92;
     }
-    if (fullpage && measured_page_height(metrics, width, height, &image_height)) {
+    unsigned int cap = 0;
+    int truncated = 0;
+#ifdef MCP_CAPTURE_SCREENCAST
+    if (fullpage) {
+        char cmdline[4096];
+        FILE *cmdfile = fopen("/proc/cmdline", "r");
+        if (!cmdfile) { free(metrics); return 96; }
+        int ok = fgets(cmdline, sizeof(cmdline), cmdfile) != NULL && strchr(cmdline, '\n') != NULL;
+        fclose(cmdfile);
+        if (!ok) { free(metrics); return 96; }
+        for (char *p = strtok(cmdline, " \r\n\t"); p; p = strtok(NULL, " \r\n\t")) {
+            if (strncmp(p, "mcp_fullpage_cap=", 17)) continue;
+            if (cap || strcmp(p + 17, "6000")) { free(metrics); return 96; }
+            cap = 6000U;
+        }
+    }
+#endif
+#ifdef MCP_CAPTURE_SCREENCAST
+    if(fullpage && anchor[0] && anchor_page_offset(metrics,&start_y)) {
+        free(metrics);
+        capture_marker("GUEST_ANCHOR_FAILED\n");
+        return 97;
+    }
+#endif
+    if (fullpage && measured_page_height(metrics, width, height, cap, start_y, &image_height, &truncated)) {
         free(metrics);
         fprintf(stderr, "MCP_CDP_ERROR_DIMENSIONS\n");
         fprintf(stderr, "MCP_CDP_STAGE_LAYOUT_FAILED\n");
         return 96;
     }
     free(metrics);
+#ifdef MCP_CAPTURE_SCREENCAST
+    if (cap) capture_marker("GUEST_FULLPAGE_CAP_APPLIED\n");
+    if (truncated) capture_marker("GUEST_FULLPAGE_TRUNCATED\n");
+#endif
     fprintf(stderr, "MCP_CDP_STAGE_LAYOUT_OK\n");
     /*
      * Live WordPress layout commands ACK but compositor capture can stall
@@ -921,8 +1057,13 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
             if(drain_for(fd,1)) return 92;
         }
         if(command_ack(fd,"{\"id\":29,\"method\":\"Page.getLayoutMetrics\"}",29,12,"LAYOUT")) return 92;
+        if(anchor[0]) {
+            if((result=position_anchor(fd,anchor))) return result;
+            capture_marker("GUEST_ANCHOR_APPLIED\n");
+        }
         return capture_beginframe(fd,width,height);
     }
+    if(anchor[0]) capture_marker("GUEST_ANCHOR_APPLIED\n");
     if (!strcmp(mode,"screencast")) return capture_screencast(fd,width,height);
 #endif
     char capture_command[320];
@@ -934,8 +1075,8 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
             "{\"id\":5,\"method\":\"Page.captureScreenshot\","
             "\"params\":{\"format\":\"png\",\"optimizeForSpeed\":" MCP_CAPTURE_OPTIMIZE_FOR_SPEED ",\"fromSurface\":true,"
             "\"captureBeyondViewport\":true,\"clip\":"
-            "{\"x\":0,\"y\":0,\"width\":%u,\"height\":%u,\"scale\":1}}}",
-            width, image_height);
+            "{\"x\":0,\"y\":%u,\"width\":%u,\"height\":%u,\"scale\":1}}}",
+            start_y, width, image_height);
     }
 #ifdef MCP_CAPTURE_SCREENCAST
     else if (!strcmp(mode,"view")) {
