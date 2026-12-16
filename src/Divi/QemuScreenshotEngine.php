@@ -54,7 +54,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             'qemu_capture_relay_failed' => 'The host could not start the private Unix asset relay.',
             'qemu_capture_process_failed' => 'The host could not start the packaged QEMU process.',
             'qemu_capture_early_boot_stalled' => 'The isolated guest did not reach early init before the boot deadline.',
-            'qemu_capture_document_not_ready' => 'The full-page document did not finish loading within the bounded capture interval.',
+            'qemu_capture_document_not_ready' => 'The document did not finish loading and rendering within the bounded capture interval.',
             'qemu_capture_timeout' => 'The isolated Chromium did not finish within the deadline.',
             'qemu_capture_guest_failed' => 'The isolated browser did not complete the requested PNG capture.',
             'qemu_capture_png_invalid' => 'The guest did not return valid bounded PNG bytes.',
@@ -117,6 +117,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         $height = $full_page === true && !$capped ? 900 : ($request['height'] ?? null);
         $max_height = $capped ? 6000 : 30000;
         $javascript = $request['javascript'] ?? true;
+        $external_capture = ($request['source_type'] ?? '') === 'external';
         $requested_path = $request['capture_path'] ?? 'auto';
         if (!in_array($requested_path,array('auto','surface','view','screencast','beginframe'),true)
             || ($full_page === true && !in_array($requested_path,array('auto','surface'),true))) {
@@ -194,7 +195,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             '-drive', 'if=none,id=rootdisk,format=qcow2,cache=writeback,file=' . $paths['disk'],
             '-device', 'virtio-blk-device,drive=rootdisk',
             '-kernel', $paths['kernel'], '-initrd', $paths['initrd'],
-            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=7 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_nojs=' . ($javascript ? '0' : '1') . ' mcp_width=' . $width . ' mcp_height=' . $height . ' mcp_fullpage=' . ($full_page ? '1' : '0') . ' mcp_capture_path=' . $expected_path . ($capped ? ' mcp_fullpage_cap=6000' : '') . ($anchor !== '' ? ' mcp_anchor_hex=' . bin2hex($anchor) : ''),
+            '-append', 'console=ttyS0,115200 rdinit=/init loglevel=7 panic=5 mcp_capture=1 mcp_serial=1 mcp_cdp=1 mcp_nojs=' . ($javascript ? '0' : '1') . ' mcp_width=' . $width . ' mcp_height=' . $height . ' mcp_fullpage=' . ($full_page ? '1' : '0') . ' mcp_capture_path=' . $expected_path . ($external_capture ? ' mcp_external_capture=1' : '') . ($capped ? ' mcp_fullpage_cap=6000' : '') . ($anchor !== '' ? ' mcp_anchor_hex=' . bin2hex($anchor) : ''),
         );
         if ($overlay_required) {
             $watchdog = QemuCaptureOverlay::watchdog();
@@ -391,7 +392,10 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             }
         }
         $page_evidence = '';
+        $external_ready = false;
         if (preg_match('/(?:^|\n)GUEST_PAGE_EVIDENCE nav_ack=([01]) nav_error=([01]) commit=([01]) dom=([01]) load=([01]) paint=([01]) contentful_paint=([01]) lifecycle_ack=([01])(?:\r?\n|$)/',$prefix,$page_matches)) {
+            $external_ready = $page_matches[1]==='1' && $page_matches[2]==='0' && $page_matches[3]==='1'
+                && $page_matches[4]==='1' && $page_matches[5]==='1' && $page_matches[7]==='1';
             foreach (array('nav_ack','nav_error','commit','dom','load','paint','contentful_paint','lifecycle_ack') as $index=>$field) {
                 $page_evidence .= ';page_' . $field . '=' . $page_matches[$index+1];
             }
@@ -400,6 +404,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         $fullpage_ready = preg_match('/(?:^|\n)GUEST_FULLPAGE_READY(?:\r?\n|$)/',$prefix) === 1;
         if ($timed_out || !$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false
             || ($full_page && $overlay_required && !$fullpage_ready)
+            || ($external_capture && !$external_ready)
             || ($anchor !== '' && !$anchor_applied)
             || ($overlay_required && (!$overlay_applied || !$proxy_applied || !$shm_verified || !$path_verified))
             || ($expected_path === 'beginframe' && !$beginframe_verified)) {
@@ -521,7 +526,9 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                  . ';beginframe_data_invalid=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_INVALID') !== false) . $health . $page_evidence;
             $failure = $timed_out ? 'qemu_capture_timeout' : (($overlay_required && (!$overlay_applied || !$proxy_applied || !$shm_verified || !$path_verified))
                     ? 'qemu_capture_overlay_invalid' : 'qemu_capture_guest_failed');
-            if (!$timed_out && $full_page && preg_match('/(?:^|\n)GUEST_FULLPAGE_NOT_READY(?:\r?\n|$)/',$prefix) === 1) {
+            if (!$timed_out && (($external_capture && (preg_match('/(?:^|\n)GUEST_EXTERNAL_NOT_READY(?:\r?\n|$)/',$prefix) === 1
+                    || ($finished && $exit===0 && !$external_ready && strpos($prefix,'GUEST_CAPTURE_EXIT=0')!==false)))
+                    || ($full_page && preg_match('/(?:^|\n)GUEST_FULLPAGE_NOT_READY(?:\r?\n|$)/',$prefix) === 1))) {
                 $failure='qemu_capture_document_not_ready';
             } elseif (!$timed_out && $anchor !== '' && preg_match('/(?:^|\n)GUEST_ANCHOR_NOT_FOUND(?:\r?\n|$)/',$prefix) === 1) {
                 $failure = 'qemu_capture_anchor_not_found';
@@ -563,6 +570,13 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
         if ($health !== '') { $overlay_warning[]='qemu_capture_diagnostic:v10;guest_health=observed' . $health . $page_evidence; }
         if ($expected_path === 'beginframe' && $beginframe_verified) {
             $overlay_warning[]='qemu_capture_diagnostic:v10;beginframe_first=1;beginframe_second=1;beginframe_png=1';
+        }
+        if ($external_capture) {
+            $statistics=$relay->statistics();
+            $overlay_warning[]='qemu_capture_diagnostic:v10;external_ready=1;relay_blocked='
+                . min(129,max(0,(int)($statistics['blocked']??0))) . ';relay_upstream_failures='
+                . min(129,max(0,(int)($statistics['upstream_failures']??0))) . ';relay_bytes='
+                . min(25165824,max(0,(int)($statistics['bytes_served']??0)));
         }
         return array(
             'success' => true, 'image_data' => $image,

@@ -14,6 +14,14 @@ int main(void) {
     assert(!strcmp(resource_bucket(16384,1),"16to64m"));
     assert(!strcmp(resource_bucket(65536,1),"64to256m"));
     assert(!strcmp(resource_bucket(262144,1),"ge256m"));
+    page_evidence=DOC_NAV_ACK|DOC_COMMIT|DOC_DOM;
+    assert(!external_document_ready());
+    page_evidence|=DOC_LOAD;
+    assert(!external_document_ready());
+    page_evidence|=DOC_CONTENTFUL_PAINT;
+    assert(external_document_ready());
+    page_evidence|=DOC_NAV_ERROR;
+    assert(!external_document_ready());
     puts("GUEST_HEALTH_CLASSIFIER_PASS");
     return 0;
 }

@@ -7,8 +7,10 @@ declare(strict_types=1);
 $mode = $argv[3] ?? 'normal';
 $capture_path = $argv[4] ?? 'auto';
 $nojs = $mode === 'nojs' || $mode === 'stress-nojs' || $mode === 'fullpage-nojs';
-$delayed = $mode === 'fullpage-delayed';
-$fullpage = $mode === 'fullpage' || $mode === 'fullpage-nojs' || $delayed;
+$external = $mode === 'external-delayed' || $mode === 'external-empty';
+$empty = $mode === 'external-empty';
+$delayed = $mode === 'fullpage-delayed' || $mode === 'external-delayed';
+$fullpage = $mode === 'fullpage' || $mode === 'fullpage-nojs' || $mode === 'fullpage-delayed';
 $compositor = $mode === 'compositor';
 $stress = $mode === 'stress' || $mode === 'stress-nojs' || $compositor;
 $preset = $argv[5] ?? 'custom';
@@ -21,7 +23,7 @@ $height=$geometry['height'];
 $capture_path=$geometry['capture_path'];
 $anchor=$geometry['anchor'];
 $capped=$preset !== 'custom' && $fullpage;
-if (!in_array($mode, array('normal', 'nojs', 'stress', 'stress-nojs', 'fullpage', 'fullpage-nojs', 'compositor', 'fullpage-delayed'), true)) {
+if (!in_array($mode, array('normal', 'nojs', 'stress', 'stress-nojs', 'fullpage', 'fullpage-nojs', 'compositor', 'fullpage-delayed', 'external-delayed', 'external-empty'), true)) {
     fwrite(STDERR, "invalid fixed smoke mode\n");
     exit(6);
 }
@@ -49,9 +51,10 @@ $document = $origin . '/draft/?_divi_mcp_ss_sig=SENSITIVE';
 $hits = array();
 $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
     $document, $origin . '/',
-    static function (string $url) use ($document, &$hits, $stress, $fullpage, $compositor, $capped, $anchor, $delayed): array {
+    static function (string $url) use ($document, &$hits, $stress, $fullpage, $compositor, $capped, $anchor, $delayed, $empty): array {
         $hits[] = $url;
         if ($url === $document) {
+            if ($empty) return array('status'=>200,'mime'=>'text/html','body'=>'<!doctype html><meta charset="utf-8"><body style="background:#760000"></body>');
             $extra = '';
             if ($stress || $delayed) {
                 // Thirty authorized first-party requests and a DOM with
@@ -144,7 +147,7 @@ $boot_observed=array();
 );
 $result = $engine->render_with_relay(
     array('url'=>$document, 'width'=>$width, 'height'=>$height, 'full_page'=>$fullpage, 'preset'=>$preset, 'anchor'=>$anchor,
-          'format'=>'png', 'javascript'=>!$nojs, 'capture_path'=>$capture_path),
+          'format'=>'png', 'javascript'=>!$nojs, 'capture_path'=>$capture_path, 'source_type'=>$external?'external':'internal'),
     $relay
 );
 \CodeLearner\Divi5WooCommerceMCP\Divi\QemuCaptureProgress::observe(null);
@@ -181,6 +184,16 @@ if ($anchor === 'missing-fixture') {
 if ($anchor !== '' && ($result['anchor_applied']??false)!==true) {
     throw new RuntimeException('actual anchor positioning not confirmed');
 }
+if ($empty) {
+    if (($result['success']??false) || ($result['error_code']??'')!=='qemu_capture_document_not_ready') {
+        throw new RuntimeException('external empty document must not be accepted');
+    }
+    echo "EXTERNAL_EMPTY_REJECTED\n";
+    exit(0);
+}
+if ($external && !array_filter($result['warnings']??array(),static function($w):bool {
+    return is_string($w) && strpos($w,'qemu_capture_diagnostic:v10;external_ready=1;')===0;
+})) throw new RuntimeException('external readiness evidence missing');
 if (!$result['success']) {
     fwrite(STDERR, 'PHP_QEMU_SCREENSHOT_FAILED code=' . $result['error_code'] . "\n");
     // The engine itself creates only a static, bounded enum/count diagnostic.
