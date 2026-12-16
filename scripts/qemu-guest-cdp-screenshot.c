@@ -449,9 +449,59 @@ static int json_string_is(const char *value,const char *literal) {
     size_t n=strlen(literal);
     return !strncmp(value+1,literal,n) && value[n+1]=='"';
 }
+/* Aggregate external network observations only. Events may contain private
+ * strings: never copy URLs, request IDs, errors, or headers into diagnostics. */
+enum { NET_REQUEST, NET_OTHER_ORIGIN, NET_FINISHED, NET_FAILED, NET_HTTP_ERROR,
+       NET_SCRIPT_FAILED, NET_IMAGE_FAILED, NET_FONT_FAILED, NET_MEDIA_FAILED,
+       NET_XHR_FAILED, NET_CANCELED, NET_COUNT };
+static unsigned int net_counts[NET_COUNT], net_ack=0;
+static void net_increment(unsigned int index) {
+    if(net_counts[index]<4096U) ++net_counts[index];
+}
+static void observe_network_event(const char *method,const char *params) {
+    if(!external_capture || !params) return;
+    if(json_string_is(method,"Network.requestWillBeSent")) {
+        net_increment(NET_REQUEST);
+        const char *request=top_level_field(params,"request");
+        const char *url=request?top_level_field(request,"url"):NULL;
+        const char *guest="\"http://10.0.2.100:8080/";
+        if(url && (!strncmp(url,"\"https://",9) || !strncmp(url,"\"http://",8)) &&
+           strncmp(url,guest,strlen(guest))) net_increment(NET_OTHER_ORIGIN);
+    } else if(json_string_is(method,"Network.loadingFinished")) {
+        net_increment(NET_FINISHED);
+    } else if(json_string_is(method,"Network.loadingFailed")) {
+        net_increment(NET_FAILED);
+        const char *type=top_level_field(params,"type");
+        if(json_string_is(type,"Script")) net_increment(NET_SCRIPT_FAILED);
+        else if(json_string_is(type,"Image")) net_increment(NET_IMAGE_FAILED);
+        else if(json_string_is(type,"Font")) net_increment(NET_FONT_FAILED);
+        else if(json_string_is(type,"Media")) net_increment(NET_MEDIA_FAILED);
+        else if(json_string_is(type,"XHR") || json_string_is(type,"Fetch")) net_increment(NET_XHR_FAILED);
+        const char *canceled=top_level_field(params,"canceled");
+        if(canceled && !strncmp(canceled,"true",4)) net_increment(NET_CANCELED);
+    } else if(json_string_is(method,"Network.responseReceived")) {
+        const char *response=top_level_field(params,"response");
+        const char *status=response?top_level_field(response,"status"):NULL;
+        if(status && (status[0]=='4' || status[0]=='5') &&
+           status[1]>='0' && status[1]<='9' && status[2]>='0' && status[2]<='9' &&
+           (status[3]==',' || status[3]=='}' || status[3]=='.' || status[3]==' ')) net_increment(NET_HTTP_ERROR);
+    }
+}
+static void emit_network_evidence(void) {
+    if(!external_capture) return;
+    char marker[320];
+    int n=snprintf(marker,sizeof(marker),
+        "GUEST_NETWORK_EVIDENCE ack=%u requests=%u other_origin=%u finished=%u failed=%u http_error=%u script_failed=%u image_failed=%u font_failed=%u media_failed=%u xhr_failed=%u canceled=%u\n",
+        net_ack,net_counts[NET_REQUEST],net_counts[NET_OTHER_ORIGIN],net_counts[NET_FINISHED],
+        net_counts[NET_FAILED],net_counts[NET_HTTP_ERROR],net_counts[NET_SCRIPT_FAILED],
+        net_counts[NET_IMAGE_FAILED],net_counts[NET_FONT_FAILED],net_counts[NET_MEDIA_FAILED],
+        net_counts[NET_XHR_FAILED],net_counts[NET_CANCELED]);
+    if(n>0 && (size_t)n<sizeof(marker)) capture_marker(marker);
+}
 static void observe_page_event(const char *message) {
     const char *method=top_level_field(message,"method");
     const char *params=top_level_field(message,"params");
+    observe_network_event(method,params);
     if(json_string_is(method,"Page.frameNavigated") && params) {
         const char *frame=top_level_field(params,"frame");
         if(frame && !top_level_field(frame,"parentId")) {
@@ -970,6 +1020,7 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
 #ifdef MCP_CAPTURE_SCREENCAST
     external_capture=requested_external_capture();
     if(external_capture<0) return 80;
+    if(external_capture && !command_ack(fd,"{\"id\":12,\"method\":\"Network.enable\"}",12,5,"NETWORK")) net_ack=1;
     char anchor[129];
     if(requested_anchor(anchor)) return 97;
     if(anchor[0]) {
@@ -1230,6 +1281,7 @@ int main(int argc, char **argv) {
 #ifdef MCP_CAPTURE_SCREENCAST
     guest_health(1);
     emit_page_evidence();
+    emit_network_evidence();
 #endif
     return result;
 }
