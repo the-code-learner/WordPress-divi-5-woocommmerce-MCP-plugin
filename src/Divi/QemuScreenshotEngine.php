@@ -54,6 +54,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             'qemu_capture_relay_failed' => 'The host could not start the private Unix asset relay.',
             'qemu_capture_process_failed' => 'The host could not start the packaged QEMU process.',
             'qemu_capture_early_boot_stalled' => 'The isolated guest did not reach early init before the boot deadline.',
+            'qemu_capture_document_not_ready' => 'The full-page document did not finish loading within the bounded capture interval.',
             'qemu_capture_timeout' => 'The isolated Chromium did not finish within the deadline.',
             'qemu_capture_guest_failed' => 'The isolated browser did not complete the requested PNG capture.',
             'qemu_capture_png_invalid' => 'The guest did not return valid bounded PNG bytes.',
@@ -396,7 +397,9 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             }
         }
         $anchor_applied = preg_match('/(?:^|\n)GUEST_ANCHOR_APPLIED(?:\r?\n|$)/',$prefix) === 1;
+        $fullpage_ready = preg_match('/(?:^|\n)GUEST_FULLPAGE_READY(?:\r?\n|$)/',$prefix) === 1;
         if ($timed_out || !$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false
+            || ($full_page && $overlay_required && !$fullpage_ready)
             || ($anchor !== '' && !$anchor_applied)
             || ($overlay_required && (!$overlay_applied || !$proxy_applied || !$shm_verified || !$path_verified))
             || ($expected_path === 'beginframe' && !$beginframe_verified)) {
@@ -518,7 +521,9 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                  . ';beginframe_data_invalid=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_INVALID') !== false) . $health . $page_evidence;
             $failure = $timed_out ? 'qemu_capture_timeout' : (($overlay_required && (!$overlay_applied || !$proxy_applied || !$shm_verified || !$path_verified))
                     ? 'qemu_capture_overlay_invalid' : 'qemu_capture_guest_failed');
-            if (!$timed_out && $anchor !== '' && preg_match('/(?:^|\n)GUEST_ANCHOR_NOT_FOUND(?:\r?\n|$)/',$prefix) === 1) {
+            if (!$timed_out && $full_page && preg_match('/(?:^|\n)GUEST_FULLPAGE_NOT_READY(?:\r?\n|$)/',$prefix) === 1) {
+                $failure='qemu_capture_document_not_ready';
+            } elseif (!$timed_out && $anchor !== '' && preg_match('/(?:^|\n)GUEST_ANCHOR_NOT_FOUND(?:\r?\n|$)/',$prefix) === 1) {
                 $failure = 'qemu_capture_anchor_not_found';
             } elseif (!$timed_out && $anchor !== '' && !$anchor_applied && preg_match('/(?:^|\n)GUEST_ANCHOR_FAILED(?:\r?\n|$)/',$prefix) === 1) {
                 $failure = 'qemu_capture_anchor_unavailable';
@@ -554,6 +559,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             return $document_failure;
         }
         $overlay_warning = $overlay_required ? array('qemu_capture_diagnostic:v10;overlay_applied=1;proxy_applied=1;guest_shm_64m=1;capture_profile=cdp-bounded-boot-recovery-shm64-proxy-v8;capture_path=' . $capture_path) : array();
+        if ($full_page && $fullpage_ready) { $overlay_warning[]='qemu_capture_diagnostic:v10;fullpage_ready=1'; }
         if ($health !== '') { $overlay_warning[]='qemu_capture_diagnostic:v10;guest_health=observed' . $health . $page_evidence; }
         if ($expected_path === 'beginframe' && $beginframe_verified) {
             $overlay_warning[]='qemu_capture_diagnostic:v10;beginframe_first=1;beginframe_second=1;beginframe_png=1';

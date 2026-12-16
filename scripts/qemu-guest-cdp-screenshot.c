@@ -490,6 +490,10 @@ static void observe_navigation_result(const char *message) {
        (download && !strncmp(download,"true",4))) page_evidence|=DOC_NAV_ERROR;
     else page_evidence|=DOC_NAV_ACK;
 }
+static int fullpage_ready(void) {
+    const unsigned int required=DOC_NAV_ACK|DOC_COMMIT|DOC_DOM|DOC_LOAD;
+    return (page_evidence&required)==required && !(page_evidence&DOC_NAV_ERROR);
+}
 static void emit_page_evidence(void) {
     char marker[240];
     int n=snprintf(marker,sizeof(marker),
@@ -957,7 +961,18 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
 #ifdef MCP_CAPTURE_SCREENCAST
     const char *research_path=selected_path(fullpage);
     if (!research_path) return 80;
-    if (strcmp(research_path,"beginframe")) {
+    if (fullpage) {
+        uint64_t ready_deadline=monotonic_millis()+24000U;
+        while (!fullpage_ready() && monotonic_millis()<ready_deadline &&
+               !(page_evidence&DOC_NAV_ERROR)) {
+            if(drain_for(fd,1)) return 92;
+        }
+        if(!fullpage_ready()) {
+            capture_marker("GUEST_FULLPAGE_NOT_READY\n");
+            return 98;
+        }
+        capture_marker("GUEST_FULLPAGE_READY\n");
+    } else if (strcmp(research_path,"beginframe")) {
 #endif
         result = command_ack(fd, "{\"id\":4,\"method\":\"Page.stopLoading\"}",
                              4, 12, "STOP");
@@ -1068,6 +1083,12 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
 #endif
     char capture_command[320];
     if (fullpage) {
+#ifdef MCP_CAPTURE_SCREENCAST
+        if(!fullpage_ready()) {
+            capture_marker("GUEST_FULLPAGE_NOT_READY\n");
+            return 98;
+        }
+#endif
         /* CDP captures the actual CSS document, without resizing the viewport
          * and changing responsive/sticky layout rules. The explicit clip
          * keeps PNG dimensions aligned with the bounded page geometry. */

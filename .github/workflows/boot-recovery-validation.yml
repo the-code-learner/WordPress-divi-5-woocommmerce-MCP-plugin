@@ -9,6 +9,7 @@ on:
       - 'scripts/qemu-capture-watchdog.c'
       - 'scripts/build-pinned-capture-overlay.py'
       - 'scripts/qemu-guest-serial-http-proxy.c'
+      - 'scripts/qemu-guest-cdp-screenshot.c'
       - 'tests/Integration/guest-proxy-completion-smoke.py'
       - 'tests/Integration/qemu-watchdog-smoke.py'
       - 'tests/Integration/qemu-capture-relay-smoke.php'
@@ -90,6 +91,12 @@ jobs:
           timeout --signal=TERM --kill-after=8s 170s prlimit --as=2147483648:2147483648 --stack=2097152:2097152 -- php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/capture" "$RUNNER_TEMP/absent-anchor.png" nojs beginframe mobile_screen missing-fixture
           test ! -e "$RUNNER_TEMP/absent-anchor.png"
           sha256sum -c "$RUNNER_TEMP/anchors.sha256"
+      - name: Require complete full-page rendering with slow first-party resources
+        run: |
+          set -Eeuo pipefail
+          export MCP_CI_WP_ROOT="$RUNNER_TEMP/runtime-test/wordpress/"
+          timeout --signal=TERM --kill-after=8s 170s prlimit --as=2147483648:2147483648 --stack=2097152:2097152 -- php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/capture" "$RUNNER_TEMP/fullpage-delayed.png" fullpage-delayed surface mobile_full_page
+          python3 tests/Integration/verify-cdp-png.py "$RUNNER_TEMP/fullpage-delayed.png" 390 6000 green
       - name: Prove natural and deliberately interrupted real captures
         run: |
           set -Eeuo pipefail

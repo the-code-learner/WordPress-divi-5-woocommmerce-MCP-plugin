@@ -146,13 +146,17 @@ namespace {
         $dir=dirname(ABSPATH) . '/.divi5-mcp-runtime/capture-jobs-' . hash('sha256',home_url('/') . ':1');
         // dirname() handles a trailing slash as expected on Linux.
         $dir=$root . '/.divi5-mcp-runtime/capture-jobs-' . hash('sha256',home_url('/') . ':1');
-        file_put_contents($dir . '/result.json','tampered');
+        $signed=json_decode(file_get_contents($dir.'/state.json'),true);
+        $first_path=$dir.'/history-'.$signed['state']['history_slot'].'.result.json';
+        $original=file_get_contents($first_path);
+        file_put_contents($first_path,'tampered');
         check(Jobs::result($id)['error_code']==='capture_result_invalid','result digest verified');
+        file_put_contents($first_path,$original);
         $GLOBALS['test_cron_spawn']=false;
         $next=Jobs::start($args);
         unset($GLOBALS['test_cron_spawn']);
         check($next['state']==='pending' && $next['job_id']!==$id && $next['cron_dispatch']==='not_requested','new job replaces old; spawn refusal is not worker failure');
-        check(Jobs::status($id)['error_code']==='invalid_or_unauthorized_job','old job inaccessible');
+        check(Jobs::status($id)['state']==='completed' && Jobs::result($id)['image_base64']===$result['image_base64'],'old PNG retained during next job');
         $GLOBALS['test_allowed']=false;
         Jobs::run($next['job_id']);
         $GLOBALS['test_allowed']=true;
@@ -320,6 +324,42 @@ namespace {
             check($observed['state']==='pending' && $e['wp_loaded'] && $e['worker_returned'] &&
                 $e['exit_class']===$expected,'fixed admission reason: '.$expected);
         }
+        // Expire the last disposable pending job, then fill ten successful slots.
+        $signed=json_decode(file_get_contents($dir.'/state.json'),true);
+        $signed['state']['created']=time()-901;
+        $signed['hmac']=hash_hmac('sha256',json_encode($signed['state'],JSON_UNESCAPED_SLASHES),wp_salt('auth'));
+        file_put_contents($dir.'/state.json',json_encode($signed,JSON_UNESCAPED_SLASHES));
+        Jobs::cleanup($signed['state']['id']);
+        $ids=array();
+        for($i=0;$i<11;++$i) {
+            $job=Jobs::start($args);
+            check($job['success'],'history fixture admitted');
+            $ids[]=$job['job_id'];
+            Jobs::run($job['job_id']);
+            check(Jobs::result($job['job_id'])['success'],'history fixture completed');
+        }
+        $history=Jobs::history();
+        check($history['retention_limit']===10 && array_column($history['items'],'job_id')===array_reverse(array_slice($ids,1)),'ten newest in exact completion order');
+        check(Jobs::result($ids[0])['error_code']==='invalid_or_unauthorized_job','eleventh evicts oldest');
+        check(count(glob($dir.'/history-*.result.json'))===10,'ten disk slots');
+        $signed=json_decode(file_get_contents($dir.'/state.json'),true);
+        $signed['state']['created']=time()-901;
+        $signed['hmac']=hash_hmac('sha256',json_encode($signed['state'],JSON_UNESCAPED_SLASHES),wp_salt('auth'));
+        file_put_contents($dir.'/state.json',json_encode($signed,JSON_UNESCAPED_SLASHES));
+        Jobs::cleanup($ids[10]);
+        check(!file_exists($dir.'/state.json') && Jobs::status($ids[10])['retained']===true && Jobs::result($ids[10])['success'],'completed PNG survives active job cleanup');
+        $GLOBALS['test_fail_render']=true;
+        $failed=Jobs::start($args);
+        Jobs::run($failed['job_id']);
+        $GLOBALS['test_fail_render']=false;
+        check(array_column(Jobs::history()['items'],'job_id')===array_reverse(array_slice($ids,1)),'failed job does not evict');
+        $GLOBALS['test_user']=18;
+        check(Jobs::history()['items']===array() && Jobs::result($ids[10])['error_code']==='invalid_or_unauthorized_job','history owner isolation');
+        $GLOBALS['test_user']=17;
+        $GLOBALS['test_allowed']=false;
+        check(Jobs::history()['error_code']==='forbidden' && Jobs::result($ids[10])['error_code']==='invalid_or_unauthorized_job','history live permission check');
+        $GLOBALS['test_allowed']=true;
+        echo "SCREENSHOT_HISTORY_TEN_PASS\n";
         echo "LOCAL_ADMISSION_REASON_PASS\n";
         echo "LOCAL_BOOTSTRAP_EVIDENCE_PASS\n";
         echo "LOCAL_ONLY_CAPTURE_WORKER_PASS\n";
