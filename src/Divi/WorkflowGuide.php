@@ -15,7 +15,7 @@ final class WorkflowGuide {
 	/** @return array<string, mixed> */
 	public static function describe( string $goal = '' ): array {
 		$recipes = array(
-			'create_landing'   => array(
+			'create_landing'  => array(
 				array(
 					'tool'     => 'divi5-woocommerce-mcp/get-status',
 					'guidance' => 'Confirm the connected site and runtime.',
@@ -65,7 +65,7 @@ final class WorkflowGuide {
 					'guidance' => 'Retrieve original PNG before evaluating fidelity; compare against an actual reference image at the same viewport. Iterate using edit_document.',
 				),
 			),
-			'edit_document'    => array(
+			'edit_document'   => array(
 				array(
 					'tool'     => 'divi5-woocommerce-mcp/get-access-profile',
 					'guidance' => 'Check delegated permissions; edit drafts only.',
@@ -99,7 +99,7 @@ final class WorkflowGuide {
 					'guidance' => 'When authorized, capture and inspect real browser pixels using visual_qa.',
 				),
 			),
-			'native_edit'      => array(
+			'native_edit'     => array(
 				array(
 					'tool'     => 'divi5-woocommerce-mcp/divi-document-get',
 					'guidance' => 'Get fresh document_token and handles; inspect native attributes when needed.',
@@ -125,7 +125,7 @@ final class WorkflowGuide {
 					'guidance' => 'Verify generated markup, IDs and layout classes; follow visual_qa for pixels.',
 				),
 			),
-			'visual_qa'        => array(
+			'visual_qa'       => array(
 				array(
 					'tool'     => 'divi5-woocommerce-mcp/divi-screenshot-external-start',
 					'guidance' => 'For a public HTTPS reference homepage, capture the same preset as the candidate. Otherwise use a reference supplied by the user; do not bypass external access policy.',
@@ -159,7 +159,7 @@ final class WorkflowGuide {
 					'guidance' => 'Keep job IDs for before/after comparison. Iterate corrections with fresh snapshots; report blank, clipped or incomplete pixels honestly.',
 				),
 			),
-			'restore_version'  => array(
+			'restore_version' => array(
 				array(
 					'tool'     => 'divi5-woocommerce-mcp/divi-history-list',
 					'guidance' => 'Find the intended authorized page version.',
