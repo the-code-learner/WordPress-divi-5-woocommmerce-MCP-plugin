@@ -342,6 +342,12 @@ namespace {
         check($history['retention_limit']===10 && array_column($history['items'],'job_id')===array_reverse(array_slice($ids,1)),'ten newest in exact completion order');
         check(Jobs::result($ids[0])['error_code']==='invalid_or_unauthorized_job','eleventh evicts oldest');
         check(count(glob($dir.'/history-*.result.json'))===10,'ten disk slots');
+        $signed=json_decode(file_get_contents($dir.'/state.json'),true);
+        $signed['state']['created']=time()-901;
+        $signed['hmac']=hash_hmac('sha256',json_encode($signed['state'],JSON_UNESCAPED_SLASHES),wp_salt('auth'));
+        file_put_contents($dir.'/state.json',json_encode($signed,JSON_UNESCAPED_SLASHES));
+        Jobs::cleanup($ids[10]);
+        check(!file_exists($dir.'/state.json') && Jobs::status($ids[10])['retained']===true && Jobs::result($ids[10])['success'],'completed PNG survives active job cleanup');
         $GLOBALS['test_fail_render']=true;
         $failed=Jobs::start($args);
         Jobs::run($failed['job_id']);

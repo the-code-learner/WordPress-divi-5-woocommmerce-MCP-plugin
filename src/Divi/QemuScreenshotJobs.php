@@ -734,6 +734,7 @@ final class QemuScreenshotJobs {
                         $s['image_byte_size'] = $result['image_byte_size'];
                         $s['full_page_truncated'] = $payload['full_page_truncated'];
                         $s['anchor_applied'] = $payload['anchor_applied'];
+                        $s['worker_stage']='worker_finished'; $s['heartbeat_at']=time();
                         if (!self::retain($dir,$s,$json)) {
                             $s['phase']='failed'; $s['error_code']='capture_result_write_failed';
                         }
@@ -800,13 +801,16 @@ final class QemuScreenshotJobs {
     public static function status(string $id): array {
         $dir = self::directory(false);
         $s = $dir === null ? null : self::read_state($dir);
+        $historical=false;
         if ($dir!==null && self::valid_id($id) && ($s===null || $s['id']!==$id || isset($s['history_slot']))) {
+            $current=$s;
             $s=self::retained_state($dir,$id);
+            $historical=$current===null || $current['id']!==$id;
         }
         if (!self::owned($s, $id)) { return self::error('invalid_or_unauthorized_job'); }
         $out = self::public_state($s);
         $out['worker_lock_held'] = self::lock_held($dir);
-        if (isset($s['local_dispatch_at'])) { $out['local_evidence']=self::local_evidence($dir,$id); }
+        if (!$historical && isset($s['local_dispatch_at'])) { $out['local_evidence']=self::local_evidence($dir,$id); }
         if ($s['phase'] === 'pending' && !isset($s['started'])) {
             $out['cron_evidence'] = self::cron_evidence($id);
         }
