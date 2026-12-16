@@ -1,11 +1,12 @@
 # Published plugin releases — chronological history
 
-This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **16 December 2026** (100 published versions). It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
+This is the **complete GitHub Releases inventory** for MCP Bridge for Divi 5 and WooCommerce as checked on **16 December 2026** (101 published versions). It is sorted by the actual GitHub `published_at` timestamp, **newest first**, not by GitHub's list position or alphabetical tag order.
 
 A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asset is a **Divi test fixture**, not a release of MCP Bridge, and is intentionally excluded from the plugin count.
 
 | Published (UTC) | Plugin release | Type | Main change |
 | --- | --- | --- |
+| 2026-12-16 02:33:31 | [`v1.4.0-beta.161`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.161) | Beta | Official 23.16 MB ZIP installed on Hostinger; workflow guidance, simple external viewport and internal full-page verified; Monument fidelity not accepted. |
 | 2026-12-16 00:30:14 | [`v1.4.0-beta.160`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.160) | Beta | Official 23.15 MB ZIP installed on Hostinger; both named screen presets verified, incomplete mobile full-page not accepted. |
 | 2026-12-15 22:50:06 | [`v1.4.0-beta.159`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.159) | Beta | Official 23.14 MB ZIP installed on Hostinger; corrected guest proxy restored two genuine viewport PNGs. |
 | 2026-12-15 22:07:01 | [`v1.4.0-beta.158`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.158) | Beta | Official 22.77 MB ZIP installed on Hostinger; first boot succeeded, PNG absent; compact dry-run validation verified. |
@@ -107,7 +108,7 @@ A `beta` is a prerelease, not a stable build. The separate `ci-divi-5.20.1` asse
 | 2026-08-30 01:40:27 | [`v0.1.4`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.4) | Stable | Add OAuth MCP endpoint with PKCE S256 and token rotation. |
 | 2026-08-29 23:40:46 | [`v0.1.3`](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v0.1.3) | Stable | Initial published plugin release; MCP-scoped updater and early platform bootstrap. |
 
-**Total: 100 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
+**Total: 101 published plugin releases.** The first separately published GitHub plugin release is `v0.1.3`. Versions `0.1.0`, `0.1.1` and `0.1.2` are earlier *development milestones documented in the changelog*, not separately published GitHub Releases.
 
 ## Chronology versus version numbers
 
