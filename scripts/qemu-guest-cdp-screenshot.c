@@ -498,6 +498,64 @@ static void emit_network_evidence(void) {
         net_counts[NET_XHR_FAILED],net_counts[NET_CANCELED]);
     if(n>0 && (size_t)n<sizeof(marker)) capture_marker(marker);
 }
+/* External-only Fetch interception. The browser has no direct network;
+ * rewrite transport URLs without changing the page-visible request URL.
+ * CDP identifiers and URLs are parsed as bounded JSON strings, never logged.
+ * Only GET is carried to the host; PHP independently validates every target. */
+static unsigned int fetch_command_seq=0;
+static int fetch_token(const char *value,char *out,size_t cap,int id) {
+    if(!value || *value!='"' || cap<2) return -1;
+    size_t i=0;
+    for(++value; *value && *value!='"'; ++value) {
+        unsigned char c=(unsigned char)*value;
+        if(i+1>=cap || c<0x21 || c>0x7e || c=='\\') return -1;
+        if(id && !((c>='a'&&c<='z')||(c>='A'&&c<='Z')||
+                   (c>='0'&&c<='9')||c=='-'||c=='_'||c=='.'||c==':')) return -1;
+        out[i++]=(char)c;
+    }
+    if(*value!='"' || !i) return -1;
+    out[i]=0;
+    return 0;
+}
+static int fetch_transport_url(const char *url,char *out,size_t cap) {
+    const char *guest="http://10.0.2.100:8080/";
+    if(!strncmp(url,guest,strlen(guest))) return 0;
+    const char *remote=NULL;
+    if(!strncmp(url,"https://",8)) remote=url+8;
+    else if(!strncmp(url,"http://",7)) remote=url+7; /* protocol-relative HTTPS sites */
+    if(!remote || !*remote || strchr(remote,'#')) return -1;
+    int n=snprintf(out,cap,"%s__mcp_public/https/%s",guest,remote);
+    /* Existing serial protocol permits a maximum 2048-byte request line. */
+    if(n<=0 || (size_t)n>=cap || strlen(remote)+64U>2048U) return -1;
+    return 1;
+}
+static int process_fetch_event(int fd,const char *message) {
+    if(!external_capture) return 0;
+    const char *response=top_level_field(message,"id");
+    if(response && *response>='0' && *response<='9') {
+        long id=strtol(response,NULL,10);
+        if(id>=10000 && id<14096 && top_level_field(message,"error")) return -1;
+    }
+    if(!json_string_is(top_level_field(message,"method"),"Fetch.requestPaused")) return 0;
+    const char *params=top_level_field(message,"params");
+    const char *request=params?top_level_field(params,"request"):NULL;
+    char id[192],url[2048],target[2048],cmd[4096];
+    if(!params || fetch_token(top_level_field(params,"requestId"),id,sizeof(id),1) ||
+       fetch_command_seq>=4096U) return -1;
+    int mode=-1;
+    if(request && json_string_is(top_level_field(request,"method"),"GET") &&
+       !fetch_token(top_level_field(request,"url"),url,sizeof(url),0))
+        mode=fetch_transport_url(url,target,sizeof(target));
+    unsigned int seq=10000U+fetch_command_seq++;
+    int n;
+    if(mode<0)
+        n=snprintf(cmd,sizeof(cmd),"{\"id\":%u,\"method\":\"Fetch.failRequest\",\"params\":{\"requestId\":\"%s\",\"errorReason\":\"BlockedByClient\"}}",seq,id);
+    else if(mode==0)
+        n=snprintf(cmd,sizeof(cmd),"{\"id\":%u,\"method\":\"Fetch.continueRequest\",\"params\":{\"requestId\":\"%s\"}}",seq,id);
+    else
+        n=snprintf(cmd,sizeof(cmd),"{\"id\":%u,\"method\":\"Fetch.continueRequest\",\"params\":{\"requestId\":\"%s\",\"url\":\"%s\"}}",seq,id,target);
+    return n<=0 || (size_t)n>=sizeof(cmd) || command(fd,cmd) ? -1 : 0;
+}
 static void observe_page_event(const char *message) {
     const char *method=top_level_field(message,"method");
     const char *params=top_level_field(message,"params");
@@ -593,6 +651,11 @@ static int await_id(int fd, int expected, unsigned int seconds,
         }
         (void)size;
 #ifdef MCP_CAPTURE_SCREENCAST
+        if(process_fetch_event(fd,message)) {
+            free(message);
+            fprintf(stderr,"MCP_CDP_ERROR_COMMAND\n");
+            return -1;
+        }
         observe_page_event(message);
 #endif
         if (response_id(message, expected)) {
@@ -652,6 +715,11 @@ static int drain_for(int fd, unsigned int seconds) {
         }
         (void)size;
 #ifdef MCP_CAPTURE_SCREENCAST
+        if(process_fetch_event(fd,message)) {
+            free(message);
+            fprintf(stderr,"MCP_CDP_ERROR_COMMAND\n");
+            return -1;
+        }
         observe_page_event(message);
 #endif
         free(message);
@@ -850,6 +918,11 @@ static int capture_screencast(int fd, unsigned int width, unsigned int height) {
             break;
         }
         (void)size;
+        if(process_fetch_event(fd,message)) {
+            free(message);
+            fprintf(stderr,"MCP_CDP_ERROR_COMMAND\n");
+            return -1;
+        }
         observe_page_event(message);
         if (response_id(message,21)) {
             if (top_level_field(message,"error")) {
@@ -1021,6 +1094,10 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
     external_capture=requested_external_capture();
     if(external_capture<0) return 80;
     if(external_capture && !command_ack(fd,"{\"id\":12,\"method\":\"Network.enable\"}",12,5,"NETWORK")) net_ack=1;
+    if(external_capture) {
+        result=command_ack(fd,"{\"id\":13,\"method\":\"Fetch.enable\",\"params\":{\"patterns\":[{\"urlPattern\":\"https://*\",\"requestStage\":\"Request\"},{\"urlPattern\":\"http://*\",\"requestStage\":\"Request\"}]}}",13,5,"FETCH");
+        if(result) return result;
+    }
     char anchor[129];
     if(requested_anchor(anchor)) return 97;
     if(anchor[0]) {

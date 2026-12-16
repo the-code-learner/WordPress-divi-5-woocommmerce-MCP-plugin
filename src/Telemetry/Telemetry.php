@@ -80,7 +80,6 @@ final class Telemetry {
 		if ( $accepted ) {
 			update_option( self::OPTION_LAST_HEARTBEAT_ACK, gmdate( 'c' ), false );
 			delete_option( self::OPTION_HEARTBEAT_RETRIES );
-			delete_option( self::OPTION_LAST_HEARTBEAT_ACK );
 			$random_jitter = wp_rand( 0, self::WEEKLY_JITTER * 2 ) - self::WEEKLY_JITTER;
 			$delay         = self::next_delay_seconds( $random_jitter );
 		} else {
@@ -104,6 +103,7 @@ final class Telemetry {
 			EventQueue::clear();
 			delete_option( self::OPTION_RUNTIME_SNAPSHOT );
 			delete_option( self::OPTION_HEARTBEAT_RETRIES );
+			delete_option( self::OPTION_LAST_HEARTBEAT_ACK );
 			return;
 		}
 

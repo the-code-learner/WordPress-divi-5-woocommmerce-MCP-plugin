@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 102-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 103-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,13 +16,21 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
-## [1.4.0-beta.163] - 2026-12-16
+## [1.4.0-beta.164] - 2026-12-16
 
 ### Changed (candidate; mandatory Hostinger QA pending)
 
+- Allow public cross-origin CDN styles, scripts and dynamic GET resources for external screenshots through guest-only CDP interception and the DNS-pinned HTTPS relay. Remove external resource extension, query and MIME allowlists while retaining internal WordPress restrictions.
+- Preserve isolated guest networking, public IP/TLS verification, bounded transfers, no cookies or forwarded authentication, and actual document readiness/PNG acceptance. Exercise CDN stylesheet, extensionless script and dynamic JSON GET in the real Chromium pixel fixture.
+- Recover missing telemetry delivery schedules from persisted queues without bypassing retry deadlines and preserve successful heartbeat acknowledgements until usage telemetry is disabled. Mandatory live Hostinger CDN screenshot QA pending.
+
+## [1.4.0-beta.163] - 2026-12-16
+
+### Changed (Published 2026-12-16 12:33:57 UTC; installed and tested on Hostinger; real internal PNG and failed external Monument diagnostic both acknowledged and observed in Cloudflare D1. A missing telemetry schedule was observed; Monument rendering remains unresolved.)
+
 - Observe external CDP network events using bounded counters for cross-origin requests, HTTP failures and failed resource categories; keep the existing isolated network and screenshot readiness policy.
 - Queue privacy-filtered terminal capture diagnostics and runtime installation phase/error transitions using acknowledged telemetry delivery, including abandoned screenshot workers at cleanup or replacement.
-- Extend the Cloudflare event collector with an additive diagnostic JSON field, strict schema validation and preserved legacy event compatibility; verify consent, queue delivery and redaction. Mandatory live plugin diagnostic QA pending.
+- Extend the Cloudflare event collector with an additive diagnostic JSON field, strict schema validation and preserved legacy event compatibility; verify consent, queue delivery and redaction. Live success and failure diagnostic delivery verified in Cloudflare D1.
 
 ## [1.4.0-beta.162] - 2026-12-16
 
