@@ -324,7 +324,11 @@ jobs:
           grep -Fq 'hash_equals($installation,$context['"'"'installation'"'"'])' src/Divi/QemuScreenshotJobs.php
           grep -Fq 'return self::run($id,true);' src/Divi/QemuScreenshotJobs.php
           grep -Fq 'hash_equals(hash_hmac(' src/Divi/QemuScreenshotJobs.php
-          grep -Fq 'if (!self::authorized($s['"'"'post_id'"'"']))' src/Divi/QemuScreenshotJobs.php
+          # Signed workers must recheck the complete source-specific authorization.
+          grep -Fq 'if (!self::authorized_state($s)) { wp_set_current_user($previous); return 79; }' src/Divi/QemuScreenshotJobs.php
+          grep -Fq 'return self::authorized($s['"'"'post_id'"'"']);' src/Divi/QemuScreenshotJobs.php
+          grep -Fq 'return $s['"'"'post_id'"'"']===0 && DelegatedPermissions::can('"'"'manage_options'"'"')' src/Divi/QemuScreenshotJobs.php
+          grep -Fq '&& ExternalScreenshotPolicy::root($s['"'"'request'"'"']['"'"'url'"'"']??'"'"''"'"');' src/Divi/QemuScreenshotJobs.php
           test -f build/mcp-bridge-for-divi-woocommerce/src/Divi/capture-worker-cli.php
           ! grep -Eq -- 'shell_exec|passthru\(|--no-sandbox|curl |wget ' src/Divi/QemuScreenshotJobs.php src/Divi/capture-worker-cli.php
           # Serial mode isolates the guest more strictly than SLIRP:
