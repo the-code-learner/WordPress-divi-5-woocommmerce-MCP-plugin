@@ -38,6 +38,7 @@ if (is_string($ci_wp_root) && $ci_wp_root !== '') {
 
 require __DIR__ . '/../../src/Divi/ScreenshotEngineInterface.php';
 require __DIR__ . '/../../src/Divi/QemuBrowserProbe.php';
+require __DIR__ . '/../../src/Divi/ExternalScreenshotPolicy.php';
 require __DIR__ . '/../../src/Divi/QemuSameOriginRelay.php';
 require __DIR__ . '/../../src/Divi/QemuScreenshotEngine.php';
 if (is_string($ci_wp_root) && $ci_wp_root !== '') {
@@ -46,12 +47,13 @@ if (is_string($ci_wp_root) && $ci_wp_root !== '') {
         throw new RuntimeException('fixture must use verified persistent runtime');
     }
 }
-$origin = 'https://example.test';
-$document = $origin . '/draft/?_divi_mcp_ss_sig=SENSITIVE';
+$origin = $external ? 'https://example.org' : 'https://example.test';
+$document = $external ? $origin.'/' : $origin . '/draft/?_divi_mcp_ss_sig=SENSITIVE';
+$style_url=$external?'https://cdn.example.net/styles?theme=dark&version=2026':$origin.'/wp-content/screen.css?ver=1';
+$script_url=$external?'https://cdn.example.net/library?build=2026&format=js':$origin.'/wp-content/screen.js?ver=1';
+$config_url='https://api.example.net/config?theme=dark';
 $hits = array();
-$relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
-    $document, $origin . '/',
-    static function (string $url) use ($document, &$hits, $stress, $fullpage, $compositor, $capped, $anchor, $delayed, $empty): array {
+$fixture = static function (string $url) use ($document,$origin,$style_url,$script_url,$config_url,$external, &$hits, $stress, $fullpage, $compositor, $capped, $anchor, $delayed, $empty): array {
         $hits[] = $url;
         if ($url === $document) {
             if ($empty) return array('status'=>200,'mime'=>'text/html','body'=>'<!doctype html><meta charset="utf-8"><body style="background:#760000"></body>');
@@ -61,7 +63,7 @@ $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
                 // thousands of *actual elements*, not just HTML comments.
                 // No live site text, credentials, draft URLs or cookies.
                 for ($i = 1; $i <= ($compositor ? 89 : ($delayed ? 25 : 27)); ++$i) {
-                    $extra .= '<link rel="stylesheet" href="https://example.test/wp-content/fixture-' .
+                    $extra .= '<link rel="stylesheet" href="'.$origin.'/wp-content/fixture-' .
                         sprintf('%02d', $i) . '.css?ver=1">';
                 }
             }
@@ -86,12 +88,12 @@ $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
             }
             return array('status'=>200, 'mime'=>'text/html', 'body'=>
                 '<!doctype html><meta charset="utf-8">' .
-                '<link rel="stylesheet" href="https://example.test/wp-content/screen.css?ver=1">' .
+                '<link rel="stylesheet" href="'.htmlspecialchars($external?substr($style_url,6):$style_url,ENT_QUOTES).'">' .
                 $extra .
-                '<body>MCP<script src="https://example.test/wp-content/screen.js?ver=1"></script>' .
+                '<body>MCP<script src="'.htmlspecialchars($script_url,ENT_QUOTES).'"></script>' .
                 $markup);
         }
-        if (($stress || $delayed) && preg_match('~^https://example\\.test/wp-content/fixture-[0-9]{2}\\.css\\?ver=1$~D', $url)) {
+        if (($stress || $delayed) && preg_match('~^'.preg_quote($origin,'~').'/wp-content/fixture-[0-9]{2}\\.css\\?ver=1$~D', $url)) {
             if ($delayed) { usleep(650000); }
             $css = '.et_pb_section{display:block}.et_pb_row{min-height:1px}';
             if ($compositor && preg_match('/fixture-(\d{2})\.css/', $url, $m)) {
@@ -106,17 +108,20 @@ $relay = new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay(
             }
             return array('status'=>200, 'mime'=>'text/css','body'=>$css);
         }
-        if ($url === 'https://example.test/wp-content/screen.css?ver=1') {
+        if ($url === $style_url) {
             return array('status'=>200, 'mime'=>'text/css',
                 'body'=>'body{background:#d30000;color:white}');
         }
-        if ($url === 'https://example.test/wp-content/screen.js?ver=1') {
-            return array('status'=>200, 'mime'=>'application/javascript',
-                'body'=>"document.body.style.backgroundColor='#00a050';document.body.dataset.ready='1';");
+        if ($url === $script_url) {
+            $js=$external ? "fetch('".$config_url."').then(r=>r.json()).then(d=>{document.body.style.backgroundColor=d.color;document.body.dataset.ready='1';});" :
+                "document.body.style.backgroundColor='#00a050';document.body.dataset.ready='1';";
+            return array('status'=>200, 'mime'=>'application/javascript','body'=>$js);
         }
+        if ($external && $url===$config_url) return array('status'=>200,'mime'=>'application/json','body'=>'{"color":"#00a050"}');
         return array('status'=>404);
-    }
-);
+    };
+$relay=$external ? \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay::external($document,$fixture) :
+    new \CodeLearner\Divi5WooCommerceMCP\Divi\QemuSameOriginRelay($document,$origin.'/',$fixture);
 // Independently exercise the identical distributed static helper directly,
 // with no guest/Chromium and no signed document fetch. This distinguishes a
 // host helper permission/connect failure from guestfwd/SLIRP failures.
@@ -208,8 +213,9 @@ if (!$result['success']) {
     exit(1);
 }
 if (!in_array($document, $hits, true) ||
-    !in_array($origin . '/wp-content/screen.css?ver=1', $hits, true) ||
-    (!$nojs && !in_array($origin . '/wp-content/screen.js?ver=1', $hits, true)) ||
+    !in_array($style_url, $hits, true) ||
+    (!$nojs && !in_array($script_url, $hits, true)) ||
+    ($external && !in_array($config_url,$hits,true)) ||
     (($stress || $delayed) && count($hits) < 20) || ($compositor && count(array_unique($hits)) < 92)) {
     fwrite(STDERR, "PHP_QEMU_SCREENSHOT_ASSETS_MISSING\n");
     exit(2);

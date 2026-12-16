@@ -78,9 +78,10 @@ final class QemuSameOriginRelay {
         $this->startedAt = microtime(true);
     }
 
-    public static function external(string $url): self {
+    /** A deterministic fetcher is injectable only by PHP tests, never through an MCP request. */
+    public static function external(string $url, ?callable $fetcher = null): self {
         if (!ExternalScreenshotPolicy::root($url)) { throw new \InvalidArgumentException('external_capture_not_allowed'); }
-        $relay=new self($url,$url,array(ExternalScreenshotPolicy::class,'fetch'));
+        $relay=new self($url,$url,$fetcher ?? array(ExternalScreenshotPolicy::class,'fetch'));
         $relay->external=true;
         return $relay;
     }
@@ -120,6 +121,17 @@ final class QemuSameOriginRelay {
         if ($target === '/') {
             return !$this->external || ExternalScreenshotPolicy::root($this->page_url) ? $this->page_url : null;
         }
+        // External documents may use arbitrary public GET paths, query strings
+        // and CDN resource names (including extensionless endpoints). The
+        // guest CDP controller routes absolute resource URLs here; every
+        // upstream fetch still applies independent DNS/IP/TLS validation.
+        if ($this->external) {
+            $prefix='/__mcp_public/https/';
+            $url=strpos($target,$prefix)===0
+                ? 'https://' . substr($target,strlen($prefix))
+                : $this->origin . $target;
+            return ExternalScreenshotPolicy::allowed($url) ? $url : null;
+        }
         $parts = parse_url($target);
         if (!is_array($parts) || isset($parts['host'], $parts['scheme']) ||
             isset($parts['fragment']) || !isset($parts['path'])) {
@@ -138,11 +150,10 @@ final class QemuSameOriginRelay {
             return null;
         }
         // No arbitrary PHP, REST, admin or page actions via a guest-controlled URL.
-        if ((!$this->external && !preg_match('~^/(?:wp-content/|wp-includes/|wp-admin/(?:css|js)/)~D', $decoded)) ||
+        if (!preg_match('~^/(?:wp-content/|wp-includes/|wp-admin/(?:css|js)/)~D', $decoded) ||
             !preg_match('/\.(?:css|js|mjs|png|jpe?g|gif|webp|svg|ico|avif|woff2?|ttf|otf|eot|json)$/iD', $decoded)) {
             return null;
         }
-        if ($this->external && preg_match('~(?:^|/)(?:wp-admin|wp-json|xmlrpc|admin|logout|login|api)(?:/|$)~i',$decoded)) { return null; }
         if (isset($parts['query'])) {
             $query = (string) $parts['query'];
             if (strlen($query) > 512 || !preg_match('/^(?:(?:ver|v|version)=[A-Za-z0-9._-]{0,80})(?:&(?:ver|v|version)=[A-Za-z0-9._-]{0,80})*$/D', $query)) {
@@ -150,7 +161,7 @@ final class QemuSameOriginRelay {
             }
         }
         $url=$this->origin . $target;
-        return !$this->external || ExternalScreenshotPolicy::allowed($url) ? $url : null;
+        return $url;
     }
 
     /** Return a complete bounded HTTP/1.1 response, with no upstream cookies or redirects. */
@@ -218,8 +229,15 @@ final class QemuSameOriginRelay {
             $this->rootDocumentResult = 'empty_document';
             return self::http(502, 'text/plain', 'Asset unavailable');
         }
+        // Preserve the internal MIME allowlist. Public external resources may
+        // use arbitrary MIME types; only emit a header-safe media type.
+        if ($this->external && !$is_root && !preg_match('~^[a-z0-9!#        if (strlen($body) > self::MAX_BODY ||
+            !preg_match('~^(?:text/html|text/css|(?:text|application)/(?:javascript|json)|image/[a-z0-9.+-]+|font/[a-z0-9.+-]+|application/(?:font-woff|octet-stream))$~D', $mime)) {^_.+-]+/[a-z0-9!#        if (strlen($body) > self::MAX_BODY ||
+            !preg_match('~^(?:text/html|text/css|(?:text|application)/(?:javascript|json)|image/[a-z0-9.+-]+|font/[a-z0-9.+-]+|application/(?:font-woff|octet-stream))$~D', $mime)) {^_.+-]+$~D',$mime)) {
+            $mime='application/octet-stream';
+        }
         if (strlen($body) > self::MAX_BODY ||
-            !preg_match('~^(?:text/html|text/css|(?:text|application)/(?:javascript|json)|image/[a-z0-9.+-]+|font/[a-z0-9.+-]+|application/(?:font-woff|octet-stream))$~D', $mime)) {
+            (!$this->external && !preg_match('~^(?:text/html|text/css|(?:text|application)/(?:javascript|json)|image/[a-z0-9.+-]+|font/[a-z0-9.+-]+|application/(?:font-woff|octet-stream))$~D', $mime))) {
             if ($is_root) {
                 $this->rootDocumentResult = strlen($body) > self::MAX_BODY ? 'body_too_large' : 'mime_unsupported';
             }
@@ -230,8 +248,9 @@ final class QemuSameOriginRelay {
             return self::http(502, 'text/plain', 'Document unavailable');
         }
         if ($mime === 'text/html' || $mime === 'text/css' || $mime === 'application/javascript' || $mime === 'text/javascript') {
-            // Rewrite only exact same-origin absolute URL references, never
-            // subdomains or external hosts. Keep all other URLs blocked in VM.
+            // Rewrite exact root-origin absolute references. Cross-origin
+            // public resources in external mode use the CDP relay; internal
+            // captures retain the original isolated network boundary.
             $body = (string) preg_replace(
                 '~(?<![A-Za-z0-9._-])' . preg_quote($this->origin, '~') . '(?=[/?"\x27#\s<]|$)~i',
                 self::GUEST_ORIGIN,
@@ -266,7 +285,7 @@ final class QemuSameOriginRelay {
             $this->rootContentEncoding = $encoding;
             $this->rootDocumentResult = 'ok';
         }
-        return self::http(200, $mime, $wire, $encoding);
+        return self::http(200, $mime, $wire, $encoding, $this->external);
     }
 
     /** The trusted signer can add only the six preview authorization fields. */
@@ -312,13 +331,15 @@ final class QemuSameOriginRelay {
         );
     }
 
-    private static function http(int $status, string $mime, string $body, string $encoding = 'identity'): string {
+    private static function http(int $status, string $mime, string $body, string $encoding = 'identity', bool $public_resource = false): string {
         $reasons = array(200 => 'OK', 403 => 'Forbidden', 502 => 'Bad Gateway', 503 => 'Service Unavailable');
         return 'HTTP/1.1 ' . $status . ' ' . $reasons[$status] . "\r\n" .
             'Content-Type: ' . $mime . "\r\n" .
             ($encoding === 'gzip' ? "Content-Encoding: gzip\r\n" : '') .
             'Content-Length: ' . strlen($body) . "\r\n" .
-            "Cache-Control: no-store\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n\r\n" . $body;
+            "Cache-Control: no-store\r\nConnection: close\r\n" .
+            ($public_resource ? "Access-Control-Allow-Origin: *\r\n" : "X-Content-Type-Options: nosniff\r\n") .
+            "\r\n" . $body;
     }
 
     /** Auth token is passed to the trusted native helper's environment only. */

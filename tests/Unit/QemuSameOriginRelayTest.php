@@ -50,6 +50,33 @@ final class QemuSameOriginRelayTest extends TestCase {
         self::assertNull($relay->authorize('POST', '/'));
     }
 
+    public function test_external_public_resources_are_not_filtered_by_extension_query_or_origin(): void {
+        $hits=array();
+        $relay=QemuSameOriginRelay::external('https://example.org/',static function(string $url) use (&$hits): array {
+            $hits[]=$url;
+            return array('status'=>200,'mime'=>'video/mp4','body'=>'fixture');
+        });
+        foreach (array(
+            '/api/public?theme=dark&size=1'=>'https://example.org/api/public?theme=dark&size=1',
+            '/__mcp_public/https/cdn.example.net/library?build=2026&format=js'=>'https://cdn.example.net/library?build=2026&format=js',
+            '/__mcp_public/https/cdn.example.net/video.mp4'=>'https://cdn.example.net/video.mp4',
+        ) as $target=>$url) {
+            self::assertSame($url,$relay->authorize('GET',$target));
+            $response=$relay->respond('GET '.$target.' HTTP/1.1');
+            self::assertStringContainsString('200 OK',$response);
+            self::assertStringContainsString('Content-Type: video/mp4',$response);
+            self::assertStringContainsString('Access-Control-Allow-Origin: *',$response);
+        }
+        foreach (array('/__mcp_public/https/127.0.0.1/x','/__mcp_public/https/169.254.169.254/x',
+            '/__mcp_public/https/cdn.example.net:8443/x','/__mcp_public/https/user@cdn.example.net/x',
+            '/__mcp_public/https/x.internal/x','//cdn.example.net/x','/__mcp_public/https/cdn.example.net/x#fragment') as $bad) {
+            self::assertNull($relay->authorize('GET',$bad),$bad);
+        }
+        self::assertNull($relay->authorize('POST','/__mcp_public/https/cdn.example.net/library'));
+        self::assertSame(3,count($hits));
+        self::assertNull($this->relay()->authorize('GET','/__mcp_public/https/cdn.example.net/library'));
+    }
+
     public function test_refuses_cross_origin_credentials_scheme_port_and_fragment(): void {
         foreach (array(
             'http://example.test/', 'https://example.test:444/',

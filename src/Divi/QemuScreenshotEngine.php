@@ -584,6 +584,9 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 . min(129,max(0,(int)($statistics['upstream_failures']??0))) . ';relay_bytes='
                 . min(25165824,max(0,(int)($statistics['bytes_served']??0))) . $network_evidence;
         }
+        $network_notice=$external_capture
+            ? 'Public external GET resources, including CDN dependencies, are relayed through DNS-pinned HTTPS. Private destinations, credentials, non-GET traffic and direct guest networking remain blocked.'
+            : 'Third-party assets and navigation outside the WordPress static asset allowlist are blocked by the private browser network.';
         return array(
             'success' => true, 'image_data' => $image,
             'full_page_truncated' => $capped && $truncated,
@@ -591,10 +594,10 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             'render_method' => $this->id() . ($javascript ? '' : '-css-only'),
             'javascript_enabled' => $javascript,
             'warnings' => array_merge($overlay_warning, $javascript
-                ? array('Third-party assets and navigation outside the WordPress static asset allowlist are blocked by the private browser network.')
+                ? array($network_notice)
                 : array(
                     'JavaScript was explicitly disabled for this Chromium screenshot; dynamic frontend behavior may be absent.',
-                    'Third-party assets and navigation outside the WordPress static asset allowlist are blocked by the private browser network.',
+                    $network_notice,
                 )),
         );
     }
