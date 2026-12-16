@@ -1,0 +1,45 @@
+name: Compare three prebuilt Chromium engines against Hostinger VA limits
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/chromium-prebuilt-hostinger.yml'
+      - 'scripts/chromium-prebuilt-hostinger-probe.py'
+      - 'tests/RendererBench/chromium-prebuilt-hostinger-smoke.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromium-prebuilt-hostinger-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/RendererBench/chromium-prebuilt-hostinger-smoke.sh
+
+  test-prebuilt:
+    needs: offline
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate: [official159, chromedp159, gabion157]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch fixed upstream browser and measure on CI runner
+        run: python3 scripts/chromium-prebuilt-hostinger-probe.py '${{ matrix.candidate }}'
+      - name: Upload safe fingerprint and results only (no binaries or private logs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium-prebuilt-${{ matrix.candidate }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/prebuilt-hostinger/${{ matrix.candidate }}/report/
+          retention-days: 7
+          if-no-files-found: warn
