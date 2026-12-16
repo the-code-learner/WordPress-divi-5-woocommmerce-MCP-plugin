@@ -1306,6 +1306,42 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
     return result == 0 ? 0 : 95;
 }
 
+/* Research-only opt-in: private guest artifact, never stdout or telemetry.
+ * Host extraction and sanitization are deliberately not enabled yet. */
+#ifdef MCP_CAPTURE_DOM_EXPERIMENT
+static void capture_dom_snapshot(int fd) {
+    char *reply = NULL;
+    const char *request = "{\"id\":901,\"method\":\"DOMSnapshot.captureSnapshot\","
+        "\"params\":{\"computedStyles\":[\"display\",\"position\",\"color\","
+        "\"background-color\",\"font-family\",\"font-size\",\"font-weight\","
+        "\"line-height\",\"padding\",\"margin\",\"gap\",\"grid-template-columns\"],"
+        "\"includeDOMRects\":true,\"includePaintOrder\":true}}";
+    if (command(fd, request) || await_id(fd, 901, 8, &reply)) {
+        free(reply);
+        return;
+    }
+    size_t size = strlen(reply);
+    if (!size || size > 2097152U || !top_level_field(reply, "result")) {
+        free(reply);
+        return;
+    }
+    const char *path = "/tmp/mcp-dom-experiment.json";
+    int out = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (out >= 0) {
+        size_t offset = 0;
+        while (offset < size) {
+            ssize_t n = write(out, reply + offset, size - offset);
+            if (n < 0 && errno == EINTR) continue;
+            if (n <= 0) break;
+            offset += (size_t)n;
+        }
+        int closed = close(out);
+        if (offset != size || closed) unlink(path);
+    }
+    free(reply);
+}
+#endif
+
 int main(int argc, char **argv) {
     if (argc < 3 || argc > 5) return 80;
     int nojs = 0, fullpage = 0;
@@ -1353,6 +1389,9 @@ int main(int argc, char **argv) {
             result=98;
         }
     }
+#endif
+#ifdef MCP_CAPTURE_DOM_EXPERIMENT
+    if (result == 0) capture_dom_snapshot(fd);
 #endif
     close(fd);
 #ifdef MCP_CAPTURE_SCREENCAST
