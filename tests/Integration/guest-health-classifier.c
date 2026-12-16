@@ -38,6 +38,18 @@ int main(void) {
     net_counts[NET_REQUEST]=4096;
     net_increment(NET_REQUEST);
     assert(net_counts[NET_REQUEST]==4096);
+    char value[192],target[2048];
+    assert(fetch_token("\"interception-job-1.0\"",value,sizeof(value),1)==0);
+    assert(!strcmp(value,"interception-job-1.0"));
+    assert(fetch_token("\"invalid\\\"id\"",value,sizeof(value),1)!=0);
+    assert(fetch_token("\"https://cdn.example.net/library?build=2026&format=js\"",target,sizeof(target),0)==0);
+    assert(fetch_transport_url(target,value,sizeof(value))==1);
+    assert(!strcmp(value,"http://10.0.2.100:8080/__mcp_public/https/cdn.example.net/library?build=2026&format=js"));
+    assert(fetch_transport_url("http://cdn.example.net/styles?theme=dark",target,sizeof(target))==1);
+    assert(!strcmp(target,"http://10.0.2.100:8080/__mcp_public/https/cdn.example.net/styles?theme=dark"));
+    assert(fetch_transport_url("http://10.0.2.100:8080/",target,sizeof(target))==0);
+    assert(fetch_transport_url("file:///etc/passwd",target,sizeof(target))==-1);
+    assert(fetch_transport_url("https://cdn.example.net/x#fragment",target,sizeof(target))==-1);
     puts("GUEST_HEALTH_CLASSIFIER_PASS");
     return 0;
 }

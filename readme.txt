@@ -3,7 +3,7 @@ Contributors: TODO-wordpress-org-username
 Tags: mcp, divi, woocommerce, ai, automation
 Requires at least: 6.9
 Tested up to: 7.2
-Stable tag: 1.4.0-beta.163
+Stable tag: 1.4.0-beta.164
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ The OAuth MCP endpoint is /wp-json/mcp/mcp-oauth-server on an HTTPS-configured W
 
 Requires WordPress 6.9+ and PHP 7.4+. Divi 5 and WooCommerce are detected at runtime and are not bundled. Arbitrary SQL/PHP execution, unrestricted filesystem writes and publishing are not exposed.
 
-Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 102 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
+Published plugin history is listed below, newest first by actual publication time. The complete dated inventory of all 103 GitHub plugin releases and full change details are available at https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/blob/main/docs/release-history.md and in CHANGELOG.md. The Divi CI fixture release is not a version of this plugin.
 
 == MCP Abilities ==
 
@@ -122,10 +122,16 @@ Since beta.122, `divi-screenshot` can request a genuine Chromium PNG of one 240â
 
 == Changelog ==
 
+= 1.4.0-beta.164 =
+* Allow public cross-origin CDN styles, scripts and dynamic GET resources for external screenshots through guest-only CDP interception and the DNS-pinned HTTPS relay. Remove external resource extension, query and MIME allowlists while retaining internal WordPress restrictions.
+* Preserve isolated guest networking, public IP/TLS verification, bounded transfers, no cookies or forwarded authentication, and actual document readiness/PNG acceptance. Exercise CDN stylesheet, extensionless script and dynamic JSON GET in the real Chromium pixel fixture.
+* Recover missing telemetry delivery schedules from persisted queues without bypassing retry deadlines and preserve successful heartbeat acknowledgements until usage telemetry is disabled. Mandatory live Hostinger CDN screenshot QA pending.
+
 = 1.4.0-beta.163 =
+* Published: 2026-12-16 12:33:57 UTC. Official 23,172,611-byte ZIP installed on Hostinger; internal PNG and external Monument failure both recorded in Cloudflare D1.
 * Observe external CDP network events using bounded counters for cross-origin requests, HTTP failures and failed resource categories; keep the existing isolated network and screenshot readiness policy.
 * Queue privacy-filtered terminal capture diagnostics and runtime installation phase/error transitions using acknowledged telemetry delivery, including abandoned screenshot workers at cleanup or replacement.
-* Extend the Cloudflare event collector with an additive diagnostic JSON field, strict schema validation and preserved legacy event compatibility; verify consent, queue delivery and redaction. Mandatory live plugin diagnostic QA pending.
+* Extend the Cloudflare event collector with an additive diagnostic JSON field, strict schema validation and preserved legacy event compatibility; verify consent, queue delivery and redaction. Live success and failure diagnostic delivery verified in Cloudflare D1.
 
 = 1.4.0-beta.162 =
 * Published: 2026-12-16 11:29:38 UTC. Official 23,160,548-byte ZIP installed on Hostinger; Example.com PNG and readiness passed, Monument blank frame rejected; runtime and screenshot history retained.

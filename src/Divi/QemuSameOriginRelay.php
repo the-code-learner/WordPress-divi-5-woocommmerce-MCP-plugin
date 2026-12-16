@@ -231,9 +231,7 @@ final class QemuSameOriginRelay {
         }
         // Preserve the internal MIME allowlist. Public external resources may
         // use arbitrary MIME types; only emit a header-safe media type.
-        if ($this->external && !$is_root && !preg_match('~^[a-z0-9!#        if (strlen($body) > self::MAX_BODY ||
-            !preg_match('~^(?:text/html|text/css|(?:text|application)/(?:javascript|json)|image/[a-z0-9.+-]+|font/[a-z0-9.+-]+|application/(?:font-woff|octet-stream))$~D', $mime)) {^_.+-]+/[a-z0-9!#        if (strlen($body) > self::MAX_BODY ||
-            !preg_match('~^(?:text/html|text/css|(?:text|application)/(?:javascript|json)|image/[a-z0-9.+-]+|font/[a-z0-9.+-]+|application/(?:font-woff|octet-stream))$~D', $mime)) {^_.+-]+$~D',$mime)) {
+        if ($this->external && !$is_root && !preg_match('~^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$~D',$mime)) {
             $mime='application/octet-stream';
         }
         if (strlen($body) > self::MAX_BODY ||
