@@ -417,6 +417,7 @@ final class QemuScreenshotJobs {
             if ($previous !== null && in_array(self::phase($previous, time()), array('pending', 'running'), true)) {
                 return self::error('capture_job_busy');
             }
+            if ($previous !== null) { self::record_abandoned_capture($dir,$previous); }
             // Preserve a legacy result before replacing its active job.
             if (!self::retain_legacy($dir,$previous)) { return self::error('capture_result_write_failed'); }
             if (is_link($dir . '/result.json')
@@ -432,7 +433,8 @@ final class QemuScreenshotJobs {
             if (true !== wp_schedule_single_event(time() + self::TTL, self::CLEAN, array($id))
                 || ($dispatch_mode === 'cron' && true !== wp_schedule_single_event(time(), self::RUN, array($id)))) {
                 $state['phase'] = 'failed'; $state['error_code'] = 'capture_schedule_failed';
-                self::save_state($dir, $state);
+                $state['started']=$state['created']; $state['finished']=time();
+                if (self::save_state($dir, $state)) { self::record_capture_telemetry($state); }
                 return self::error('capture_schedule_failed');
             }
         } catch (\Throwable $e) {
@@ -707,7 +709,7 @@ final class QemuScreenshotJobs {
                     array(E_ERROR,E_PARSE,E_CORE_ERROR,E_COMPILE_ERROR,E_USER_ERROR),true)) {
                     $s['phase'] = 'failed'; $s['finished'] = time();
                     $s['error_code'] = 'capture_worker_fatal'; $s['fatal_observed'] = true;
-                    self::save_state($dir,$s);
+                    if (self::save_state($dir,$s)) { self::record_capture_telemetry($s); }
                 }
                 // External SIGKILL cannot run this handler. Preserve the last
                 // signed heartbeat and let the existing watchdog report stalled.
@@ -775,11 +777,11 @@ final class QemuScreenshotJobs {
                 } else { $s['error_code'] = 'capture_result_invalid'; }
             }
             $s['worker_stage'] = 'worker_finished'; $s['heartbeat_at'] = time();
-            self::save_state($dir, $s);
+            if (self::save_state($dir, $s)) { self::record_capture_telemetry($s); }
         } catch (\Throwable $e) {
             if (isset($s) && is_array($s) && $s['id'] === $id) {
                 $s['phase'] = 'failed'; $s['finished'] = time(); $s['error_code'] = 'capture_worker_failed';
-                self::save_state($dir, $s);
+                if (self::save_state($dir, $s)) { self::record_capture_telemetry($s); }
             }
         } finally {
             $armed = false;
@@ -789,6 +791,28 @@ final class QemuScreenshotJobs {
             self::unlock($lock);
         }
         return 0;
+    }
+
+    /** Under the existing job lock, persist a single terminal marker before reporting abandonment. */
+    private static function record_abandoned_capture(string $dir,array &$state): void {
+        if (!in_array($state['phase'],array('pending','running'),true)
+            || !in_array(self::phase($state,time()),array('stalled','expired'),true)) { return; }
+        $terminal=$state;
+        $terminal['phase']='failed';
+        $terminal['started']=$terminal['started']??$terminal['created'];
+        $terminal['finished']=time();
+        $terminal['error_code']='capture_worker_stalled';
+        if (self::save_state($dir,$terminal)) {
+            $state=$terminal;
+            self::record_capture_telemetry($terminal);
+        }
+    }
+
+    private static function record_capture_telemetry(array $state): void {
+        // Standalone integration fixtures need not load the WordPress telemetry subsystem.
+        if (class_exists(\CodeLearner\Divi5WooCommerceMCP\Telemetry\CaptureDiagnostic::class)) {
+            \CodeLearner\Divi5WooCommerceMCP\Telemetry\CaptureDiagnostic::record($state);
+        }
     }
 
     private static function render_external(array $request): array {
@@ -930,6 +954,7 @@ final class QemuScreenshotJobs {
         try {
             $s = self::read_state($dir);
             if ($s !== null && hash_equals($s['id'], $id) && time()>=$s['created']+self::TTL) {
+                self::record_abandoned_capture($dir,$s);
                 if (!self::retain_legacy($dir,$s)) { wp_schedule_single_event(time()+60,self::CLEAN,array($id)); return; }
                 self::clear_local_evidence($dir,$id);
                 foreach (array('result.json', 'result.json.tmp', 'state.json.tmp', 'state.json') as $file) {

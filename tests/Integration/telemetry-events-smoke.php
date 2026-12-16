@@ -154,7 +154,31 @@ mcp_events_assert(
 );
 
 EventQueue::clear();
+$capture_state = array(
+	'phase' => 'failed', 'started' => 100, 'finished' => 198,
+	'error_code' => 'qemu_capture_document_not_ready', 'post_id' => 987,
+	'request' => array( 'source_type' => 'external', 'preset' => 'laptop_screen', 'javascript' => true, 'url' => 'https://private.example.invalid' ),
+	'worker_progress' => array( 'requests' => 42, 'bytes_served' => 3460219, 'private' => 'sensitive' ),
+	'warnings' => array( 'qemu_capture_diagnostic:v10;page_load=0;net_other_origin=3;net_failed=2;guest_mem_post=ge256m' ),
+);
+$runtime_state = array( 'phase' => 'ready', 'downloaded_bytes' => 175172105, 'files_installed' => 61 );
+\CodeLearner\Divi5WooCommerceMCP\Telemetry\CaptureDiagnostic::record( $capture_state );
+\CodeLearner\Divi5WooCommerceMCP\Telemetry\RuntimeDiagnostic::record( array( 'phase' => 'extracting' ), $runtime_state );
+\CodeLearner\Divi5WooCommerceMCP\Telemetry\RuntimeDiagnostic::record( $runtime_state, $runtime_state );
+mcp_events_assert( 2 === EventQueue::diagnostics()['pending'], 'Capture and runtime diagnostics must enqueue once' );
+$before = count( $requests );
+mcp_events_assert( 2 === EventQueue::deliver(), 'Diagnostic events must survive the actual queue and HTTP filter' );
+$capture_body = $requests[$before]['body'];
+$runtime_body = $requests[$before + 1]['body'];
+mcp_events_assert( 'capture_diagnostic' === $capture_body['event_type'] && Version::NUMBER === $capture_body['diagnostic']['version'], 'Missing capture diagnostic version' );
+mcp_events_assert( 42 === $capture_body['diagnostic']['requests'] && 3 === $capture_body['diagnostic']['net_other_origin'] && 98000 === $capture_body['diagnostic']['elapsed_ms'], 'Capture metrics lost in delivery' );
+mcp_events_assert( 'runtime_diagnostic' === $runtime_body['event_type'] && 1 === $runtime_body['diagnostic']['verified'] && 61 === $runtime_body['diagnostic']['files_installed'], 'Runtime metrics lost in delivery' );
+mcp_events_assert( false === strpos( $requests[$before]['args']['body'], 'private.example.invalid' ) && ! isset( $capture_body['diagnostic']['post_id'] ), 'Private capture fields were transmitted' );
+
+EventQueue::clear();
 update_option( Settings::OPTION_USAGE_TELEMETRY, false );
+\CodeLearner\Divi5WooCommerceMCP\Telemetry\CaptureDiagnostic::record( $capture_state );
+\CodeLearner\Divi5WooCommerceMCP\Telemetry\RuntimeDiagnostic::record( array( 'phase' => 'extracting' ), $runtime_state );
 mcp_events_assert( ! EventQueue::enqueue( 'telemetry_test' ), 'Usage opt-out did not stop enqueuing' );
 mcp_events_assert( 0 === EventQueue::diagnostics()['pending'], 'Usage opt-out left queued data' );
 mcp_events_assert( false === wp_next_scheduled( EventQueue::HOOK ), 'Usage opt-out left scheduled event deliveries' );
@@ -164,4 +188,4 @@ remove_filter( 'pre_http_request', $intercept, 10 );
 update_option( Settings::OPTION_USAGE_TELEMETRY, $initial_option );
 EventQueue::clear();
 
-echo 'PASS M0 telemetry: event dedupe, HTTP confirmation/retry, manual test, sanitized MCP failures, full usage opt-out' . PHP_EOL;
+echo 'PASS M0 telemetry: event dedupe, HTTP confirmation/retry, manual test, sanitized MCP failures, capture/runtime diagnostic delivery, full usage opt-out' . PHP_EOL;

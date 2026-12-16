@@ -9,7 +9,7 @@
 const EVENTS = new Set([
   "plugin_first_seen", "plugin_updated", "plugin_activated",
   "plugin_deactivated", "component_changed", "operation_failed",
-  "operation_succeeded", "plugin_crash", "telemetry_test"
+  "operation_succeeded", "plugin_crash", "telemetry_test", "capture_diagnostic", "runtime_diagnostic"
 ]);
 const COMPONENTS = new Set(["wordpress", "divi", "woocommerce"]);
 const OPERATIONS = new Set([
@@ -22,7 +22,7 @@ const FAILURE_CATEGORIES = new Set([
 const FIELDS = new Set([
   "event_id", "event_type", "install_id", "plugin_version", "wp_version",
   "php_version", "divi_detected", "woocommerce_detected", "from_version",
-  "to_version", "component", "operation", "failure_category", "count"
+  "to_version", "component", "operation", "failure_category", "count", "diagnostic"
 ]);
 const MAX_BODY_BYTES = 2048;
 const MAX_REQUESTS_PER_DAY = 120;
@@ -44,6 +44,152 @@ function version(value) {
   return typeof value === "string" &&
     value.length > 0 && value.length <= 48 &&
     /^[0-9][A-Za-z0-9.+_-]{0,47}$/.test(value);
+}
+
+const DIAGNOSTIC_ENUMS = {
+  "source": [
+    "internal",
+    "external"
+  ],
+  "preset": [
+    "custom",
+    "mobile_screen",
+    "laptop_screen",
+    "mobile_full_page",
+    "laptop_full_page"
+  ],
+  "outcome": [
+    "completed",
+    "failed"
+  ],
+  "error": [
+    "none",
+    "other",
+    "forbidden",
+    "capture_worker_failed",
+    "capture_worker_fatal",
+    "capture_worker_stalled",
+    "capture_schedule_failed",
+    "capture_result_invalid",
+    "capture_result_write_failed",
+    "qemu_capture_overlay_invalid",
+    "qemu_capture_unavailable",
+    "qemu_capture_anchor_not_found",
+    "qemu_capture_anchor_unavailable",
+    "qemu_capture_unsupported",
+    "qemu_capture_origin_invalid",
+    "qemu_capture_relay_failed",
+    "qemu_capture_process_failed",
+    "qemu_capture_early_boot_stalled",
+    "qemu_capture_document_not_ready",
+    "qemu_capture_timeout",
+    "qemu_capture_guest_failed",
+    "qemu_capture_png_invalid",
+    "qemu_capture_document_unavailable"
+  ],
+  "mem": [
+    "unknown",
+    "lt16m",
+    "16to64m",
+    "64to256m",
+    "ge256m"
+  ],
+  "shm": [
+    "unknown",
+    "lt16m",
+    "16to64m",
+    "64to256m",
+    "ge256m"
+  ],
+  "path": [
+    "unknown",
+    "beginframe",
+    "surface",
+    "view",
+    "screencast"
+  ]
+};
+const DIAGNOSTIC_CAPS = {
+  "js": 1,
+  "elapsed_ms": 300000,
+  "width": 4096,
+  "height": 30000,
+  "png_bytes": 26214400,
+  "requests": 129,
+  "blocked": 129,
+  "upstream_failures": 129,
+  "bytes_served": 25165824,
+  "root_http": 599,
+  "root_fetch_ms": 135000,
+  "request_first_ms": 135000,
+  "request_last_ms": 135000,
+  "serial_frames_sent": 129,
+  "serial_pending_bytes": 2105348,
+  "boot_kernel_console": 1,
+  "boot_early_init": 1,
+  "boot_root_mounted": 1,
+  "boot_init_entered": 1,
+  "boot_proc_ok": 1,
+  "boot_sys_ok": 1,
+  "boot_dev_ok": 1,
+  "boot_retry": 1,
+  "guest_boot": 1,
+  "browser_started": 1,
+  "overlay_applied": 1,
+  "guest_shm_64m": 1,
+  "png_begin": 1,
+  "png_end": 1,
+  "page_commit": 1,
+  "page_dom": 1,
+  "page_load": 1,
+  "page_paint": 1,
+  "page_contentful_paint": 1,
+  "net_ack": 1,
+  "net_requests": 4096,
+  "net_other_origin": 4096,
+  "net_finished": 4096,
+  "net_failed": 4096,
+  "net_http_error": 4096,
+  "net_script_failed": 4096,
+  "net_image_failed": 4096,
+  "net_font_failed": 4096,
+  "net_media_failed": 4096,
+  "net_xhr_failed": 4096,
+  "net_canceled": 4096
+};
+function captureDiagnostic(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
+      !["version","source","preset","outcome","error","js","elapsed_ms"].every(k => Object.hasOwn(raw,k)) ||
+      typeof raw.version !== "string" ||
+      !/^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-beta\.\d{1,6})?$/.test(raw.version)) return null;
+  const clean = { version: raw.version };
+  for (const [k, values] of Object.entries(DIAGNOSTIC_ENUMS)) {
+    if (!Object.hasOwn(raw,k)) continue;
+    if (!values.includes(raw[k])) return null;
+    clean[k] = raw[k];
+  }
+  for (const [k, max] of Object.entries(DIAGNOSTIC_CAPS)) {
+    if (!Object.hasOwn(raw,k)) continue;
+    if (!Number.isInteger(raw[k]) || raw[k] < 0 || raw[k] > max) return null;
+    clean[k] = raw[k];
+  }
+  if (Object.keys(raw).length !== Object.keys(clean).length ||
+      (clean.outcome === "completed") !== (clean.error === "none")) return null;
+  return clean;
+}
+
+const RUNTIME_PHASES = ["reinstalling","downloading","verifying","extracting","ready","retry_pending"];
+const RUNTIME_ERRORS = ["none","other","private_root_unavailable","private_storage_unavailable","unsafe_storage_path","lock_unavailable","installer_exception","site_secret_unavailable","existing_bundle_quarantine_failed","unsafe_staging_path","staging_not_writable","insufficient_disk_space","partial_download_invalid","archive_activation_failed","chunk_cleanup_failed","server_range_unsupported","range_transfer_failed","download_storage_failed","download_append_failed","staged_file_tampered","runtime_directory_failed","runtime_file_install_failed","runtime_permissions_failed","runtime_hash_failed","runtime_manifest_failed","runtime_commit_verification_failed","official_archive_failure","runtime_extraction_failure"];
+function runtimeDiagnostic(d) {
+  if (!d || typeof d !== "object" || Array.isArray(d) || Object.keys(d).length !== 6 ||
+      !["version","phase","error","downloaded_bytes","files_installed","verified"].every(k=>Object.hasOwn(d,k)) ||
+      typeof d.version !== "string" || !/^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-beta\.\d{1,6})?$/.test(d.version) ||
+      !RUNTIME_PHASES.includes(d.phase) || !RUNTIME_ERRORS.includes(d.error) ||
+      !Number.isInteger(d.downloaded_bytes) || d.downloaded_bytes<0 || d.downloaded_bytes>175172105 ||
+      !Number.isInteger(d.files_installed) || d.files_installed<0 || d.files_installed>256 ||
+      ![0,1].includes(d.verified) || (d.phase==="ready")!==(d.verified===1) ||
+      (d.phase==="retry_pending")===(d.error==="none")) return null;
+  return {version:d.version,phase:d.phase,error:d.error,downloaded_bytes:d.downloaded_bytes,files_installed:d.files_installed,verified:d.verified};
 }
 
 function validate(data) {
@@ -83,7 +229,13 @@ function validate(data) {
       !data.operation) return null;
   if (data.event_type === "operation_failed" && !data.failure_category) return null;
 
+  const diagnosticType = ["capture_diagnostic","runtime_diagnostic"].includes(data.event_type);
+  const diagnostic = data.event_type === "capture_diagnostic" ? captureDiagnostic(data.diagnostic) :
+    (data.event_type === "runtime_diagnostic" ? runtimeDiagnostic(data.diagnostic) : null);
+  if (diagnosticType ? !diagnostic : Object.hasOwn(data,"diagnostic")) return null;
+
   return {
+    diagnostic,
     id: data.event_id,
     installId: data.install_id,
     type: data.event_type,
@@ -201,7 +353,14 @@ export async function ingest(request, env) {
       return response(429, "rate_limited");
     }
 
-    const written = await env.DB.prepare(
+    const written = data.diagnostic ? await env.DB.prepare(
+      "INSERT OR IGNORE INTO telemetry_events " +
+      "(event_id, install_hash, event_type, plugin_version, wp_version, php_version, " +
+      "divi_detected, woocommerce_detected, event_count, diagnostic_json) " +
+      "VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)"
+    ).bind(data.id, installHash, data.type, data.diagnostic.version, data.wpVersion,
+      data.phpVersion, data.diviDetected, data.woocommerceDetected, data.eventCount,
+      JSON.stringify(data.diagnostic)).run() : await env.DB.prepare(
       "INSERT OR IGNORE INTO telemetry_events " +
       "(event_id, install_hash, event_type, plugin_version, " +
       "wp_version, php_version, divi_detected, woocommerce_detected, " +

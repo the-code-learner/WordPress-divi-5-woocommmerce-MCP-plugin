@@ -36,8 +36,9 @@ class FakeD1 {
               if (!db.events.has(params[0])) {
                 db.events.set(params[0], {
                   event_id: params[0], install_hash: params[1],
-                  event_type: params[2], event_count: params[13],
-                  operation: params[11], failure_category: params[12]
+                  event_type: params[2], event_count: sql.includes("diagnostic_json") ? params[8] : params[13],
+                  operation: params[11], failure_category: params[12],
+                  diagnostic_json: sql.includes("diagnostic_json") ? params[9] : null
                 });
                 db.created.push([...params]);
               }
@@ -195,4 +196,36 @@ test("missing D1 binding and unexpected database failures do not expose internal
   const res = await ingest(request(event()), { DB: db });
   assert.equal(res.status, 503);
   assert.equal((await res.text()).includes("private database"), false);
+});
+
+test("terminal screenshot diagnostics are stored without URLs, IDs or arbitrary strings", async () => {
+  const d = { version:"1.4.0-beta.162",source:"external",preset:"laptop_screen",outcome:"failed",
+    error:"qemu_capture_document_not_ready",js:1,elapsed_ms:98000,requests:42,net_other_origin:3,page_load:0 };
+  const sample = {...event(),event_type:"capture_diagnostic",diagnostic:d};
+  delete sample.operation; delete sample.failure_category;
+  const db = new FakeD1();
+  assert.equal((await ingest(request(sample), {DB:db})).status,200);
+  assert.deepEqual(JSON.parse(db.events.get(sample.event_id).diagnostic_json),d);
+  assert.equal((await ingest(request(sample), {DB:db})).status,200);
+  assert.equal(db.events.size,1);
+  for (const extra of [{url:"https://private.test"},{net_requests:4097},{error:"private string"},{js:true},{width:-1},{outcome:"completed"}]) {
+    assert.equal(CONTRACT.validate({...sample,diagnostic:{...d,...extra}}),null);
+  }
+  assert.equal(CONTRACT.validate({...event(),diagnostic:d}),null);
+  const max = {...d, ...{"js":1,"elapsed_ms":300000,"width":4096,"height":30000,"png_bytes":26214400,"requests":129,"blocked":129,"upstream_failures":129,"bytes_served":25165824,"root_http":599,"root_fetch_ms":135000,"request_first_ms":135000,"request_last_ms":135000,"serial_frames_sent":129,"serial_pending_bytes":2105348,"boot_kernel_console":1,"boot_early_init":1,"boot_root_mounted":1,"boot_init_entered":1,"boot_proc_ok":1,"boot_sys_ok":1,"boot_dev_ok":1,"boot_retry":1,"guest_boot":1,"browser_started":1,"overlay_applied":1,"guest_shm_64m":1,"png_begin":1,"png_end":1,"page_commit":1,"page_dom":1,"page_load":1,"page_paint":1,"page_contentful_paint":1,"net_ack":1,"net_requests":4096,"net_other_origin":4096,"net_finished":4096,"net_failed":4096,"net_http_error":4096,"net_script_failed":4096,"net_image_failed":4096,"net_font_failed":4096,"net_media_failed":4096,"net_xhr_failed":4096,"net_canceled":4096}, mem:"ge256m",shm:"64to256m",path:"beginframe"};
+  assert.ok(JSON.stringify({...sample,diagnostic:max}).length <= CONTRACT.MAX_BODY_BYTES);
+  assert.ok(CONTRACT.validate({...sample,diagnostic:max}));
+});
+
+test("runtime transitions use only bounded version, phase and installation counters", async () => {
+  const d={version:"1.4.0-beta.162",phase:"ready",error:"none",downloaded_bytes:175172105,files_installed:61,verified:1};
+  const sample={...event(),event_type:"runtime_diagnostic",diagnostic:d};
+  delete sample.operation; delete sample.failure_category;
+  const db=new FakeD1();
+  assert.equal((await ingest(request(sample),{DB:db})).status,200);
+  assert.deepEqual(JSON.parse(db.events.get(sample.event_id).diagnostic_json),d);
+  assert.equal(db.events.get(sample.event_id).event_count,3);
+  assert.equal(CONTRACT.validate({...sample,diagnostic:{...d,verified:0}}),null);
+  assert.equal(CONTRACT.validate({...sample,diagnostic:{...d,error:"private"}}),null);
+  assert.equal(CONTRACT.validate({...sample,diagnostic:{...d,url:"https://private.test"}}),null);
 });

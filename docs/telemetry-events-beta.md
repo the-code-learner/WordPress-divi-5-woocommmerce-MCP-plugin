@@ -118,3 +118,11 @@ rows. Never copy or disclose the historical HASH_KEY to work around this.
 
 Event schema and D1 indices are stored in the repository so the backend
 can be reviewed/tested rather than hidden in a live script.
+
+## Terminal screenshot diagnostics (candidate)
+
+The capture worker queues a bounded `capture_diagnostic` event after saving a terminal result, including failure code, source/preset, elapsed time, numeric boot/relay/paint/network evidence and PNG dimensions when available. It uses existing usage telemetry consent, queue, retries and D1 90-day retention. The version observed at capture time is retained even if delivery occurs after a plugin update. No URL, job ID, post ID, PNG, raw log or user content is sent. A hard-killed worker cannot emit directly, but abandoned signed jobs are reported once on cleanup or replacement after the existing stall/expiry boundary. Runtime installation phase/error transitions use `runtime_diagnostic` with bounded bytes/files/verified fields. No per-chunk events. Other operations retain existing aggregate instrumentation; it is not comprehensive. Apply `migration-capture-diagnostics.sql` once (check column first), then deploy tested Worker before releasing the plugin. Existing event ingestion remains compatible. Public ingestion is rate-limited but not strong device authentication.
+
+### Live backend rollout — 16 December 2026
+
+The additive D1 column was applied and verified against the production database. Cloudflare Worker version `21c1414b-492f-498a-9869-a6cf873fb350` (source commit `f1356def1e5eebf860512986dfe1e8587f54a7c5`) serves 100% of traffic; previous version `16a535b4-8cf6-4623-806a-ed3a488c9993` remains available for rollback. The installed beta.162 sent a real `telemetry_test` event that was acknowledged and observed in D1 at 2026-12-16 11:58:31 UTC. This verifies legacy compatibility, not yet live capture/runtime diagnostic ingestion. The published beta.162 ZIP is immutable; its diagnostic extension is distributed as the next numbered beta, beta.163, so WordPress can detect and install the update.

@@ -214,7 +214,7 @@ final class Settings {
 			self::OPTION_USAGE_TELEMETRY,
 			self::is_usage_telemetry_enabled(),
 			__( 'Send weekly heartbeat and bounded anonymous development events.', 'mcp-bridge-for-divi-woocommerce' ),
-			__( 'Enabled by default in current GitHub builds. Includes version changes, generic MCP success/failure counts and optional manual test; no user or site content. Disable to stop and discard queued usage events.', 'mcp-bridge-for-divi-woocommerce' )
+			__( 'Enabled by default in current GitHub builds. Includes version changes, generic MCP success/failure counts, bounded screenshot and runtime diagnostics, and optional manual test; no user or site content. Disable to stop and discard queued usage events.', 'mcp-bridge-for-divi-woocommerce' )
 		);
 	}
 

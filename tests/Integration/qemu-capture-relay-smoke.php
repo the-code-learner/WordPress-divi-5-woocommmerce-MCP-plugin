@@ -192,7 +192,8 @@ if ($empty) {
     exit(0);
 }
 if ($external && !array_filter($result['warnings']??array(),static function($w):bool {
-    return is_string($w) && strpos($w,'qemu_capture_diagnostic:v10;external_ready=1;')===0;
+    return is_string($w) && strpos($w,'qemu_capture_diagnostic:v10;external_ready=1;')===0
+        && preg_match('/;net_ack=1;net_requests=[1-9][0-9]*;/', $w)===1;
 })) throw new RuntimeException('external readiness evidence missing');
 if (!$result['success']) {
     fwrite(STDERR, 'PHP_QEMU_SCREENSHOT_FAILED code=' . $result['error_code'] . "\n");

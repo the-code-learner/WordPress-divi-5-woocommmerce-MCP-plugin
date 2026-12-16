@@ -400,6 +400,12 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                 $page_evidence .= ';page_' . $field . '=' . $page_matches[$index+1];
             }
         }
+        $network_evidence = '';
+        if ($external_capture && preg_match('/(?:^|\n)GUEST_NETWORK_EVIDENCE ack=([01]) requests=([0-9]{1,4}) other_origin=([0-9]{1,4}) finished=([0-9]{1,4}) failed=([0-9]{1,4}) http_error=([0-9]{1,4}) script_failed=([0-9]{1,4}) image_failed=([0-9]{1,4}) font_failed=([0-9]{1,4}) media_failed=([0-9]{1,4}) xhr_failed=([0-9]{1,4}) canceled=([0-9]{1,4})(?:\r?\n|$)/',$prefix,$network_matches)) {
+            foreach (array('ack','requests','other_origin','finished','failed','http_error','script_failed','image_failed','font_failed','media_failed','xhr_failed','canceled') as $index=>$field) {
+                $network_evidence .= ';net_' . $field . '=' . min(4096,(int)$network_matches[$index+1]);
+            }
+        }
         $anchor_applied = preg_match('/(?:^|\n)GUEST_ANCHOR_APPLIED(?:\r?\n|$)/',$prefix) === 1;
         $fullpage_ready = preg_match('/(?:^|\n)GUEST_FULLPAGE_READY(?:\r?\n|$)/',$prefix) === 1;
         if ($timed_out || !$finished || $exit !== 0 || strpos($prefix, 'GUEST_CAPTURE_EXIT=0') === false
@@ -523,7 +529,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
                  . ';beginframe_damage_no=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DAMAGE_NO') !== false)
                  . ';beginframe_data_absent=' . min(6,substr_count($prefix,'GUEST_BEGINFRAME_DATA_ABSENT'))
                  . ';beginframe_data_present=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_PRESENT') !== false)
-                 . ';beginframe_data_invalid=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_INVALID') !== false) . $health . $page_evidence;
+                 . ';beginframe_data_invalid=' . (int)(strpos($prefix,'GUEST_BEGINFRAME_DATA_INVALID') !== false) . $health . $page_evidence . $network_evidence;
             $failure = $timed_out ? 'qemu_capture_timeout' : (($overlay_required && (!$overlay_applied || !$proxy_applied || !$shm_verified || !$path_verified))
                     ? 'qemu_capture_overlay_invalid' : 'qemu_capture_guest_failed');
             if (!$timed_out && (($external_capture && (preg_match('/(?:^|\n)GUEST_EXTERNAL_NOT_READY(?:\r?\n|$)/',$prefix) === 1
@@ -576,7 +582,7 @@ final class QemuScreenshotEngine implements ScreenshotEngineInterface {
             $overlay_warning[]='qemu_capture_diagnostic:v10;external_ready=1;relay_blocked='
                 . min(129,max(0,(int)($statistics['blocked']??0))) . ';relay_upstream_failures='
                 . min(129,max(0,(int)($statistics['upstream_failures']??0))) . ';relay_bytes='
-                . min(25165824,max(0,(int)($statistics['bytes_served']??0)));
+                . min(25165824,max(0,(int)($statistics['bytes_served']??0))) . $network_evidence;
         }
         return array(
             'success' => true, 'image_data' => $image,

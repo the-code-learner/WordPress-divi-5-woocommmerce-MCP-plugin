@@ -22,6 +22,22 @@ int main(void) {
     assert(external_document_ready());
     page_evidence|=DOC_NAV_ERROR;
     assert(!external_document_ready());
+    external_capture=1;
+    observe_page_event("{\"method\":\"Network.requestWillBeSent\",\"params\":{\"request\":{\"url\":\"http://10.0.2.100:8080/screen.js\"}}}");
+    observe_page_event("{\"method\":\"Network.requestWillBeSent\",\"params\":{\"request\":{\"url\":\"https://example.test/secret?token=private\"}}}");
+    observe_page_event("{\"method\":\"Network.loadingFailed\",\"params\":{\"type\":\"Script\",\"errorText\":\"private\"}}");
+    observe_page_event("{\"method\":\"Network.loadingFailed\",\"params\":{\"type\":\"Media\",\"canceled\":true}}");
+    observe_page_event("{\"method\":\"Network.responseReceived\",\"params\":{\"response\":{\"status\":403}}}");
+    observe_page_event("{\"method\":\"Network.loadingFinished\",\"params\":{}}");
+    assert(net_counts[NET_REQUEST]==2 && net_counts[NET_OTHER_ORIGIN]==1);
+    assert(net_counts[NET_FAILED]==2 && net_counts[NET_SCRIPT_FAILED]==1 && net_counts[NET_MEDIA_FAILED]==1);
+    assert(net_counts[NET_CANCELED]==1 && net_counts[NET_HTTP_ERROR]==1 && net_counts[NET_FINISHED]==1);
+    external_capture=0;
+    observe_page_event("{\"method\":\"Network.loadingFailed\",\"params\":{\"type\":\"Font\"}}");
+    assert(net_counts[NET_FAILED]==2);
+    net_counts[NET_REQUEST]=4096;
+    net_increment(NET_REQUEST);
+    assert(net_counts[NET_REQUEST]==4096);
     puts("GUEST_HEALTH_CLASSIFIER_PASS");
     return 0;
 }

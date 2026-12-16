@@ -42,6 +42,7 @@ final class Client {
 		'operation'            => true,
 		'failure_category'     => true,
 		'count'                => true,
+		'diagnostic'           => true,
 	);
 
 	private const ERROR_KEYS = array(
@@ -142,7 +143,19 @@ final class Client {
 	 * @return array<string, mixed>
 	 */
 	public static function filter_event_payload( array $payload ): array {
-		return array_intersect_key( $payload, self::EVENT_KEYS );
+		$filtered = array_intersect_key( $payload, self::EVENT_KEYS );
+		$type     = $filtered['event_type'] ?? '';
+		if ( in_array( $type, array( 'capture_diagnostic', 'runtime_diagnostic' ), true ) ) {
+			$diagnostic = 'capture_diagnostic' === $type ? CaptureDiagnostic::normalize( $filtered['diagnostic'] ?? null ) :
+				RuntimeDiagnostic::normalize( $filtered['diagnostic'] ?? null );
+			if ( null === $diagnostic ) {
+				return array();
+			}
+			$filtered['diagnostic'] = $diagnostic;
+		} else {
+			unset( $filtered['diagnostic'] );
+		}
+		return $filtered;
 	}
 
 	/**
