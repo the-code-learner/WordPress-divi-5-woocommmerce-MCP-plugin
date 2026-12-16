@@ -438,6 +438,7 @@ static void receive_failure(void) {
  * Root commit is matched to the one fixed guest origin. */
 static void capture_marker(const char *marker);
 static unsigned int page_evidence=0;
+static int external_capture=0;
 static char root_frame_id[129];
 static char navigation_url[192]="http://10.0.2.100:8080/";
 enum { DOC_NAV_ACK=1U, DOC_NAV_ERROR=2U, DOC_COMMIT=4U, DOC_DOM=8U,
@@ -493,6 +494,10 @@ static void observe_navigation_result(const char *message) {
 static int fullpage_ready(void) {
     const unsigned int required=DOC_NAV_ACK|DOC_COMMIT|DOC_DOM|DOC_LOAD;
     return (page_evidence&required)==required && !(page_evidence&DOC_NAV_ERROR);
+}
+/* Contentful paint is an extra external-reference gate, not pixel fidelity proof. */
+static int external_document_ready(void) {
+    return fullpage_ready() && (page_evidence&DOC_CONTENTFUL_PAINT)!=0;
 }
 static void emit_page_evidence(void) {
     char marker[240];
@@ -628,6 +633,21 @@ static const char *selected_path(int fullpage) {
     }
     return fullpage && strcmp(mode,"surface") ? NULL : mode;
 }
+static int requested_external_capture(void) {
+    char line[4096];
+    FILE *f=fopen("/proc/cmdline","r");
+    if (!f) return -1;
+    int ok=fgets(line,sizeof(line),f)!=NULL && strchr(line,'\n')!=NULL;
+    fclose(f);
+    if (!ok) return -1;
+    int selected=0,seen=0;
+    for (char *p=strtok(line," \r\n\t");p;p=strtok(NULL," \r\n\t")) {
+        if (strncmp(p,"mcp_external_capture=",21)) continue;
+        if (seen++ || (strcmp(p,"mcp_external_capture=0") && strcmp(p,"mcp_external_capture=1"))) return -1;
+        selected=!strcmp(p,"mcp_external_capture=1");
+    }
+    return selected;
+}
 static void capture_marker(const char *marker) {
     int console=open("/dev/console",O_WRONLY|O_NONBLOCK|O_CLOEXEC);
     if (console>=0) {
@@ -735,10 +755,20 @@ static int capture_beginframe(int fd,unsigned int width,unsigned int height) {
         }
         free(message);
         if(attempt>=1 && saved) {
-            capture_marker("GUEST_BEGINFRAME_PNG_OK\n");
-            return 0;
+            /* Explicit frames can trigger firstContentfulPaint themselves.
+             * Drain that event before accepting an external reference. */
+            if(external_capture && drain_for(fd,1)) { unlink(SCREENSHOT); return 92; }
+            if(!external_capture || external_document_ready()) {
+                capture_marker("GUEST_BEGINFRAME_PNG_OK\n");
+                return 0;
+            }
         }
         if(attempt<5 && drain_for(fd,attempt==0?1:2)) { if(saved) unlink(SCREENSHOT); return 92; }
+    }
+    if(external_capture && !external_document_ready()) {
+        if(saved) unlink(SCREENSHOT);
+        capture_marker("GUEST_EXTERNAL_NOT_READY\n");
+        return 98;
     }
     fprintf(stderr,"MCP_CDP_STAGE_CAPTURE_FAILED\n"); return 95;
 }
@@ -938,6 +968,8 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
     /* Ensure the real HTML document has committed before starting the
      * rendering interval. Fixed endpoint; no arbitrary URL or token input. */
 #ifdef MCP_CAPTURE_SCREENCAST
+    external_capture=requested_external_capture();
+    if(external_capture<0) return 80;
     char anchor[129];
     if(requested_anchor(anchor)) return 97;
     if(anchor[0]) {
@@ -961,17 +993,19 @@ static int screenshot(int fd, unsigned int width, unsigned int height, int nojs,
 #ifdef MCP_CAPTURE_SCREENCAST
     const char *research_path=selected_path(fullpage);
     if (!research_path) return 80;
-    if (fullpage) {
-        uint64_t ready_deadline=monotonic_millis()+24000U;
+    if (fullpage || external_capture) {
+        /* Same bounded host/guest watchdogs. Give external resources more
+         * time before measuring or accepting a viewport. */
+        uint64_t ready_deadline=monotonic_millis()+(external_capture?48000U:24000U);
         while (!fullpage_ready() && monotonic_millis()<ready_deadline &&
                !(page_evidence&DOC_NAV_ERROR)) {
             if(drain_for(fd,1)) return 92;
         }
         if(!fullpage_ready()) {
-            capture_marker("GUEST_FULLPAGE_NOT_READY\n");
+            capture_marker(fullpage?"GUEST_FULLPAGE_NOT_READY\n":"GUEST_EXTERNAL_NOT_READY\n");
             return 98;
         }
-        capture_marker("GUEST_FULLPAGE_READY\n");
+        if(fullpage) capture_marker("GUEST_FULLPAGE_READY\n");
     } else if (strcmp(research_path,"beginframe")) {
 #endif
         result = command_ack(fd, "{\"id\":4,\"method\":\"Page.stopLoading\"}",
@@ -1182,6 +1216,16 @@ int main(int argc, char **argv) {
     if (fd < 0) return 82;
     int result = screenshot(fd, (unsigned int)width, (unsigned int)height,
                             nojs, fullpage);
+#ifdef MCP_CAPTURE_SCREENCAST
+    if(result==0 && external_capture) {
+        if(drain_for(fd,1)) { unlink(SCREENSHOT); result=92; }
+        else if(!external_document_ready()) {
+            unlink(SCREENSHOT);
+            capture_marker("GUEST_EXTERNAL_NOT_READY\n");
+            result=98;
+        }
+    }
+#endif
     close(fd);
 #ifdef MCP_CAPTURE_SCREENCAST
     guest_health(1);

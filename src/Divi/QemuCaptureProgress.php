@@ -35,7 +35,7 @@ final class QemuCaptureProgress {
         self::$last_stage = $stage;
         self::$last_at = microtime(true);
         $safe = array();
-        foreach (array('requests'=>128,'serial_frames_sent'=>128,'serial_pending_bytes'=>2105348,
+        foreach (array('requests'=>128,'blocked'=>129,'upstream_failures'=>129,'bytes_served'=>25165824,'serial_frames_sent'=>128,'serial_pending_bytes'=>2105348,
             'root_upstream_status'=>599,'host_elapsed_ms'=>300000,'overlay_applied'=>1,
             'guest_boot'=>1,'guest_shm_64m'=>1,'png_begin'=>1,'png_end'=>1,
             'boot_kernel_console'=>1,'boot_early_init'=>1,'boot_root_mounted'=>1,

@@ -97,6 +97,14 @@ jobs:
           export MCP_CI_WP_ROOT="$RUNNER_TEMP/runtime-test/wordpress/"
           timeout --signal=TERM --kill-after=8s 170s prlimit --as=2147483648:2147483648 --stack=2097152:2097152 -- php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/capture" "$RUNNER_TEMP/fullpage-delayed.png" fullpage-delayed surface mobile_full_page
           python3 tests/Integration/verify-cdp-png.py "$RUNNER_TEMP/fullpage-delayed.png" 390 6000 green
+      - name: Require actual external-reference readiness and reject blank frames
+        run: |
+          set -Eeuo pipefail
+          export MCP_CI_WP_ROOT="$RUNNER_TEMP/runtime-test/wordpress/"
+          timeout --signal=TERM --kill-after=8s 170s prlimit --as=2147483648:2147483648 --stack=2097152:2097152 -- php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/capture" "$RUNNER_TEMP/external-delayed.png" external-delayed beginframe laptop_screen
+          python3 tests/Integration/verify-cdp-png.py "$RUNNER_TEMP/external-delayed.png" 1366 768 green
+          timeout --signal=TERM --kill-after=8s 170s prlimit --as=2147483648:2147483648 --stack=2097152:2097152 -- php tests/Integration/qemu-capture-relay-smoke.php "$RUNNER_TEMP/capture" "$RUNNER_TEMP/external-empty.png" external-empty beginframe laptop_screen
+          test ! -e "$RUNNER_TEMP/external-empty.png"
       - name: Prove natural and deliberately interrupted real captures
         run: |
           set -Eeuo pipefail

@@ -260,9 +260,10 @@ namespace {
         do {
             usleep(100000);
             $observed=Jobs::status($lid);
-        } while (in_array($observed['state'],array('pending','running'),true) && microtime(true)<$deadline);
+        } while ((in_array($observed['state'],array('pending','running'),true) ||
+            ($observed['state']==='completed' && ($observed['worker_lock_held']??true))) && microtime(true)<$deadline);
         check($observed['state']==='completed' && $observed['worker_lock_held']===false
-            && is_int($observed['local_dispatch_at']),'real local worker completed');
+            && is_int($observed['local_dispatch_at']),'real local worker completed: '.json_encode(array('state'=>$observed['state'],'lock'=>$observed['worker_lock_held']??null,'error'=>$observed['error_code']??null,'local'=>$observed['local_evidence']??array())));
         check(Jobs::result($lid)['success'],'local worker result');
         $calls=$GLOBALS['test_render_calls'];
         Jobs::run($lid);
@@ -278,9 +279,10 @@ namespace {
         do {
             usleep(100000);
             $observed=Jobs::status($local_only_id);
-        } while (in_array($observed['state'],array('pending','running'),true) && microtime(true)<$deadline);
+        } while ((in_array($observed['state'],array('pending','running'),true) ||
+            ($observed['state']==='completed' && ($observed['worker_lock_held']??true))) && microtime(true)<$deadline);
         check($observed['state']==='completed' && $observed['worker_lock_held']===false &&
-            is_int($observed['local_dispatch_at']),'real local-only worker completed without cron');
+            is_int($observed['local_dispatch_at']),'real local-only worker completed without cron: '.json_encode(array('state'=>$observed['state'],'lock'=>$observed['worker_lock_held']??null,'error'=>$observed['error_code']??null,'local'=>$observed['local_evidence']??array())));
         $deadline=microtime(true)+3;
         do {
             usleep(100000);
