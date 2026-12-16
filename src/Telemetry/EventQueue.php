@@ -77,6 +77,24 @@ final class EventQueue {
 
 	public static function hooks(): void {
 		add_action( self::HOOK, array( self::class, 'deliver' ) );
+		add_action( 'init', array( self::class, 'ensure_delivery_scheduled' ), 25 );
+	}
+
+	/**
+	 * A local worker or interrupted cron invocation can leave a valid queue
+	 * without a scheduled event. Repair on the next WordPress request,
+	 * without sending synchronously or bypassing the retry deadline.
+	 */
+	public static function ensure_delivery_scheduled(): void {
+		if ( ! Settings::is_usage_telemetry_enabled() || false !== wp_next_scheduled( self::HOOK ) ) {
+			return;
+		}
+
+		$queue = self::read_queue();
+		if ( array() !== $queue ) {
+			$next = min( array_column( $queue, 'next_try' ) );
+			self::schedule( max( 60, $next - time() ) );
+		}
 	}
 
 	/**
@@ -215,6 +233,7 @@ final class EventQueue {
 		}
 
 		if ( get_transient( self::LOCK ) ) {
+			self::ensure_delivery_scheduled();
 			return 0;
 		}
 
@@ -382,7 +401,10 @@ final class EventQueue {
 
 	private static function schedule( int $seconds ): void {
 		if ( false === wp_next_scheduled( self::HOOK ) ) {
-			wp_schedule_single_event( time() + $seconds, self::HOOK );
+			if ( true !== wp_schedule_single_event( time() + $seconds, self::HOOK ) &&
+				false === wp_next_scheduled( self::HOOK ) ) {
+				self::update_status( 'schedule_unconfirmed' );
+			}
 		}
 	}
 

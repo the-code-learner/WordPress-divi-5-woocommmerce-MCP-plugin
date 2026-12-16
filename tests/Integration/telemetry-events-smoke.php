@@ -68,6 +68,20 @@ mcp_events_assert( ! isset( $requests[0]['body']['content'] ), 'Unexpected conte
 mcp_events_assert( ! isset( $requests[0]['body']['post_id'] ), 'Unexpected WordPress object ID in HTTP telemetry payload' );
 mcp_events_assert( 2 === $requests[0]['body']['count'], 'Aggregated event count not transmitted' );
 
+// Simulate a vanished cron event with an otherwise valid, backed-off queue.
+// Repair must not send HTTP or reset the retry deadline.
+$retry_at = get_option( EventQueue::OPTION_QUEUE )[0]['next_try'];
+wp_clear_scheduled_hook( EventQueue::HOOK );
+$before = count( $requests );
+mcp_events_assert( false === wp_next_scheduled( EventQueue::HOOK ), 'Fixture did not remove the cron event' );
+mcp_events_assert( 25 === has_action( 'init', array( EventQueue::class, 'ensure_delivery_scheduled' ) ), 'Cron recovery is not registered on ordinary requests' );
+EventQueue::ensure_delivery_scheduled();
+$recovered_at = wp_next_scheduled( EventQueue::HOOK );
+mcp_events_assert( is_int( $recovered_at ) && $recovered_at >= $retry_at, 'Missing cron recovery or retry deadline bypass' );
+mcp_events_assert( count( $requests ) === $before && 1 === EventQueue::diagnostics()['pending'], 'Cron recovery sent or discarded an event' );
+EventQueue::ensure_delivery_scheduled();
+mcp_events_assert( $recovered_at === wp_next_scheduled( EventQueue::HOOK ), 'Cron recovery duplicated the existing schedule' );
+
 $http_status = 200;
 $pending     = get_option( EventQueue::OPTION_QUEUE, array() );
 $pending[0]['next_try'] = time() - 1;
@@ -175,8 +189,25 @@ mcp_events_assert( 42 === $capture_body['diagnostic']['requests'] && 3 === $capt
 mcp_events_assert( 'runtime_diagnostic' === $runtime_body['event_type'] && 1 === $runtime_body['diagnostic']['verified'] && 61 === $runtime_body['diagnostic']['files_installed'], 'Runtime metrics lost in delivery' );
 mcp_events_assert( false === strpos( $requests[$before]['args']['body'], 'private.example.invalid' ) && ! isset( $capture_body['diagnostic']['post_id'] ), 'Private capture fields were transmitted' );
 
+// Isolated acknowledged heartbeat; no external HTTP is performed.
+$heartbeat_calls = 0;
+$heartbeat_intercept = static function ( $preempt, $args, $url ) use ( &$heartbeat_calls ) {
+	if ( false !== strpos( $url, 'divi-mcp-telemetry.partnerships-536.workers.dev/v1/heartbeat' ) ) {
+		++$heartbeat_calls;
+		return array( 'response' => array( 'code' => 200 ), 'body' => '{}' );
+	}
+	return $preempt;
+};
+add_filter( 'pre_http_request', $heartbeat_intercept, 10, 3 );
+wp_clear_scheduled_hook( Telemetry::HEARTBEAT_HOOK );
+Telemetry::run_heartbeat();
+remove_filter( 'pre_http_request', $heartbeat_intercept, 10 );
+mcp_events_assert( 1 === $heartbeat_calls && is_string( Telemetry::diagnostics()['last_confirmed_heartbeat'] ), 'Successful heartbeat acknowledgement was lost' );
+
 EventQueue::clear();
 update_option( Settings::OPTION_USAGE_TELEMETRY, false );
+EventQueue::ensure_delivery_scheduled();
+mcp_events_assert( null === Telemetry::diagnostics()['last_confirmed_heartbeat'], 'Usage opt-out retained heartbeat acknowledgement' );
 \CodeLearner\Divi5WooCommerceMCP\Telemetry\CaptureDiagnostic::record( $capture_state );
 \CodeLearner\Divi5WooCommerceMCP\Telemetry\RuntimeDiagnostic::record( array( 'phase' => 'extracting' ), $runtime_state );
 mcp_events_assert( ! EventQueue::enqueue( 'telemetry_test' ), 'Usage opt-out did not stop enqueuing' );
