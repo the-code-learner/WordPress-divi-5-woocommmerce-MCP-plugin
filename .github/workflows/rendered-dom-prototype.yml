@@ -1,0 +1,19 @@
+name: Rendered DOM prototype
+on:
+  pull_request:
+    paths:
+      - 'scripts/qemu-guest-cdp-screenshot.c'
+      - '.github/workflows/rendered-dom-prototype.yml'
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile normal and experimental guest helper
+        run: |
+          set -eu
+          cc -O2 -Wall -Wextra scripts/qemu-guest-cdp-screenshot.c -o /tmp/cdp-normal
+          cc -O2 -Wall -Wextra -DMCP_CAPTURE_DOM_EXPERIMENT -DMCP_CAPTURE_SCREENCAST scripts/qemu-guest-cdp-screenshot.c -o /tmp/cdp-dom
+          test -x /tmp/cdp-normal
+          test -x /tmp/cdp-dom
