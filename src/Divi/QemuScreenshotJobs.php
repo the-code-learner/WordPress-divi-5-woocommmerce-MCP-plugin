@@ -707,7 +707,7 @@ final class QemuScreenshotJobs {
                     array(E_ERROR,E_PARSE,E_CORE_ERROR,E_COMPILE_ERROR,E_USER_ERROR),true)) {
                     $s['phase'] = 'failed'; $s['finished'] = time();
                     $s['error_code'] = 'capture_worker_fatal'; $s['fatal_observed'] = true;
-                    self::save_state($dir,$s);
+                    if (self::save_state($dir,$s)) { self::record_capture_telemetry($s); }
                 }
                 // External SIGKILL cannot run this handler. Preserve the last
                 // signed heartbeat and let the existing watchdog report stalled.
@@ -775,11 +775,11 @@ final class QemuScreenshotJobs {
                 } else { $s['error_code'] = 'capture_result_invalid'; }
             }
             $s['worker_stage'] = 'worker_finished'; $s['heartbeat_at'] = time();
-            self::save_state($dir, $s);
+            if (self::save_state($dir, $s)) { self::record_capture_telemetry($s); }
         } catch (\Throwable $e) {
             if (isset($s) && is_array($s) && $s['id'] === $id) {
                 $s['phase'] = 'failed'; $s['finished'] = time(); $s['error_code'] = 'capture_worker_failed';
-                self::save_state($dir, $s);
+                if (self::save_state($dir, $s)) { self::record_capture_telemetry($s); }
             }
         } finally {
             $armed = false;
@@ -789,6 +789,13 @@ final class QemuScreenshotJobs {
             self::unlock($lock);
         }
         return 0;
+    }
+
+    private static function record_capture_telemetry(array $state): void {
+        // Standalone integration fixtures need not load the WordPress telemetry subsystem.
+        if (class_exists(\CodeLearner\Divi5WooCommerceMCP\Telemetry\CaptureDiagnostic::class)) {
+            \CodeLearner\Divi5WooCommerceMCP\Telemetry\CaptureDiagnostic::record($state);
+        }
     }
 
     private static function render_external(array $request): array {

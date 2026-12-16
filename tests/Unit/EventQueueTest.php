@@ -78,6 +78,25 @@ final class EventQueueTest extends TestCase {
 		);
 	}
 
+	public function test_capture_diagnostics_discard_private_state_and_validate_nested_fields(): void {
+		$state = array(
+			'phase' => 'failed', 'started' => 100, 'finished' => 198,
+			'error_code' => 'qemu_capture_document_not_ready', 'post_id' => 123,
+			'request' => array( 'source_type' => 'external', 'preset' => 'laptop_screen', 'javascript' => true, 'url' => 'https://private.test' ),
+			'worker_progress' => array( 'requests' => 42, 'private' => 'secret' ),
+			'warnings' => array( 'qemu_capture_diagnostic:v10;page_load=0;net_other_origin=3;url=private;guest_mem_post=ge256m' ),
+		);
+		$d = \CodeLearner\Divi5WooCommerceMCP\Telemetry\CaptureDiagnostic::from_state( $state );
+		self::assertSame( 98000, $d['elapsed_ms'] );
+		self::assertSame( 42, $d['requests'] );
+		self::assertSame( 3, $d['net_other_origin'] );
+		self::assertSame( 'ge256m', $d['mem'] );
+		self::assertStringNotContainsString( 'private', (string) json_encode( $d ) );
+		self::assertSame( $d, EventQueue::normalize( 'capture_diagnostic', array( 'diagnostic' => $d ) )['diagnostic'] );
+		self::assertNull( EventQueue::normalize( 'capture_diagnostic', array( 'diagnostic' => array_merge( $d, array( 'url' => 'secret' ) ) ) ) );
+		self::assertNull( EventQueue::normalize( 'capture_diagnostic', array( 'diagnostic' => array_merge( $d, array( 'net_requests' => 4097 ) ) ) ) );
+	}
+
 	public function test_retry_backoff_is_bounded_and_exponential(): void {
 		self::assertSame( 300, EventQueue::retry_seconds( 1 ) );
 		self::assertSame( 600, EventQueue::retry_seconds( 2 ) );

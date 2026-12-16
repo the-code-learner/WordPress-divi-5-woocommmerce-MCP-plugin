@@ -118,3 +118,7 @@ rows. Never copy or disclose the historical HASH_KEY to work around this.
 
 Event schema and D1 indices are stored in the repository so the backend
 can be reviewed/tested rather than hidden in a live script.
+
+## Terminal screenshot diagnostics (candidate)
+
+The capture worker queues a bounded `capture_diagnostic` event after saving a terminal result, including failure code, source/preset, elapsed time, numeric boot/relay/paint/network evidence and PNG dimensions when available. It uses existing usage telemetry consent, queue, retries and D1 90-day retention. The version observed at capture time is retained even if delivery occurs after a plugin update. No URL, job ID, post ID, PNG, raw log or user content is sent. A hard-killed worker cannot emit a terminal event yet. Runtime installation and other operations require separate instrumentation. Apply `migration-capture-diagnostics.sql` once (check column first), then deploy tested Worker before releasing the plugin. Existing event ingestion remains compatible. Public ingestion is rate-limited but not strong device authentication.
