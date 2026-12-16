@@ -77,7 +77,9 @@ A source checkout is not the distributable package. Production builds are create
 
 **Published beta.161:** [v1.4.0-beta.161](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.161). Published 2026-12-16 02:33:31 UTC; installed on Hostinger; workflow guide, simple external viewport and internal mobile full-page PNG verified. Monument viewport yielded premature blank frames and full-page explicitly failed readiness.
 
-**Candidate beta.162:** Wait up to 48 seconds for external document readiness after initial navigation drain; require main-document load and contentful paint before accepting external PNGs, with bounded relay counters. Retain existing host watchdog and DNS/TLS/SSRF isolation. CI slow-resource pixel and empty-frame rejection fixtures; mandatory live Monument QA pending.
+**Published beta.162:** [v1.4.0-beta.162](https://github.com/the-code-learner/WordPress-divi-5-woocommmerce-MCP-plugin/releases/tag/v1.4.0-beta.162). Published 2026-12-16 11:29:38 UTC; installed on Hostinger; Example.com screenshot passed readiness and actual PNG, Monument returned explicit document-not-ready instead of a blank PNG. Retained existing browser runtime and screenshot history.
+
+**Candidate beta.163 (diagnostic update based on beta.162):** Observe external CDP network events using bounded counters for cross-origin requests, HTTP failures and failed resource categories; keep the existing isolated network and screenshot readiness policy. Queue privacy-filtered terminal capture diagnostics and runtime installation phase/error transitions using acknowledged telemetry delivery, including abandoned screenshot workers at cleanup or replacement. Extend the Cloudflare event collector with an additive diagnostic JSON field, strict schema validation and preserved legacy event compatibility; verify consent, queue delivery and redaction. Mandatory live plugin diagnostic QA pending.
 
 External reference capture requires an authorized administrator MCP session but no hostname allowlist or `wp-config.php` changes. Any syntactically valid public HTTPS homepage is eligible; each outbound fetch must resolve to public IPv4 addresses and connect to a pinned address with verified TLS. Private, reserved and local destinations are rejected. Use `divi-screenshot-external-start` with `url` (HTTPS homepage only) and a named preset. Retrieve through the existing status/result tools. Redirects, CDN assets, dynamic API routes, custom geometry and non-homepage targets are intentionally unsupported in this initial external implementation; missing assets may affect fidelity. Inspect actual pixels before accepting a result.
 
@@ -105,7 +107,7 @@ External reference capture requires an authorized administrator MCP session but 
 
 ### Complete chronological release history
 
-The [timestamp-ordered published release ledger](docs/release-history.md) records all **101 published plugin GitHub releases through beta.161**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
+The [timestamp-ordered published release ledger](docs/release-history.md) records all **102 published plugin GitHub releases through beta.162**, newest first by GitHub `published_at` (not by the GitHub Releases UI order). A separate Divi CI fixture release `ci-divi-5.20.1` is excluded. Historical version numbers and actual publish times answer different questions; the updater uses validated semantic-version ordering. Technical details for each release are in [CHANGELOG.md](CHANGELOG.md).
 
 ## MCP endpoint and OAuth
 

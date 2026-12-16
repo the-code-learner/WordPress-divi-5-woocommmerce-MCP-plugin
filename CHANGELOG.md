@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format follows Keep a Changelog principles and the project uses Semantic Versioning.
 
-**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 101-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
+**Published-release sections below are ordered newest first by GitHub publication timestamp (UTC), not alphabetically by tag.** Current release candidates appear first before publication and are recorded in the historical ledger only after official publication. The [complete 102-release timestamped inventory](docs/release-history.md) includes only official plugin releases. The `ci-divi-5.20.1` GitHub asset is a Divi CI fixture and is not a plugin release. Versions 0.1.0 through 0.1.2 were development milestones included in the first separately published `v0.1.3`.
 
 ## [Unreleased]
 
@@ -16,9 +16,17 @@ The format follows Keep a Changelog principles and the project uses Semantic Ver
 - Runtime-proven state/preset write mappings.
 - Revision-aware publish gate and persistent audit logging.
 
-## [1.4.0-beta.162] - 2026-12-16
+## [1.4.0-beta.163] - 2026-12-16
 
 ### Changed (candidate; mandatory Hostinger QA pending)
+
+- Observe external CDP network events using bounded counters for cross-origin requests, HTTP failures and failed resource categories; keep the existing isolated network and screenshot readiness policy.
+- Queue privacy-filtered terminal capture diagnostics and runtime installation phase/error transitions using acknowledged telemetry delivery, including abandoned screenshot workers at cleanup or replacement.
+- Extend the Cloudflare event collector with an additive diagnostic JSON field, strict schema validation and preserved legacy event compatibility; verify consent, queue delivery and redaction. Mandatory live plugin diagnostic QA pending.
+
+## [1.4.0-beta.162] - 2026-12-16
+
+### Changed (Published 2026-12-16 11:29:38 UTC; installed on Hostinger; Example.com screenshot passed readiness and actual PNG, Monument returned explicit document-not-ready instead of a blank PNG. Retained existing browser runtime and screenshot history.)
 
 - Wait up to 48 seconds for external document readiness after the initial navigation drain; require main-document load and contentful paint before accepting external PNGs.
 - Expose bounded relay counters while retaining existing host watchdog and DNS/TLS/SSRF isolation.
