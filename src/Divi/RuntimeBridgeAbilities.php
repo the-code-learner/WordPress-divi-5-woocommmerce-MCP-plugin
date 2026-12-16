@@ -232,6 +232,48 @@ final class RuntimeBridgeAbilities {
 		);
 
 		wp_register_ability(
+			'divi5-woocommerce-mcp/divi-screenshot-external-start',
+			array(
+				'label'               => __( 'Capture an approved external HTTPS homepage', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Admin-only opt-in external reference PNG. Requires exact host in the server-configured DIVI5_MCP_EXTERNAL_SCREENSHOT_HOSTS allowlist; HTTPS homepages only. No redirects, direct guest network, cookies, or cross-origin assets. Poll divi-screenshot-status and retrieve divi-screenshot-result; history is shared with local captures. Missing external resources may affect fidelity.', 'mcp-bridge-for-divi-woocommerce' ),
+				'category'            => self::CATEGORY,
+				'execute_callback'    => array( self::class, 'screenshot_external_start' ),
+				'permission_callback' => array( self::class, 'can_run_async_preflight' ),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'required'             => array( 'url', 'preset' ),
+					'additionalProperties' => false,
+					'properties'           => array(
+						'url'           => array(
+							'type'      => 'string',
+							'maxLength' => 2048,
+						),
+						'preset'        => array(
+							'type' => 'string',
+							'enum' => array( 'mobile_screen', 'laptop_screen', 'mobile_full_page', 'laptop_full_page' ),
+						),
+						'anchor'        => array(
+							'type'      => 'string',
+							'maxLength' => 129,
+							'pattern'   => '^(#?[A-Za-z0-9_.:-]{1,128})?$',
+						),
+						'javascript'    => array(
+							'type'    => 'boolean',
+							'default' => true,
+						),
+						'dispatch_mode' => array(
+							'type'    => 'string',
+							'enum'    => array( 'cron', 'local' ),
+							'default' => 'local',
+						),
+					),
+				),
+				'output_schema'       => self::generic_output_schema(),
+				'meta'                => self::mcp_meta( false, false, false ),
+			)
+		);
+
+		wp_register_ability(
 			'divi5-woocommerce-mcp/divi-screenshot-history',
 			array(
 				'label'               => __( 'List retained Divi screenshots', 'mcp-bridge-for-divi-woocommerce' ),
@@ -520,6 +562,11 @@ final class RuntimeBridgeAbilities {
 	public static function screenshot_start( array $input ): array {
 		return self::can_start_screenshot_job( $input )
 			? QemuScreenshotJobs::start( $input ) : DelegatedPermissions::forbidden();
+	}
+
+	public static function screenshot_external_start( array $input ): array {
+		return self::can_run_async_preflight()
+			? QemuScreenshotJobs::start_external( $input ) : DelegatedPermissions::forbidden();
 	}
 
 	public static function screenshot_dispatch_local( array $input ): array {

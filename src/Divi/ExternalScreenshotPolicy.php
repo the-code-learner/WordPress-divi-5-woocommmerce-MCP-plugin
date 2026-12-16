@@ -1,0 +1,90 @@
+<?php
+/**
+ * Opt-in, DNS-pinned HTTPS fetches for external reference captures.
+ * No WordPress HTTP hooks, cookies, proxies, redirects or credentials.
+ *
+ * @package Divi5WooCommerceMCP
+ */
+declare(strict_types=1);
+
+namespace CodeLearner\Divi5WooCommerceMCP\Divi;
+
+// phpcs:disable WordPress.WP.AlternativeFunctions.curl -- Direct cURL is needed to pin the validated destination IP and disable proxies.
+final class ExternalScreenshotPolicy {
+    public static function allowed(string $url): bool {
+        if (!defined('DIVI5_MCP_EXTERNAL_SCREENSHOT_HOSTS') || !is_array(DIVI5_MCP_EXTERNAL_SCREENSHOT_HOSTS)) { return false; }
+        $host=self::host($url);
+        return $host!==null && in_array($host,DIVI5_MCP_EXTERNAL_SCREENSHOT_HOSTS,true);
+    }
+
+    public static function host(string $url): ?string {
+        if (strlen($url)>2048 || preg_match('/[\x00-\x20\x7f\\\\]/',$url) || strpos($url,'https://')!==0) { return null; }
+        $p=parse_url($url);
+        if (!is_array($p) || !isset($p['host']) || isset($p['user']) || isset($p['pass']) || isset($p['fragment'])
+            || (isset($p['port']) && $p['port']!==443)) { return null; }
+        $h=$p['host'];
+        if (!preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/D',$h)
+            || strlen($h)>253 || filter_var($h,FILTER_VALIDATE_IP)!==false) { return null; }
+        // Reject non-canonical authority forms and IP-like / local names.
+        if (!preg_match('~^https://'.preg_quote($h,'~').'(?::443)?(?:/|$)~D',$url)
+            || preg_match('/\.(?:localhost|local|internal|test|invalid|onion|home|lan)$/D',$h)) { return null; }
+        return $h;
+    }
+
+    public static function public_ipv4(string $ip): bool {
+        if (filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4|FILTER_FLAG_NO_PRIV_RANGE|FILTER_FLAG_NO_RES_RANGE)===false) { return false; }
+        $v=unpack('N',inet_pton($ip))[1];
+        foreach (array('0.0.0.0/8','10.0.0.0/8','100.64.0.0/10','127.0.0.0/8','169.254.0.0/16','172.16.0.0/12',
+            '192.0.0.0/24','192.0.2.0/24','192.88.99.0/24','192.168.0.0/16','198.18.0.0/15','198.51.100.0/24',
+            '203.0.113.0/24','224.0.0.0/3') as $range) {
+            list($net,$bits)=explode('/',$range);
+            $mask=(0xffffffff << (32-(int)$bits)) & 0xffffffff;
+            if (($v & $mask)===(unpack('N',inet_pton($net))[1] & $mask)) { return false; }
+        }
+        return true;
+    }
+
+    /** Root-only initial version: relative links resolve against the correct origin. */
+    public static function root(string $url): bool {
+        return self::allowed($url) && preg_match('~^https://[^/]+/?$~D',$url)===1;
+    }
+
+    public static function fetch(string $url): array {
+        if (!self::allowed($url) || !function_exists('curl_init') || !function_exists('dns_get_record')) { return array('status'=>0); }
+        $host=self::host($url);
+        $records=@dns_get_record($host,DNS_A);
+        if (!is_array($records) || !$records || count($records)>32) { return array('status'=>0); }
+        $ips=array();
+        foreach ($records as $r) {
+            if (($r['type']??'')!=='A' || !is_string($r['ip']??null) || !self::public_ipv4($r['ip'])) { return array('status'=>0); }
+            $ips[]=$r['ip'];
+        }
+        $ip=$ips[0];
+        $ch=curl_init($url);
+        if ($ch===false) { return array('status'=>0); }
+        $body='';
+        $max=2097152;
+        try {
+            if (!curl_setopt_array($ch,array(
+                CURLOPT_HTTPGET=>true, CURLOPT_FOLLOWLOCATION=>false, CURLOPT_MAXREDIRS=>0,
+                CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS, CURLOPT_REDIR_PROTOCOLS=>CURLPROTO_HTTPS,
+                CURLOPT_PROXY=>'', CURLOPT_NOPROXY=>'*', CURLOPT_IPRESOLVE=>CURL_IPRESOLVE_V4,
+                CURLOPT_RESOLVE=>array($host.':443:'.$ip), CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
+                CURLOPT_CONNECTTIMEOUT_MS=>2500, CURLOPT_TIMEOUT_MS=>5000, CURLOPT_NOSIGNAL=>true,
+                CURLOPT_HTTPHEADER=>array('Accept-Encoding: identity'), CURLOPT_USERAGENT=>'Divi5-MCP-Reference-Capture/1',
+                CURLOPT_NETRC=>CURL_NETRC_IGNORED, CURLOPT_RETURNTRANSFER=>false,
+                CURLOPT_WRITEFUNCTION=>static function($handle,string $chunk) use (&$body,$max): int {
+                    if (strlen($body)+strlen($chunk)>$max) { return 0; }
+                    $body.=$chunk;
+                    return strlen($chunk);
+                }
+            ))) { return array('status'=>0); }
+            $ok=curl_exec($ch);
+            if ($ok===false || curl_getinfo($ch,CURLINFO_PRIMARY_IP)!==$ip) { return array('status'=>0); }
+            return array('status'=>(int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE),
+                'mime'=>(string)curl_getinfo($ch,CURLINFO_CONTENT_TYPE),'body'=>$body);
+        } finally { curl_close($ch); }
+    }
+
+    private function __construct() {}
+}

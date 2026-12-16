@@ -41,6 +41,14 @@ final class QemuScreenshotJobs {
             && DelegatedPermissions::can('edit_post', $post) && $post > 0;
     }
 
+    private static function authorized_state(array $s): bool {
+        if (($s['request']['source_type']??'internal')==='external') {
+            return $s['post_id']===0 && DelegatedPermissions::can('manage_options')
+                && ExternalScreenshotPolicy::root($s['request']['url']??'');
+        }
+        return self::authorized($s['post_id']);
+    }
+
     private static function valid_id(string $id): bool {
         return preg_match('/^[a-f0-9]{32}$/D', $id) === 1;
     }
@@ -107,7 +115,7 @@ final class QemuScreenshotJobs {
         $previous=get_current_user_id();
         $https=$_SERVER['HTTPS']??null;
         wp_set_current_user($s['owner']);
-        if (!self::authorized($s['post_id'])) { wp_set_current_user($previous); return 79; }
+        if (!self::authorized_state($s)) { wp_set_current_user($previous); return 79; }
         $_SERVER['HTTPS']=strpos($context['home'],'https://')===0?'on':'off';
         add_filter('option_home',$home,PHP_INT_MAX);
         add_filter('option_siteurl',$site,PHP_INT_MAX);
@@ -213,7 +221,7 @@ final class QemuScreenshotJobs {
         $s = $signed['state'];
         return isset($s['id'], $s['owner'], $s['post_id'], $s['created'], $s['phase'])
             && is_string($s['id']) && self::valid_id($s['id'])
-            && is_int($s['owner']) && $s['owner'] > 0 && is_int($s['post_id']) && $s['post_id'] > 0
+            && is_int($s['owner']) && $s['owner'] > 0 && is_int($s['post_id']) && ($s['post_id'] > 0 || ($s['post_id']===0 && ($s['request']['source_type']??'')==='external'))
             && is_int($s['created']) && is_string($s['phase'])
             && ($s['site'] ?? '') === ($expected_site ?? self::site_key()) ? $s : null;
     }
@@ -304,7 +312,7 @@ final class QemuScreenshotJobs {
                 self::phase($current,time())==='completed') { array_unshift($states,$current); }
             foreach (array_slice($states,0,self::HISTORY_LIMIT) as $s) {
                 if (!self::owned($s,$s['id'])) { continue; }
-                $items[]=array('job_id'=>$s['id'],'post_id'=>$s['post_id'],
+                $items[]=array('job_id'=>$s['id'],'post_id'=>$s['post_id'],'source_type'=>$s['request']['source_type']??'internal','url'=>$s['request']['url']??null,
                     'finished_at'=>$s['finished']??null,'preset'=>$s['request']['preset']??'custom',
                     'image_width'=>$s['image_width']??null,'image_height'=>$s['image_height']??null,
                     'image_byte_size'=>$s['image_byte_size']??null,
@@ -331,6 +339,7 @@ final class QemuScreenshotJobs {
         $phase = self::phase($s, time());
         $failed = in_array($phase, array('failed', 'stalled', 'expired'), true);
         return array('success' => !$failed, 'job_id' => $s['id'], 'post_id' => $s['post_id'],
+            'source_type'=>$s['request']['source_type']??'internal','url'=>$s['request']['url']??null,
             'state' => $phase, 'created_at' => $s['created'],
             'local_dispatch_at' => $s['local_dispatch_at'] ?? null,
             'requeue_count' => min(self::MAX_REQUEUES, max(0, (int)($s['requeue_count'] ?? 0))),
@@ -354,13 +363,16 @@ final class QemuScreenshotJobs {
     private static function input(array $args): ?array {
         $args = ScreenshotPresets::resolve($args);
         if ($args === null) { return null; }
-        $post = $args['post_id'] ?? null;
+        $external=($args['source_type']??'internal')==='external';
+        $url=$external ? ($args['url']??null) : null;
+        if ($external && (!is_string($url) || !ExternalScreenshotPolicy::root($url))) { return null; }
+        $post = $external ? 0 : ($args['post_id'] ?? null);
         $width = $args['width'] ?? null;
         $full = $args['full_page'] ?? true;
         $height = $args['height'] ?? null;
         $js = $args['javascript'] ?? true;
         $path = $args['capture_path'] ?? 'auto';
-        if (!is_int($post) || $post < 1 || !is_int($width) || $width < 240 || $width > 4096
+        if (!is_int($post) || (!$external && $post < 1) || !is_int($width) || $width < 240 || $width > 4096
             || !is_bool($full) || !is_bool($js) || ($args['format'] ?? 'png') !== 'png'
             || !in_array($path,array('auto','surface','view','screencast','beginframe'),true)
             || ($full && !in_array($path,array('auto','surface'),true))
@@ -368,15 +380,28 @@ final class QemuScreenshotJobs {
             return null;
         }
         return array('post_id' => $post, 'width' => $width, 'full_page' => $full,
-            'height' => $full && $args['preset'] === 'custom' ? null : ($height ?? 900), 'javascript' => $js, 'capture_path' => $path, 'preset' => $args['preset'], 'anchor' => $args['anchor']);
+            'height' => $full && $args['preset'] === 'custom' ? null : ($height ?? 900), 'javascript' => $js, 'capture_path' => $path, 'preset' => $args['preset'], 'anchor' => $args['anchor'], 'source_type'=>$external?'external':'internal', 'url'=>$url);
     }
 
     public static function start(array $args): array {
+        // The local ability can never select an external target.
+        unset($args['source_type'],$args['url']);
+        return self::start_request($args);
+    }
+
+    public static function start_external(array $args): array {
+        if (!DelegatedPermissions::can('manage_options') || !is_string($args['url']??null)
+            || !ExternalScreenshotPolicy::root($args['url'])) { return self::error('external_capture_not_allowed'); }
+        $args['source_type']='external';
+        return self::start_request($args);
+    }
+
+    private static function start_request(array $args): array {
         $request = self::input($args);
         $dispatch_mode = $args['dispatch_mode'] ?? 'cron';
         if (!in_array($dispatch_mode,array('cron','local'),true)) { return self::error('capture_invalid_request'); }
         if ($request === null) { return self::error('capture_invalid_request'); }
-        if (!self::authorized($request['post_id'])) { return self::error('forbidden'); }
+        if (!self::authorized_state(array('post_id'=>$request['post_id'],'request'=>$request))) { return self::error('forbidden'); }
         if (QemuRuntimeStore::source() !== 'persistent_verified') {
             return self::error('render_engine_unavailable');
         }
@@ -692,12 +717,16 @@ final class QemuScreenshotJobs {
             // Revalidate the initiating user and policy at execution time.
             wp_set_current_user($s['owner']);
             $request = self::input($s['request'] ?? array());
-            if ($request === null || $request['post_id'] !== $s['post_id'] || !self::authorized($s['post_id'])) {
+            if ($request === null || $request['post_id'] !== $s['post_id'] || !self::authorized_state($s)) {
                 $result = self::error('forbidden');
             } else {
                 QemuCaptureProgress::report('renderer_enter');
+                if ($request['source_type']==='external') {
+                    $result=self::render_external($request);
+                } else {
                 $result = ScreenshotRenderer::render($request['post_id'], $request['width'],
                     $request['full_page'], $request['height'], 'png', null, $request['javascript'], $request['capture_path'], $request['preset'], $request['anchor']);
+                }
             }
             QemuCaptureProgress::report('renderer_returned');
             $s['warnings'] = self::safe_warnings($result['warnings'] ?? array());
@@ -709,13 +738,14 @@ final class QemuScreenshotJobs {
                 // Return only validated image bytes and bounded public metadata,
                 // never a preview URL or arbitrary renderer exception text.
                 $png = $result['image_base64'] ?? null;
-                $method = 'qemu-chromium159-restricted-wordpress' . ($request['javascript'] ? '' : '-css-only');
+                $method = ($request['source_type']==='external'?'qemu-chromium159-restricted-external':'qemu-chromium159-restricted-wordpress') . ($request['javascript'] ? '' : '-css-only');
                 if (($result['render_method'] ?? '') === $method
                     && is_string($png) && strlen($png) <= 35000000 && substr($png, 0, 11) === 'iVBORw0KGgo'
                     && isset($result['image_width'], $result['image_height'], $result['image_byte_size'])
                     && is_int($result['image_width']) && is_int($result['image_height'])
                     && is_int($result['image_byte_size'])) {
                     $payload = array('success' => true, 'job_id' => $id, 'post_id' => $s['post_id'],
+                        'source_type'=>$request['source_type'],'url'=>$request['url'],
                         'type' => 'image', 'encoding' => 'base64', 'mimeType' => 'image/png',
                         'image_base64' => $png, 'image_width' => $result['image_width'],
                         'image_height' => $result['image_height'], 'image_byte_size' => $result['image_byte_size'],
@@ -758,9 +788,24 @@ final class QemuScreenshotJobs {
         return 0;
     }
 
+    private static function render_external(array $request): array {
+        $relay=QemuSameOriginRelay::external($request['url']);
+        $result=(new QemuScreenshotEngine())->render_with_relay($request+array('format'=>'png'),$relay);
+        if (empty($result['success'])) { return $result; }
+        $png=$result['image_data']??null;
+        $info=is_string($png)?@getimagesizefromstring($png):false;
+        if (!is_array($info) || $info[2]!==IMAGETYPE_PNG || strlen($png)>26214400
+            || $info[0]!==$request['width'] || $info[0]*$info[1]>100000000) { return self::error('capture_result_invalid'); }
+        $result['image_base64']=base64_encode($png);
+        $result['image_width']=$info[0]; $result['image_height']=$info[1]; $result['image_byte_size']=strlen($png);
+        $result['render_method']='qemu-chromium159-restricted-external'.($request['javascript']?'':'-css-only');
+        unset($result['image_data']);
+        return $result;
+    }
+
     private static function owned(?array $state, string $id): bool {
         return $state !== null && self::valid_id($id) && hash_equals($state['id'], $id)
-            && $state['owner'] === get_current_user_id() && self::authorized($state['post_id']);
+            && $state['owner'] === get_current_user_id() && self::authorized_state($state);
     }
 
     /** Read-only bounded evidence for a job which has never begun.
