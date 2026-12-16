@@ -26,6 +26,7 @@ namespace {
 
 namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 	use CodeLearner\Divi5WooCommerceMCP\Divi\CleanBreakAbilities;
+	use CodeLearner\Divi5WooCommerceMCP\Divi\WorkflowGuide;
 	use PHPUnit\Framework\TestCase;
 
 	final class CleanBreakAbilitiesRegistrationTest extends TestCase {
@@ -42,6 +43,7 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 
 		public function test_registers_small_clean_break_surface(): void {
 			$expected = array(
+				'divi5-woocommerce-mcp/divi-workflow-guide',
 				'divi5-woocommerce-mcp/divi-runtime-describe',
 				'divi5-woocommerce-mcp/divi-module-describe',
 				'divi5-woocommerce-mcp/divi-document-get',
@@ -53,6 +55,26 @@ namespace CodeLearner\Divi5WooCommerceMCP\Tests\Unit {
 				self::assertArrayHasKey( $ability_name, $this->abilities );
 				self::assertTrue( $this->abilities[ $ability_name ]['meta']['mcp']['public'] );
 			}
+		}
+
+		public function test_workflow_guide_is_advisory_and_readonly(): void {
+			$ability = $this->abilities['divi5-woocommerce-mcp/divi-workflow-guide'];
+			self::assertTrue( $ability['meta']['annotations']['readonly'] );
+			self::assertFalse( $ability['meta']['annotations']['destructive'] );
+			self::assertTrue( $ability['meta']['annotations']['idempotent'] );
+			self::assertSame( WorkflowGuide::GOALS, $ability['input_schema']['properties']['goal']['enum'] );
+			$all = WorkflowGuide::describe();
+			self::assertTrue( $all['advisory_only'] );
+			self::assertSame( WorkflowGuide::GOALS, array_keys( $all['workflows'] ) );
+			foreach ( WorkflowGuide::GOALS as $goal ) {
+				$one = WorkflowGuide::describe( $goal );
+				self::assertSame( array( $goal ), array_keys( $one['workflows'] ) );
+				foreach ( $one['workflows'][ $goal ] as $step ) {
+					self::assertStringStartsWith( 'divi5-woocommerce-mcp/', $step['tool'] );
+					self::assertNotEmpty( $step['guidance'] );
+				}
+			}
+			self::assertFalse( WorkflowGuide::describe( 'unavailable' )['success'] );
 		}
 
 		public function test_runtime_descriptor_keeps_parameterless_adapter_contract(): void {

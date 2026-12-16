@@ -60,7 +60,7 @@ final class RuntimeBridgeAbilities {
 			'divi5-woocommerce-mcp/divi-document-native-validate',
 			array(
 				'label'               => __( 'Validate generic Divi native mutations', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Dry-runs schema/runtime-validated native mutations, including raw set/unset, responsive/state values, module presets, and semantic Custom Attributes, without persistence.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Dry-runs schema/runtime-validated native mutations, including raw set/unset, responsive/state values, module presets, and semantic Custom Attributes, without persistence. Obtain current handles and token from divi-document-get, inspect divi-module-describe, and set include_blocks=false. Only proceed on valid=true.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'native_validate' ),
 				'permission_callback' => array( self::class, 'can_read_document' ),
@@ -74,7 +74,7 @@ final class RuntimeBridgeAbilities {
 			'divi5-woocommerce-mcp/divi-document-native-mutate',
 			array(
 				'label'               => __( 'Mutate generic Divi native attributes', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Atomically writes only runtime-proven or adapter-proven Divi native paths on draft/pending content, guarded by a snapshot token and block schema validation.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Atomically writes only runtime-proven or adapter-proven Divi native paths on draft/pending content, guarded by a snapshot token and block schema validation. Use divi-document-native-validate first with the same batch; refresh document after persistence, then divi-render and real screenshots.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'native_mutate' ),
 				'permission_callback' => array( self::class, 'can_mutate_native_document' ),
@@ -162,7 +162,7 @@ final class RuntimeBridgeAbilities {
 			'divi5-woocommerce-mcp/divi-screenshot-start',
 			array(
 				'label'               => __( 'Start asynchronous Divi PNG capture', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Queues one real Chromium screenshot outside the MCP request. Admin only; returns a job ID, not an image. Poll divi-screenshot-status and retrieve divi-screenshot-result after completion.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Queues one real Chromium screenshot outside the MCP request. Admin only; returns a job ID, not an image. Poll divi-screenshot-status and retrieve divi-screenshot-result after completion. For visual QA use matching viewport presets and verified anchors; inspect actual pixels, not just status. See divi-workflow-guide.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'screenshot_start' ),
 				'permission_callback' => array( self::class, 'can_start_screenshot_job' ),
@@ -381,7 +381,7 @@ final class RuntimeBridgeAbilities {
 			'divi5-woocommerce-mcp/divi-render',
 			array(
 				'label'               => __( 'Render and inspect Divi document', 'mcp-bridge-for-divi-woocommerce' ),
-				'description'         => __( 'Renders a Divi document server-side through WordPress block callbacks, returning HTML metadata, generated classes/IDs, inline CSS, warnings, and optional markup inspection. Browser computed styles are reported separately as unavailable.', 'mcp-bridge-for-divi-woocommerce' ),
+				'description'         => __( 'Renders a Divi document server-side through WordPress block callbacks, returning HTML metadata, generated classes/IDs, inline CSS, warnings, and optional markup inspection. Browser computed styles are reported separately as unavailable. Use this to verify IDs and markup before divi-screenshot-start; it is not visual proof. See divi-workflow-guide.', 'mcp-bridge-for-divi-woocommerce' ),
 				'category'            => self::CATEGORY,
 				'execute_callback'    => array( self::class, 'render' ),
 				'permission_callback' => array( self::class, 'can_read_document' ),

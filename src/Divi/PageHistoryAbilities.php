@@ -25,7 +25,7 @@ final class PageHistoryAbilities {
 		self::register( 'divi-history-diff', 'Compare two page versions', 'Reports a bounded structural comparison of two complete Divi page snapshots.', 'diff', true, false );
 		self::register( 'divi-history-preview', 'Preview a previous page version', 'Provides a short-lived authenticated on-site WordPress frontend preview URL of the selected complete snapshot.', 'preview', true, false );
 		self::register( 'divi-history-image-preview', 'Render a saved Divi version as a CSS-subset PNG', 'Returns Base64 PNG bytes from the authorized saved native content using local PHP/GD. It is not a browser screenshot.', 'image_preview', true, false );
-		self::register( 'divi-history-restore', 'Restore a page as a new snapshot', 'Copies a complete earlier page snapshot into an editable draft after both current hashes match; preserves old versions.', 'restore', true, true );
+		self::register( 'divi-history-restore', 'Restore a page as a new snapshot', 'Copies a complete earlier page snapshot into an editable draft after both current hashes match; preserves old versions. Inspect divi-history-list, get and diff first; refresh current hashes and verify after restore. See divi-workflow-guide.', 'restore', true, true );
 	}
 
 	private static function register( string $name, string $label, string $description, string $method, bool $need_ref, bool $write ): void {
