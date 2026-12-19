@@ -13,6 +13,11 @@ The primary Divi surface is the **clean-break Runtime + Document API**: runtime-
 > **Clean-break API version:** `1.2.0-alpha.1`  
 > **Primary API:** `clean-break-runtime-document+generic-runtime-bridge`
 
+### First workflow
+
+On staging, read one document, identify a heading and preview a single text change with a dry run. Read the document again and confirm that the original heading is unchanged before considering a write.
+[Selected changes](./docs/project-tour/changes.md)
+
 ## Requirements
 
 - WordPress **6.9+** because the plugin uses the core Abilities API.
